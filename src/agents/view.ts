@@ -9,6 +9,7 @@ import { closeModal, confirmModal, openModal } from '../overlays/modal';
 import { bridge, type AgentInfo, type AgentList, type AgentRunResult } from '../platform/bridge';
 import { aiPage, render, route } from '../router';
 import { loadCli, setCliListed } from '../ai/cli';
+import { showMine } from '../screens/editor';
 import { AGENT_PRESETS, agentPrompt, appendAgentResult, type AgentPreset } from './prompt';
 
 /* ---------- Agent CLI trên máy (#55) ----------
@@ -225,7 +226,7 @@ function saveToNote() {
   const n = noteById(r.noteId); const text = answerOf(r); if (!n || !text) return;
   n.raw = appendAgentResult(n.raw, t('agents.heading', { agent: agentName(r.agent) }), text);
   // Vẽ lại ô ghi chú tay: ô đang hiện chữ cũ thì phím gõ tiếp theo ghi đè (events/forms.ts gán n.raw = el.value)
-  save(); closeModal(); render();
+  save(); closeModal(); if (!showMine(n)) render();
   toast(t('agents.run.savedToast'), 'success');
 }
 

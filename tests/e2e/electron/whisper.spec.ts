@@ -132,11 +132,11 @@ test('GA-26 trên desktop: ghi rồi dừng, thanh dưới hiện Đang tạo l�
 
   const bar = page.locator('#recbar-root .recbar.is-proc');
   await expect(bar).toContainText('Creating transcript');
-  await expect(bar).toContainText('Summarizing', { timeout: 20_000 });
+  await expect(page.locator('#sum-state h2')).toHaveText('Writing the minutes…', { timeout: 20_000 });
   await expect(page.locator('[data-action="note-tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
   await expect(bar).toHaveCount(0);
 
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Writing the minutes…']);
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(await page.evaluate(() => (window as any).__speech)).toBe(0);
   // Cài mới theo giao diện English: ngôn ngữ cuộc họp mặc định là en (src/data/store.ts blank())
@@ -162,7 +162,7 @@ test('Tạo lời thoại bấm tay (#173, #178): hộp tiến trình không có
   await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.emit('focus'); });
   if (process.platform === 'darwin') expect(await app.evaluate(({ app: a }) => a.getBadgeCount())).toBe(0);
   await page.evaluate(n => { location.hash = '#/note/' + n; }, id);
-  await page.locator('.audio-strip [data-action="whisper-run"]').click();
+  await page.locator('.toolbar [data-action="open-note-menu"]').click(); await page.locator('.menu [data-action="whisper-run"]:not([data-lang])').click();
   // Đã có lời thoại thật: hỏi thay
   await page.locator('#modal-root .modal-foot .btn-primary').click();
   const modal = page.locator('#modal-root .modal');

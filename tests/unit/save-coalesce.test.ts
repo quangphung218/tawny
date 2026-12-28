@@ -1,6 +1,6 @@
 import { freezeTime, mem, mountApp } from './helpers/env';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { replaceState, state } from '../../src/core/state';
+import { replaceState, state, ui } from '../../src/core/state';
 import { AudioDB } from '../../src/data/audio-db';
 import { flushSave, installSaveFlush, save, SAVE_IDLE_MS, SAVE_MAX_WAIT_MS, savePending } from '../../src/data/save';
 import { clearStoreIssue, fresh, STORE_KEY, storeIssue } from '../../src/data/store';
@@ -29,7 +29,7 @@ beforeEach(() => {
   mem.clear(); mountApp(); clearStoreIssue();
   replaceState(fresh()); state.settings.onboarded = true;
   save();
-  history.replaceState(null, '', `#/note/${NOTE}`); render();
+  history.replaceState(null, '', `#/note/${NOTE}`); state.settings.enhHintSeen = true; render(); ui.noteTab = 'mine'; render(); // ghi chú có biên bản mở ở tab Biên bản (#351)
   writes = 0;
   const set = localStorage.setItem;
   vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => { if (k === STORE_KEY) writes++; set(k, v); });

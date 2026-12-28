@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DONE_ID, LONG_MODEL, chatCalls, compareFrame, enhancedTab, fakeServers, modal, noteOf, openApp, openCompareModal, openNote, seedLongModelVersions, testLlmConnection, toastWith, versionMenu } from './helpers';
+import { DONE_ID, LONG_MODEL, chatCalls, compareFrame, enhancedTab, fakeServers, modal, noteOf, openApp, openCompareModal, openNote, seedLongModelVersions, testLlmConnection, toastWith, versionMenu, expectVersion } from './helpers';
 
 // 10.7 Chạy 2 model song song. Chuẩn bị như SS-04: đã Kết nối Ollama (3 model), mở ghi chú đã có 1 bản tóm tắt, tích 2 model.
 
@@ -71,8 +71,7 @@ test('SS-09 một bên lỗi: "Xong 1 trong 2 model", bên lỗi có lý do và 
   await modal(page).locator('.modal-foot button', { hasText: 'Close' }).click();
   await expect(page.locator('#modal-root')).toBeEmpty();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.ver-pick')).toContainText('Version 2/2');
-  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${A}`);
+  await expectVersion(page, 'Version 2/2', `Ollama · ${A}`);
   await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${A}`);
   await expect(page.locator('[data-action="ver-use"]')).toBeVisible();
 });
@@ -104,7 +103,7 @@ test('SS-12 Dùng bản này ở màn So sánh: mục chỉ có một bên nền
   expect(n.vActive).toBe(vB.id);
 
   await expect(page.locator('.ver-old')).toHaveCount(0); // đang xem bản đang dùng
-  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${B}`);
+  await expectVersion(page, `Ollama · ${B}`);
   await expect(page.locator('.enhanced')).toContainText(`Bản tóm tắt của ${B}`);
   // Mở lại So sánh: cột của bản vừa chọn có nhãn Đang dùng
   await versionMenu(page, 'ver-compare');

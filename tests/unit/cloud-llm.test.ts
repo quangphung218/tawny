@@ -8,7 +8,7 @@ import { llmChat, NUM_CTX_MAX } from '../../src/ai/llm';
 import { useFor } from '../../src/ai/providers';
 import { enhance, enhancePair, enhanceReal, runSummary } from '../../src/ai/summary';
 import { effectivePrompt } from '../../src/ai/prompts';
-import { versionsOf } from '../../src/ai/versions';
+import { verMeta, versionsOf } from '../../src/ai/versions';
 import { aiCfg } from '../../src/config/ai';
 import { replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
@@ -92,7 +92,8 @@ describe('runSummary qua nhà cung cấp đám mây', () => {
     expect(n.enhanced.by).toMatchObject({ provider: 'anthropic', model: 'claude-sonnet-5-5' });
     expect(versionsOf(n)).toHaveLength(1);
     expect(versionsOf(n)[0].sample).toBeFalsy();
-    expect(document.querySelector('#view')!.textContent).toContain('Anthropic · claude-sonnet-5-5');
+    // Tên model nằm trong ⋯ › Phiên bản tóm tắt (#351)
+    expect(verMeta(versionsOf(n)[0]).who).toBe('Anthropic · claude-sonnet-5-5');
     // Lời thoại của ghi chú mẫu có sẵn mang nhãn Sample ở dòng nguồn (.t-source), không phải bản tóm tắt: bỏ dòng đó khi kiểm
     const view = document.querySelector('#view')!.cloneNode(true) as HTMLElement; view.querySelectorAll('.t-source').forEach(x => x.remove());
     expect(view.textContent).not.toContain('Sample');

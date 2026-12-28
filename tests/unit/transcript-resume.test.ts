@@ -165,7 +165,7 @@ describe('bản ghi khôi phục', () => {
   it('chưa có model: vào hàng chờ, báo Chờ lời thoại; tải xong thì tự chép', async () => {
     model(false); n.tsource = 'whisper-pending'; await pending(); await recoverSave();
     expect(onDisk(n.id)).toMatchObject({ audio: { recovered: true }, whisperQueue: { then: 'enhance' } }); expect(requests).toBe(0);
-    openNote(); expect($('.note-crumb .badge')!.textContent).toBe('Waiting for transcript'); expect($('#side-pane [data-action="rec-start"]')).toBeNull();
+    openNote(); expect($('.meta-row .badge')!.textContent).toBe('Waiting for transcript'); expect($('#side-pane [data-action="rec-start"]')).toBeNull();
     ready = true; setList(list(true)); void drainQueue(); await wait(() => n.enhanced); expect(texts()).toEqual([FULL]);
   });
   it('ghi chú của bản ghi không còn: ghi chú mới cũng được chép', async () => {
@@ -263,14 +263,14 @@ describe('tự xoá file ghi âm', () => {
 describe('ghi chú có file ghi âm mà chưa có lời thoại', () => {
   it.each([['en', 'No transcript', 'Transcribe'], ['vi', 'Chưa có lời thoại', 'Tạo lời thoại']] as const)('bản cũ kẹt (%s): không tự chép, không báo trống, nút chính là Tạo lời thoại', async (lang, badge, btn) => {
     setLocale(lang); kept(); await drainQueue(); expect(requests).toBe(0); openNote();
-    expect($('.note-crumb .badge')!.textContent).toBe(badge); expect(statusBadge(n)).toContain(badge);
+    expect($('.meta-row .badge')!.textContent).toBe(badge); expect(statusBadge(n)).toContain(badge);
     const main = $('.listen-state .btn-primary')!; expect(main.dataset.action).toBe('whisper-run'); expect(main.textContent).toBe(btn);
     expect($('#side-pane [data-action="rec-start"]')).toBeNull(); expect($('.toolbar .btn-primary')).toBeNull();
   });
   it('bản cũ kẹt, có một phần lời thoại: báo chưa đủ, không báo đang chờ; Tạo lời thoại là nút chính', () => {
     kept({ transcript: [['me', 'a', 0, 1]] }); openNote();
     expect($('.t-source')!.textContent).toContain('The transcript is not complete'); expect($('.t-source')!.textContent).not.toContain('Waiting');
-    expect($('.audio-strip [data-action="whisper-run"]')!.classList.contains('btn-primary')).toBe(true); expect($('.toolbar .btn-primary')).toBeNull();
+    expect($('.t-resume [data-action="whisper-run"]')!.classList.contains('btn-primary')).toBe(true); expect($('.toolbar .btn-primary')).toBeNull();
   });
   it('có một phần lời thoại và đang chờ, rồi đang chép: dòng nguồn báo đúng', async () => {
     kept({ transcript: [['me', 'a', 0, 1]], whisperQueue: { at: 1 } }); openNote(); expect($('.t-source')!.textContent).toContain('Waiting to transcribe');
@@ -281,7 +281,7 @@ describe('ghi chú có file ghi âm mà chưa có lời thoại', () => {
   });
   it('server tự chạy, đang chép nốt đoạn cuối, chưa có dòng nào: báo chờ tới lượt, không mời Tạo lời thoại', () => {
     aiCfg().stt.endpoint = 'http://127.0.0.1:9999'; kept({ whisperQueue: { at: 1 } }); markLiveTail(n.id, true); openNote();
-    expect(waitState(n)).toEqual({ kind: 'turn', row: null }); expect($('#side-pane [data-action="whisper-run"]:not(.audio-strip *)')).toBeNull();
+    expect(waitState(n)).toEqual({ kind: 'turn', row: null }); expect($('#side-pane [data-action="whisper-run"]')).toBeNull();
   });
   it('không có file ghi âm: vẫn báo Trống và mời ghi âm', () => { openNote(); expect($('.note-crumb .badge')!.textContent).toBe('Empty'); expect($('.listen-state [data-action="rec-start"]')).not.toBeNull(); });
 });

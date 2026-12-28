@@ -42,10 +42,9 @@ const CASES: Case[] = [
     },
   },
   {
-    name: '#/note summary with version picker (#236)', hash: '#/note/' + NOTE, menus: ['ver-menu'], prep: VERSIONS,
+    name: '#/note summary with versions (#236, #351)', hash: '#/note/' + NOTE, menus: ['open-note-menu'], prep: VERSIONS,
     after: async page => {
-      await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
-      await expect(page.locator('.pane-head-tabs [data-action="ver-menu"]')).toBeVisible();
+      await expect(page.locator('.is-meet .enhanced')).toBeVisible();
     },
   },
   {

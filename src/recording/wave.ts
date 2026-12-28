@@ -5,6 +5,12 @@ import type { Who } from '../platform/bridge';
 interface Beat { up: number; down: number }
 export interface WaveSize { step: number; dot: number; height: number }
 const SMALL: WaveSize = { step: 8, dot: 4, height: 28 };
+/** Các cột của một hàng rộng `width` px: số cột và x của cột đầu. Dùng chung với dải cuộc họp (screens/note-strip.ts, #351) */
+export function waveColumns(width: number, { step }: Pick<WaveSize, 'step'>): { count: number; x0: number } {
+  const count = Math.max(0, Math.floor((width - 16) / step)); return { count, x0: (width - (count - 1) * step) / 2 };
+}
+/** Nửa cột cao bao nhiêu px kể từ hàng chấm khi mức là v (0 tới 1). Mức 0 là nửa chấm. */
+export const waveReach = (v: number, { dot, height }: WaveSize): number => dot / 2 + Math.min(1, v) * (height / 2 - dot);
 export interface WaveLive { mic: number; sys: number; who: Who; paused: boolean }
 /** Một canvas: mỗi nhịp một chấm kéo dài theo mức âm. Hai kênh cùng nói: nửa trên là người khác, nửa dưới là bạn. */
 export class Wave {
@@ -34,12 +40,11 @@ export class Wave {
     const me = color('--voice-me-line'); const them = color('--voice-them-line');
     const [up, down] = this.flat ? [color('--ink-3'), color('--ink-3')] : who === 'both' ? [them, me] : who === 'me' ? [me, me] : who === 'them' ? [them, them] : [color('--brand'), color('--brand')];
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, WAVE_H); this.frames++;
-    const n = Math.floor((w - 16) / STEP); const x0 = (w - (n - 1) * STEP) / 2; const mid = WAVE_H / 2;
+    const { count: n, x0 } = waveColumns(w, this.size); const mid = WAVE_H / 2;
     for (let i = 0; i < n; i++) {
       const b = this.beats[this.beats.length - n + i]; const x = x0 + i * STEP;
-      const reach = (v: number) => DOT / 2 + Math.min(1, v) * (WAVE_H / 2 - DOT);
       for (const [v, c, dir] of [[b?.up || 0, up, -1], [b?.down || 0, down, 1]] as const) {
-        g.fillStyle = c; g.beginPath(); const h = reach(v);
+        g.fillStyle = c; g.beginPath(); const h = waveReach(v, this.size);
         g.roundRect(x - DOT / 2, dir < 0 ? mid - h : mid, DOT, h, dir < 0 ? [DOT / 2, DOT / 2, 0, 0] : [0, 0, DOT / 2, DOT / 2]); g.fill();
       }
     }

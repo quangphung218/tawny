@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LLM_READY, LONG_ID, LONG_PARTS, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote, seedNotes, watchTexts, watched } from './helpers';
+import { LLM_READY, LONG_ID, LONG_PARTS, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote, seedNotes, watchTexts, watched, expectVersion } from './helpers';
 
 // 10.6 Tóm tắt một model. Ollama giả lập bằng page.route, đã Kết nối và chọn sẵn qwen2.5:7b (LLM_READY).
 
@@ -24,8 +24,7 @@ test('TT-03 Ollama, lời thoại ngắn: gọi một lần, hộp có nút Hu�
   expect((await watched(page, '__progress')).some(t => /characters?/.test(t))).toBe(false);
   const calls = chatCalls(srv);
   expect(calls.map(c => [c.server, c.path, c.kind, c.model])).toEqual([['ollama', '/api/chat', 'summary', 'qwen2.5:7b']]);
-  await expect(page.locator('.ver-pick')).toContainText('Version 1/1');
-  await expect(page.locator('.ver-pick')).toContainText('Ollama · qwen2.5:7b');
+  await expectVersion(page, 'Version 1/1', 'Ollama · qwen2.5:7b');
   await expect(page.locator('.enh-hint')).not.toContainText('Sample result');
   const n = await noteOf(page, SHORT_ID);
   expect(n.enhanced.by).toMatchObject({ provider: 'ollama', model: 'qwen2.5:7b' });
@@ -40,7 +39,7 @@ test('TT-03 bản tóm tắt ghi "Tạo bởi Ollama · tên model"', async ({ p
   await openNote(page, SHORT_ID);
   await enhanceBtn(page).click();
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-  await expect(page.locator('.ver-pick')).toContainText('Ollama · qwen2.5:7b');
+  await expectVersion(page, 'Ollama · qwen2.5:7b');
 });
 
 test('TT-05 lời thoại dài: dãy Phần 1/N … Gộp các phần, nhãn đang chạy tô vàng, nhãn xong có ✓, kết quả là một bản gộp', async ({ page }) => {

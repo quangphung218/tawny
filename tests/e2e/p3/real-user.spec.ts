@@ -26,7 +26,7 @@ async function switchOn(page: Page, key: string) {
   await expect(input).toBeChecked();
 }
 
-test('OB-02 onboarding nhập "Quang Phùng": lời thoại của "me" trong ghi chú mẫu hiện tên đó, không còn "Alex Morgan"', async ({ page }) => {
+test('OB-02 onboarding nhập "Quang Phùng": app hiện tên đó, lời thoại của "me" ghi You (#351), không còn "Alex Morgan"', async ({ page }) => {
   await freshStart(page);
   await finishWelcome(page, 'Quang Phùng');
   await expect(page.locator('#home-title')).toContainText('Quang Phùng');
@@ -34,8 +34,7 @@ test('OB-02 onboarding nhập "Quang Phùng": lời thoại của "me" trong ghi
 
   await openNote(page, SHORT_ID);
   const who = page.locator('#transcript-list .t-who strong');
-  await expect(who).toHaveText(['Quang Phùng', 'Ben Carter', 'Quang Phùng', 'Ben Carter', 'Quang Phùng', 'Ben Carter']);
-  await expect(page.locator('#transcript-list .t-line .avatar').first()).toHaveAttribute('aria-label', 'Quang Phùng');
+  await expect(who).toHaveText(['You', 'Ben Carter', 'You', 'Ben Carter', 'You', 'Ben Carter']);
   await expect(page.locator('#view')).not.toContainText('Alex Morgan');
 });
 
@@ -64,7 +63,7 @@ test('PH-02 lịch tắt: cuộc họp của mình lúc 14:00 không bật thẻ
 
   // Đối chứng: cùng dữ liệu, chỉ bật lịch thì thẻ hiện, nên phần trên không đạt nhờ thiếu dữ liệu
   await switchOn(page, 'calendars.google');
-  await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
+  await page.locator(`#sidebar :is(.nav-item, .rail-btn)[href="#/home"]`).click();
   await expect(detectCard(page)).toBeVisible();
 });
 
@@ -78,7 +77,7 @@ test('PH-03 lịch bật nhưng Cuộc họp trong lịch đặt Không ghi (#28
 
   await page.goto('/#/settings#detect');
   await page.locator('#meet-ask select[data-app="calendar"]').selectOption('ask');
-  await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
+  await page.locator(`#sidebar :is(.nav-item, .rail-btn)[href="#/home"]`).click();
   await expect(detectCard(page)).toBeVisible();
 });
 
@@ -93,7 +92,7 @@ test('Trang chủ: Ghi âm ngay, Dừng, về Trang chủ thì mục Hôm nay c�
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   const { title } = await noteOf(page, id);
 
-  await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
+  await page.locator(`#sidebar :is(.nav-item, .rail-btn)[href="#/home"]`).click();
   await expect(page.locator('#home-title')).toBeVisible();
   // Khối Hôm nay (#188): ghi chú tự ghi là một dòng today-row, cùng danh sách với cuộc họp lịch
   const row = page.locator(`.home-grid .today-list a.today-row[href="#/note/${id}"]`);
@@ -116,7 +115,7 @@ test('Tìm kiếm theo lời thoại: "two hours a day" ở ô tìm ghi chú và
   // #74: kết quả tìm mở ghi chú kèm từ khoá để đến đúng dòng lời thoại khớp
   await expect(rows.first()).toHaveAttribute('href', `#/note/${SHORT_ID}?q=two%20hours%20a%20day`);
 
-  await page.locator(`#sidebar .nav-item[href="#/home"]`).click();
+  await page.locator(`#sidebar :is(.nav-item, .rail-btn)[href="#/home"]`).click();
   await expect(page.locator('#home-title')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+KeyK');
   await expect(page.locator('#palette-input')).toBeFocused();

@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { expectVersion } from '../ai/helpers';
 import { launchApp, readNotes, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Claude Code làm model tóm tắt và hỏi đáp (#213) trong bản desktop, với Claude Code giả (fake-claude-llm.mjs): không mạng, không model.
@@ -71,8 +72,8 @@ test('tóm tắt qua Claude Code: phiên bản ghi Claude Code · default; lời
   const btn = page.locator('#view [data-action="enhance"]');
   if (await btn.count()) await btn.first().click();
   else { await page.getByRole('button', { name: 'More note options' }).click(); await page.getByRole('menuitem', { name: 'Summarize again' }).click(); }
-  await expect(page.locator('.ver-pick')).toContainText('Claude Code · default', { timeout: 20_000 });
-  await expect(page.locator('#view')).toContainText('Tổng quan từ Claude Code giả.');
+  await expect(page.locator('#view')).toContainText('Tổng quan từ Claude Code giả.', { timeout: 20_000 });
+  await expectVersion(page, 'Claude Code · default');
   const n = (await readNotes(page)).find(x => x.id === id);
   expect(n.enhanced.by).toMatchObject({ provider: 'claude-cli', model: 'default' });
   const call = runs().at(-1);
@@ -155,8 +156,8 @@ test('Codex: thẻ hiện khi tìm thấy codex; Kết nối, tóm tắt ghi Cod
     await page.locator('#redo-go').click();
   };
   await pick();
-  await expect(page.locator('.ver-pick')).toContainText('Codex · default', { timeout: 20_000 });
-  await expect(page.locator('#view')).toContainText('Tổng quan từ Codex giả.');
+  await expect(page.locator('#view')).toContainText('Tổng quan từ Codex giả.', { timeout: 20_000 });
+  await expectVersion(page, 'Codex · default');
   const call = runs().at(-1);
   expect(call.args.at(-1)).toBe('-');
   expect(call.prompt).toContain('Transcript');

@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectVersion } from './ai/helpers';
 
 /* #186: màn ghi chú có một đầu trang yên, bản tóm tắt lên trước.
-   · 1280×820: đoạn tóm tắt đầu bắt đầu trên y=300, không cần cuộn.
+   · 1280×820: quyết định đầu tiên thấy ngay dưới dải cuộc họp, không cần cuộn (#351).
    · Trên hàng tab: tối đa 5 nút, nút chính chỉ khi có đúng một bước tiếp (ghi chú trống: Ghi âm; có nội dung, chưa tóm tắt:
      Tóm tắt); ghi chú đã tóm tắt không có nút chính.
    · Thư mục, nhãn, Mẫu, Tóm tắt lại, Thử model khác: tối đa 2 lần bấm, dùng được bằng bàn phím.
-   · Chọn phiên bản cạnh tab: hiện bản đang xem kèm model, đổi được bản.
+   · Chọn phiên bản ở ⋯ › Summary versions (#351): hiện bản đang xem kèm model, đổi được bản.
    · Khung Lời thoại: một dòng nguồn, không nhãn viền; Hỏi về cuộc họp ở đầu khung.
    axe của màn này (sáng, tối, tab Tóm tắt) ở a11y.spec.ts. */
 const STORE_KEY = 'tawny-v1';
@@ -45,21 +46,19 @@ function controlsAboveTabs(page: Page) {
 const summaryTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`ghi chú đã tóm tắt: tóm tắt trên y=300, ≤ 5 nút trên tab, nút chính là Gửi biên bản (${theme})`, async ({ page }) => {
+  test(`ghi chú đã tóm tắt: tên, dải rồi biên bản đều thấy ngay, nút chính là Gửi biên bản (${theme})`, async ({ page }) => {
     await open(page, '#/note/' + DONE_ID, '', theme);
     await summaryTab(page).click();
-    const first = page.locator('.enhanced [data-enh="summary"]');
-    await expect(first).toBeVisible();
-    const box = (await first.boundingBox())!;
-    expect(box.y).toBeLessThan(300);
-    expect(box.y + 20).toBeLessThan(820);
+    const first = page.locator('.enhanced .dec-text').first();
+    await expect(first).toBeInViewport({ ratio: 1 });
     const ctl = await controlsAboveTabs(page);
-    expect(ctl.length, JSON.stringify(ctl)).toBeLessThanOrEqual(5);
     expect(ctl.filter(c => c.primary).map(c => c.action)).toEqual(['open-share']); // #350
-    expect(ctl.map(c => c.action)).toEqual(['#/notes', 'rec-start', 'open-share', 'open-note-menu']);
-    await expect(page.locator('.toolbar [data-action="rec-start"]')).toHaveText('Record again');
+    // #351: Ghi âm mới nằm trong ⋯
+    expect(ctl.map(c => c.action)).toEqual(['#/notes', 'open-share', 'open-note-menu']);
+    await page.locator('.toolbar [data-action="open-note-menu"]').click();
+    await expect(page.locator('.menu [data-action="rec-start"]')).toHaveText('Record again');
     // Nhãn khớp việc nút làm: ghi mới thay bản cũ, hộp xác nhận cùng chữ (recording/capture.ts askReplace)
-    await page.locator('.toolbar [data-action="rec-start"]').click();
+    await page.locator('.menu [data-action="rec-start"]').click();
     await expect(page.locator('#modal-title')).toHaveText('Record again?');
     await page.keyboard.press('Escape');
     await expect(page.locator('#modal-title')).toHaveCount(0);
@@ -113,7 +112,7 @@ test('Tóm tắt lại, Thử model khác, Mẫu ở menu ⋯; thư mục và nh
   await expect(page.locator('.meta-row [data-tag-edit]')).toBeFocused();
 });
 
-test('chọn phiên bản cạnh tab: hiện bản và model, đổi bản, dùng bản cũ', async ({ page }) => {
+test('chọn phiên bản ở ⋯: hiện bản và model, đổi bản, dùng bản cũ', async ({ page }) => {
   const prep = `const n = s.notes.find(x => x.id === '${DONE_ID}');
     const old = JSON.parse(JSON.stringify(n.enhanced)); old.summary = 'Older summary text.';
     n.versions = [{ id: 'v-old', at: 1765000000000, provider: 'ollama', model: 'llama3.1:8b', seconds: 4, edited: false, data: old },
@@ -121,22 +120,20 @@ test('chọn phiên bản cạnh tab: hiện bản và model, đổi bản, dùn
     n.vActive = 'v-new'; n.enhanced.by = { provider: 'ollama', model: 'qwen2.5:7b', at: 1765100000000 };`;
   await open(page, '#/note/' + DONE_ID, prep);
   await summaryTab(page).click();
-  const pick = page.locator('.pane-head-tabs [data-action="ver-menu"]');
-  await expect(pick).toContainText('Version 2/2');
-  await expect(pick).toContainText('qwen2.5:7b');
-  await pick.click();
-  const menu = page.locator('[role="menu"]');
+  await expectVersion(page, 'Version 2/2', 'qwen2.5:7b');
+  const more = page.locator('.toolbar [data-action="open-note-menu"]'); await more.click();
+  await page.locator('.menu:not(.is-leaving) [role^="menuitem"]', { hasText: 'Summary versions' }).click();
+  const menu = page.locator('.menu:not(.is-leaving)');
   await expect(menu.locator('[data-action="ver-view"]')).toHaveCount(2);
   await expect(menu.locator('[data-action="ver-view"][aria-checked="true"]')).toContainText('qwen2.5:7b');
   await expect(menu.locator('[data-action="ver-compare"]')).toBeVisible();
   await menu.locator('[data-action="ver-view"][data-id="v-old"]').click();
-  await expect(pick).toContainText('Version 1/2');
-  await expect(pick).toContainText('llama3.1:8b');
-  await expect(pick).toBeFocused();
+  await expect(more).toBeFocused();
+  await expectVersion(page, 'Version 1/2', 'llama3.1:8b');
   await expect(page.locator('.enhanced [data-enh="summary"]')).toHaveText('Older summary text.');
   await expect(page.locator('.ver-old')).toContainText('Older version, view only.');
   await page.locator('.ver-old [data-action="ver-use"]').click();
-  await expect(pick).toContainText('Version 1/2');
+  await expectVersion(page, 'Version 1/2');
   await expect(page.locator('.ver-old')).toHaveCount(0);
   await expect(page.locator('.enhanced [data-enh="summary"]')).toHaveText('Older summary text.');
 });
@@ -160,7 +157,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(area).toBeVisible();
     const bg = await area.evaluate(el => { const cs = getComputedStyle(el); return { image: cs.backgroundImage, color: cs.backgroundColor }; });
     expect(bg.image).toBe('none');
-    expect(bg.color).not.toBe('rgba(0, 0, 0, 0)');
+    // #351: ô ghi chú trong suốt, nền trơn là nền của tờ giấy
+    expect(await page.locator('.pane-notes').evaluate(el => { const cs = getComputedStyle(el); return cs.backgroundImage + ' ' + cs.backgroundColor; })).toMatch(/^none (?!rgba\(0, 0, 0, 0\))/);
   });
 }
 
@@ -168,7 +166,8 @@ test('khung Lời thoại: một dòng nguồn không nhãn viền, Hỏi về c
   await open(page, '#/note/' + DONE_ID);
   const side = page.locator('#side-pane');
   await expect(side.locator('.t-source')).toHaveCount(1);
-  await expect(side.locator('.t-source')).toHaveText('5 segments · Source: Built-in sample data · no recording');
+  await expect(side.locator('.t-source')).toHaveText('5 segments · Source: Built-in sample data');
+  await expect(page.locator('.meta-src')).toHaveText('No audio file'); // #351: báo thiếu file ghi âm ở dòng dưới tên
   await expect(side.locator('.badge, .audio-empty')).toHaveCount(0);
   await expect(page.locator('.toolbar [data-action="toggle-chat"]')).toHaveCount(0);
   await side.locator('[data-action="toggle-chat"]').click();
@@ -189,9 +188,9 @@ test('360px: ghi chú chưa tóm tắt không cuộn ngang, nút chính còn ch�
 test('360px: không cuộn ngang, tab không bị bóp chữ', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await open(page, '#/note/' + DONE_ID);
-  await summaryTab(page).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  for (const tab of await page.locator('.pane-notes .tab').all()) {
+  await expect(page.locator('.pane-switch .tab:visible')).toHaveCount(3);
+  for (const tab of await page.locator('.pane-switch .tab').all()) {
     const h = (await tab.boundingBox())!.height;
     expect(h).toBeLessThanOrEqual(48);
   }

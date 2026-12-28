@@ -96,7 +96,7 @@ test('mặc định tắt; bật thì xin quyền, không gửi việc cũ; gử
 test('đang sửa một việc thì tick trên iPhone không làm mất chữ; việc thêm tay chỉ gửi sau khi đặt tên', async () => {
   const page = await open(); await turnOn(page);
   await goto(page, '#/tasks'); await page.locator('[data-action="send-reminder"]').first().click(); await expect.poll(() => ours().length).toBe(1);
-  await goto(page, '#/note/n-hop156'); await page.locator('[data-action="note-tab"][data-value="enhanced"], [role="tab"]', { hasText: /summary/i }).first().click();
+  await goto(page, '#/note/n-hop156'); await page.locator('[data-action="note-tab"][data-value="enhanced"]').first().click();
   const texts = page.locator('[data-enh="actions"]'); await expect(texts).toHaveCount(3);
   await texts.nth(1).click(); await page.keyboard.press('End'); await page.keyboard.type(' tầng 5');
   const d = db(); d.items.find((i: any) => i.url).done = true; writeFileSync(file, JSON.stringify(d));

@@ -44,6 +44,7 @@ import './styles/trash.css';
 // #329: màn đang ghi (câu lớn, hàng chấm, dải biểu tượng). voice.css dùng chung với cửa sổ nổi. Nạp sau cùng.
 import './styles/voice.css';
 import './styles/screen-recording-live.css';
+import './styles/screen-strip.css'; // #351: dải cuộc họp, tờ biên bản và lời thoại của ghi chú đã xong
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';

@@ -15,6 +15,8 @@ import { render } from '../../src/router';
 import { modelsTableHtml } from '../../src/desktop/whisper-models';
 import { modelStrip } from '../../src/screens/first-run';
 import { renderOnboarding, resetOnboarding } from '../../src/screens/onboarding';
+import { closeMenu } from '../../src/overlays/menu';
+import { noteMenu } from '../../src/screens/editor';
 import { statusBadge } from '../../src/shell/widgets';
 import { drainQueue } from '../../src/transcript/queue';
 import { waitState } from '../../src/transcript/wait';
@@ -61,14 +63,16 @@ describe('ghi chú đang chờ', () => {
   it('đang tải: nhãn Chờ lời thoại, tên phần nghe theo ngôn ngữ cuộc họp, thanh và phần trăm; không có Ghi âm ngay, Tạo lời thoại, Tóm tắt mờ', () => {
     setLocale('vi'); state.settings.language = 'vi'; setList(list(false, going(79.8e6)));
     const n = recorded(); open(n);
-    expect(text('.note-crumb .badge')).toBe('Chờ lời thoại');
+    expect(text('.meta-row .badge')).toBe('Chờ lời thoại');
     expect(w('title').textContent).toBe('Đang tải phần nghe tiếng Việt');
     expect(w('hint').textContent).toBe('Lời thoại và tóm tắt sẽ tự hiện ở đây.');
     expect(w('count').textContent).toBe('42% của 190 MB');
     expect(w('bar').hidden).toBe(false); expect(w('btn').hidden).toBe(true);
     expect((w('bar').firstElementChild as HTMLElement).style.getPropertyValue('--p')).toBe('0.4200');
     for (const s of ['#side-pane [data-action="rec-start"]', '[data-action="whisper-run"]', '[data-action="enhance"]']) expect($(s), s).toBeNull();
-    expect($('[data-action="download-audio"]')).not.toBeNull(); expect($('[data-action="delete-audio"]')).not.toBeNull();
+    // Tải và xoá file ghi âm nằm trong ⋯ (#351); đang chờ thì không có Tạo lời thoại
+    const more = document.createElement('button'); document.body.append(more); noteMenu(n.id, more);
+    expect($('.menu [data-action="download-audio"]')).not.toBeNull(); expect($('.menu [data-action="delete-audio"]')).not.toBeNull(); expect($('.menu [data-action="whisper-run"]')).toBeNull(); closeMenu(false);
     state.settings.language = 'auto'; render();
     expect(w('title').textContent).toBe('Đang tải phần nghe');
   });
@@ -126,7 +130,7 @@ describe('ghi chú đang chờ', () => {
 
   it('vừa mở lại app, chưa đọc được trạng thái model: vẫn là chờ, đọc xong thì hiện tiến độ', () => {
     const n = recorded(); open(n);
-    expect(text('.note-crumb .badge')).toBe('Waiting for transcript');
+    expect(text('.meta-row .badge')).toBe('Waiting for transcript');
     expect(w('title').textContent).toBe('The transcript starts soon');
     setList(list(false, going(95e6)));
     expect(w('title').textContent).toBe('Downloading the English speech model');
@@ -255,7 +259,7 @@ describe('dừng ghi và tải xong', () => {
     expect(waitState(b)).toEqual({ kind: 'turn', row: null });
     await p; await vi.waitFor(() => expect(b.enhanced).toBeTruthy());
     expect(a.transcript).toHaveLength(1); expect(a.enhanced).toBeTruthy(); expect(b.transcript).toHaveLength(1);
-    expect($('[data-wait]')).toBeNull(); expect(text('.note-crumb .badge')).toBe('Summarized');
+    expect($('[data-wait]')).toBeNull(); expect(text('.meta-row .badge')).toBe(''); expect($('.enhanced')).not.toBeNull();
   });
 
   it('chép lời bị lỗi: không báo chờ mãi, có lại nút Tạo lời thoại', async () => {

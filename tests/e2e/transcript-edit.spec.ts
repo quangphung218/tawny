@@ -133,6 +133,7 @@ test('hộp Người nói mở được trên ghi chú không có file ghi âm',
 
 test('⌘F: tìm không dấu, Thay tất cả, Hoàn tác, Thêm vào từ vựng (axe sạch)', async ({ page }) => {
   await openNote(page);
+  await page.locator('.pane-notes [data-value="mine"]').click();
   await page.locator('#notes-area').click();
   await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('#t-find-q')).toBeFocused();
@@ -154,7 +155,7 @@ test('⌘F: tìm không dấu, Thay tất cả, Hoàn tác, Thêm vào từ vự
   expect(await axe(page)).toEqual([]);
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.locator('#toast-root .toast').evaluateAll(ts => ts.forEach(t => t.remove()));
-  expect(await page.evaluate(() => document.documentElement.dataset.theme || document.documentElement.className)).toMatch(/dark/);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme || document.documentElement.className)).toMatch(/dark/);
   expect(await axe(page)).toEqual([]);
   await page.locator('[data-action="t-vocab-add"]').click();
   expect((await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).settings.recording.vocab, STORE_KEY))).toBe('Hana');

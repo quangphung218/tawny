@@ -162,7 +162,7 @@ test('#175 nhãn ngôn ngữ của lời thoại whisper không bị cắt ở 1
     await page.evaluate(i => { location.hash = '#/note/' + i; }, id);
     const label = page.locator('.t-lang .od-truncate');
     await expect(label).toBeVisible();
-    await expect(page.locator('.t-lang .btn')).toBeVisible();
+    await expect(page.locator('.t-lang .btn')).toHaveCount(0); // #351: chép lại bằng ngôn ngữ khác nằm trong ⋯
     for (const sel of ['.t-lang .od-truncate', '.t-source .od-truncate']) {
       const w = await page.locator(sel).evaluate(el => [el.scrollWidth, el.clientWidth]);
       expect(w[0], `${lang} ${sel}`).toBeLessThanOrEqual(w[1]);

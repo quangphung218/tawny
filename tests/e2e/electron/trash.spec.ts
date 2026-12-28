@@ -58,7 +58,8 @@ async function del(page: Page, id: string) {
   await page.locator('[role="menu"] [data-action="delete-note"]').click();
   await expect(page.locator('#toast-root')).toContainText('Moved to trash');
 }
-const strip = (n: any) => { const { deletedAt: _d, ...x } = n; if (x.enhanced) delete x.enhanced.times; return x; };
+// Mở ghi chú là thấy biên bản (#351): lần vẽ đầu ghi mã phiên bản cho bản tóm tắt cũ, nội dung không đổi
+const strip = (n: any) => { const { deletedAt: _d, versions: _v, vActive: _a, ...x } = n; if (x.enhanced) delete x.enhanced.times; return x; };
 /** Bấm phát ở trình phát của ghi chú đang mở: thời gian chạy tới */
 async function plays(page: Page) {
   await page.waitForFunction(() => { const a = document.querySelector<HTMLAudioElement>('#note-audio'); return !!a && a.readyState >= 1 && a.duration > 0.5; });

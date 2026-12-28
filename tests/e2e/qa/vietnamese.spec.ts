@@ -116,7 +116,7 @@ test('VI-02 sửa câu thông báo rồi rời Cài đặt mà chưa bấm Lưu:
   const p = q.page;
   await q.go('#/settings');
   await p.locator('#consent-text').fill('Em xin phép ghi âm buổi họp để làm biên bản ạ.');
-  await p.locator('#sidebar .nav-item[href="#/home"]').click();
+  await p.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/home"]').click();
   // Không có hộp hỏi: chữ phải đã được lưu
   if (!(await p.locator('#modal-root .modal').isVisible().catch(() => false))) {
     expect((await q.store()).settings.recording.consentText).toBe('Em xin phép ghi âm buổi họp để làm biên bản ạ.');

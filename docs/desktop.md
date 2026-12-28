@@ -510,6 +510,22 @@ Khi sửa màn này:
 
 Bề rộng ghi chú lưu ở `settings.recNotesW` (px). App giới hạn từ 280 px tới nửa cửa sổ mỗi lần vẽ và không sửa số đã lưu.
 
+### Màn ghi chú cuộc họp
+
+Ghi chú có lời thoại, file ghi âm hoặc biên bản dùng màn cuộc họp (#351). Ghi chú trống và ghi chú chỉ gõ tay dùng màn cũ. Hàm `isMeeting()` quyết định.
+
+- Phép tính cột, chương và cờ nằm ở `src/transcript/strip.ts`. Trang gửi đi (`src/export/minutes-page.ts`) dùng chung các hàm này nên số trên cờ khớp nhau.
+- `src/screens/note-strip.ts` dựng dải và thanh mỏng. `drawStrip()` chạy cuối mỗi lần vẽ màn và chỉ thay HTML khi HTML khác đi.
+- `stripTick()` chạy theo sự kiện `timeupdate` của `#note-audio`. Hàm này chỉ dời kim và đổi chữ. Khi dừng phát, app không vẽ khung hình nào.
+- `renderMeeting()` ở `src/screens/editor.ts` dựng hai cột. CSS ở `src/styles/screen-strip.css`, nạp sau cùng.
+- Trình phát cũ, thanh phiên bản và tab Phân tích không còn trên màn này. Các việc đó nằm trong menu ⋯.
+
+Khi sửa màn này:
+
+- Dùng `scrollToLine()` để đưa một câu ra trước mắt. `scrollIntoView` cuộn cả trang và đẩy biên bản đi.
+- Giữ `data-keep` ở `#strip-box` và `#strip-bar`. Thiếu thuộc tính này thì `morph` xoá dải.
+- Tắt transition ở phần tử mà code đổi kích thước rồi đo ngay. Khi bật Giảm chuyển động, `overrides.css` làm mọi thuộc tính đổi trễ một khung hình.
+
 ### Cửa sổ nổi đi cùng cuộc họp
 
 App có một cửa sổ nổi (#288, #328). Cửa sổ dùng `electron/meeting-popup.ts` và trang `popup.html` (`src/popup/main.ts`, preload `electron/popup-preload.ts`). Nội dung đổi theo thứ tự sau:

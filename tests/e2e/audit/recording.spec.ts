@@ -181,7 +181,7 @@ test('GA-29 rời màn khi đang xử lý: thanh vẫn hiện kèm Mở ghi chú
   await recordFor(page, 2);
   await page.locator('[data-action="rec-stop"]').first().click();
   await expect(procBar(page)).toBeVisible();
-  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/home"]').click();
   await expect(page).toHaveURL(/#\/home$/);
   await expect(procBar(page)).toBeVisible();
   await expect(procBar(page).locator(`a[href="#/note/${id}"]`)).toContainText('Open note');
@@ -219,7 +219,7 @@ test('GA-31 model tóm tắt lỗi: hộp lỗi kèm Thử lại, bản tóm t�
   await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, ...WHISPER_STT } } });
   await openNote(page, DONE_ID);
   const before = (await noteOf(page, DONE_ID)).enhanced;
-  await page.locator('.toolbar [data-action="rec-start"]').click();
+  await page.locator('.toolbar [data-action="open-note-menu"]').click(); await page.locator('.menu [data-action="rec-start"]').click();
   await expect(modal(page).locator('#modal-title')).toHaveText('Record again?');
   await modal(page).locator('[data-action="confirm-ok"]').click();
   await passPrecheck(page);
