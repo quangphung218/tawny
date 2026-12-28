@@ -72,6 +72,12 @@ describe('đang ghi', () => {
     const t = setup(); t.show({ ...BAR, warn: 'zero', remind: true, other: 'off' }); expect(t.q('.s-note.is-warn')!.textContent).toBe('The microphone is sending pure silence');
     t.show({ ...BAR, remind: true, other: 'off' }); expect(t.q('.s-note')!.textContent).toContain('tell everyone'); t.show({ ...BAR, other: 'off' }); expect(t.q('.s-note')!.textContent).toBe('Only your voice'); expect(t.root.querySelectorAll('.s-note')).toHaveLength(1);
   });
+  it('companion warns when other people are silent', () => {
+    const t = setup(); t.show({ ...BAR, quiet: true });
+    expect(t.q('.s-note.is-warn')!.textContent).toBe('No sound from the other people for 1 minute. Check the speaker or the meeting app.');
+    expect(t.size()).toBe('card'); vi.advanceTimersByTime(IDLE_MS + 2000); expect(t.size()).toBe('card');
+    t.show({ ...BAR, quiet: false }); vi.advanceTimersByTime(IDLE_MS + 2000); expect(t.size()).toBe('pill');
+  });
   it('tạm dừng có chữ, không chỉ đổi màu', () => { const t = setup(); t.show(BAR); t.live({ paused: true }); expect(t.q('.sheet.is-paused .s-paused')!.textContent).toBe('Paused'); });
   it('hỏi kết thúc: Dừng ghi và Ghi tiếp', () => { const t = setup(); t.show({ ...BAR, end: 'Zoom' }); expect(t.q('[role="alert"] #popup-title')).toBeTruthy(); expect(labels(t.root)).toEqual(['Stop recording', 'Keep recording']); t.btn('keep').click(); expect(t.acts()).toEqual(['keep']); });
   it('đánh dấu không khoá nút: bấm hai lần gửi hai lần', () => { const t = setup(); t.show(BAR); t.btn('mark').click(); t.btn('mark').click(); expect(t.acts()).toEqual(['mark', 'mark']); });

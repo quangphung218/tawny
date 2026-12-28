@@ -79,6 +79,7 @@ const time = () => `<span class="s-dot" aria-hidden="true"></span><span class="s
 /** Dòng nhỏ trên sóng, chỉ một việc một lúc: micro im lặng, nhắc báo mọi người, chỉ thu được giọng bạn, tên cuộc họp trước câu đầu */
 function subHtml(c: Bar, first: boolean) {
   if (c.warn) return `<p class="s-note is-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.warn === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</span></p>`;
+  if (c.quiet) return `<p class="s-note is-warn" role="status">${icon('alert', 'icon icon-sm')}<span>${t('recording.other.silent')}</span></p>`;
   if (c.remind) return `<p class="s-note">${icon('info', 'icon icon-sm')}<span>${t('recording.started.remind')}</span></p>`;
   if (c.other === 'off' || c.other === 'wait' || c.other === 'ended') return `<p class="s-note"><span>${t('popup.live.onlyYou')}</span></p>`;
   return first && c.title ? `<p class="s-note"><span>${esc(c.title)}</span></p>` : '';
@@ -116,7 +117,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
 
   const report = () => { const s = el(); if (s && !s.classList.contains('is-leaving')) api.resize({ x: s.offsetLeft, y: s.offsetTop, width: s.offsetWidth, height: s.offsetHeight }); };
   // Nội dung cần đọc hay cần bấm thì không ở trong viên hay tấm cao
-  const shownSize = (): Size => (view?.kind === 'bar' ? (view.end || view.warn ? 'card' : size) : view?.kind === 'after' && view.state === 'busy' ? size : 'card');
+  const shownSize = (): Size => (view?.kind === 'bar' ? (view.end || view.warn || view.quiet ? 'card' : size) : view?.kind === 'after' && view.state === 'busy' ? size : 'card');
 
   /** Vẽ lại khi cấu trúc đổi; đồng hồ, tên, sóng và câu được cập nhật tại chỗ */
   function draw(enter = false) {
@@ -200,7 +201,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     const left = active + limit() - Date.now();
     // Con trỏ đang ở trên, đang chờ chữ, hay đang hỏi thì chưa thu
     if (left > 0) { arm(left); return; }
-    if (over || (view.kind === 'bar' && (view.end || view.warn || live?.writing))) { arm(1000); return; }
+    if (over || (view.kind === 'bar' && (view.end || view.warn || view.quiet || live?.writing))) { arm(1000); return; }
     size = 'pill'; draw();
   }
   function pick(next: Size) { size = next; chosen = next !== 'card'; active = Date.now(); arm(limit()); draw(); }
