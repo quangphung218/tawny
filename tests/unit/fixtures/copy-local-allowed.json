@@ -14,6 +14,8 @@
   "transcript.cloud.body": "Cloud warning: Chrome sends audio to Google",
   "transcript.cloud.local": "Cloud warning: the audio file still stays on this computer",
   "settings.privacy.noteWeb": "Cloud warning: what stays on this computer and what goes to Google or the model",
+  "settings.voices.hint": "Cloud warning: where biometric voice samples are stored",
+  "settings.policy.voicesBody": "Cloud warning: privacy policy, where biometric voice samples are stored",
   "settings.policy.localTitle": "Cloud warning: privacy policy, Tawny has no servers",
   "settings.policy.localBody": "Cloud warning: privacy policy, Tawny has no servers",
   "settings.policy.keyWeb": "Cloud warning: where the API key is stored and where it is sent",

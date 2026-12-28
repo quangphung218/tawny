@@ -38,6 +38,7 @@
     "electron:build": "vite build && node node_modules/typescript/bin/tsc -p electron",
     "diarize:fetch": "node scripts/fetch-diarize.mjs",
     "diarize:measure": "node node_modules/typescript/bin/tsc -p electron && node scripts/diarize-measure.mjs",
+    "voices:measure": "node node_modules/typescript/bin/tsc -p electron && node scripts/voices-measure.mjs",
     "dist:mac": "node scripts/whisper-bundle.mjs && node scripts/build-native.mjs && node scripts/fetch-diarize.mjs && npm run icons:build && npm run electron:build && electron-builder --mac --arm64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
     "dist:linux": "node scripts/whisper-bundle.mjs && node scripts/fetch-diarize.mjs && npm run electron:build && electron-builder --linux --x64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",
     "dist:win": "node scripts/whisper-bundle.mjs && node scripts/fetch-diarize.mjs && npm run electron:build && electron-builder --win --x64 --publish never && node scripts/whisper-bundle.mjs --check-app && node scripts/build-native.mjs --check-app && node scripts/fetch-diarize.mjs --check-app && node scripts/check-packaged-launch.mjs",

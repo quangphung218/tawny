@@ -123,7 +123,7 @@ export function bundled() {
       files: [SHERPA.file],
       urls: [SHERPA.url],
       checked: 'https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE (no NOTICE file in the repository)',
-      note: 'Used unmodified, as published on the project\'s GitHub release. The release archive has no NOTICE file.',
+      note: 'Used unmodified, as published on the project\'s GitHub release. The release archive has no NOTICE file. `voice-embed` in the same folder is Tawny code linked with the sherpa-onnx C API library.',
     },
     {
       name: 'ONNX Runtime (`libonnxruntime.dylib`, shipped inside the sherpa-onnx release)',

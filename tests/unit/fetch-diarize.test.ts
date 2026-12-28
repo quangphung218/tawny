@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { APP_DIARIZE, BINARY, MODELS, SHERPA, appDiarizeDir, binaryName, checkBinary, checkModels, fetchModel, sherpaFor, silentWav } from '../../scripts/fetch-diarize.mjs';
+import { APP_DIARIZE, BINARY, MODELS, SHERPA, appDiarizeDir, binaryName, checkBinary, checkEmbedder, checkModels, embedBinaryName, embedCompile, fetchModel, sherpaFor, silentWav } from '../../scripts/fetch-diarize.mjs';
+import { embedBinaryName as appEmbedName } from '../../electron/voice-embed';
 import { BINARY as APP_BINARY, binaryName as appBinaryName, EMBEDDING_FILE, SEGMENTATION_FILE } from '../../electron/diarize-worker';
 
 /* npm run dist:mac: fetch-diarize --check-app kiểm model và binary sherpa-onnx trong Tawny.app. Thư mục giả, không chạy otool hay binary thật. */
@@ -177,6 +178,24 @@ describe('checkBinary: Linux, Windows', () => {
     expect(checkBinary(dir, { platform: 'win32' })).toEqual([`thiếu ${path.join(dir, binaryName('win32'))} (hoặc không có quyền chạy)`]);
     put(path.join(dir, binaryName('win32')), 'exe', 0o755); put(path.join(dir, 'bin', 'onnxruntime.dll'));
     expect(checkBinary(dir, { platform: 'win32' })).toEqual([]);
+  });
+});
+
+describe('voice-embed (#154): biên dịch với C API trong gói sherpa-onnx, kiểm như binary tách người nói', () => {
+  it('cùng tên với file app chạy; lệnh biên dịch từng OS không trỏ thư viện ra ngoài gói', () => {
+    for (const os of ['darwin', 'linux', 'win32'] as const) expect(embedBinaryName(os), os).toBe(appEmbedName(os));
+    const mac = embedCompile('/pkg', '/out', 'darwin'); expect(mac).toContain('-mmacosx-version-min=13.0'); expect(mac).toContain(path.join('/pkg', 'lib', 'libsherpa-onnx-c-api.dylib'));
+    expect(embedCompile('/pkg', '/out', 'linux', '')).toEqual(expect.arrayContaining(['gcc', '-Wl,-rpath,$ORIGIN'])); expect(embedCompile('/pkg', '/out', 'win32', '')).toEqual(expect.arrayContaining(['gcc', '-static']));
+  });
+  it('macOS: minos lớn hơn 13.0 hay thiếu thư viện C API thì báo; đủ thì đạt', () => {
+    const dir = mk(); put(path.join(dir, embedBinaryName('darwin')), 'x', 0o755); const opt = { platform: 'darwin' as const, archs: () => ['arm64'], depsOf: (f: string) => (f.endsWith('voice-embed') ? ['@executable_path/libsherpa-onnx-c-api.dylib'] : []) };
+    expect(checkEmbedder(dir, { ...opt, minosOf: () => '26.0' }).join('\n')).toMatch(/libsherpa-onnx-c-api\.dylib[\s\S]*|minos 26\.0/); expect(checkEmbedder(dir, { ...opt, minosOf: () => '26.0' }).some(x => x.includes('minos 26.0'))).toBe(true);
+    put(path.join(dir, 'bin', 'libsherpa-onnx-c-api.dylib')); expect(checkEmbedder(dir, { ...opt, minosOf: () => '13.0' })).toEqual([]); expect(checkEmbedder(dir, { ...opt, minosOf: () => '' })).toHaveLength(1);
+  });
+  it('Linux, Windows: thiếu thư viện C API thì báo', () => {
+    for (const [os, ort, api] of [['linux', 'libonnxruntime.so', 'libsherpa-onnx-c-api.so'], ['win32', 'onnxruntime.dll', 'sherpa-onnx-c-api.dll']] as const) {
+      const dir = mk(); put(path.join(dir, embedBinaryName(os)), 'x', 0o755); put(path.join(dir, 'bin', ort)); expect(checkEmbedder(dir, { platform: os }).join()).toContain(api); put(path.join(dir, 'bin', api)); expect(checkEmbedder(dir, { platform: os })).toEqual([]); rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

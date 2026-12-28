@@ -20,3 +20,5 @@ resources/diarize
 resources/diarize-src
 test-results-qa
 playwright-report-qa
+# LibriSpeech test-clean (CC BY 4.0) để đo nhận giọng nói (scripts/voices-measure.mjs)
+resources/voices-data
