@@ -96,6 +96,9 @@ The screenshots use the app's sample data. The Vietnamese versions (`vi-*.png`) 
 | Record system audio (the other side of Zoom, Meet, Teams) | macOS 14.2+ | Not yet | Not yet |
 | "You" / "Other side" speaker split for mic + system audio recordings | Yes | Not yet | Not yet |
 | Speaker diarisation (sherpa-onnx, on device) | Yes | Not yet | Not yet |
+| Translate during a meeting (English to Vietnamese) and after it (English, Japanese and Vietnamese), on device; model downloaded in the app, 1.3 GB | Yes | In progress | In progress |
+| Suggest the names of people you named in earlier meetings, on device, off by default | Yes | In progress | In progress |
+| Send minutes to Slack and Notion | Yes | In progress | In progress |
 | Meetings from the local calendar | Yes (Calendar app, including Google and Outlook accounts added there) | Not yet | Not yet |
 | Send action items to Apple Reminders | Yes | No | No |
 | Prompt to record when a meeting app starts using the microphone | macOS 14+ | Not yet | Not yet |
