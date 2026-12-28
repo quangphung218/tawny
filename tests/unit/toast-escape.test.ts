@@ -57,6 +57,7 @@ const T_TEXT_ONLY: [string, string, string][] = [
   ['src/screens/ai.ts', 'provider: p.name', 'keyError gán textContent, không vào HTML'],
   ['src/screens/folder-suggest.ts', 'name: f ? f.name : n.folderSuggest!.name.trim()', 'folderSuggestAnnounce đi qua announce(), gán textContent'],
   ['src/screens/folders.ts', 'name: f.name', 'Nhãn menu đi vào aria-label qua setAttribute'],
+  ['src/screens/home.ts', 'name: greetName()', 'Lời chào cũng đổi bằng setText mỗi phút (home-day.ts minuteTick), nên t() trả chữ thường; trong HTML cả câu đi qua esc()'],
   ['src/transcript/edit.ts', 'name: whoName(n, line[0])', 'Nhãn mục menu: overlays/menu.ts itemHtml tự esc(it.label), bọc thêm thì hiện &amp;'],
 ];
 

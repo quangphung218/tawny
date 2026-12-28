@@ -3,7 +3,7 @@ import { isDesktop, macOnlyHidden } from '../config/platform';
 import { sentences } from '../ai/local-summary';
 import { dayOffsetISO, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon } from '../core/dom';
-import { fmtDate, fmtTimer } from '../core/format';
+import { fmtDate, fmtDayShort, fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
 import { allPeople, ownerName, personKeys, personPath } from '../data/people';
 import { allActions, dateGroup, folderOf, greetName, greeting, inToday, isLongEvent, meetingStatus, minutesOf, minutesPastStart, noteById, sortedNotes, whoName } from '../data/query';
@@ -48,7 +48,7 @@ export function homeNow(today: Note[] = todayMeetings()): HomeNow {
 }
 const linked = () => calendarLinked(state.settings.calendars, isDesktop());
 const nameOf = (n: Note) => n.title || t('editor.titlePlaceholder');
-const href = (n: Note) => `#/note/${esc(n.id)}`;
+const href = (n: Note) => `#/note/${n.id}`;
 
 export function renderHome() {
   const now = homeNow(); const fr = state.settings.firstRun;
@@ -72,7 +72,7 @@ export function whenText({ kind, note }: HomeNow): string {
     : kind === 'over' ? t('home.over.when') : '';
 }
 /** Cỡ chữ của tên cuộc họp theo độ dài: tên dài dùng chữ nhỏ hơn, vùng màu tự cao thêm, không cắt chữ */
-const sizeOf = (s: string) => (s.length <= 32 ? 'l' : s.length <= 46 ? 'm' : 's');
+const sizeOf = (s: string) => (s.length <= 24 ? 'l' : s.length <= 32 ? 'm' : 's');
 
 function hero(now: HomeNow) {
   const { kind, note: n } = now;
@@ -82,52 +82,53 @@ function hero(now: HomeNow) {
     <div class="hero-main">
       <p class="hero-hello" id="home-hello">${esc(helloText())}</p>
       ${when ? `<p class="hero-when" id="home-when">${kind === 'live' ? `<span class="rec-dot${rec.paused ? ' is-paused' : ''}" aria-hidden="true"></span>` : ''}<span id="home-when-text">${esc(when)}</span>${kind === 'live' ? ` <span data-rec-timer>${fmtTimer(rec.seconds)}</span>` : ''}</p>` : ''}
-      <h1 id="home-title" data-size="${sizeOf(title)}">${n ? `<a href="${href(n)}" tabindex="-1">${esc(title)}</a>` : title}</h1>
+      <h1 id="home-title" data-size="${esc(sizeOf(title))}">${n ? `<a href="${esc(href(n))}" tabindex="-1">${esc(title)}</a>` : title}</h1>
       <div class="hero-acts">${heroActs(now)}</div>
       ${n ? meta(n, kind === 'live') : kind === 'over' ? nextDay() : ''}
     </div>${n ? lastOpen(n) : ''}
   </section>`;
 }
 function heroActs({ kind, note: n }: HomeNow) {
-  const link = (to: string, text: string, ic = '') => `<a class="hero-link" href="${to}">${ic ? icon(ic, 'icon icon-sm') : ''}${text}</a>`;
+  const link = (to: string, text: string, ic = '') => `<a class="hero-link" href="${esc(to)}">${ic ? icon(ic, 'icon icon-sm') : ''}${text}</a>`;
   // Lịch chỉ có trên bản macOS (tawny-helper); Linux và Windows không có gì để kết nối (#215)
   const cal = macOnlyHidden() || linked() ? '' : link('#/settings#detect', t('home.connectCalendar'));
   if (kind === 'live') {
     const next = nextMeeting(todayMeetings().filter(x => x !== n)); const other = next && next.status !== 'later';
-    return `<a class="btn btn-primary" href="${href(n)}">${icon('back')}${t('home.backToMeeting')}</a>${other ? `<button type="button" class="hero-link" data-action="new-rec" aria-disabled="true" title="${t('home.otherActive')}">${t('home.recordOther')}</button>` : ''}${cal}`;
+    return `<a class="btn btn-primary" href="${esc(href(n))}">${icon('back')}${t('home.backToMeeting')}</a>${other ? `<button type="button" class="hero-link" data-action="new-rec" aria-disabled="true" title="${t('home.otherActive')}">${t('home.recordOther')}</button>` : ''}${cal}`;
   }
   if (!n) return `${newRec()}${cal}`;
-  return `<a class="btn btn-primary" href="${href(n)}?rec=1">${icon('mic')}${t('home.record')}</a><button type="button" class="hero-link" data-action="new-rec">${t('home.recordOther')}</button>${kind === 'later' ? link(href(n), t('home.prepare')) : ''}${cal}`;
+  return `<a class="btn btn-primary" href="${esc(href(n))}?rec=1">${icon('mic')}${t('home.record')}</a><button type="button" class="hero-link" data-action="new-rec">${t('home.recordOther')}</button>${kind === 'later' ? link(href(n), t('home.prepare')) : ''}${cal}`;
 }
 /** Nút chính ghi vào ghi chú mới */
 const newRec = () => `<button type="button" class="btn btn-primary" data-action="new-rec">${icon('mic')}${t('home.record')}</button>`;
 
 /** "15:00 đến 15:45, Trần Quốc Dũng, Lê Hà và 2 người". Người có trang riêng (đã từng họp chung) là link; cửa sổ hẹp chỉ hiện tên đầu. */
 function meta(n: Note, live: boolean) {
-  const span = live || !n.start ? '' : n.end ? t('home.range', { from: n.start, to: n.end }) : n.start;
+  // Cửa sổ hẹp chỉ hiện giờ bắt đầu (.span-end ẩn)
+  const span = live || !n.start ? '' : `${esc(n.start)}${n.end ? `<span class="span-end"> ${esc(t('home.range', { to: n.end }))}</span>` : ''}`;
   const ids = n.attendees.filter(id => id !== 'me'); let who = '';
   if (ids.length) {
     const key = personKeys(); const known = new Set(allPeople().map(p => p.key));
     const names = ids.slice(0, HOME_NAMES).map(id => { const name = String(whoName(n, id)); const k = key(name); return known.has(k) ? `<a href="#/${esc(personPath(k))}">${esc(name)}</a>` : `<span>${esc(name)}</span>`; });
-    const more = (count: number, cls: string) => (count > 0 ? `<span class="${cls}"> ${t('home.who.and')} <a href="${href(n)}">${t('home.who.more', { count })}</a></span>` : '');
+    const more = (count: number, cls: string) => (count > 0 ? `<span class="${esc(cls)}"> ${t('home.who.and')} <a href="${esc(href(n))}">${t('home.who.more', { count })}</a></span>` : '');
     who = `${names[0]}${names.slice(1).map(x => `<span class="who-wide">, ${x}</span>`).join('')}${more(ids.length - names.length, 'who-wide')}${more(ids.length - 1, 'who-narrow')}`;
   }
-  return span || who ? `<p class="hero-meta">${esc(span)}${span && who ? ', ' : ''}${who}</p>` : '';
+  return span || who ? `<p class="hero-meta">${span}${span && who ? ', ' : ''}${who}</p>` : '';
 }
 /** Hết lịch hôm nay: cuộc họp sớm nhất của những ngày sau (lịch đồng bộ cả ngày mai) */
 function nextDay() {
   const day = todayISO(); const at = (x: Note) => x.date + (x.start || '');
   const n = state.notes.filter(x => x.calendar && x.date > day).reduce<Note | null>((best, x) => (!best || at(x) < at(best) ? x : best), null);
-  return n ? `<p class="hero-meta"><a href="${href(n)}">${esc(t('home.over.next', { date: fmtDate(n.date), time: n.start, title: nameOf(n) }))}</a></p>` : '';
+  return n ? `<p class="hero-meta"><a href="${esc(href(n))}">${esc(t('home.over.next', { date: fmtDate(n.date), time: n.start, title: nameOf(n) }))}</a></p>` : '';
 }
 /** Việc còn mở của buổi trước cùng cuộc họp (#276): thẻ ở vùng màu. Không có buổi trước hay không còn việc mở: rỗng. */
 function lastOpen(n: Note) {
   const o = openFromLast(n); if (!o) return '';
   const shown = o.items.slice(0, LAST_TIME_MAX); const more = o.items.length - shown.length;
   return `<aside class="last-open" aria-labelledby="last-open-title" data-prev="${esc(o.prev.id)}">
-    <h2 id="last-open-title"><a href="${href(o.prev)}">${t('home.lastOpen.title')}</a></h2>
+    <h2 id="last-open-title"><a href="${esc(href(o.prev))}">${t('home.lastOpen.title')}</a></h2>
     <ul class="action-list">${shown.map(({ action, index }) => actionCheck(o.prev, action, index, false)).join('')}</ul>
-    ${more ? `<a class="hero-link" href="${href(o.prev)}">${t('home.lastOpen.more', { count: more })}</a>` : ''}
+    ${more ? `<a class="hero-link" href="${esc(href(o.prev))}">${t('home.lastOpen.more', { count: more })}</a>` : ''}
   </aside>`;
 }
 /** Chưa có ghi chú nào */
@@ -139,7 +140,7 @@ function firstUse() {
       <div class="hero-acts">${newRec()}<button type="button" class="hero-link" data-action="import-audio">${t('home.openFile')}</button></div>
     </div>
     <div class="hero-owl" aria-hidden="true">${mascot('idle')}</div>
-  </section><div class="home-paper" aria-hidden="true"></div>`;
+  </section><div class="home-paper" aria-hidden="true">${'<i></i>'.repeat(6)}</div>`;
 }
 
 /* ---------- Vừa họp xong ---------- */
@@ -158,8 +159,8 @@ export function outcome(n: Note): string {
 function results() {
   const list = finished().slice(0, HOME_RESULTS); const day = todayISO();
   const row = (n: Note) => {
-    const text = outcome(n); const f = folderOf(n.folder); const at = n.date === day ? n.start : n.date === dayOffsetISO(-1) ? dateGroup(n.date) : fmtDate(n.date, false);
-    return `<li><a class="result" href="${href(n)}"><span class="result-head"><i class="result-dot"${f ? ` style="background:${esc(f.color)}"` : ''} aria-hidden="true"></i>${at ? `<span class="result-at">${esc(at)}</span>` : ''}<strong>${esc(nameOf(n))}</strong></span>
+    const text = outcome(n); const f = folderOf(n.folder); const at = n.date === day ? n.start : n.date === dayOffsetISO(-1) ? dateGroup(n.date) : fmtDayShort(n.date);
+    return `<li><a class="result" href="${esc(href(n))}"><span class="result-head"><i class="result-dot"${f ? ` style="background:${esc(f.color)}"` : ''} aria-hidden="true"></i>${at ? `<span class="result-at">${esc(at)}</span>` : ''}<strong>${esc(nameOf(n))}</strong></span>
       <span class="result-text${text ? '' : ' is-none'}"${text ? ` title="${esc(text)}"` : ''}>${text ? esc(text) : t('home.noMinutes')}</span></a></li>`;
   };
   return `<section class="home-results" aria-labelledby="results-title">

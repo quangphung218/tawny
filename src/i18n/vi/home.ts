@@ -21,7 +21,7 @@ const vi: AreaShape<'home'> = {
   'over.next': '{date}, {time}, {title}',
   'none.title': 'Ghi cuộc họp tiếp theo',
   'first.title': 'Ghi cuộc họp đầu tiên',
-  range: '{from} đến {to}',
+  range: 'đến {to}',
   'who.and': 'và',
   'who.more': '{count} người',
   day: 'Hôm nay',

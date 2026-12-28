@@ -19,7 +19,7 @@ export default {
   'over.next': '{date}, {time}, {title}',
   'none.title': 'Record the next meeting',
   'first.title': 'Record your first meeting',
-  range: '{from} to {to}',
+  range: 'to {to}',
   'who.and': 'and',
   'who.more': '{count, plural, one {# more} other {# more}}',
   day: 'Today',

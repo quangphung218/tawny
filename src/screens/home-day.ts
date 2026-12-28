@@ -88,7 +88,7 @@ function wavePath(n: Note, w: number): string {
   if (!n.transcript.length) return ''; const { count, x0 } = waveColumns(w + 16, WAVE); const last = n.transcript[n.transcript.length - 1]!;
   const key = `${count}|${Math.round(w)}|${n.transcript.length}|${last[2]}|${last[3]}|${String(last[1]).length}`; const hit = waves.get(n); if (hit?.key === key) return hit.d;
   dayStats.reads++; const mid = WAVE.height / 2; const n1 = (v: number) => Math.round(v * 10) / 10;
-  const d = bars(readTalk(n.transcript), count).map((b, i) => { const r = waveReach(b.height, WAVE) - WAVE.dot / 2; return `M${n1(x0 - 8 + i * WAVE.step)} ${n1(mid - r)}v${n1(Math.max(0.01, 2 * r))}`; }).join('');
+  const d = bars(readTalk(n.transcript, n.audio?.duration || 0), count).map((b, i) => { const r = waveReach(b.height, WAVE) - WAVE.dot / 2; return `M${n1(x0 - 8 + i * WAVE.step)} ${n1(mid - r)}v${n1(Math.max(0.01, 2 * r))}`; }).join('');
   waves.set(n, { key, d }); return d;
 }
 
@@ -99,11 +99,12 @@ const past = (s: DayState) => s === 'done' || s === 'raw' || s === 'empty';
 const px = (v: number) => `${Math.round(v * 10) / 10}px`;
 
 function itemHtml(e: Entry, b: Box): string {
-  // Đang ghi: sóng tới giờ hiện tại, phần còn lại của khung để trống
-  const share = e.state === 'live' && e.to > e.from ? clamp((nowMinutes() - e.from) / (e.to - e.from), 0, 1) : 1; const w = b.w * share;
+  // Đang ghi: sóng tới giờ hiện tại
+  const share = e.state === 'live' && e.to > e.from ? clamp((nowMinutes() - e.from) / (e.to - e.from), 0, 1) : 1; const w = Math.min(b.w, Math.max(MIN_W, b.w * share));
   const d = past(e.state) || e.state === 'live' ? wavePath(e.note, w) : ''; const time = e.note.start || ''; const title = e.note.title || t('editor.titlePlaceholder');
-  const kind = d && e.state !== 'live' ? 'is-wave' : past(e.state) ? 'is-flat' : `is-open is-${e.state}`;
-  return `<li style="left:${px(b.x)};width:${px(b.w)}"><a class="day-item ${kind}" href="#/note/${esc(e.id)}" title="${esc(`${time} ${title}`.trim())}" aria-label="${esc(t('home.day.item', { time, title, status: t(`home.day.${e.state}`) }))}">${d ? `<svg width="${esc(Math.ceil(w))}" height="${WAVE.height}" aria-hidden="true"><path d="${esc(d)}"/></svg>` : ''}</a></li>`;
+  const hint = `${time} ${title}`.trim(); const label = t('home.day.item', { time, title, status: t(`home.day.${e.state}`) });
+  const kind = d ? 'is-wave' : past(e.state) ? 'is-flat' : `is-open is-${e.state}`;
+  return `<li style="left:${esc(px(b.x))};width:${esc(px(d ? w : b.w))}"><a class="day-item ${esc(kind)}" href="#/note/${esc(e.id)}" title="${esc(hint)}" aria-label="${esc(label)}">${d ? `<svg width="${esc(Math.ceil(w))}" height="${esc(WAVE.height)}" aria-hidden="true"><path d="${esc(d)}"/></svg>` : ''}</a></li>`;
 }
 /** Đổi mỗi khi màn phải vẽ lại: sang ngày, cuộc họp bắt đầu hay kết thúc, đổi cuộc họp kế tiếp */
 const signature = () => { const now = homeNow(); return [todayISO(), now.kind, now.note?.id, ...dayEntries().map(e => `${e.id}:${e.state}`)].join('|'); };
@@ -114,8 +115,8 @@ export function drawDay(walk = false) {
   const box = $('#day-box') as HTMLElement | null; if (!box) { stop(); return; }
   const W = box.clientWidth || Math.max(280, innerWidth - 96); const now = homeNow(); const items = dayEntries(); const range = dayRange(items); const boxes = layout(items, range, W);
   const target = now.note && now.kind !== 'later' ? items.findIndex(e => e.id === now.note!.id) : -1; const nextUp = now.note ? items.findIndex(e => e.id === now.note!.id) : -1;
-  const times = labels(boxes, W, nextUp);
-  const list = `${items.length ? `<ol>${items.map((e, i) => itemHtml(e, boxes[i]!)).join('')}</ol>` : ''}${times.map((x, i) => (x === null ? '' : `<span class="day-time${i === nextUp ? ' is-next' : ''}" style="left:${px(x)}" aria-hidden="true">${esc(items[i]!.note.start)}</span>`)).join('')}`;
+  const times = labels(boxes, W, nextUp).map((x, i) => (items[i]!.state === 'live' ? null : x)); // cuộc đang ghi có đồng hồ ở vùng màu
+  const list = `${items.length ? `<ol>${items.map((e, i) => itemHtml(e, boxes[i]!)).join('')}</ol>` : ''}${times.map((x, i) => (x === null ? '' : `<span class="day-time${i === nextUp ? ' is-next' : ''}" style="left:${esc(px(x))}" aria-hidden="true">${esc(items[i]!.note.start)}</span>`)).join('')}`;
   if (!box.firstElementChild) box.innerHTML = '<div id="day-list"></div><div id="day-owl" aria-hidden="true"></div>';
   const listEl = box.firstElementChild as HTMLElement & { _html?: string }; const owl = box.lastElementChild as HTMLElement;
   if (listEl._html !== list) {
@@ -123,7 +124,7 @@ export function drawDay(walk = false) {
     if (held) (listEl.querySelector(`a[href="${CSS.escape(held)}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
   }
   const mode = now.kind === 'over' ? 'sleep' : 'idle'; if (owl.dataset.mode !== mode) { owl.dataset.mode = mode; owl.innerHTML = mascot(mode); }
-  const size = owl.offsetWidth || 84; const minute = nowMinutes();
+  const size = owl.offsetWidth || 100; const minute = nowMinutes();
   const at = now.kind === 'over' ? W : (clamp(minute, range.from, range.to) - range.from) * W / (range.to - range.from); const spot = owlAt(boxes, W, size, at, target);
   owl.classList.toggle('is-walking', walk); owl.classList.toggle('is-raised', spot.raised); owl.style.left = px(spot.x);
   makeRoom(box, spot.x, size); drawn = signature(); watch(box, W); schedule();
@@ -131,7 +132,7 @@ export function drawDay(walk = false) {
 /** Cú cao hơn đệm dưới của vùng màu: nút hay thẻ nằm đúng trên đầu cú thì vùng màu cao thêm (class has-owl) */
 function makeRoom(box: HTMLElement, x: number, size: number) {
   const hero = $('.home-hero') as HTMLElement | null; if (!hero) return; hero.classList.remove('has-owl');
-  const b = box.getBoundingClientRect(); if (!b.width) return; const left = b.left + x; const top = hero.getBoundingClientRect().bottom - size - 20;
+  const b = box.getBoundingClientRect(); if (!b.width) return; const left = b.left + x; const top = hero.getBoundingClientRect().bottom - size;
   const hit = [...hero.querySelectorAll('h1, .hero-meta, .hero-acts > *, .last-open')].some(el => { const r = el.getBoundingClientRect(); return r.right > left - 6 && r.left < left + size + 6 && r.bottom > top; });
   hero.classList.toggle('has-owl', hit);
 }
