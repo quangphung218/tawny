@@ -113,7 +113,8 @@ describe('CSP và chữ độc', () => {
       const { doc } = await build(n, { redact });
       expect(shape(doc)).toEqual(shape(clean.doc));
       expect([...doc.querySelectorAll('*')].flatMap(e => [...e.attributes]).filter(a => /^on/i.test(a.name))).toEqual([]);
-      expect(doc.querySelector('#lines > li')!.textContent).toContain(evil);
+      // Ẩn tên: chuỗi này cũng là tên của một người dự nên được thay (#357)
+      expect(doc.querySelector('#lines > li')!.textContent).toContain(redact ? 'Person 1: Person 1' : evil);
     }
     const { doc } = await build(n);
     expect(doc.title).toBe(evil);
@@ -229,7 +230,7 @@ describe('hộp chọn', () => {
     expect(modalTitle()).toBe('Share as a page');
     expect(Object.fromEntries(['summary', 'transcript', 'notes', 'images', 'audio', 'filed', 'redact'].map(k => [k, box(k).checked]))).toEqual({ summary: true, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false });
     expect(document.querySelectorAll('.share-options input:disabled').length).toBe(0);
-    expect(hint('redact')).toContain('Names typed in the title, summary, notes or transcript can remain.');
+    expect(hint('redact')).toContain('Names of other people, nicknames and misspelled names can remain.');
   });
   it.each(['html', 'pdf'] as const)('%s, không đổi gì: file không có lời thoại, thư mục, nhãn; bật thì có (#350)', async kind => {
     if (!Blob.prototype.text) Blob.prototype.text = function () { return text(this); };

@@ -147,6 +147,7 @@ const vi: AreaShape<'editor'> = {
   'lang.useVi': 'Đổi sang tiếng Việt',
   'lang.redoEn': 'Chép lại bằng tiếng Anh',
   'lang.redoVi': 'Chép lại bằng tiếng Việt',
+  'lang.redoAuto': 'Tự nhận lại ngôn ngữ',
   // Tên ngôn ngữ trong câu (#177); ô chọn ngôn ngữ dùng LANGUAGE_NAMES
   'lang.name.en': 'tiếng Anh',
   'lang.name.vi': 'tiếng Việt',

@@ -33,8 +33,8 @@ async function burstMic() {
     };
   });
 }
-async function reopen() {
-  rmSync(HOLD, { force: true });
+async function reopen(hold = false) {
+  if (!hold) rmSync(HOLD, { force: true });
   ({ app, page } = await relaunchApp(userData, env, undefined, FAKE_MEDIA_ARGS)); await allowMic();
 }
 /** Lời thoại của cả file (n.whisper không có live) và bản tóm tắt tự có */
@@ -76,6 +76,24 @@ for (const [name, end] of [['kill -9', killApp], ['⌘Q', closeApp]] as const) {
     await reopen(); await finished(id);
   });
 }
+
+test('RESUME-03 đang gõ ghi chú lúc app chép tiếp rồi tóm tắt: chữ gõ sau đó vẫn vào ô ghi chú', async () => {
+  test.setTimeout(150_000);
+  await burstMic();
+  const id = await recordFromHome(page, { precheck: false });
+  await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 30_000 });
+  writeFileSync(HOLD, ''); await page.locator('[data-action="rec-stop"]').first().click();
+  await expect.poll(async () => !!(await noteOf(page, id)).audio, { timeout: 15_000 }).toBe(true);
+  await killApp(app!); app = null;
+  await reopen(true);
+  await page.evaluate(x => { location.hash = '#/note/' + x; }, id);
+  await page.locator('#notes-area').click(); await page.keyboard.type('abc ');
+  rmSync(HOLD, { force: true });
+  await expect.poll(async () => !!(await noteOf(page, id)).enhanced, { timeout: 40_000 }).toBe(true);
+  await page.keyboard.type('can nhac lai');
+  await expect(page.locator('#notes-area')).toHaveValue('abc can nhac lai'); await expect(page.locator('#notes-area')).toBeFocused();
+  await finished(id);
+});
 
 test('RESUME-02 kill -9 giữa lúc ghi, bấm Khôi phục: bản ghi tự có lời thoại và tóm tắt', async () => {
   test.setTimeout(150_000);

@@ -2,9 +2,11 @@ import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { ui } from '../core/state';
+import { isTyping } from '../core/morph';
 import { toast } from '../core/toast';
-import { allLocales, t } from '../i18n';
+import { t } from '../i18n';
 import { folders } from '../data/folders';
+import { ownerFor } from '../data/people';
 import { noteById, whoName } from '../data/query';
 import { save, saveResult } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
@@ -70,6 +72,8 @@ export function noAiModal(n) {
   if (autoProbe()) void probeLocal(after);
 }
 
+/** Đang gõ ở khung ghi chú. Bản tóm tắt chạy nền xong lúc này thì không đổi tab: ô đang gõ bị gỡ, phím sau thành phím tắt (#358). Thông báo và chấm ở tab Bản tóm tắt là đủ. */
+const typingInNotes = () => { const el = document.activeElement; return !!el?.closest('.pane-notes') && isTyping(el); };
 /** Tóm tắt nhanh trên máy (#66): không gọi model nào. Lưu thành phiên bản mới như bản AI. */
 export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   if (!canSummarizeLocally(n)) { if (!opts.bg) closeModal(true); toast(t('ai.local.nothing'), 'error'); return false; }
@@ -77,7 +81,7 @@ export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   pushVersion(n, e, { provider: LOCAL_PROVIDER, model: '', seconds: 0, sample: false }); save();
   firstRunStep('summary', n.id);
   notifyDone(n, 'summary'); if (!opts.bg) closeModal(true);
-  if (!opts.quiet) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+  if (!opts.quiet && !(opts.bg && typingInNotes())) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
   announceFirstRun();
   toast(t('ai.local.done', { count: e.actions.length }), 'success', 5000);
   return true;
@@ -106,23 +110,11 @@ export function meetingHead(n, l: Locale) {
 export const sumSchema = (l: Locale) => p(l, 'prompts.schema');
 export function toEnhanced(j, n) {
   const arr = v => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
-  // Người làm: so từng từ trọn vẹn ("James" không phải "Me"). Khớp đủ từ trước, rồi một phần tên ("Minh" là Trần Minh), rồi cùng từ cuối
-  // ("anh Minh" là Trần Minh, không phải Tuấn Anh): hai người cùng tên gọi thì tên đầy đủ chọn đúng người. Không khớp ai thì 'me'.
-  const owner = name => {
-    const nm = tokens(name); if (!nm.length) return 'me';
-    const people = n.attendees.map(id => ({ id, words: tokens(whoName(n, id)) })).filter(x => x.words.length);
-    const part = (w: string[]) => nm.every(x => w.includes(x)); const whole = (w: string[]) => w.every(x => nm.includes(x));
-    const hit = [(w: string[]) => part(w) && whole(w), part, (w: string[]) => w[w.length - 1] === nm[nm.length - 1], whole, (w: string[]) => nm.includes(w[w.length - 1])].map(test => people.find(x => test(x.words))).find(Boolean);
-    return hit ? hit.id : 'me';
-  };
-  // Tên có trong câu trả lời mà không phải tên người dùng: owner có thể lùi về 'me', nhưng việc không tự sang Lời nhắc (#156)
-  const tokens = (s: unknown): string[] => String(s || '').normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
-  const mine = name => { const nm = tokens(name); return !nm.length || [whoName(n, 'me'), ...allLocales('common.me'), ...allLocales('common.you'), 'i'].map(tokens).some(me => me.length > 0 && (nm.every(w => me.includes(w)) || me.every(w => nm.includes(w)))); };
-  const l = meetingLang(n);
-  const extra = (a, own) => { const due = parseDue(a.han, n.date, l); return { ...(due ? { due } : {}), ...(own === 'me' && !mine(a.nguoi) ? { otherOwner: String(a.nguoi).trim() } : {}) }; };
+  // Tên không khớp đúng một người dự: owner là 'me' kèm otherOwner, nên việc không tự sang Lời nhắc (#156)
+  const l = meetingLang(n); const extra = a => { const due = parseDue(a.han, n.date, l); return { ...(due ? { due } : {}), ...ownerFor(n, a.nguoi) }; };
   const acts = Array.isArray(j.viec_can_lam) ? j.viec_can_lam : [];
   return attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions: arr(j.quyet_dinh),
-    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: a.han ? p(l, 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), owner: owner(a.nguoi), done: false, ...extra(a, owner(a.nguoi)) }).filter(a => a.text),
+    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: a.han ? p(l, 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), done: false, ...extra(a) }).filter(a => a.text),
     questions: arr(j.cau_hoi) });
 }
 export const CHUNK_CHARS = 6000;
@@ -252,7 +244,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
     if (gone()) { ctrl.abort(); throw new Error('gone'); }
     pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); saveResult(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true); notifyDone(n, 'summary');
-    if (!opts.quiet) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+    if (!opts.quiet && !(opts.bg && typingInNotes())) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);

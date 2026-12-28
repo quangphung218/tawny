@@ -114,6 +114,12 @@ describe('app tắt trước khi chép xong', () => {
     await restart(); await drainQueue(); await wait(() => n.enhanced);
     expect(texts()).toEqual([FULL]); expect(n.whisperQueue).toBeUndefined();
   });
+  it.each([[true, 'mine'], [false, 'enhanced']] as const)('chép tiếp xong, đang gõ ghi chú: %s thì ở tab %s; ô đang gõ còn nguyên', async (typing, tab) => {
+    await record(); await stop(); await restart(); mode = 'ok'; ui.noteTab = 'mine'; openNote();
+    const area = $('#notes-area') as HTMLTextAreaElement; if (typing) { area.focus(); area.value = 'abc'; }
+    await drainQueue(); await wait(() => n.enhanced); await quiet(); expect(ui.noteTab).toBe(tab);
+    if (typing) { expect($('#notes-area')).toBe(area); expect(document.activeElement).toBe(area); expect(area.value).toBe('abc'); }
+  });
   it('không bật tự tóm tắt: chép tiếp, không tóm tắt', async () => {
     state.settings.autoEnhance = false; await record(); await stop(); expect(onDisk(n.id).whisperQueue.then).toBeUndefined();
     await restart(); await drainQueue(); await quiet(); expect(texts()).toEqual([FULL]); expect(n.enhanced).toBeNull();

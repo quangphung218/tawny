@@ -145,6 +145,7 @@ export default {
   'lang.useVi': 'Use Vietnamese',
   'lang.redoEn': 'Transcribe again in English',
   'lang.redoVi': 'Transcribe again in Vietnamese',
+  'lang.redoAuto': 'Detect the language again',
   // Tên ngôn ngữ trong câu (#177); ô chọn ngôn ngữ dùng LANGUAGE_NAMES
   'lang.name.en': 'English',
   'lang.name.vi': 'Vietnamese',

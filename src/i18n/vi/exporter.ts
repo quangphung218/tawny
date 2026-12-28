@@ -39,7 +39,7 @@ const vi: AreaShape<'exporter'> = {
   'share.filed': 'Thư mục và nhãn',
   'share.noFiled': 'Ghi chú chưa có thư mục hay nhãn',
   'share.redact': 'Ẩn tên',
-  'share.redactHint': 'Người nói, người dự và người làm thành Người 1, Người 2… Nhãn và chú thích ảnh được bỏ đi. Tên viết trong tiêu đề, bản tóm tắt, ghi chú hay lời thoại có thể vẫn còn.',
+  'share.redactHint': 'Người nói, người dự và người làm thành Người 1, Người 2…, cả trong tiêu đề, bản tóm tắt, ghi chú và lời thoại. Nhãn và chú thích ảnh được bỏ đi. Tên của người khác, tên viết tắt hay viết sai có thể vẫn còn.',
   'share.person': 'Người {n}',
   'share.fileBase': 'Cuộc họp',
   'share.size': 'Cỡ file: {size}',

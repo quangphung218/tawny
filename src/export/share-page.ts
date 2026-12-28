@@ -1,14 +1,15 @@
 import { esc } from '../core/dom';
 import { slug } from '../core/files';
 import { fmtTimer } from '../core/format';
+import { isCompound, knownCalls, nameReplacer, nameWord, ownerNames, soleName, splitOwner } from '../data/owner-names';
 import { outsideOwner, ownerName, personKeys } from '../data/people';
 import { folderOf, personName, whoName } from '../data/query';
+import { isSpeakerId } from '../data/speaker-names';
 import type { ActionItem, Note } from '../data/types';
 import { allLocales, getLocale, t } from '../i18n';
 import { baseMime, IMAGE_TYPES, MEDIA_RE, mediaRefs } from '../media/store';
 import { lineTime } from '../transcript/times';
 import { summarySectionsHtml, when } from './index';
-import { nameReplacer, nameWord, ownerNames, soleName } from './owner-names';
 
 /* ---------- Trang chia sẻ (#158): một cuộc họp thành một file HTML tự chứa ----------
    Hàm thuần, không đụng DOM. Trang là dãy mảnh: chuỗi HTML đã escape, và chỗ đặt file (âm thanh, ảnh) sẽ thành base64 lúc ghi
@@ -80,7 +81,8 @@ const CSP_PDF = CSP.replace(`script-src '${SCRIPT_HASH}'; `, '');
 /* ---------- Tên người ---------- */
 interface Names { who(id: string): string; owner(a: ActionItem): string;
   /** Chữ ngắn do người dùng đặt (tiêu đề, thư mục): thay tên đầy đủ và tên gọi đã biết */ label(s: string): string;
-  /** Câu chữ (tóm tắt, việc, ghi chú tay, lời thoại): chỉ thay tên đầy đủ của người làm ngoài danh sách người dự (#349) */ text(s: string): string }
+  /** Câu chữ (tóm tắt, việc, ghi chú tay, lời thoại): thay tên người dự, người nói, người dùng (#357) và người làm ngoài danh sách
+      người dự (#349). Tên gọi một từ chỉ thay khi viết hoa */ text(s: string): string }
 
 /* Tên app tự đặt ("Người bên kia 1", "Speaker 10") ở mọi ngôn ngữ: không phải tên người, không được tìm trong tiêu đề */
 const DEFAULT_NAMES = ['transcript.otherSide', 'transcript.otherSideN', 'common.speakerN', 'transcript.import.unknownSpeaker'] as const;
@@ -91,14 +93,24 @@ const isCap = (w: string) => /^\p{Lu}/u.test(w);
     hai id cùng tên là một người, cùng luật với trang của một người (data/people.ts). */
 function names(n: Note, redact: boolean): Names {
   if (!redact) return { who: id => String(whoName(n, id)), owner: a => ownerName(n, a), label: s => s, text: s => s };
-  const ids = [...new Set([...n.transcript.map(l => l[0]), ...(n.attendees || []), ...(n.enhanced?.actions || []).map(a => a.owner).filter(Boolean), ...Object.keys(n.speakers || {})])];
-  const outside = [...new Set((n.enhanced?.actions || []).map(outsideOwner).filter(Boolean))];
   const key = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase(); const same = personKeys();
+  const generic = new Set([...allLocales('common.me'), ...allLocales('common.you')].map(key));
+  // Người dùng không nói, không có trong danh sách người dự: tên vẫn có thể nằm trong câu chữ
+  const ids = [...new Set([...n.transcript.map(l => l[0]), ...(n.attendees || []), ...(n.enhanced?.actions || []).map(a => a.owner).filter(Boolean), ...Object.keys(n.speakers || {}), ...(generic.has(key(String(whoName(n, 'me')))) ? [] : ['me'])])];
+  const outside = [...new Set((n.enhanced?.actions || []).map(outsideOwner).filter(Boolean))];
   const byName = new Map<string, string>(); const byId = new Map<string, string>(); const known = new Map<string, string>();
   // Từng từ của tên nhiều từ ("1:1 với Minh" có người dự Văn Minh). Từ chung của hai người thì tính cho người đầu: cần ẩn, không cần đúng người
   const words = new Map<string, string>();
   // Từng từ đúng như người dùng gõ: tên gõ chữ thường ("mai") vẫn phải ẩn
   const typed = new Set<string>();
+  const calls: Parameters<typeof nameReplacer>[0] = []; const literal: (readonly [RegExp, string])[] = [];
+  /** Người app đã biết: mọi cách gọi người đó trong câu chữ */
+  const meet = (name: string, person: string) => {
+    if (isDefaultName(name.trim()) || generic.has(key(name))) return;
+    // Tên có ký tự khác ("lan@acme.com", "Lan (Hoa)"): thay đúng cả chuỗi trước
+    const s = name.normalize('NFC').trim(); if (/[^\p{L}\p{M}\p{N}\s.'’-]/u.test(s)) literal.push([new RegExp(`(?<![\\p{L}\\p{N}])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), person]);
+    calls.push({ calls: knownCalls(name), person });
+  };
   const learn = (name: string, person: string, use: (word: string) => boolean = () => true) => {
     if (isDefaultName(name.trim())) return;
     if (!known.has(key(name))) known.set(key(name), person);
@@ -108,9 +120,9 @@ function names(n: Note, redact: boolean): Names {
   };
   const personOf = (name: string) => { const k = same(name); if (!byName.has(k)) byName.set(k, t('exporter.share.person', { n: byName.size + 1 })); return byName.get(k)!; };
   for (const id of ids) {
-    const name = String(whoName(n, id)); const person = personOf(name); byId.set(id, person); learn(name, person);
-    // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị) cũng là tên thật
-    const base = String(personName(id)); if (base !== id) learn(base, person);
+    const name = String(whoName(n, id)); const person = personOf(name); byId.set(id, person); learn(name, person); meet(name, person);
+    // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị, hay chính id là tên trong lịch) cũng là tên thật
+    const base = String(personName(id)); if (base !== name && !isSpeakerId(base)) { learn(base, person); meet(base, person); }
   }
   // Chuỗi chỉ có một người thì đánh số theo tên người đó: "Mr. Carlos Vega" và "Carlos Vega" là một; người dự "Anh Minh" và "Minh" cũng vậy.
   // "Anh Minh" và "Chị Minh" là hai người.
@@ -121,15 +133,22 @@ function names(n: Note, redact: boolean): Names {
     const o = soleName(raw); const k = o && same(o.main);
     return byName.get(same(raw)) || (o && (single.find(x => x.key === k && x.sex === o.sex) || single.find(x => x.key === k && (!x.sex || !o.sex)))?.person);
   };
-  const outsider = (raw: string): string => {
-    const got = numbered(raw); if (got) return got;
-    // Nhiều người đã có số ("Minh, Lan" đều là người dự): ghi đủ các số đó
-    const all = soleName(raw) ? [] : ownerNames(raw).map(x => numbered(`${x.title} ${x.main}`)); if (all.length > 1 && all.every(Boolean)) return [...new Set(all)].join(', ');
+  const people = ids.map(id => ({ id, name: String(whoName(n, id)) }));
+  // Nhớ theo chuỗi: người đánh số sau không làm đổi số đã ghi cho chuỗi này
+  const given = new Map<string, string>();
+  const outsider = (raw: string): string => { let x = given.get(raw); if (!x) { x = numberFor(raw); given.set(raw, x); } return x; };
+  const numberFor = (raw: string): string => {
+    // Việc chung: ghi số của từng người (#356), chữ không phải tên thì bỏ. "Acme: Carlos Vega", "Carlos Vega (Acme Corp)" không có ai đã biết
+    // thì là một người kèm nơi làm, một số
+    const parts = splitOwner(raw, people); const numberOf = (p: typeof parts[number]) => (p.id ? byId.get(p.id) : numbered(p.text));
+    const nfc = raw.normalize('NFC'); const place = parts.some((p, i) => i > 0 && /[:|\n(]/.test(nfc.slice(parts[i - 1].end, p.from)));
+    if (parts.length > 1 && (parts.some(numberOf) || (!place && parts.filter(p => p.named).length > 1))) return [...new Set(parts.filter(p => p.id || p.named).map(p => numberOf(p) || outsider(p.text)))].join(', ');
+    const got = numbered(raw) || (parts.length === 1 && numberOf(parts[0])); if (got) return got;
     const person = personOf(raw); add(raw, person); return person;
   };
   // Người đứng một mình có số trước, để "A and B" dùng lại được các số đó
   outside.filter(soleName).forEach(outsider); outside.forEach(outsider);
-  const found = outside.flatMap(raw => ownerNames(raw).map(({ main, title, calls }) => ({ main, calls, person: numbered(`${title} ${main}`) || outsider(raw) })));
+  const found = outside.flatMap(raw => ownerNames(raw).map(({ main, title, calls }) => ({ main, calls, person: numbered(`${title} ${main}`) || byId.get(splitOwner(`${title} ${main}`, people)[0]?.id ?? '') || outsider(raw) })));
   for (const { main, person } of found) learn(main, person, nameWord);
   // "Tôi", "bạn" là từ thường, không phải tên
   for (const w of [...allLocales('common.me'), ...allLocales('common.you'), '']) { known.delete(key(w)); words.delete(key(w)); }
@@ -137,14 +156,16 @@ function names(n: Note, redact: boolean): Names {
     const list = [...new Set(keys)].sort((a, b) => b.length - a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+'));
     return list.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.join('|')})(?![\\p{L}\\p{N}])`, 'giu') : null;
   };
-  const re = matcher([...known.keys(), ...words.keys()]); const text = nameReplacer(found);
+  const re = matcher([...known.keys(), ...words.keys()]); const swap = nameReplacer([...calls, ...found]);
+  const text = (s: string) => swap(literal.reduce((x, [re, person]) => x.replace(re, person), s.normalize('NFC')));
   const who = (id: string) => byId.get(id) || t('exporter.share.person', { n: byName.size + 1 });
   return {
     who, owner: a => ownerName(n, a, who, outsider),
     // Một từ (tên một từ, hay một từ của tên dài) chỉ thay khi viết hoa chữ đầu, đúng như đã gõ, hay là cả tiêu đề, cả tên thư mục:
-    // "sáng mai" không phải Mai, "doanh thu" không phải Minh Thu
+    // "sáng mai" không phải Mai, "doanh thu" không phải Minh Thu, "Thanh toán" không phải Thanh
     label: s => (re ? text(s).normalize('NFC').replace(re, (m, at, all) => {
-      const person = known.get(key(m)) || words.get(key(m)) || m;
+      const person = known.get(key(m)) || words.get(key(m)) || m; const next = /^\s+([\p{L}\p{M}]+)/u.exec(all.slice(at + m.length));
+      if (next && isCompound(m, next[1])) return m;
       return /\s/.test(m) || isCap(m) || typed.has(m) || m === all.trim() ? person : m;
     }) : s),
     text,

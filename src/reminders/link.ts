@@ -1,5 +1,6 @@
 import { dueTail, isDay, tailDue, withoutDueTail } from '../ai/due';
 import { state } from '../core/state';
+import { onlyOthers } from '../data/people';
 import { isSampleNote } from '../data/sample';
 import type { ActionItem, Note } from '../data/types';
 import { allLocales } from '../i18n';
@@ -78,8 +79,9 @@ function likeness(a: Set<string>, b: Set<string>) {
 const SAME_TASK = 0.6;
 
 /** Danh sách việc bị thay bằng danh sách khác (tóm tắt lại, đổi phiên bản): khoá đi theo việc, mỗi khoá một việc.
-    Theo khoá, rồi đúng chữ, rồi gần giống (chỉ việc đang mở, để việc khác không bị coi là đã xong). */
-export function carryReminders(from: ActionItem[], to: ActionItem[]) {
+    Theo khoá, rồi đúng chữ, rồi gần giống (chỉ việc đang mở, để việc khác không bị coi là đã xong; việc của người dùng không khớp gần giống
+    với việc của riêng người khác). */
+export function carryReminders(n: Note, from: ActionItem[], to: ActionItem[]) {
   let pool = from.filter(a => isKey(a.reminderId));
   const give = (old: ActionItem, a: ActionItem) => {
     unlink(a); a.reminderId = old.reminderId; a.done = old.done;
@@ -90,7 +92,7 @@ export function carryReminders(from: ActionItem[], to: ActionItem[]) {
   };
   for (const a of to) { const old = isKey(a.reminderId) && pool.find(o => o.reminderId === a.reminderId); if (old) give(old, a); }
   for (const a of to) { const old = !a.reminderId && pool.find(o => norm(o.text) === norm(a.text)); if (old) give(old, a); }
-  const pairs = to.filter(a => !a.reminderId && !a.done).flatMap(a => pool.filter(o => !o.done && o.owner === a.owner).map(old => ({ a, old, like: likeness(words(a), words(old)) })))
+  const pairs = to.filter(a => !a.reminderId && !a.done).flatMap(a => pool.filter(o => !o.done && o.owner === a.owner && (o.otherOwner || !onlyOthers(n, a))).map(old => ({ a, old, like: likeness(words(a), words(old)) })))
     .filter(p => p.like >= SAME_TASK).sort((x, y) => y.like - x.like);
   for (const { a, old } of pairs) if (!a.reminderId && pool.includes(old)) give(old, a);
 }

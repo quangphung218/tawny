@@ -505,7 +505,8 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 - **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
 - Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu bạn và người khác nói hai thứ tiếng, dòng này ghi cả hai.
 - Nếu bạn chưa tự chọn ngôn ngữ cuộc họp, app chỉ tự nhận ngôn ngữ của người khác. Khi họ nói quá ít hoặc nói thứ tiếng thứ ba, app dùng ngôn ngữ cuộc họp.
-- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
+- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng tiếng Anh** hoặc **Chép lại bằng tiếng Việt**.
+- Khi app ghi cả hai bên, hai nút trên dùng một ngôn ngữ cho cả hai bên. Để quay lại, bấm **Tự nhận lại ngôn ngữ**.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tải file ghi âm**: lưu file về máy.
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.
@@ -600,7 +601,7 @@ Tính năng này có trên bản Mac và mặc định tắt. Tawny chỉ gửi 
 2. Bật **Gửi việc của tôi sang Lời nhắc**. Chọn **Cho phép** khi macOS hỏi quyền.
 3. Nếu muốn dùng danh sách khác, chọn ở **Danh sách lời nhắc**.
 
-- **Việc mới:** Tawny tự gửi việc của các bản tóm tắt mới. Với việc có từ trước, bấm **Gửi sang Lời nhắc** cạnh việc đó ở màn **Việc cần làm**.
+- **Việc mới:** Tawny tự gửi việc của các bản tóm tắt mới. Với việc có từ trước, bấm **Gửi sang Lời nhắc** cạnh việc đó ở màn **Việc cần làm**. Với việc bạn làm chung với người khác, cũng gửi theo cách này.
 - **Tóm tắt lại cùng cuộc họp:** nếu một việc cũ không còn trong bản mới, Tawny không tự gửi các việc mới, để tránh trùng. Gửi từng việc ở màn **Việc cần làm**.
 - **Đánh dấu xong:** tích việc ở Tawny hay ở Lời nhắc thì bên kia cũng xong.
 - **Chữ và hạn:** sửa trong Tawny thì Lời nhắc đổi theo. Sửa trong Lời nhắc thì chỉ Lời nhắc đổi.
@@ -798,13 +799,13 @@ Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 
 Mục chưa dùng được thì mờ đi và ghi lý do. Lý do là **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
 
-Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao việc cho người không có trong danh sách người dự. Khi đó file ghi tên của người đó.
+Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao việc cho nhiều người, hoặc cho người không có trong danh sách người dự. Khi đó file ghi đúng các tên mà AI trả về.
 
 **Chia sẻ cuộc họp cho người không dùng Tawny.**
 
 1. Bấm **Xuất file** › **Chia sẻ dạng trang (.html)…**. Nếu cần PDF, bấm **PDF (.pdf)…**.
 2. Chọn phần đưa vào file: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm, thư mục và nhãn. Lúc đầu chỉ bản tóm tắt bật.
-3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2". Nhãn và chú thích ảnh được bỏ đi. Trong tiêu đề và tên thư mục, tên một từ được thay khi viết hoa chữ đầu, khi viết đúng như bạn đã gõ tên, hoặc khi là cả tiêu đề hay cả tên thư mục. Nếu AI giao việc cho người không có trong danh sách người dự, tên của người đó trong câu chữ cũng được thay, kể cả khi viết không dấu. Tên khác viết trong tiêu đề hay câu chữ có thể vẫn còn. Đọc lại file trước khi gửi.
+3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2", cả trong tiêu đề, bản tóm tắt, ghi chú và lời thoại. Nhãn và chú thích ảnh được bỏ đi. Trong câu chữ, tên một từ chỉ được thay khi viết hoa chữ đầu. Trong tiêu đề và tên thư mục, tên một từ cũng được thay khi viết đúng như bạn đã gõ. Tên của người khác, tên viết tắt hay viết sai có thể vẫn còn. Đọc lại file trước khi gửi.
 4. Bấm **Lưu trang** hoặc **Lưu PDF**.
 
 Trang là một file duy nhất. Người nhận mở bằng trình duyệt, không cần Tawny, không cần mạng. Người nhận tìm được trong lời thoại. Nếu có file ghi âm, bấm mốc giờ để nghe từ chỗ đó.
