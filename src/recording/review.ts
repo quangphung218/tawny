@@ -15,6 +15,8 @@ import { audioExt, dropAudio } from './files';
 import { needsRedo } from '../transcript/live';
 import { postLive, whisperTranscribe } from '../transcript/whisper';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
+import { isGuess } from '../transcript/voice-names';
+import { namesChanged } from '../transcript/voices';
 import { t } from '../i18n';
 
 // Người bên kia (kênh âm thanh của máy) không có trong danh bạ: tên mặc định là 'Người bên kia', để trống thì quay về tên này.
@@ -27,7 +29,7 @@ function speakerFields(n) {
   const speakers = [...new Set(n.transcript.map(l => l[0]))] as string[];
   const count = id => n.transcript.filter(l => l[0] === id).length;
   const names = speakerNameList(n);
-  return speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${esc(id)}">${esc(defaultName(id, n))} · ${t('recording.segments', { count: count(id) })}</label><input class="input" id="spk-${esc(id)}" data-spk="${esc(id)}" value="${esc(whoName(n, id))}" maxlength="40"${names.attr}></div>`).join('')}</div>${names.html}</fieldset>` : '';
+  return speakers.length ? `<fieldset class="pc-group"><legend>${t('recording.review.who')}</legend><p class="small muted">${t('recording.review.whoHint')}${speakers.some(id => isGuess(n, id)) ? ' ' + t('transcript.voice.saveHint') : ''}</p><div class="spk-grid">${speakers.map(id => `<div class="field"><label for="spk-${esc(id)}">${esc(defaultName(id, n))} · ${t('recording.segments', { count: count(id) })}${isGuess(n, id) ? ` · <span class="t-guess">${t('transcript.voice.tag')}</span>` : ''}</label><input class="input" id="spk-${esc(id)}" data-spk="${esc(id)}" value="${esc(whoName(n, id))}" maxlength="40"${names.attr}></div>`).join('')}</div>${names.html}</fieldset>` : '';
 }
 /** Đặt tên ở một ô thì gợi ý của các ô còn lại xếp tên đó xuống cuối. Gán onchange (không addEventListener): hộp đổi tại chỗ giữ node cũ */
 function wireSpeakerFields(root: HTMLElement, n) {
@@ -38,11 +40,15 @@ function wireSpeakerFields(root: HTMLElement, n) {
 function applySpeakerNames(n) {
   n.speakers = n.speakers || {}; let changed = false;
   const before = $$('[data-spk]').map(inp => inp.dataset.spk as string).filter(id => onlyHolder(n, id)).map(id => ({ id, name: String(whoName(n, id)) }));
+  const named: string[] = [];
   $$('[data-spk]').forEach((inp: any) => {
     const v = inp.value.trim(); const id = inp.dataset.spk; const was = n.speakers[id];
+    // Ô không sửa: tên có thể đã đổi trong lúc hộp mở (tách người nói xong), không ghi đè. Còn là gợi ý đang thấy thì Lưu là xác nhận (#154)
+    if (inp.value === inp.defaultValue && was !== undefined) { if (isGuess(n, id) && was === v) { delete n.guessed[id]; named.push(id); } return; }
     if (v && v !== personName(id)) n.speakers[id] = v; else if (id === OTHER_SPEAKER) n.speakers[id] = OTHER_NAME; else if (!custom(id)) delete n.speakers[id];
-    if (n.speakers[id] !== was) changed = true;
+    if (n.speakers[id] !== was) { changed = true; if (n.guessed) delete n.guessed[id]; named.push(id); }
   });
+  namesChanged(n, named);
   if (!changed) return;
   delete n.chunkCache;
   // Việc ghi theo tên cũ của người nói đi theo tên mới (#313)

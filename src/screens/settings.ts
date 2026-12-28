@@ -1,5 +1,6 @@
 import { allNotes } from '../data/trash';
 import { diarizeStatusHtml } from '../desktop/diarize-models';
+import { voicesHtml } from '../desktop/voice-profiles';
 import { sendAvailable } from '../export/send-to';
 import { integrationsHtml } from './integrations';
 import { llmLabel, sttLabel } from '../ai/providers';
@@ -118,6 +119,7 @@ export function renderSettings() {
           <div class="settings-row">${sw('recording.consentAsk', t('settings.privacy.consentAskTitle'), t('settings.privacy.consentAskHint'), rc.consentAsk)}</div>
           <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">${t('settings.privacy.consentLabel')}</label><textarea class="input" id="consent-text" rows="3">${esc(consentShown(rc.consentText))}</textarea><div class="settings-block-foot"><span class="hint">${t('settings.privacy.consentHint')}</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}${t('common.save')}</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('common.copy')}</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}${t('settings.privacy.consentReset')}</button></div></div></div></div>
           ${row(t('settings.privacy.keepTitle'), t('settings.privacy.keepHint'), sel('keep-select', 'recording.keepDays', t('settings.privacy.keepTitle'), [[0, t('settings.privacy.keepNever')], ...[7, 30, 90].map(n => [n, t('settings.privacy.keepAfter', { count: n })])], rc.keepDays))}
+          ${voicesHtml()}
           ${isDesktop() ? '' : `<p class="small muted privacy-note">${icon('info', 'icon icon-sm')}<span>${t('settings.privacy.noteWeb')}</span></p>`}
           ${policyHtml()}
         </section>
@@ -311,6 +313,7 @@ export function policyItems() {
     ...(sendAvailable() ? [[t('send.policy.title'), t('send.policy.body')]] : []),
     [t('settings.policy.keyTitle'), keysInKeychain() ? t('settings.policy.keyKeychain') : isDesktop() ? t('settings.policy.keyDesktop') : t('settings.policy.keyWeb')],
     [t('settings.policy.peopleTitle'), t('settings.policy.peopleBody')],
+    ...(bridge()?.voices ? [[t('settings.policy.voicesTitle'), t('settings.policy.voicesBody')]] : []),
     [t('settings.policy.deleteTitle'), t(isDesktop() ? 'settings.policy.deleteDesktop' : 'settings.policy.deleteWeb', { days: days || 0 })],
   ];
 }

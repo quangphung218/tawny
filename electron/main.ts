@@ -35,6 +35,7 @@ import { captureShot, CARD_DISMISS_ACCELERATOR, createShotShortcut, onShortcutPr
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
+import { eraseVoices, hearSpeakers, setupVoices } from './voices.js';
 import { wipeUserData } from './wipe.js';
 import { CSP } from './csp.js';
 import { createCompactor, readRescue } from './storage-compact.js';
@@ -328,6 +329,7 @@ function setupSecrets() {
       clearCache: () => session.defaultSession.clearCache(),
       stopJobs: () => { killDiarizeNow(); stopDiarizeDownload(); wipeModelChoice(); killAgentsNow(); },
       wipeNotes: () => notes.wipe(),
+      wipeVoices: eraseVoices,
       userData: app.getPath('userData'),
     });
     // Lệnh agent tự thêm, thư mục đã chọn, cờ đã cảnh báo (electron/agents.ts)
@@ -608,7 +610,8 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', killMeetingDetectNow);
   process.on('exit', killMeetingDetectNow);
   // Tách người nói bằng binary sherpa-onnx (tiến trình con); app thoát thì dừng việc đang chạy, xoá file tạm
-  setupDiarize(isAppUrl);
+  setupVoices(isAppUrl);
+  setupDiarize(isAppUrl, hearSpeakers);
   app.on('will-quit', killDiarizeNow);
   process.on('exit', killDiarizeNow);
   // Giải mã file nhập theo luồng qua tawny-helper decode (#224); app thoát thì tắt helper, xoá file tạm (đồng bộ).

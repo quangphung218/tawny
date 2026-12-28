@@ -151,13 +151,13 @@ Kết quả: `release/Tawny-0.0.0-mac-arm64.dmg` (tên theo `version` trong `pac
 
 1. `node scripts/whisper-bundle.mjs`: lấy `whisper-server` từ `resources/whisper/bin`, không có thì từ `resources/whisper-dev/bin`. Lấy model VAD và kiểm SHA-256. Chép binary, thư viện đi kèm và model VAD vào `resources/whisper-bundle/`. Script không chép model whisper (#56). Thiếu gì thì in lệnh để có.
 2. `node scripts/build-native.mjs`: build `tawny-helper` (Swift, `native/tawny-helper/`) bằng `swiftc` của Xcode Command Line Tools, ký ad-hoc vào `resources/native/`, chạy thử `audio-tap --probe`.
-3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`). Bản đóng gói chỉ nhận binary. Model chỉ dùng lúc dev và lúc kiểm (#56).
+3. `node scripts/fetch-diarize.mjs`: tải model và binary `sherpa-onnx-offline-speaker-diarization` (bản macOS arm64 chính thức của sherpa-onnx) vào `resources/diarize/`, kiểm SHA-256 (chạy riêng: `npm run diarize:fetch`). Biên dịch `voice-embed` (`native/voice-embed/`) đặt cạnh binary đó. Bản đóng gói chỉ nhận binary. Model chỉ dùng lúc dev và lúc kiểm (#56).
 4. `npm run icons:build`: sinh icon từ `assets/icon/*.svg`.
 5. `npm run electron:build`.
 6. `electron-builder --mac --arm64` theo `electron-builder.yml`.
 7. `node scripts/whisper-bundle.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/whisper` có server chạy được và model VAD. Nếu có file `ggml-*.bin` trong `models/`, script báo lỗi (#56).
 8. `node scripts/build-native.mjs --check-app`: kiểm `Tawny.app/Contents/Resources/native/tawny-helper` chạy được `audio-tap --probe`, `decode --probe`, `ocr --probe` và `ocr --serve`.
-9. `node scripts/fetch-diarize.mjs --check-app`: kiểm binary sherpa-onnx arm64 đã ký và thư viện của nó trong `.app`. Kiểm `.app` không có model onnx (#56). Sau đó chạy thử binary trên 1 giây im lặng, với model ở `resources/diarize` của máy build.
+9. `node scripts/fetch-diarize.mjs --check-app`: kiểm binary sherpa-onnx và `voice-embed` arm64 đã ký và thư viện của nó trong `.app`. Kiểm `.app` không có model onnx (#56). Sau đó chạy thử binary trên 1 giây im lặng, với model ở `resources/diarize` của máy build.
 10. `node scripts/check-packaged-launch.mjs`: mở app 10 giây với thư mục dữ liệu tạm. App phải còn chạy và đã mở cửa sổ. Nếu app thoát sớm, script in mã thoát, log và crash report mới nhất.
 
 Tên gói và chữ ký:

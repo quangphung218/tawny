@@ -580,6 +580,19 @@ Tách người nói chạy trên máy và tốn thêm vài phút với cuộc h�
 
 Nếu ghi chỉ bằng micro (họp trực tiếp), app không chia được người nói theo cách này.
 
+### Gợi ý tên người đã gặp
+
+App có thể nhận ra giọng của người bạn đã đặt tên và gợi ý tên ở cuộc họp sau. Tính năng này chỉ có ở bản desktop và mặc định tắt.
+
+1. Bật **Cài đặt** › **Model AI** › **Tách người nói**.
+2. Bật **Cài đặt** › **Quyền riêng tư** › **Nhận giọng người đã đặt tên**.
+3. Sau cuộc họp, đặt tên người nói. App lưu mẫu giọng của người đó.
+4. Ở cuộc họp sau, tên app nhận ra có nhãn "gợi ý". Bấm vào tên, rồi chọn **Đúng là …** hoặc **Không phải …**. Bấm **Lưu** trong hộp **Đặt tên người nói** cũng là xác nhận mọi tên gợi ý.
+
+- App chỉ gợi ý khi giọng khớp rõ và người đó nói ít nhất 6 giây. Nếu không chắc, app giữ "Người bên kia".
+- Mẫu giọng là dữ liệu sinh trắc. App chỉ lưu trên máy này, không gửi đi và không đưa vào bản sao lưu. Hãy báo cho người dự họp trước khi bật.
+- Để xoá mẫu giọng của một người hay của mọi người, dùng danh sách dưới công tắc. Khi bạn tắt công tắc, app xoá hết mẫu giọng. Tên trong ghi chú vẫn giữ.
+
 ## Bản tóm tắt
 
 ![Tab Tóm tắt: tổng quan, điểm chính, quyết định, việc cần làm và câu hỏi còn mở](media/vi-summary.png)
@@ -927,6 +940,7 @@ Gửi biên bản:
   - Sau 30 ngày trong thùng rác, ghi chú bị xoá hẳn.
 - Mọi file ghi âm: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
 - Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá toàn bộ**. Để giữ ghi chú, bấm **Sao lưu** trước. Có thể đánh dấu **Xoá cả các bản Markdown Tawny đã ghi**. Khi đó, app xoá thêm các file này trong thư mục Markdown. Các file khác của bạn trong thư mục đó vẫn giữ.
+- Mẫu giọng: **Cài đặt** › **Quyền riêng tư** › **Nhận giọng người đã đặt tên**. Khi bạn xoá ghi chú, mẫu giọng lấy từ ghi chú đó vẫn giữ.
 - Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: vào **Cài đặt** › **Quyền riêng tư**. Chọn mức ở **Tự xoá file ghi âm**.
 
 ## Cài đặt
@@ -941,7 +955,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
 | Lịch và tự phát hiện | **Lịch trên máy Mac**, **Hỏi khi có cuộc họp** và lựa chọn cho từng app họp, tự đổi sang micro mới cắm |
 | Tích hợp | Bản desktop: nối, gửi thử và ngắt Slack, Notion |
-| Quyền riêng tư | Nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
+| Quyền riêng tư | Nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, **Nhận giọng người đã đặt tên** (bản desktop), chính sách quyền riêng tư |
 | Dữ liệu và sao lưu | Sao lưu, khôi phục, xuất, xoá file ghi âm, xoá toàn bộ |
 
 Nhóm **Khác**:

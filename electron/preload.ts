@@ -236,6 +236,16 @@ contextBridge.exposeInMainWorld('tawny', {
     read: (id: string, from: number, to: number) => ipcRenderer.invoke('tawny:decode-read', id, from, to),
     end: (id: string) => ipcRenderer.invoke('tawny:decode-end', id),
   },
+  // Nhận giọng người đã đặt tên (#154, electron/voices.ts): chỉ gửi và nhận tên, embedding ở lại tiến trình chính
+  voices: {
+    state: () => ipcRenderer.invoke('tawny:voices', 'state'),
+    enable: (on: boolean) => ipcRenderer.invoke('tawny:voices', 'enable', on === true),
+    remove: (id: string) => ipcRenderer.invoke('tawny:voices', 'remove', id),
+    clear: () => ipcRenderer.invoke('tawny:voices', 'clear'),
+    bind: (run: number, note: string, speakers: Record<string, number>, taken: string[]) => ipcRenderer.invoke('tawny:voices', 'bind', run, note, speakers, taken),
+    set: (note: string, changes: unknown[]) => ipcRenderer.invoke('tawny:voices', 'set', note, changes),
+    listen: (note: string, wav: Uint8Array, seconds: number, people: Record<string, [number, number][]>) => ipcRenderer.invoke('tawny:voices', 'listen', note, wav, seconds, people),
+  },
   // Tách người nói trên máy (electron/diarize.ts): wav là WAV 16 kHz mono của kênh máy. abort(id) dừng việc đang chạy.
   diarize: {
     run: (id: number, wav: Uint8Array, seconds: number) => ipcRenderer.invoke('tawny:diarize', id, wav, seconds),
