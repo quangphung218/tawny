@@ -81,7 +81,7 @@ export interface Note {
   whisperQueue?: { then?: string; drop?: boolean; at: number;
     /** id file ghi âm: lời thoại trực tiếp đã có, chờ chép lại cả file (#330, transcript/live.ts needsRedo) */
     redo?: string;
-    /** Số lượt tự chép đã bắt đầu, chỉ đếm cho ghi chú từ thư mục nhập tự động (transcript/queue.ts INBOX_TRIES) */
+    /** Số lượt tự chép đã bắt đầu (transcript/queue.ts AUTO_TRIES) */
     tries?: number;
     /** Người dùng đã huỷ lượt chép: không tự chép nữa, chờ người dùng bấm Tạo lời thoại */
     stopped?: true };

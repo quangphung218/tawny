@@ -120,7 +120,8 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     n.marks = []; n.duration = Math.max(1, Math.round(duration / 60));
     // Lựa chọn còn chờ của file cũ (chép lại, xoá file sau khi chép) không áp cho file mới
     delete n.whisperQueue;
-    delete n.tGone; if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; } else { n.transcript = script.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
+    // Cờ chờ lưu cùng file (#358): app tắt trước khi tới lượt thì lần mở sau chép
+    delete n.tGone; if (usesWhisper()) { n.transcript = []; n.tsource = 'whisper-pending'; n.whisperQueue = { at: Date.now() }; } else { n.transcript = script.map((l, i) => [l[0], l[1], i * step]); n.tsource = 'import'; }
     saveResult(); dropOld(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
     if (opts.batch) { render(); return n.id; }
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);

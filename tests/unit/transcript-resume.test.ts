@@ -20,6 +20,7 @@ import { blankNote } from '../../src/data/query';
 import { fresh, load } from '../../src/data/store';
 import { save } from '../../src/data/save';
 import { models, setList } from '../../src/desktop/model-status';
+import { onClick } from '../../src/events/click';
 import { deleteNote } from '../../src/events/trash';
 import { setLocale } from '../../src/i18n';
 import { closeModal } from '../../src/overlays/modal';
@@ -28,13 +29,14 @@ import { proc } from '../../src/processing';
 import { media, PENDING_META, recStop, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 import { purgeOldAudio } from '../../src/recording/files';
+import { importFiles } from '../../src/recording/drop';
 import { checkRecovery, recoverSave } from '../../src/recording/recovery';
 import { render } from '../../src/router';
 import { statusBadge } from '../../src/shell/widgets';
 import { importAudio } from '../../src/transcript/import';
 import { markLiveTail } from '../../src/transcript/live';
-import { drainQueue } from '../../src/transcript/queue';
-import { textState } from '../../src/transcript/wait';
+import { AUTO_TRIES, drainQueue } from '../../src/transcript/queue';
+import { textState, waitState } from '../../src/transcript/wait';
 import { whisperCancel, whisperRunning, whisperTranscribe } from '../../src/transcript/whisper';
 
 const EP = 'http://127.0.0.1:17821/' + 'a'.repeat(32);
@@ -47,11 +49,13 @@ const onDisk = (id: string) => JSON.parse(mem.get('tawny-v1')!).notes.find((x: a
 const model = (on: boolean) => { ready = on; models.list = list(on); };
 const texts = (x = n) => x.transcript.map((l: any) => l[1]);
 const $ = (s: string) => document.querySelector<HTMLElement>(s);
+const press = (sel: string) => onClick({ target: $(sel), preventDefault() {} } as any);
 const openNote = (x = n) => { location.hash = '#/note/' + x.id; render(); };
 let restarts = 0;
-/** App tắt ngang rồi mở lại: chỉ còn những gì đã lưu. Id mới vì module giữ danh sách lượt đang chạy theo id */
+/** App tắt ngang rồi mở lại: chỉ còn những gì đã lưu. Id ghi chú và file ghi âm mới, vì module giữ danh sách lượt đã chạy theo id */
 async function restart() {
-  const old = n.id; const s = JSON.parse(mem.get('tawny-v1')!); const id = `${old}-r${++restarts}`;
+  const old = n.id; const a = onDisk(old).audio.id; const a2 = `a-r${++restarts}`; const id = `${old}-r${restarts}`; const s = JSON.parse(mem.get('tawny-v1')!.replaceAll(`"${a}"`, `"${a2}"`));
+  if (h.db.has(a)) { h.db.set(a2, h.db.get(a)); h.db.delete(a); }
   s.notes.find((x: any) => x.id === old).id = id;
   state.notes = []; await whisperCancel(old); markLiveTail(old, false); await wait(() => !whisperRunning(old));
   closeModal(true); mountApp(); Object.assign(proc, { noteId: null, ctrl: null, detail: '' });
@@ -182,8 +186,8 @@ describe('không chạy hai lần, không lặp lại', () => {
     h.live = false; mode = 'hang'; await record(); await stop(); await wait(() => requests > 0); proc.ctrl!.abort(); await wait(() => !whisperRunning(n.id));
     await restart(); await drainQueue(); expect(requests).toBe(0);
     n.audio.createdAt = 1; recCfg().keepDays = 1; purgeOldAudio(); expect(n.audio).toBeTruthy();
-    openNote(); expect(textState(n)).toBe('none'); $('[data-no-text] [data-action="whisper-run"]')!.click();
-    await whisperTranscribe(n.id); await wait(() => texts()[0] === FULL); expect(n.whisperQueue).toBeUndefined();
+    openNote(); expect(textState(n)).toBe('none'); press('[data-no-text] [data-action="whisper-run"]');
+    await wait(() => n.enhanced); expect(texts()).toEqual([FULL]); expect(n.whisperQueue).toBeUndefined();
   });
   it('không có lời nói: bỏ cờ, lần mở sau không chép lại', async () => {
     h.live = false; mode = 'silent'; await record(); await stop(); await wait(() => n.noSpeech);
@@ -193,6 +197,34 @@ describe('không chạy hai lần, không lặp lại', () => {
   it('cả file không ra chữ mà lời thoại trực tiếp có: giữ lời thoại trực tiếp làm bản cuối', async () => {
     kept({ transcript: [['me', 'phần đầu', 0, 1]], whisperQueue: { at: 1 } }); mode = 'silent'; await drainQueue();
     expect(texts()).toEqual(['phần đầu']); expect(n.tsource).toBe('whisper-local'); expect(n.noSpeech).toBeUndefined(); expect(n.whisperQueue).toBeUndefined();
+  });
+  it('lượt chép ngay sau khi ghi bị lỗi: có lại nút Tạo lời thoại, model đổi trạng thái không làm chạy lại hay mở thêm hộp', async () => {
+    h.live = false; mode = 'http'; await record(); await stop(); await wait(() => requests > 0 && !whisperRunning(n.id)); closeModal(true);
+    expect(textState(n)).toBe('none'); openNote(); expect($('[data-no-text] [data-action="whisper-run"]')).not.toBeNull();
+    const before = requests; setList(list(true)); await drainQueue(); await quiet(); expect(requests).toBe(before); expect(modalTitle()).toBeNull();
+    mode = 'ok'; press('[data-no-text] [data-action="whisper-run"]'); await wait(() => n.enhanced); expect(texts()).toEqual([FULL]);
+  });
+  it('file ghi âm không còn: báo bằng thông báo, thử tối đa 3 lần mở app, rồi chỉ còn nút Tạo lời thoại', async () => {
+    kept({ whisperQueue: { then: 'enhance', at: 1 } }); h.db.clear();
+    for (let i = 1; i <= AUTO_TRIES; i++) { await drainQueue(); expect(modalTitle()).toBeNull(); expect(toasts().join()).toContain('Họp'); expect(onDisk(n.id).whisperQueue.tries).toBe(i); await restart(); }
+    await drainQueue(); expect(toasts()).toEqual([]); expect(n.whisperQueue.tries).toBe(AUTO_TRIES); expect(textState(n)).toBe('none');
+    h.db.set(n.audio.id, new Blob(['x'])); await whisperTranscribe(n.id); expect(texts()).toEqual([FULL]);
+  });
+  it('bấm Tạo lời thoại mà app tắt giữa chừng: hàng chờ được thử lại từ đầu', async () => {
+    kept({ whisperQueue: { at: 1, tries: AUTO_TRIES } }); mode = 'hang'; void whisperTranscribe(n.id); await wait(() => requests > 0);
+    await restart(); await drainQueue(); expect(texts()).toEqual([FULL]);
+  });
+  it('nhập nhiều file: ghi chú chưa tới lượt đã có cờ chờ trên đĩa', async () => {
+    vi.stubGlobal('Audio', class { duration = 30; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } });
+    const id = await importAudio(new File(['y'], 'khac.mp3', { type: 'audio/mpeg' }), { target: null, batch: true });
+    expect(onDisk(id!)).toMatchObject({ tsource: 'whisper-pending', audio: { imported: true }, whisperQueue: { at: expect.any(Number) } });
+    n = state.notes.find(x => x.id === id); await restart(); await drainQueue(); expect(texts()).toEqual([FULL]); expect(n.enhanced).toBeNull();
+  });
+  it('nhập nhiều file: ghi chú hàng chờ đã chép xong thì không chép lần hai', async () => {
+    vi.stubGlobal('Audio', class { duration = 30; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } });
+    mode = 'hang'; const all = importFiles([new File(['1'], 'mot.mp3', { type: 'audio/mpeg' }), new File(['2'], 'hai.mp3', { type: 'audio/mpeg' })], null as any); await wait(() => requests === 1);
+    const two = state.notes.find(x => x.title === 'hai')!; Object.assign(two, { transcript: [['me', 'xong', 0, 1]], tsource: 'whisper-local' }); delete two.whisperQueue;
+    mode = 'ok'; proc.ctrl!.abort(); await all; expect(requests).toBe(1); expect(texts(two)).toEqual(['xong']);
   });
   it('nhập file khác vào ghi chú đang chờ: lựa chọn xoá file của bản cũ không áp cho file mới', async () => {
     vi.stubGlobal('Audio', class { duration = 30; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } });
@@ -231,6 +263,10 @@ describe('ghi chú có file ghi âm mà chưa có lời thoại', () => {
   });
   it('đang chép, chưa có dòng nào: nhãn Chờ lời thoại, không báo Trống', async () => {
     kept({ whisperQueue: { at: 1 } }); mode = 'hang'; void drainQueue(); await wait(() => requests > 0); expect(statusBadge(n)).toContain('Waiting for transcript');
+  });
+  it('server tự chạy, đang chép nốt đoạn cuối, chưa có dòng nào: báo chờ tới lượt, không mời Tạo lời thoại', () => {
+    aiCfg().stt.endpoint = 'http://127.0.0.1:9999'; kept({ whisperQueue: { at: 1 } }); markLiveTail(n.id, true); openNote();
+    expect(waitState(n)).toEqual({ kind: 'turn', row: null }); expect($('#side-pane [data-action="whisper-run"]:not(.audio-strip *)')).toBeNull();
   });
   it('không có file ghi âm: vẫn báo Trống và mời ghi âm', () => { openNote(); expect($('.note-crumb .badge')!.textContent).toBe('Empty'); expect($('.listen-state [data-action="rec-start"]')).not.toBeNull(); });
 });

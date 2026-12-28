@@ -4,7 +4,7 @@ import { models, onModels, refreshModels } from '../desktop/model-status';
 import { proc } from '../processing';
 import type { Note } from '../data/types';
 import { liveTailBusy, needsRedo } from './live';
-import { usesBundled, usesWhisper, whisperRunning, whisperTranscribe } from './whisper';
+import { usesBundled, usesWhisper, whisperFailed, whisperRunning, whisperTranscribe } from './whisper';
 
 /* =====================================================================
    HÀNG CHỜ CHÉP LỜI (#56): ghi chú có file ghi âm mà chưa có đủ lời thoại (n.whisperQueue). Máy chưa có model whisper (whisper.ts
@@ -27,14 +27,16 @@ const bundledReady = () => usesWhisper() && usesBundled() && !!models.list?.read
 const tried = new Set<string>(); const tryKey = (n: Note) => `${n.id}:${n.audio?.id}`;
 /* Ghi chú từ thư mục nhập tự động (#157, recording/inbox.ts) cũng đi qua hàng chờ này, nên app thoát giữa lúc chép thì lần sau chép tiếp.
    Khác ghi chú #56: chạy cả với whisper-server người dùng tự chạy (không bao giờ hỏi đổi cách chép), chờ khi đang ghi âm,
-   không mở hộp thoại, và thôi tự chạy sau INBOX_TRIES lượt không ra lời thoại. */
-export const INBOX_TRIES = 3;
+   không mở hộp thoại. */
+/** Sau chừng này lượt tự chạy không ra lời thoại (lỗi, thiếu file ghi âm, app tắt giữa chừng) thì thôi, người dùng bấm Tạo lời thoại (#358).
+    Bản chờ chép lại (#330) không cần: lượt lỗi lấy lời thoại trực tiếp làm bản cuối. */
+export const AUTO_TRIES = 3;
 const canRun = (n: Note) => bundledReady() || (!!n.inbox && usesWhisper() && !usesBundled());
 /** Hàng chờ chạy được ghi chú này (#321); đã thử rồi hay chưa thì hỏi gaveUp. Chưa đọc được danh sách model (vừa mở app) thì coi như sẽ chép. */
 export const willRun = (n: Note) => canRun(n) || (!models.list && usesWhisper() && usesBundled());
 /** Đã thử mà chưa có lời thoại: không tự chạy nữa trong phiên này, người dùng bấm Tạo lời thoại. Người dùng đã huỷ thì phiên sau cũng không. */
-export const gaveUp = (n: Note) => tried.has(tryKey(n)) || spent(n) || !!n.whisperQueue?.stopped;
-const spent = (n: Note) => !!n.inbox && (n.whisperQueue!.tries || 0) >= INBOX_TRIES;
+export const gaveUp = (n: Note) => tried.has(tryKey(n)) || whisperFailed(n) || spent(n) || !!n.whisperQueue?.stopped;
+const spent = (n: Note) => !needsRedo(n) && (n.whisperQueue?.tries || 0) >= AUTO_TRIES;
 /** Chạy hàng chờ nếu có model. Gọi lại khi đang chạy thì bỏ qua (lượt đang chạy đọc lại hàng chờ sau mỗi ghi chú). */
 export async function drainQueue() {
   if (draining || !queuedNotes().some(canRun)) return;
@@ -53,9 +55,9 @@ export async function drainQueue() {
       if ((n.transcript.length && !needsRedo(n) && n.tsource !== 'whisper-pending') || !n.audio) { delete n.whisperQueue; save(); continue; }
       tried.add(tryKey(n));
       const q = n.whisperQueue!;
-      if (n.inbox) { q.tries = (q.tries || 0) + 1; save(); }
+      if (!needsRedo(n)) { q.tries = (q.tries || 0) + 1; save(); }
       // Cờ chờ chỉ bỏ khi lời thoại đã lưu (whisper.ts): lỗi hay app tắt giữa chừng thì ghi chú vẫn chờ, Tự xoá không xoá file ghi âm
-      await whisperTranscribe(n.id, { confirmed: true, bg: true, ...(q.then ? { then: q.then } : {}), ...(q.drop ? { drop: true } : {}), ...(n.inbox ? { quiet: true } : {}) });
+      await whisperTranscribe(n.id, { confirmed: true, bg: true, auto: true, ...(q.then ? { then: q.then } : {}), ...(q.drop ? { drop: true } : {}), ...(n.inbox ? { quiet: true } : {}) });
     }
   } finally { draining = false; }
 }
