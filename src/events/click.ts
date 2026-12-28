@@ -224,7 +224,7 @@ export function onClick(e) {
     case 'ver-redo-run': closeModal(true); enhanceReal(n, useFor(btn.dataset.provider, btn.dataset.model)); break;
     // Huỷ lượt chép đang chạy nền của ghi chú này (#223: job không giữ thanh xử lý vẫn huỷ được)
     case 'whisper-cancel': if (noteId) void whisperCancel(noteId, { quiet: false }); break;
-    case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : {}); break;
+    case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : btn.dataset.detect ? { detect: true } : {}); break;
     case 'note-lang': { const n = noteById(noteId); if (n) { stampLang(n); save(); render(); ($('.audio-strip [data-action="whisper-run"]') || $('[data-wait]'))?.focus(); } break; }
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), t('events.policy.copied')); break;

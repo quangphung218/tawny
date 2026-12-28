@@ -207,6 +207,14 @@ describe('#363: cài đặt mặc định, chép cả file', { timeout: 60_000 }
     follows('vi'); await run(); line(); expect(document.querySelector<HTMLElement>('.t-lang [data-action="whisper-run"]')!.dataset.lang).toBe('vi');
     sent = []; await run({ lang: 'vi' }); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') })); expect(trackLangAuto(n, 'them')).toBe(false);
   });
+  it('Chép lại bằng một thứ tiếng rồi Tự nhận lại: hai bên về đúng thứ tiếng của mình; huỷ hay lỗi thì giữ lựa chọn cũ', async () => {
+    const html = () => { location.hash = '#/note/' + n.id; render(); return document.querySelector('.t-lang [data-detect]') as HTMLElement | null; };
+    follows('vi'); await run(); expect(html()).toBeNull(); await run({ lang: 'vi' }); expect(html()?.textContent).toBe(t('editor.lang.redoAuto')); const picked = structuredClone(n.trackLang);
+    const ok = fetch; vi.stubGlobal('fetch', async () => new Response('x', { status: 500 })); await run({ detect: true }); expect(n.trackLang).toEqual(picked); expect(n.whisper.chosen).toBe(true);
+    vi.stubGlobal('fetch', ok); sent = []; await run({ detect: true }); both(); expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['vi', 'en']); expect(n.whisper.chosen).toBeUndefined(); expect(line()).toBe(two('vi', 'en')); expect(html()).toBeNull();
+    // Đã tự chọn ngôn ngữ trong Cài đặt: app không tự nhận, nên không có nút
+    await run({ lang: 'en' }); state.settings.languageFollowsUi = false; expect(html()).toBeNull();
+  });
   it('ghi chú một kênh: không dò', async () => {
     follows('vi'); delete n.audio.channels; vi.stubGlobal('AudioContext', class { decodeAudioData() { return Promise.resolve({ sampleRate: RATE, numberOfChannels: 1, length: sys.length, duration: LEN, getChannelData: () => sys }); } close() { return Promise.resolve(); } });
     await run(); expect(sent.length).toBeGreaterThan(0); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(n.trackLang).toBeUndefined();

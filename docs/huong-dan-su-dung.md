@@ -501,7 +501,8 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 - **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
 - Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu bạn và người khác nói hai thứ tiếng, dòng này ghi cả hai.
 - Nếu bạn chưa tự chọn ngôn ngữ cuộc họp, app chỉ tự nhận ngôn ngữ của người khác. Khi họ nói quá ít hoặc nói thứ tiếng thứ ba, app dùng ngôn ngữ cuộc họp.
-- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
+- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng tiếng Anh** hoặc **Chép lại bằng tiếng Việt**.
+- Khi app ghi cả hai bên, hai nút trên dùng một ngôn ngữ cho cả hai bên. Để quay lại, bấm **Tự nhận lại ngôn ngữ**.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tải file ghi âm**: lưu file về máy.
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.

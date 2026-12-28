@@ -352,9 +352,11 @@ async function runWhisper(n, opts: Record<string, any>) {
   let sources: Source[] = [];
   try {
     // Ngôn ngữ: ép (nút Chép lại bằng …) → lúc ghi hay Cài đặt (noteLang) → đã khoá cho ghi chú → dò trên đoạn có tiếng đầu tiên (#63)
-    const plan = planLang(noteLang(n), n.whisper, opts.lang);
+    const plan = planLang(noteLang(n), opts.detect ? undefined : n.whisper, opts.lang);
+    // Nút Tự nhận ngôn ngữ: bỏ qua ngôn ngữ đã chọn cho từng track; chép xong mới xoá, nên lỗi hay huỷ thì ghi chú giữ như cũ
+    const picked = opts.detect ? { recLang: n.recLang } : n;
     // Hai track (#287): ngôn ngữ của track tại một giây của file; 'auto' là phải dò
-    const langOf = (track: Track, c: Chunk) => langCode(opts.lang) || trackLang(n, track, langSecond(c));
+    const langOf = (track: Track, c: Chunk) => langCode(opts.lang) || trackLang(picked, track, langSecond(c));
     // Kênh máy cho Tách người nói lấy ngay lúc giải mã, không giải mã file lần hai; bỏ tham chiếu ngay khi dùng xong
     let sys: { wav: Uint8Array; seconds: number } | null = null;
     try {
@@ -385,7 +387,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
     let lang: WhisperLang | 'auto' = plan === 'detect' ? 'auto' : plan;
     // Ghi chú hai kênh tạo trước khi có trackLang: ngôn ngữ đã khoá nằm ở n.whisper, dùng cho cả hai track
-    const oldLock = !n.trackLang && noteLang(n) === 'auto' ? lockedLang(n.whisper) : '';
+    const oldLock = !opts.detect && !n.trackLang && noteLang(n) === 'auto' ? lockedLang(n.whisper) : '';
     /** Lượt chép của từng nguồn. lang: ngôn ngữ đã khoá hay nghe được ở track này; parts: kết quả theo thứ tự các đoạn không giữ lại trong plans */
     const jobs: { src: Source; old: ReturnType<typeof old>; plans: KeptChunk[]; todo: KeptChunk[]; lang: WhisperLang | 'auto'; parts: { at: number; data: any }[] }[] = [];
     wjob.inflight++;
@@ -395,7 +397,7 @@ async function runWhisper(n, opts: Record<string, any>) {
       for (const src of sources) {
         const { track, pcm } = src; const was = old(track);
         let all = isDesktop() ? await wavChunks(pcm).catch(readError) : [{ from: 0, to: pcm.samples }];
-        if (track && !opts.lang) all = cutChunks(all, trackLangCuts(n, track));
+        if (track && !opts.lang) all = cutChunks(all, trackLangCuts(picked, track));
         const plans = liveChunks(all, was.lines, was.held, was.until, was.back); let todo = plans.filter(c => !c.live);
         // Track không có tiếng trong đoạn (người kia đang nói): không gửi
         if (track) { const loud: KeptChunk[] = []; for (const c of todo) if (await hasSound(pcm, c).catch(readError)) loud.push(c); todo = loud; }
@@ -505,6 +507,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     if (lines.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
     // lang: mã vi/en, ưu tiên ngôn ngữ server báo như trước (ai/prompts.ts meetingLang đọc để chọn ngôn ngữ tóm tắt). Cài đặt Tự nhận diện: auto: true khoá ngôn ngữ cho ghi chú (dò ra, hoặc người dùng
     // chọn lại bằng nút Chép lại bằng …), lần chạy sau dùng lại, không dò lại
+    if (opts.detect) delete n.trackLang;
     if (two) for (const j of jobs) { const tr = j.src.track!; if (langCode(opts.lang)) setTrackLang(n, tr, langCode(opts.lang) as WhisperLang); else if (j.lang !== 'auto' && trackLang(n, tr, 0) === 'auto') lockTrackLang(n, tr, j.lang); else dropAutoLang(n, tr); }
     // Hai track: ngôn ngữ server báo ở lời của "Bạn"; đoạn không có lời thì ngôn ngữ báo về không đúng
     const main = two ? langCode(jobs.find(j => j.src.track === 'me')?.parts.filter(spoke).at(-1)?.data?.language) || langCode(mainLang(n)) : '';

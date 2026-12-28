@@ -467,7 +467,7 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
   - Tawny selects Vietnamese, unless English is clearly more probable.
   - If Tawny recorded both sides, it selects one language for you and one for the other people.
   - Tawny keeps that language for the full meeting, also when you transcribe it again.
-  - If the language is wrong, click **Transcribe again in English** or **Transcribe again in Vietnamese**.
+  - If the language is wrong, click **Transcribe again in English** or **Transcribe again in Vietnamese**. If Tawny recorded both sides, these buttons use one language for both sides. To go back, click **Detect the language again**.
 - Tawny removes lines that whisper often writes by mistake on silence or noise. These include YouTube outros ("Thanks for watching", "subscribe to the channel"), sound labels such as "[Music]", and lines with only punctuation.
 - To rename speakers, open the **⋯** menu of the note and choose **Name speakers**. **Delete transcript** is in the same menu.
   - The name fields suggest the people in the calendar event first, then names from your other notes.
