@@ -162,7 +162,7 @@ contextBridge.exposeInMainWorld('tawny', {
     has: (id: string): { has: boolean; hint: string; unreadable?: boolean } => ipcRenderer.sendSync('tawny:secret', 'has', id),
     unreadable: (): string[] => ipcRenderer.sendSync('tawny:secret', 'unreadable'),
     set: (id: string, value: string): boolean => ipcRenderer.sendSync('tawny:secret', 'set', id, value),
-    delete: (id: string): void => { ipcRenderer.sendSync('tawny:secret', 'delete', id); },
+    delete: (id: string): boolean => ipcRenderer.sendSync('tawny:secret', 'delete', id),
   },
   // Gửi biên bản tới Slack, Notion (#155, electron/send.ts). Không có cách đọc webhook hay token ra renderer.
   send: {

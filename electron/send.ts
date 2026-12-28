@@ -42,6 +42,8 @@ export function createSender(d: Omit<SendDeps, 'isAppUrl'>) {
   const load = <T>(id: string): T | null => { try { return JSON.parse(secrets.read(id).key) as T; } catch { return null; } };
   const store = (id: string, v: SlackSecret | NotionSecret) => secrets.save(id, JSON.stringify(v));
   const ids = () => secrets.ids().filter(isSendId);
+  /** false khi không ghi được ổ đĩa: bí mật vẫn còn đó */
+  const drop = (id: string) => { try { secrets.drop(id); return true; } catch { return false; } };
   function state(): SendState {
     const available = secrets.available();
     return { available, places: !available ? [] : ids().map((id): SendPlace => {
@@ -63,8 +65,8 @@ export function createSender(d: Omit<SendDeps, 'isAppUrl'>) {
 
   return {
     state, stop,
-    /** Xoá toàn bộ dữ liệu: dừng mọi lần gửi, bỏ mọi webhook và token */
-    reset() { stop(); ids().forEach(id => secrets.drop(id)); },
+    /** Xoá toàn bộ dữ liệu: dừng mọi lần gửi, bỏ mọi webhook và token. Một mục lỗi thì vẫn xoá các mục sau; false khi còn mục trên đĩa */
+    reset(): boolean { stop(); return ids().map(drop).every(Boolean); },
     addSlack(rawUrl: unknown, rawName: unknown): { ok: true; id: string } | { ok: false; kind: 'invalid' | 'duplicate' | 'nostore' } {
       const url = webhookUrl(rawUrl); const name = typeof rawName === 'string' ? rawName.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '';
       if (!url || !name) return { ok: false, kind: 'invalid' };
@@ -91,7 +93,7 @@ export function createSender(d: Omit<SendDeps, 'isAppUrl'>) {
       const s = load<NotionSecret>(NOTION); const target = parseTarget(raw); if (!s || !target) return false;
       store(NOTION, { ...s, target, confirmed: s.confirmed && s.target?.id === target.id }); return true;
     },
-    remove(id: unknown): boolean { if (typeof id !== 'string' || !isSendId(id)) return false; stop(id); secrets.drop(id); return true; },
+    remove(id: unknown): boolean { if (typeof id !== 'string' || !isSendId(id)) return false; stop(id); return drop(id); },
     async test(id: unknown, rawDoc: unknown): Promise<{ ok: true } | SendFail> {
       const doc = parseSendDoc(rawDoc); const s = typeof id === 'string' && isSendId(id) ? load<any>(id) : null;
       if (!doc) return { ok: false, kind: 'bad' }; if (!s) return { ok: false, kind: 'nokey' };
@@ -139,7 +141,7 @@ export function setupSend({ isAppUrl, ...d }: SendDeps): Sender {
       if (op === 'notion-connect') return await s.connectNotion(a);
       if (op === 'notion-search') return await s.searchNotion(a);
       if (op === 'notion-target') return s.setTarget(a);
-      if (op === 'reset') { s.reset(); return true; }
+      if (op === 'reset') return s.reset();
       if (op === 'remove') return s.remove(a);
       if (op === 'test') return await s.test(a, b);
       if (op === 'send') return await s.send(a, linkTo(e.sender));

@@ -748,7 +748,9 @@ App ghi tóm tắt lỗi vào `pstatus` của nhà cung cấp, trừ lỗi nội
 - Nếu máy không mã hoá được, app không cho nối Slack và Notion. Webhook và token không bao giờ nằm trong cấu hình của app.
 - Tiến trình chính gọi Slack và Notion (`electron/send*.ts`), chỉ khi người dùng bấm nút. Câu lỗi không chứa nội dung trả về của hai dịch vụ.
 - Link trang Notion và id các khối đã gửi nằm trong ghi chú (`links.notion`), có trong bản sao lưu.
-- Khi gửi lại, app chỉ xoá khối do app tạo và chưa bị sửa. Khối khác trên trang được giữ.
+- Khi gửi lại, app chỉ xoá khối do app tạo và chưa bị sửa. App đọc lại từng khối ngay trước khi xoá. Khối khác trên trang được giữ.
+- Tên trang, cột ngày và cột người dự được cập nhật khi gửi lại, trừ khi người dùng đã sửa. Dấu tick chuyển sang việc mới khi chữ của việc gần như không đổi.
+- App chỉ báo đã ngắt kết nối hay đã xoá key khi `secrets.json` trên ổ đĩa đã đổi.
 
 ### Lỗi và cách xử lý
 

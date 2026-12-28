@@ -74,7 +74,92 @@ describe('Notion: gửi lại', () => {
   });
 });
 
+/* Mỗi trường ghi lúc tạo trang × gửi lại: đổi nội dung, ẩn tên, người dùng đã sửa trên Notion */
+describe('Notion: gửi lại, từng trường', () => {
+  const db = { id: SOURCE, type: 'data_source' as const, title: 'Meetings' }; const first = () => doc({ title: 'Họp với Lan', sections: [{ kind: 'text', title: 'Tóm tắt', items: ['Lan chốt giá.'] }, { kind: 'tasks', title: 'Ai làm gì', tasks: [task('Gửi báo giá')] }] });
+  const changed = () => doc({ title: 'Họp quý với Lan', people: ['Lan', 'Hoa'], when: { start: '2026-12-29T10:00:00', zone: 'Asia/Ho_Chi_Minh' }, sections: [{ kind: 'text', title: 'Tóm tắt', items: ['Lan chốt giá mới.'] }, { kind: 'tasks', title: 'Ai làm gì', tasks: [task('Gửi báo giá', 'Lan', false, '25/12')] }] });
+  const hidden = () => doc({ title: 'Họp với Người 1', meta: ['Thứ Hai, 28/12/2026', 'Người 1, Người 2'], people: ['Người 1', 'Người 2'], sections: [{ kind: 'text', title: 'Tóm tắt', items: ['Người 1 chốt giá.'] }, { kind: 'tasks', title: 'Ai làm gì', tasks: [task('Gửi báo giá', 'Người 1')] }] });
+  const page = () => fake.made[0]; const day = () => page().props.Date?.date?.start; const people = () => page().props.Attendees.multi_select.map((x: any) => x.name); const todo = () => { const b = fake.find('Gửi báo giá')!; return [fake.text(b.id), b.body.checked]; };
+  const tick = () => { fake.touch(fake.find('Gửi báo giá')!.id, { checked: true }); };
+  it.each<[string, () => void, () => unknown, unknown, unknown, unknown, number]>([
+    // trường, người dùng sửa, đọc, sau khi đổi nội dung, sau khi ẩn tên, người dùng đã sửa rồi gửi bản ẩn tên, số phần giữ lại
+    ['tiêu đề', () => { page().title = 'Tên của tôi'; }, () => page().title, 'Họp quý với Lan', 'Họp với Người 1', 'Tên của tôi', 1],
+    ['cột ngày', () => { page().props.Date = { date: { start: '2027-01-01' } }; }, day, '2026-12-29T10:00:00', '2026-12-28T09:00:00', '2027-01-01', 0],
+    ['cột người dự', () => { page().props.Attendees.multi_select.push({ name: 'Khách' }); }, people, ['Lan', 'Hoa'], ['Người 1', 'Người 2'], ['Lan', 'Minh', 'Khách'], 1],
+    ['thân', () => { fake.edit(fake.find('Lan chốt giá')!.id, 'Lan chốt giá miệng.'); }, () => fake.lines().filter(x => x.includes('chốt')), ['Lan chốt giá mới.'], ['Người 1 chốt giá.'], ['Người 1 chốt giá.', 'Lan chốt giá miệng.'], 1],
+    ['việc và dấu tick', tick, todo, ['Gửi báo giá · Lan · 25/12', false], ['Gửi báo giá · Người 1 · 24/12', false], ['Gửi báo giá · Người 1 · 24/12', true], 0],
+  ])('%s', async (_n, edit, read, afterChange, afterHide, afterEdit, kept) => {
+    const start = async () => { fake = new FakeSend(); link = null; expect(await push(first(), { target: db })).toMatchObject({ ok: true }); };
+    await start(); expect(await push(changed())).toMatchObject({ ok: true, updated: true, kept: 0 }); expect(read()).toEqual(afterChange);
+    await start(); expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(read()).toEqual(afterHide);
+    expect(JSON.stringify([page(), fake.lines()])).not.toMatch(/Lan|\bMinh/); // ẩn tên: không trường nào còn tên thật
+    await start(); edit(); expect(await push(hidden())).toMatchObject({ ok: true, kept }); expect(read()).toEqual(afterEdit);
+  });
+  it('cột ngày người dùng đã sửa, ngày họp đổi trong Tawny: giữ và báo; gửi lại không đổi gì thì không ghi', async () => {
+    await push(first(), { target: db }); page().props.Date = { date: { start: '2027-01-01' } }; expect(await push(changed())).toMatchObject({ ok: true, kept: 1 }); expect(day()).toBe('2027-01-01');
+    fake.log = []; await push(changed()); expect(fake.log.filter(r => r.method !== 'GET')).toEqual([]);
+  });
+  it('người dùng đổi tên cột: vẫn ẩn tên đúng cột đó; cột người dùng tự thêm và đã điền thì không đụng', async () => {
+    await push(first(), { target: db }); const { Attendees, ...rest } = fake.schema; fake.schema = { ...rest, 'Ai dự': { ...Attendees, id: 'id-Attendees', was: 'Attendees' }, Participants: { type: 'rich_text' } }; page().props.Participants = { rich_text: [{ text: { content: 'Sếp' } }] };
+    expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(people()).toEqual(['Người 1', 'Người 2']); expect(page().props.Participants.rich_text[0].text.content).toBe('Sếp');
+  });
+  it('bỏ hết người dự và ngày: hai cột thành trống', async () => { await push(first(), { target: db }); expect(await push(doc({ people: [], when: null }))).toMatchObject({ ok: true }); expect(people()).toEqual([]); expect(day()).toBeUndefined(); });
+  it('mất phản hồi khi ghi cột: gửi lại không coi giá trị của Tawny là của người dùng', async () => {
+    await push(first(), { target: db }); fake.faults.push({ method: 'PATCH', path: /pages/, lost: true, times: 9 }); expect(await push(hidden())).toMatchObject({ ok: false }); fake.faults = [];
+    expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(await push(changed())).toMatchObject({ ok: true, kept: 0 }); expect(people()).toEqual(['Lan', 'Hoa']); expect(page().title).toBe('Họp quý với Lan');
+  });
+  it('trang tạo mất phản hồi rồi gửi lại với Ẩn tên: cột cũng được ẩn', async () => {
+    fake.faults.push({ method: 'POST', path: /pages$/, lost: true }); await push(doc(), { target: db }); expect(people()).toEqual(['Lan', 'Minh']); expect(await push({ ...hidden(), title: 'Họp tuần' })).toMatchObject({ ok: true }); expect(fake.made).toHaveLength(1); expect(people()).toEqual(['Người 1', 'Người 2']);
+  });
+
+  const inFlight = (act: () => void) => { const real = fake.handle.bind(fake); let done = false; fake.handle = q => { const r = real(q); if (!done && q.method === 'PATCH' && /children/.test(q.path)) { done = true; act(); } return r; }; };
+  it('người dùng sửa chữ sau khi lần gửi lại đã ghi lô đầu: đoạn đó không bị xoá', async () => {
+    await push(first()); const id = fake.find('Lan chốt giá')!.id; inFlight(() => { fake.edit(id, 'Lan chốt giá, khách đã đồng ý miệng'); });
+    expect(await push(changed())).toMatchObject({ ok: true, kept: 1 }); expect(fake.lines()).toContain('Lan chốt giá, khách đã đồng ý miệng');
+  });
+  it('người dùng tick sau khi lần gửi lại đã ghi lô đầu: dấu tick sang việc mới', async () => { await push(first()); inFlight(tick); expect(await push(changed())).toMatchObject({ ok: true, kept: 0 }); expect(todo()).toEqual(['Gửi báo giá · Lan · 25/12', true]); expect(fake.lines().filter(x => x.startsWith('Gửi'))).toHaveLength(1); });
+  it('khối người dùng tô màu: giữ và tính vào kept; việc vừa tick vừa tô màu cũng vậy', async () => {
+    await push(first()); fake.touch(fake.find('Lan chốt giá')!.id, { color: 'red_background' }); fake.touch(fake.find('Gửi báo giá')!.id, { checked: true, color: 'red_background' });
+    expect(await push(changed())).toMatchObject({ ok: true, kept: 2 }); expect(fake.lines()).toEqual(expect.arrayContaining(['Lan chốt giá.', 'Lan chốt giá mới.', 'Gửi báo giá · Lan · 24/12', 'Gửi báo giá · Lan · 25/12']));
+  });
+  it('đã nối lại bằng kết nối khác: khối của kết nối cũ vẫn là của Tawny, dòng mất phản hồi không ghi hai lần', async () => {
+    await push(first()); fake.bot = '55555555-5555-4555-8555-555555555555'; expect(await push(changed())).toMatchObject({ ok: true, kept: 0 }); expect(fake.lines()).toHaveLength(6);
+    fake.faults.push({ method: 'PATCH', path: /children/, lost: true }); await push(hidden()); expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(new Set(fake.lines()).size).toBe(fake.lines().length); expect(fake.lines()).toHaveLength(6);
+    fake.bot = '66666666-6666-4666-8666-666666666666'; expect(await push(changed())).toMatchObject({ ok: true, kept: 0 }); expect(fake.lines()).toHaveLength(6);
+  });
+  it('dừng giữa lúc xoá khối cũ: gửi lại vẫn chuyển dấu tick, không để việc trùng', async () => {
+    await push(first()); tick(); fake.faults.push({ method: 'DELETE', status: 400 }); expect(await push(hidden())).toMatchObject({ ok: false, partial: true }); link = parseLink(JSON.parse(JSON.stringify(link)));
+    expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(todo()).toEqual(['Gửi báo giá · Người 1 · 24/12', true]); expect(fake.lines().filter(x => x.startsWith('Gửi'))).toHaveLength(1); expect(JSON.stringify(link)).not.toContain('"r"');
+  });
+  const tasks = (...list: any[]) => doc({ sections: [{ kind: 'tasks', title: 'Ai làm gì', tasks: list }] }); const state = () => fake.made[0].kids.map(k => fake.blocks.get(k)!).filter(b => b.type === 'to_do').map(b => `${b.body.checked ? 'x' : '-'} ${fake.text(b.id)}`);
+  it('dấu tick chỉ sang đúng việc: tên trong chữ việc bị ẩn thì vẫn nhận ra; việc khác hẳn thì giữ việc cũ', async () => {
+    await push(tasks(task('Gọi Lan', 'Minh'), task('Gửi hợp đồng cho Lan', 'Minh'))); fake.touch(fake.find('Gọi Lan')!.id, { checked: true });
+    expect(await push(tasks(task('Gọi Người 2', 'Người 1'), task('Gửi hợp đồng cho Người 2', 'Người 1')))).toMatchObject({ kept: 0 }); expect(state()).toEqual(['x Gọi Người 2 · Người 1 · 24/12', '- Gửi hợp đồng cho Người 2 · Người 1 · 24/12']);
+    expect(await push(tasks(task('Thuê hội trường', 'Người 1')))).toMatchObject({ kept: 1 }); expect(state()).toEqual(expect.arrayContaining(['- Thuê hội trường · Người 1 · 24/12', 'x Gọi Người 2 · Người 1 · 24/12'])); expect(state()).toHaveLength(2);
+  });
+  it('việc khác mà trùng vài từ: không nhận dấu tick của việc cũ', async () => {
+    await push(tasks(task('Gửi hợp đồng cho Lan'))); fake.touch(fake.find('Gửi hợp đồng')!.id, { checked: true });
+    expect(await push(tasks(task('Gửi báo giá cho Minh')))).toMatchObject({ kept: 1 }); expect(state().sort()).toEqual(['- Gửi báo giá cho Minh · Lan · 24/12', 'x Gửi hợp đồng cho Lan · Lan · 24/12']);
+  });
+  it('hai việc cùng chữ, khác người: việc đã tick bị bỏ thì không tick sang việc của người kia', async () => {
+    await push(tasks(task('Gửi báo cáo', 'Lan'), task('Gửi báo cáo', 'Minh'))); fake.touch(fake.find('Gửi báo cáo · Lan')!.id, { checked: true });
+    expect(await push(tasks(task('Gửi báo cáo', 'Minh', false, '25/12')))).toMatchObject({ kept: 1 }); expect(state().sort()).toEqual(['- Gửi báo cáo · Minh · 25/12', 'x Gửi báo cáo · Lan · 24/12']);
+  });
+  it('việc đổi trạng thái trong Tawny thì theo Tawny; người dùng bỏ tick thì việc mới cũng bỏ tick', async () => {
+    await push(tasks(task('A b c', 'Lan', false), task('D e f', 'Lan', true))); fake.touch(fake.find('A b c')!.id, { checked: true }); fake.touch(fake.find('D e f')!.id, { checked: false });
+    expect(await push(tasks(task('A b c', 'Hoa', true), task('D e f', 'Hoa', true)))).toMatchObject({ kept: 0 }); expect(state()).toEqual(['x A b c · Hoa · 24/12', '- D e f · Hoa · 24/12']);
+  });
+});
+
 describe('Notion: lỗi giữa chừng', () => {
+  it('trang rỗng cùng tên do người dùng tạo không bị lấy làm trang của biên bản', async () => {
+    const theirs = fake.own('Họp tuần'); fake.faults.push({ method: 'POST', path: /pages$/, down: true }); link = { page: '', url: '', title: 'Họp tuần', target, blocks: [] }; fake.faults = [];
+    expect(await push(doc())).toMatchObject({ ok: true }); expect(theirs.kids).toEqual([]); expect(fake.made).toHaveLength(2);
+  });
+  it('lô chưa ghi được có đoạn trùng chữ với đoạn đã có: gửi lại vẫn đủ hai đoạn', async () => {
+    const two = (n: number) => doc({ sections: [{ kind: 'bullets', title: 'Đã chốt', items: Array.from({ length: n }, () => 'Giá 10tr') }] }); await push(two(1)); fake.faults.push({ method: 'PATCH', path: /children/, status: 500 }); await push(two(2));
+    expect((await push(two(2))).ok).toBe(true); expect(fake.lines().filter(x => x === 'Giá 10tr')).toHaveLength(2);
+  });
   it.each([['từ chối', { status: 500 }, 'server'], ['đã ghi nhưng mất phản hồi', { lost: true }, 'unsure']] as const)('lô thứ hai %s: báo đúng, gửi lại không trùng trang hay khối', async (_n, fault, kind) => {
     fake.faults.push({ method: 'PATCH', path: /children/, skip: 1, ...fault });
     expect(await push(many(250))).toMatchObject({ ok: false, kind, partial: true });
@@ -132,10 +217,11 @@ describe('Slack', () => {
   });
 });
 
+/** Mục mà ổ đĩa không cho xoá */ const stuck = new Set<string>();
 /** Kho bí mật giả: giữ chữ thường để test soi được */
 function sender(f: any = fake.fetch, available = true) {
   const kept: Record<string, string> = {};
-  const s = createSender({ fetch: f, call: FAST, secrets: { available: () => available, ids: () => Object.keys(kept), read: id => ({ key: kept[id] === 'hỏng' ? '' : kept[id] || '', unreadable: kept[id] === 'hỏng' }), save: (id, v) => { kept[id] = v; }, drop: id => { delete kept[id]; } } });
+  const s = createSender({ fetch: f, call: FAST, secrets: { available: () => available, ids: () => Object.keys(kept), read: id => ({ key: kept[id] === 'hỏng' ? '' : kept[id] || '', unreadable: kept[id] === 'hỏng' }), save: (id, v) => { kept[id] = v; }, drop: id => { if (stuck.has(id)) throw new Error('EACCES'); delete kept[id]; } } });
   return { s, kept };
 }
 describe('IPC: nối, gửi thử, gửi, ngắt', () => {
@@ -157,6 +243,10 @@ describe('IPC: nối, gửi thử, gửi, ngắt', () => {
     const r = await s.searchNotion('') as any; expect(r.found.map((x: any) => [x.type, x.title])).toEqual([['page', 'Team notes'], ['data_source', 'Meetings']]); s.setTarget(r.found[0]);
     expect(await s.test('send:notion', doc())).toEqual({ ok: true }); expect(fake.made).toHaveLength(0);
     await s.send(job('send:notion'), quiet); expect(s.state().places[0]).toMatchObject({ confirmed: true, name: 'Acme' }); s.setTarget(r.found[1]); expect(s.state().places[0].confirmed).toBe(false);
+  });
+  it('ổ đĩa không ghi được: ngắt và Xoá toàn bộ trả false, vẫn xoá các mục còn lại', async () => {
+    const { s, kept } = sender(); const { id } = s.addSlack(HOOK, 'a') as any; const { id: b } = s.addSlack(`${HOOK}2`, 'b') as any; stuck.add(id);
+    expect(s.remove(id)).toBe(false); expect(s.state().places).toHaveLength(2); expect(s.reset()).toBe(false); expect(Object.keys(kept)).toEqual([id]); expect(b).not.toBe(id); stuck.clear(); expect(s.reset()).toBe(true); expect(kept).toEqual({});
   });
   it('ngắt một nơi khi đang gửi tới đó: lần gửi dừng, bí mật mất', async () => {
     let asked = 0; const { s, kept } = sender((_u: any, i: any) => new Promise((_, no) => { asked++; i.signal.addEventListener('abort', () => no(new Error('aborted'))); })); const { id } = s.addSlack(HOOK, 'a') as any;
@@ -197,6 +287,10 @@ describe('IPC: nối, gửi thử, gửi, ngắt', () => {
 describe('hàm nhỏ', () => {
   it('pieces: ghép lại đúng chữ gốc, không cắt giữa cặp surrogate', () => { const s = 'a🙂 b'.repeat(500); const p = pieces(s, 99); expect(p.join('')).toBe(s); expect(p.every(x => x.length <= 99 && x.isWellFormed())).toBe(true); });
   it('keep: dãy chung dài nhất', () => { expect(keep(['a', 'b', 'c'], ['x', 'b', 'c', 'a'])).toEqual([[1, 1], [2, 2]]); });
+  it('id trong link phải đúng dạng của Notion: id được ghép vào đường dẫn API, file sao lưu sửa được', () => {
+    const ok = { page: PAGE, url: '', title: 'x', target, blocks: [{ id: PAGE, k: 'k', r: '../users' }] }; expect(parseLink(ok)!.blocks).toEqual([{ id: PAGE, k: 'k' }]);
+    for (const id of ['../users', `${PAGE}/children`, `${PAGE}?x=1`, '', 7]) { expect(parseLink({ ...ok, target: { ...target, id } })).toBeNull(); expect(parseLink({ ...ok, blocks: [{ id, k: 'k' }] })!.blocks).toEqual([]); if (id !== '') expect(parseLink({ ...ok, page: id })).toBeNull(); }
+  });
   it('link và dữ liệu sai dạng bị từ chối', () => {
     expect(notionUrl('https://www.notion.so/x')).toBe('https://www.notion.so/x'); for (const x of ['javascript:alert(1)', 'http://notion.so/x', 'https://notion.so.evil.com']) expect(notionUrl(x)).toBe('');
     expect(parseLink({ page: '../users', url: '', title: '', target, blocks: [] })).toBeNull(); expect(parseSendDoc({ ...doc(), sections: [{ kind: 'text', title: 1 }] })).toBeNull(); expect(parseSendDoc(doc())).toEqual(doc());

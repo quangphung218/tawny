@@ -219,7 +219,8 @@ export interface TawnyBridge {
     unreadable?(): string[];
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
-    delete(id: string): void;
+    /** Trả false khi key vẫn còn trên đĩa */
+    delete(id: string): boolean;
   };
   /** Xoá toàn bộ dữ liệu (#93): tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa (session.clearStorageData) và cắt log */
   wipe?(): Promise<boolean>;
@@ -402,10 +403,11 @@ export interface TawnyBridge {
     connectNotion(token: string): Promise<{ ok: true } | SendFail>;
     searchNotion(query: string): Promise<{ ok: true; found: NotionTarget[] } | SendFail>;
     setTarget(target: NotionTarget): Promise<boolean>;
+    /** Trả false khi bí mật vẫn còn trên đĩa */
     remove(id: string): Promise<boolean>;
     test(id: string, doc: SendDoc): Promise<{ ok: true } | SendFail>;
     run(job: { id: string; note: string; doc: SendDoc; link?: NotionLink | null; /** người dùng vừa bấm gửi ở bước xác nhận */ confirm: boolean; /** tạo trang Notion mới */ fresh?: boolean }): Promise<{ ok: true; total?: number; url?: string; updated?: boolean; kept?: number } | SendFail>;
-    /** Xoá toàn bộ: huỷ mọi lần gửi, bỏ mọi webhook và token */
+    /** Xoá toàn bộ: huỷ mọi lần gửi, bỏ mọi webhook và token. Trả false khi còn bí mật trên đĩa */
     reset(): Promise<boolean>;
     /** Trang Notion của ghi chú vừa đổi (trước và sau mỗi lô). cb trả true khi link đã nằm trên đĩa; tiến trình chính chờ rồi mới gửi tiếp */
     onLink(cb: (note: string, link: NotionLink | null) => Promise<boolean>): void;
@@ -451,7 +453,7 @@ export type SendSection =
 export interface SendDoc { title: string; meta: string[]; people: string[]; when: { start: string; end?: string; zone?: string } | null; sections: SendSection[] }
 export interface NotionTarget { id: string; type: 'page' | 'data_source'; title: string }
 /** Trang Notion của ghi chú. page rỗng: đã yêu cầu tạo mà chưa nhận được phản hồi */
-export interface NotionLink { page: string; url: string; title: string; target: NotionTarget; blocks: { id: string; k: string; d?: true }[]; pending?: string[] }
+export interface NotionLink { page: string; url: string; title: string; target: NotionTarget; blocks: { id: string; k: string; d?: true; r?: string }[]; pending?: string[]; cols?: Record<string, { s: string; g: string }> }
 export interface SendPlace { id: string; kind: 'slack' | 'notion'; name: string; target?: NotionTarget | null; confirmed: boolean; unreadable?: true }
 export interface SendState { available: boolean; places: SendPlace[] }
 export type SendFailKind = 'auth' | 'forbidden' | 'missing' | 'archived' | 'rate' | 'server' | 'bad' | 'net' | 'unsure' | 'target' | 'page' | 'notarget' | 'nokey' | 'running' | 'stopped' | 'unsaved' | 'confirm' | 'invalid' | 'nostore';

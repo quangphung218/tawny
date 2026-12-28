@@ -98,7 +98,7 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
   cancelMdSync(); const md = bridge()?.mdFolder;
   // Trước replaceState: deleteKey cần hồ sơ cũ, Keychain (bản desktop) vẫn giữ key sau khi state mới thay vào
   const profiles = aiCfg().profiles;
-  [...STT_PROVIDERS, ...LLM_PROVIDERS].forEach(p => deleteKey(profiles, p.id));
+  const keysGone = [...STT_PROVIDERS, ...LLM_PROVIDERS].map(p => deleteKey(profiles, p.id)).every(Boolean);
   void bridge()?.send?.reset().catch(() => {}); // Slack, Notion (#155): dừng gửi ngay, không chờ các bước dưới
   const cleared = Promise.all([AudioDB.clear().catch(() => {}), clearMedia()]);
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
@@ -111,13 +111,13 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
   // Phím tắt đang đăng ký ở tiến trình chính theo cấu hình cũ: áp lại theo cấu hình mới (#82)
   void applySavedShortcut();
   const wipe = bridge()?.wipe;
-  if (!wipe) return Promise.resolve(true);
+  if (!wipe) return Promise.resolve(keysGone);
   // clearStorageData đóng mọi kết nối IndexedDB của trang: bỏ handle AudioDB trước và sau, để ghi âm, nhập file
   // trong cùng phiên mở kết nối mới. Ghi lại trạng thái trống sau khi xoá trên đĩa: kho rỗng thì lần mở sau load() nạp dữ liệu mẫu
   // Thư mục Markdown: xoá các file app đã ghi nếu người dùng chọn, rồi bỏ chỉ mục (cần chỉ mục để biết file nào), trước tawny:wipe
   return cleared.then(() => md ? md.wipe(!!opts.mdFiles).catch(() => 0) : 0)
     .then(() => { AudioDB.forget(); MediaDB.forget(); return wipe(); })
-    .then(ok => ok !== false, () => false)
+    .then(ok => ok !== false && keysGone, () => false)
     // Kho ghi chú dạng file (#160) cũng vừa bị xoá: lần lưu này ghi lại index (kho trống), lần mở sau không coi là mất kho
     .then(ok => { AudioDB.forget(); MediaDB.forget(); notesDiskCleared(); save(); holdDownload(false); void loadSends(); return ok; });
 }
@@ -276,7 +276,7 @@ export function onClick(e) {
     case 'ai-draft-cancel': ui.aiDraft = { ...(ui.aiDraft || {}), [btn.dataset.slot]: null }; render(); break;
     case 'ai-key-toggle': { const slot = btn.dataset.slot; aiKeyVisible[slot] = !aiKeyVisible[slot]; const inp = $(`#ai-${slot}-key`); if (inp) { inp.type = aiKeyVisible[slot] ? 'text' : 'password'; btn.setAttribute('aria-label', aiKeyVisible[slot] ? t('events.aiKey.hide') : t('events.aiKey.show')); btn.innerHTML = icon(aiKeyVisible[slot] ? 'x' : 'search', 'icon icon-sm'); } break; }
     case 'ai-key-remove': { const slot = btn.dataset.slot; const pv = provList(slot).find(x => x.id === btn.dataset.provider); if (!pv) break; const using = provOf(slot).id === pv.id;
-      confirmModal({ title: t('events.removeKey.title', { name: esc(pv.name) }), text: t(using ? 'events.removeKey.textInUse' : 'events.removeKey.text', { name: esc(pv.name) }), okLabel: t('events.removeKey.ok'), danger: true, onOk() { removeKey(pv.id); save(); settle($(`#ai-${slot}-key`), ''); render(); toast(t('events.removeKey.done', { name: esc(pv.name) }), 'info'); const k = $(`#ai-${slot}-key`); if (k) k.focus(); } }); break; }
+      confirmModal({ title: t('events.removeKey.title', { name: esc(pv.name) }), text: t(using ? 'events.removeKey.textInUse' : 'events.removeKey.text', { name: esc(pv.name) }), okLabel: t('events.removeKey.ok'), danger: true, onOk() { if (!removeKey(pv.id)) { toast(t('events.removeKey.failed', { name: esc(pv.name) }), 'error', 9000); return; } save(); settle($(`#ai-${slot}-key`), ''); render(); toast(t('events.removeKey.done', { name: esc(pv.name) }), 'info'); const k = $(`#ai-${slot}-key`); if (k) k.focus(); } }); break; }
     case 'ai-prompt-reset': { const ta = $('#ai-llm-prompt'); if (ta) ta.value = tIn(getLocale(), 'prompts.default'); toast(t('events.prompt.reset'), 'info', 2500); break; }
     case 'ai-test': aiTest(btn); break;
     case 'go-raw': ui.notesFilter = 'raw'; ui.notesFolder = 'all'; ui.searchQuery = ''; if (route().name === 'notes') render(); else go('notes'); break;

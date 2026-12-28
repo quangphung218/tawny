@@ -73,7 +73,7 @@ export async function sendMinutes(n: Note, o: ShareOptions, p: SendPlace, how: {
   void loadSends();
   if (!('kind' in r)) {
     const url = pageUrl(r.url); const place = placeName(p, anyNote(n.id) || n);
-    toast([t(r.updated ? 'send.done.updated' : 'send.done.sent', { place }), r.kept ? t('send.done.kept', { count: r.kept }) : '', url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('send.to.open')}</a>` : ''].filter(Boolean).join(' '), 'success', url ? 8000 : 4000);
+    toast([t(r.updated ? 'send.done.updated' : 'send.done.sent', { place }), r.kept ? `${t('send.done.kept', { count: r.kept })}${o.redact ? ` ${t('send.done.keptNames')}` : ''}` : '', url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('send.to.open')}</a>` : ''].filter(Boolean).join(' '), 'success', url ? 8000 : 4000);
     return true;
   }
   if (r.kind === 'stopped') return false; // người dùng vừa ngắt nơi nhận hay xoá toàn bộ
@@ -81,7 +81,8 @@ export async function sendMinutes(n: Note, o: ShareOptions, p: SendPlace, how: {
     confirmModal({ title: t('send.gone.title'), text: t('send.gone.text', { name: esc(p.target.title || t('send.untitled')) }), okLabel: t('send.gone.ok'), onOk() { void sendMinutes(n, o, p, { confirm: true, fresh: true }); } });
     return false;
   }
-  onFail(failText(p.kind, r));
+  // Ghi chú bị xoá hẳn trong lúc gửi: không còn chỗ lưu link trang, không phải lỗi ổ đĩa
+  onFail(r.kind === 'unsaved' && !anyNote(n.id) ? t('send.fail.noteGone') : failText(p.kind, r));
   return false;
 }
 

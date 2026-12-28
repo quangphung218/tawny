@@ -851,6 +851,8 @@ Gửi biên bản:
 - Tawny không gửi ảnh và file ghi âm tới Slack hay Notion.
 - Trên Notion, mỗi việc cần làm là một ô đánh dấu kèm tên người làm.
 - Khi gửi lại cùng ghi chú tới Notion, Tawny cập nhật đúng trang cũ. Chữ bạn viết thêm và việc đã đánh dấu vẫn giữ.
+- Chữ, màu, cột và tên trang mà bạn đã sửa trên Notion cũng được giữ. Khi đó Tawny báo số phần đã giữ.
+- Nếu bật **Ẩn tên** sau lần gửi đầu, hãy đọc lại các phần đã giữ. Các phần này có thể còn tên người. Lịch sử trang Notion và danh sách lựa chọn của cột người dự cũng còn tên cũ.
 - Trên Slack, mỗi lần gửi thêm tin mới.
 - Nếu lần gửi dừng giữa chừng, hãy gửi lại. Tawny chỉ gửi phần còn thiếu. Với Slack, Tawny quên phần đã gửi khi bạn thoát app.
 - Để xoá webhook hoặc token khỏi máy, bấm **Ngắt kết nối**. Biên bản đã gửi vẫn còn trên Slack và Notion.

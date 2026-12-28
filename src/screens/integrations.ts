@@ -112,7 +112,8 @@ export async function onDestClick(el: HTMLElement) {
   if (el.dataset.action === 'dest-test') { await sendTest(p); return; }
   const name = p.kind === 'notion' ? 'Notion' : p.unreadable ? 'Slack' : p.name;
   confirmModal({ title: t('send.remove.title', { name: esc(name) }), text: t('send.remove.text'), okLabel: t('send.disconnect'), danger: true, async onOk() {
-    await bridge()!.send!.remove(p.id); await loadSends(); toast(t('send.removed', { name: esc(name) }), 'info', 3000);
+    const gone = await bridge()!.send!.remove(p.id).catch(() => false); await loadSends();
+    if (gone === true) toast(t('send.removed', { name: esc(name) }), 'info', 3000); else toast(t('send.removeFailed', { name: esc(name) }), 'error', 9000);
     if (!document.activeElement || document.activeElement === document.body) $('#view')?.focus();
   } });
 }

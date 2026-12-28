@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FakeSend, HOOK, TOKEN } from '../../fake-send';
@@ -55,7 +55,7 @@ test('chưa bấm gửi thì không gọi mạng; nối, gửi thử, gửi đú
   await flip(page, 'notes'); await to(page, 'Update Notion · Team notes').click(); await expect(toast(page)).toContainText('Updated Notion · Team notes.'); expect(fake.made).toHaveLength(1); expect(fake.made[0].kids).toContain(mine); expect(fake.lines()).toContain('Dòng riêng tư của tôi'); expect(new Set(fake.lines()).size).toBe(fake.lines().length);
 
   // Renderer không hỏi được bí mật, và không file, log hay bản sao lưu nào có nó
-  expect(await page.evaluate(ids => ids.map(i => { const k = (window as any).tawny.secrets; return [k.has(i), k.delete(i), k.set(i, 'x')].filter(x => x !== undefined); }), secretIds())).toEqual(secretIds().map(() => [{ has: false, hint: '' }, false])); expect(secretIds()).toHaveLength(2);
+  expect(await page.evaluate(ids => ids.map(i => { const k = (window as any).tawny.secrets; return [k.has(i), k.delete(i), k.set(i, 'x')]; }), secretIds())).toEqual(secretIds().map(() => [{ has: false, hint: '' }, false, false])); expect(secretIds()).toHaveLength(2);
   const seen = await page.evaluate(async ids => { const w = window as any; return JSON.stringify([ids.map(i => w.tawny.secrets.has(i)), w.tawny.secrets.unreadable(), await w.tawny.send.state(), { ...localStorage }, w.tawny.notes.load()]); }, secretIds());
   await settings(page); await page.evaluate(() => { const w = window as any; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b: any) => { w.__file = b; return make(b); }; });
   await page.locator('[data-action="backup"]').click(); await expect.poll(() => page.evaluate(() => (window as any).__file?.text())).toContain('Họp ngân sách'); const backup: string = await page.evaluate(() => (window as any).__file.text());
@@ -104,4 +104,17 @@ test('cửa sổ nhỏ nhất 360×560: nút Gửi ở bước xác nhận và n
   const { page } = run; await connect(page); await run.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setContentSize(360, 560); }); await expect.poll(() => page.evaluate(() => innerWidth)).toBe(360);
   await openParts(page); await to(page, /Slack/).click(); const b = (await panel(page).boundingBox())!; const h = await page.evaluate(() => innerHeight); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(h); expect(b.x + b.width).toBeLessThanOrEqual(360);
   await to(page, 'Send').scrollIntoViewIfNeeded(); await expect(to(page, 'Send')).toBeInViewport({ ratio: 1 }); await page.screenshot({ path: info.outputPath('small.png') }); await to(page, 'Send').click(); await expect(toast(page)).toContainText('Sent to Slack'); expect(fake.slack).toHaveLength(1);
+});
+
+test('ổ đĩa không ghi được: Ngắt, Xoá key và Xoá toàn bộ không báo xong; ghi lại được thì ngắt xong', async () => {
+  const { page } = run; await connect(page); await page.evaluate(() => (window as any).tawny.secrets.set('openai', 'sk-test-zebra-0000')); const before = secretIds().sort(); expect(before).toHaveLength(3);
+  const disconnect = async () => { await box(page).getByRole('button', { name: /^Disconnect.*Notion/ }).click(); await page.locator('[data-action="confirm-ok"]').click(); };
+  chmodSync(run.userData, 0o555);
+  try {
+    await disconnect(); await expect(toast(page)).toContainText('couldn’t delete the secret for Notion'); expect(await toast(page).innerText()).not.toContain('Disconnected'); await expect(box(page)).toContainText('Minutes go to Team notes.');
+    expect(await page.evaluate(() => { const k = (window as any).tawny.secrets; return [k.delete('openai'), k.has('openai').has]; })).toEqual([false, true]); expect(secretIds().sort()).toEqual(before);
+    expect(await page.evaluate(() => (window as any).tawny.send.reset())).toBe(false); expect(secretIds().sort()).toEqual(before);
+    await page.locator('#s-data [data-action="wipe-all"]').click(); await page.locator('#modal-root [data-action="confirm-ok"]').click(); await expect(toast(page)).toContainText('not fully from disk', { timeout: 20_000 }); expect(secretIds().sort()).toEqual(before);
+  } finally { chmodSync(run.userData, 0o755); }
+  expect(await page.evaluate(() => (window as any).tawny.send.remove('send:notion'))).toBe(true); expect(secretIds()).not.toContain('send:notion');
 });

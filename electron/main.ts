@@ -239,7 +239,8 @@ function saveKey(id: string, key: string) {
 
 // Nơi gửi biên bản (#155, electron/send.ts): webhook Slack và token Notion nằm cùng file, renderer không hỏi được qua 'tawny:secret'
 let sender: Sender | null = null;
-const dropKey = (id: string) => { const s = readSecrets(); if (id in s) { delete s[id]; writeSecrets(); } };
+/** Ném lỗi khi không ghi được file: mục đó vẫn còn trên đĩa nên trong bộ nhớ cũng phải còn */
+const dropKey = (id: string) => { const s = readSecrets(); const was = s[id]; if (was === undefined) return; delete s[id]; try { writeSecrets(); } catch (e) { s[id] = was; throw e; } };
 function setupSecrets() {
   sender = setupSend({ isAppUrl, secrets: { available: () => safeStorage.isEncryptionAvailable(), ids: () => Object.keys(readSecrets()), read: keyState, save: saveKey, drop: dropKey } });
   // Gọi đồng bộ (sendSync): màn Model AI cần biết đã có key hay chưa ngay lúc vẽ.
@@ -318,7 +319,8 @@ function setupSecrets() {
   ipcMain.handle('tawny:wipe', async e => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     // Trước mọi bước có thể lỗi: huỷ lần gửi, lần nối đang chờ phản hồi rồi bỏ webhook và token (#155)
-    sender?.reset();
+    // Lỗi ở đây không chặn các bước xoá sau; renderer nhận false và báo chưa xoá hết trên đĩa
+    const gone = sender?.reset() !== false;
     // Thư mục nhập tự động (#157): dừng trước khi xoá kho, để không file nào được nhập vào kho vừa xoá
     await resetInbox();
     await wipeUserData({
@@ -333,7 +335,7 @@ function setupSecrets() {
     // Chỉ mục thư mục Markdown (#165): chứa tiêu đề ghi chú. File trong thư mục do renderer quyết (md-folder 'wipe') trước bước này
     resetMdFolder();
     await forgetPopupPlace();
-    return true;
+    return gone;
   });
 
   // Kết nối nhà cung cấp đám mây: gọi API ở đây, quy tắc lưu key nằm ở ai-connect.ts.

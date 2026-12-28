@@ -11,6 +11,8 @@ import { setLocale } from '../../src/i18n';
 import { closeModal } from '../../src/overlays/modal';
 import type { SendFailKind, SendPlace } from '../../src/platform/bridge';
 import { policyItems, renderSettings } from '../../src/screens/settings';
+import { onDestClick } from '../../src/screens/integrations';
+import { onClick } from '../../src/events/click';
 import { restoreBlocked } from '../../src/screens/restore';
 
 /* Biên bản gửi tới Slack, Notion (#155) phía renderer: nội dung, câu lỗi, nút trong bảng */
@@ -43,6 +45,9 @@ describe('sendDoc', () => {
   it('ẩn tên: không còn tên nào ở mọi phần, bỏ nhãn và chú thích ảnh', () => {
     const all = JSON.stringify(sendDoc(note(), o({ transcript: true, notes: true, filed: true, redact: true }))); for (const x of ['Lan', 'Hà', 'Carlos', 'Quang', 'kế hoạch']) expect(all).not.toContain(x); expect(all).toContain('Người 1');
   });
+  it('ẩn tên: chú thích ảnh có tên mà app không biết cũng không được gửi', () => {
+    const n = note({ raw: '![Bác Tư ký hợp đồng](media:m-1)' }); expect(JSON.stringify(sendDoc(n, o({ notes: true })))).toContain('Bác Tư'); expect(JSON.stringify(sendDoc(n, o({ notes: true, redact: true })))).not.toContain('Bác Tư');
+  });
   it('họp qua nửa đêm mà không có ngày kết thúc: không gửi giờ kết thúc trước giờ bắt đầu', () => { expect(sendDoc(note({ start: '23:30', end: '00:30' }), o()).when).not.toHaveProperty('end'); expect(sendDoc(note({ start: '' }), o()).when!.start).toBe('2026-10-12'); });
 });
 
@@ -66,6 +71,17 @@ describe('gửi', () => {
     expect(await b.link('n-1', link)).toBe(true); expect(await b.link('n-2', link)).toBe(true); expect(await b.link('n-lạ', link)).toBe(false); expect(state.notes[0].links!.notion).toEqual(link); expect(state.trash![0].links!.notion).toEqual(link); expect(makeBackup()).not.toMatch(/hooks\.slack\.com|ntn_/);
     await b.link('n-1', null); expect(state.notes[0].links).toBeUndefined();
   });
+  it('ghi chú bị xoá hẳn trong lúc gửi: nói đúng nguyên nhân, không nói tới ổ đĩa', async () => {
+    const n = note(); state.notes.unshift(n); bridgeWith([notion], async () => { state.notes.shift(); return { ok: false, kind: 'unsaved' }; }); await sendMinutes(n, o(), notion, { confirm: false }); expect(toasts().join()).toContain('The note was deleted'); expect(toasts().join()).not.toContain('disk');
+    state.notes.unshift(n); bridgeWith([notion], async () => ({ ok: false, kind: 'unsaved' })); await sendMinutes(n, o(), notion, { confirm: false }); expect(toasts().join()).toContain('disk space');
+  });
+  it('ẩn tên mà có phần được giữ lại: nhắc phần đó có thể còn tên', async () => {
+    bridgeWith([notion], async () => ({ ok: true, updated: true, kept: 1 })); await sendMinutes(note(), o(), notion, { confirm: false }); expect(toasts().join()).not.toContain('can still show names'); await sendMinutes(note(), o({ redact: true }), notion, { confirm: false }); expect(toasts().join()).toContain('can still show names');
+  });
+  it('nhân đôi ghi chú: bản sao không có link trang Notion, bản gốc còn', () => {
+    const link = { page: 'p', url: 'https://www.notion.so/p', title: 'x', target: notion.target!, blocks: [] }; state.notes = [note({ links: { notion: link } })]; const b = document.createElement('button'); Object.assign(b.dataset, { action: 'duplicate-note', note: 'n-1' }); document.body.append(b); onClick({ target: b, preventDefault() {} });
+    expect(state.notes).toHaveLength(2); expect(state.notes.find(x => x.id !== 'n-1')!.links).toBeUndefined(); expect(state.notes.find(x => x.id === 'n-1')!.links!.notion).toEqual(link);
+  });
   it('chỉ mở link của Notion', () => { expect(pageUrl('https://www.notion.so/a')).toBe('https://www.notion.so/a'); for (const x of ['javascript:alert(1)', 'https://evil.com/notion.so', 'https://notion.so.evil.com/', undefined]) expect(pageUrl(x)).toBe(''); });
 });
 
@@ -79,6 +95,10 @@ describe('giao diện', () => {
   it('Cài đặt: có mục Tích hợp và điều về Slack, Notion ở bản desktop; bản web thì không', async () => {
     expect(renderSettings()).not.toContain('s-integrations'); expect(policyItems().map(x => x[0])).not.toContain('Slack and Notion');
     bridgeWith([slack, { id: 'send:notion', kind: 'notion', name: '', confirmed: false, unreadable: true }]); await loadSends(); const d = document.createElement('div'); d.innerHTML = renderSettings(); const s = d.querySelector('#s-integrations')!; expect(s.textContent).toContain('#chung'); expect(s.textContent).toContain('can’t read the saved token'); expect(policyItems().map(x => x[0])).toContain('Slack and Notion');
+  });
+  it.each([[true, 'Disconnected #chung.', 'info'], [false, 'couldn’t delete the secret for #chung', 'error']])('ngắt kết nối, remove trả %s: chỉ báo đã ngắt khi bí mật đã mất khỏi đĩa', async (gone, text) => {
+    const b = bridgeWith([slack]); (b.send as any).remove = vi.fn(async () => gone); await loadSends(); const el = document.createElement('button'); Object.assign(el.dataset, { action: 'dest-remove', id: slack.id }); await onDestClick(el);
+    (document.querySelector('[data-action="confirm-ok"]') as HTMLElement).click(); await vi.waitFor(() => { expect(toasts().join()).toContain(text); }); if (!gone) expect(toasts().join()).not.toContain('Disconnected');
   });
   it('mở app khi bí mật không đọc được: báo tên dịch vụ, link tới Tích hợp', async () => { bridgeWith([{ ...slack, unreadable: true }, { ...notion, unreadable: true }]); initSends(); await vi.waitFor(() => { expect(toasts().join()).toContain('connection to Slack, Notion'); }); });
 });

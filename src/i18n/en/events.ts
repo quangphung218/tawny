@@ -42,6 +42,7 @@ export default {
   'removeKey.text': 'The key will be removed, along with the connection status and chosen model for {name}.',
   'removeKey.textInUse': 'The key will be removed, along with the connection status and chosen model for {name}. Tawny is using {name}: to keep using it, paste a new key, click Connect and choose a model.',
   'removeKey.ok': 'Remove key',
+  'removeKey.failed': 'Tawny couldn’t delete the {name} key, so it’s still saved. Check your disk space, then try again.',
   'removeKey.done': 'Removed the {name} key.',
   'prompt.reset': 'Original prompt restored. Click Save to apply.',
   'folder.moved': 'Moved to folder “{name}”.',
