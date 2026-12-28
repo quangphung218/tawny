@@ -12,10 +12,10 @@ test('FR-01 lần đầu mở: một màn chào, gõ tên, Bắt đầu, vào Tr
   await expect(p.locator('#onboard-root')).toContainText('Chào bạn, mình là Tawny');
   await expect(p.locator('#onboard-root')).not.toContainText('Bước');
   await q.onboardUi('Nguyễn Thị Hương');
-  await expect(p.locator('#view h1').first()).toContainText('Nguyễn Thị Hương');
+  await expect(p.locator('#home-hello')).toContainText('Nguyễn Thị Hương');
   await q.quitAndReopen();
   await expect(q.page.locator('#onboard-root')).toBeEmpty();
-  await expect(q.page.locator('#view h1').first()).toContainText('Nguyễn Thị Hương');
+  await expect(q.page.locator('#home-hello')).toContainText('Nguyễn Thị Hương');
 });
 
 test('FR-02 bấm Bắt đầu là đồng ý: câu đồng ý gắn vào nút, ngày đồng ý ghi là hôm nay, không còn ô tích', async () => {
@@ -34,7 +34,7 @@ test('FR-02 bấm Bắt đầu là đồng ý: câu đồng ý gắn vào nút, 
 test('FR-03 tên có dấu, emoji và khoảng trắng thừa: lưu gọn, hiện nguyên văn', async () => {
   q = await QaApp.open({ onboard: 'none' });
   await q.onboardUi('  Nguyễn Thị Hương 🌸  ');
-  await expect(q.page.locator('#view h1').first()).toContainText('Nguyễn Thị Hương 🌸!');
+  await expect(q.page.locator('#home-hello')).toContainText('Nguyễn Thị Hương 🌸!');
   expect((await q.store()).settings.name).toBe('Nguyễn Thị Hương 🌸');
 });
 
