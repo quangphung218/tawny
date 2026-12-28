@@ -107,6 +107,7 @@ describe('mỗi lần app tự dừng thì cửa sổ nổi nói lý do', () => 
     expect(new Set(said).size).toBe(REASONS.length);
   });
   for (const k of REASONS) it(`${k}: người dùng đã ẩn cửa sổ nổi thì vẫn báo`, async () => { await stopBy(k, () => { act('hide'); expect(seen()).toBe(''); }); expect(title()).toMatch(/stopped/); });
+  it('đã ẩn cửa sổ nổi: báo ngay lúc dừng, không chờ lưu xong file', async () => { await start(); act('hide'); expect(seen()).toBe(''); power(); expect(media.stopping).not.toBeNull(); expect(title()).toMatch(/stopped/); });
   for (const k of REASONS) it(`${k}: vừa rời cửa sổ chính thì vẫn báo; đang ở cửa sổ chính thì không`, async () => {
     await stopBy(k, () => { setFront('front'); setFront('blur'); }); expect(title()).toMatch(/stopped/); act('later'); await tick(3000); closeModal(true); ui.reviewing = null;
     await stopBy(k, () => setFront('front')); expect(seen()).toBe(''); setFront('hidden'); await tick(); expect(title()).not.toMatch(/stopped/);
