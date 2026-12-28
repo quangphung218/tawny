@@ -177,6 +177,32 @@ describe('ngôn ngữ của từng track', () => {
   });
 });
 
+describe('các lượt chưa có chữ (#329)', { timeout: 30_000 }, () => {
+  /** Server giữ mọi request tới khi go(). stop: dừng đưa âm thanh ở giây này */
+  async function waiting(me: Float32Array, them: Float32Array | null, stop = Infinity) {
+    const seen: string[][] = []; let go!: () => void; const gate = new Promise<void>(r => { go = r; });
+    const s: LiveSession = new LiveSession({ async transcribe(g) { await gate; return [[speakerOf(g.track), 'Chữ.', 0, 1]]; }, onLine: (_l, track) => { seen.push([track || '', ...s.turns.map(x => x.track)]); } });
+    for (let i = 0; i < Math.min(me.length, stop * RATE); i += 1600) { s.feed(me.slice(i, i + 1600), them && them.slice(i, i + 1600)); await flush(); }
+    return { s, seen, go };
+  }
+  it('theo giờ nói, mỗi lượt một dòng kể cả lượt bị cắt nhiều đoạn; chữ của lượt tới thì lượt không còn', async () => {
+    const { s, seen, go } = await waiting(hiss(voice(30, [[1, 4], [18, 21]], 1)), voice(30, [[6, 16]], 2)); const t = s.turns;
+    expect(t.map(x => x.track)).toEqual(['me', 'them', 'me']); [1, 6, 18].forEach((at, i) => expect(Math.abs(t[i]!.from - at)).toBeLessThan(.6)); expect(t[1]!.to - t[1]!.from).toBeGreaterThan(9);
+    go(); await s.finish(); expect(seen[0]).toEqual(['me', 'them', 'me']); expect(s.turns).toEqual([]);
+  });
+  it('đang nói dở cũng là một lượt; tiếng quá ngắn thì chưa', async () => {
+    const them = voice(12, [[2, 10]], 2); const none = hiss(new Float32Array(them.length));
+    expect((await waiting(none, them, 2.1)).s.turns).toEqual([]); expect((await waiting(none, them, 5)).s.turns.map(x => x.track)).toEqual(['them']);
+  });
+  it('tiếng loa lọt vào micro, chưa đo được mức lọt: không có lượt của Bạn', async () => {
+    const them = voice(6, [[1, 5]], 2); const { s } = await waiting(hiss(leak(them, .7)), them, 2); expect(s.turns.map(x => x.track)).toEqual(['them']);
+  });
+  it('chỉ có micro, hay chép trực tiếp đã lỗi: không có lượt nào', async () => {
+    const me = hiss(voice(8, [[1, 7]], 1)); expect((await waiting(me, null)).s.turns).toEqual([]);
+    const { s } = await waiting(me, new Float32Array(me.length)); expect(s.turns).toHaveLength(1); (s as any).failed = true; expect(s.turns).toEqual([]);
+  });
+});
+
 describe('hàng đợi khi server chậm', { timeout: 30_000 }, () => {
   /** Server giữ request đầu tới khi hết âm thanh; trả về các đoạn đã gửi sau đó */
   async function backlog(me: Float32Array, them: Float32Array, sameLang?: (a: Segment, b: Segment) => boolean) {

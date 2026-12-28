@@ -12,6 +12,7 @@ import { closeModal } from '../overlays/modal';
 import { type AfterState, bridge, type PopupLine, type PopupView, type StopState, type TrayCompanion, type WindowFront } from '../platform/bridge';
 import { proc } from '../processing';
 import { media, micGoneClose, recLevels } from '../recording/capture';
+import { lineName, lineVoice } from '../recording/line-voice';
 import { go } from '../router';
 import { t } from '../i18n';
 import { liveTailBusy } from '../transcript/live';
@@ -113,12 +114,13 @@ function sendLive() {
   const key = JSON.stringify(v); if (key === comp.live) return;
   comp.live = key; api()!.live(v);
 }
-/** Chỉ câu đã chép xong, không có chữ xem trước. who, tr để trống tới mảnh 5 và 6 của #328 */
+/** Chỉ câu đã chép xong, không có chữ xem trước. Đổi tên hay đổi người nói thì gửi lại. tr để trống tới mảnh 6 của #328 */
 function sendLines() {
-  const all = noteById(rec.noteId)?.transcript || []; const last = all[all.length - 1];
-  const key = `${rec.noteId}|${all.length}|${last ? last[1] : ''}`; if (key === comp.lines) return;
-  comp.lines = key; const from = Math.max(0, all.length - MAX_LINES);
-  api()!.lines?.(all.slice(from).map((l, i): PopupLine => ({ id: from + i, text: l[1], t: Math.floor(l[2] || 0), who: '', tr: '' })));
+  const n = noteById(rec.noteId); const all = n?.transcript || []; const last = all[all.length - 1]; const from = Math.max(0, all.length - MAX_LINES);
+  const by = all.slice(from).map(l => ({ voice: lineVoice(l), who: lineName(n!, l) }));
+  const key = `${rec.noteId}|${all.length}|${last ? last[1] : ''}|${by.map(b => b.voice + b.who).join('|')}`; if (key === comp.lines) return;
+  comp.lines = key;
+  api()!.lines?.(all.slice(from).map((l, i): PopupLine => ({ id: from + i, text: l[1], t: Math.floor(l[2] || 0), ...by[i]!, tr: '' })));
 }
 
 /* ---------- Sau khi dừng ghi ---------- */

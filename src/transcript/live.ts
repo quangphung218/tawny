@@ -13,8 +13,8 @@ import { dropClipped, dropEcho, dropOverlap } from './whisper-lines';
 export interface LiveDeps {
   /** Lời thoại của một đoạn, mốc tính từ đầu đoạn. prev: dòng cuối đã có của track đó (lọc câu lặp nối qua hai đoạn). Lỗi thì ném. */
   transcribe(seg: Segment, prev: TranscriptLine | null, signal: AbortSignal): Promise<TranscriptLine[]>;
-  /** Dòng mới, mốc đã cộng đầu đoạn (giây trong file ghi) */
-  onLine(line: TranscriptLine): void;
+  /** Dòng mới, mốc đã cộng đầu đoạn (giây trong file ghi). track: kênh đã nghe ra dòng này, thiếu khi chỉ ghi micro */
+  onLine(line: TranscriptLine, track?: Track): void;
   /** Dòng của "Bạn" đã báo bằng onLine hoá ra chỉ lặp lại lời người khác: gỡ đi */
   onDrop?(line: TranscriptLine): void;
   /** Hai đoạn nối liền có cùng ngôn ngữ không; khác thì không ghép (#287). Thiếu: luôn cùng */
@@ -28,6 +28,9 @@ export const JOIN_MAX_S = 25;
 /** redo: lời thoại đã đủ dòng nhưng cần chép lại cả file sau khi dừng (recording/live-tap.ts finishLive) */
 export type LiveResult = { ok: boolean; lines: number; redo?: boolean };
 
+/** Một lượt nói đã nghe mà chưa có chữ (giây trong file ghi) */
+export interface Turn { track: Track; from: number; to: number }
+
 /** Một track đang nghe. last, tail, held: dòng cuối, chữ của đoạn ngay trước, và chữ bị cắt đang chờ đoạn sau nghe lại */
 interface Lane { track?: Track; seg: Segmenter; last: TranscriptLine | null; tail: string; held: TranscriptLine | null; sent: boolean }
 const lane = (seg: Segmenter, track?: Track): Lane => ({ track, seg, last: null, tail: '', held: null, sent: false });
@@ -38,6 +41,8 @@ export class LiveSession {
   /** Bản ghi chỉ có micro: một track không tên. Có âm thanh của máy: 'them' trước để đoạn của người khác vào hàng trước tiếng lọt của nó */
   private lanes: Lane[] = [lane(new Segmenter())];
   private queue: Segment[] = [];
+  /** Đoạn đang chờ whisper-server trả lời */
+  private sending: Segment | null = null;
   private busy = false; private paused = false; private closing = false; private aborted = false;
   private failed = false; private lines = 0;
   private echo = new Bleed(); private others: TranscriptLine[] = []; private mine: TranscriptLine[] = [];
@@ -49,6 +54,20 @@ export class LiveSession {
   get ok() { return !this.failed && !this.aborted; }
   /** Còn tiếng đã nghe mà chưa ra chữ: đoạn đang mở, đoạn chờ gửi, request đang chạy */
   get pending() { return this.ok && (this.busy || this.queue.length > 0 || this.lanes.some(l => l.seg.isOpen)); }
+  /** Các lượt chưa có chữ của bản ghi hai kênh, theo giờ nói. Các đoạn cắt từ cùng một lời là một lượt. Chữ của lượt tới (onLine) thì lượt
+      không còn ở đây. Lượt của "Bạn" có thể chỉ là tiếng loa lọt vào mà chưa đo được mức lọt: chưa kể, để không hiện nhầm người nói. */
+  get turns(): Turn[] {
+    if (!this.ok) return [];
+    const out: Turn[] = []; const wait = this.sending ? [this.sending, ...this.queue] : this.queue;
+    for (const { track, seg } of this.lanes) {
+      if (!track) continue;
+      const parts = wait.filter(s => s.track === track).map(s => ({ from: s.start + (s.overlap || 0), to: s.start + s.pcm.length / SEG_RATE, joined: !!s.joined }));
+      const now = seg.speaking; if (now) parts.push(now);
+      let last: Turn | null = null;
+      for (const p of parts) { if (last && p.joined) last.to = p.to; else out.push(last = { track, from: p.from, to: p.to }); }
+    }
+    return out.filter(x => x.track === 'them' || this.echo.found || !this.echo.maybe(x.from, x.to)).sort((a, b) => a.from - b.from);
+  }
   /** Giây đã nhận (mốc trong file ghi) */
   get seconds() { return this.lanes[0].seg.seconds; }
   /** Đổi ngôn ngữ của một track thì áp dụng từ giây này: đầu câu đang nói, 0 khi track chưa có câu nào */
@@ -108,10 +127,10 @@ export class LiveSession {
     if (this.busy || !this.ok) { if (!this.ok) this.wake(); return; }
     const s = this.take();
     if (!s) { this.wake(); return; }
-    this.busy = true;
+    this.busy = true; this.sending = s;
     const l = this.lanes.find(x => x.track === s.track)!; l.sent = true;
     try {
-      let got = await this.deps.transcribe(s, l.last, this.ctrl.signal);
+      let got = await this.deps.transcribe(s, l.last, this.ctrl.signal); this.sending = null;
       if (!this.ok) return;
       // Đoạn này không nghe lại đoạn trước (đoạn ở giữa đã bị bỏ): chữ bị cắt không còn ai nghe lại
       if (!s.overlap) this.release(l);
@@ -125,7 +144,7 @@ export class LiveSession {
     } catch (e) {
       this.failed = true; this.queue = [];
     } finally {
-      this.busy = false;
+      this.busy = false; this.sending = null;
     }
     this.pump();
   }
@@ -133,7 +152,7 @@ export class LiveSession {
       dòng chồng lên âm thanh của đoạn sau và lượt chép lại cả file giữ nhầm đoạn đó (whisper-chunks.ts liveChunks) */
   private shift(l: TranscriptLine, start: number, len = Infinity) { return [l[0], l[1], round(start + Math.min(len, l[2] || 0)), round(start + Math.min(len, l[3] ?? l[2] ?? 0))] as TranscriptLine; }
   private emit(l: Lane, line: TranscriptLine) {
-    l.last = line; this.lines++; this.deps.onLine(line);
+    l.last = line; this.lines++; this.deps.onLine(line, l.track);
     if (l.track === 'me') this.mine = [...this.mine.slice(1 - RECENT), line];
     if (l.track !== 'them') return;
     this.others = [...this.others.slice(1 - RECENT), line];

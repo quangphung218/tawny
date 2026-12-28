@@ -38,7 +38,7 @@ import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { langCode } from '../transcript/whisper-lang';
-import { lineToolsHtml, rowClass, stage, stageOn } from '../recording/live-stage';
+import { lineToolsHtml, rowClass, rowName, stage, stageOn } from '../recording/live-stage';
 import { recSpeakers, renderRecLive } from './rec-live';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
@@ -363,7 +363,7 @@ export function marksHtml(n) {
 export function tLine(line, i, n, tab = 0) {
   const [who, text] = line; const tm = lineTime(line, i); const seek = n && n.audio;
   const time = seek ? `<button class="t-time t-seek" data-action="seek" data-t="${esc(tm)}" tabindex="-1" aria-label="${t('editor.line.play', { time: fmtTimer(tm) })}">${icon('play', 'icon icon-xs')}${fmtTimer(tm)}</button>` : `<span class="t-time">${fmtTimer(tm)}</span>`;
-  const size = n ? n.transcript.length : 0; const name = esc(whoName(n, who)); const who0 = whoName(n, who);
+  const size = n ? n.transcript.length : 0; const who0 = (n && rowName(n, line)) || whoName(n, who); const name = esc(who0);
   // Sửa lời thoại (#153): tên người nói mở menu đổi người nói của dòng; dòng đang sửa có ô sửa tại chỗ
   const whoHtml = n && !inTrash(n) ? `<button type="button" class="t-spk" data-action="t-speaker" data-note="${esc(n.id)}" data-i="${esc(i)}" tabindex="-1" aria-haspopup="menu" aria-label="${t('transcript.edit.speakerBtn', { name: esc(who0) })}"><strong>${name}</strong></button>` : `<strong>${name}</strong>`;
   const edited = lineEdited(line) ? `<span class="t-edited">${t('transcript.edit.edited')}</span>` : '';

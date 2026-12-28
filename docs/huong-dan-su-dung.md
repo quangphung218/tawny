@@ -247,6 +247,9 @@ Màn đang ghi có các phần sau:
 
 - Hàng chấm là tiếng nói. Nhãn trên hàng chấm cho biết ai đang nói: **Bạn đang nói** hoặc **Người khác đang nói**. Nhãn đổi trước khi có chữ.
 - Chữ lớn là câu mới nhất. Các câu trước nằm trên hàng chấm.
+- Khi app ghi cả hai bên, nền và tên của câu cho biết ai đã nói câu đó: tím là **Bạn**, xanh là **Người khác**. Màu và tên chỉ đổi khi có câu mới.
+- Dưới câu lớn, mỗi hàng chấm nhỏ là một lượt nói mà app đang chép. Hàng có tên và giờ. Khi chữ tới, hàng biến mất. Nếu có nhiều hơn 2 lượt, app ghi số lượt còn lại, ví dụ **+1 lượt đang chép**.
+- Khi app chỉ ghi giọng bạn, câu có màu xám và không có tên.
 - **Ghi chú của tôi** nằm bên phải. Gõ ý chính vào đó trong lúc nghe. Để đổi độ rộng, kéo mép trái. App nhớ độ rộng này.
 - Cửa sổ hẹp có hai tab **Lời thoại** và **Ghi chú của tôi**.
 
@@ -414,6 +417,8 @@ App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trìn
 ### Cửa sổ lời thoại trực tiếp
 
 Khi đang ghi mà bạn chuyển sang app khác, một cửa sổ nhỏ hiện lời thoại trực tiếp. Khi bạn quay lại Tawny, cửa sổ tự ẩn. Cửa sổ có đồng hồ, tên người đang nói và câu mới nhất.
+
+Tên ở hàng đầu là người đang nói. Màu nền và tên trên câu là của người đã nói câu đó. Hai tên này có thể khác nhau trong vài giây, vì chữ tới sau tiếng.
 
 - Để dời cửa sổ, kéo cửa sổ đi. Cửa sổ vào góc màn hình gần nhất và Tawny nhớ góc đó.
 - Để đọc các câu trước, bấm tay nắm ở mép dưới. Bấm lại để đóng.

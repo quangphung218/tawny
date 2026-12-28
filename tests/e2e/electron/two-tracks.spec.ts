@@ -94,6 +94,17 @@ test('#287 lời thoại trực tiếp chép riêng Bạn và Người khác; đ
   const id = await currentNoteId(page); const who = async () => new Set(((await noteOf(page, id)).transcript || []).map((l: any) => `${l[0]}: ${l[1].split(' ').slice(0, 4).join(' ')}`));
   await expect.poll(who, { timeout: 40_000 }).toEqual(new Set(['me: Xin chào mọi người,', 'spk2: Hôm nay mình chốt']));
   expect(new Set(calls().map(c => c.lang))).toEqual(new Set(['vi']));
+  // Câu đang hiện có màu và tên của người nói câu đó, ở màn đang ghi và ở cửa sổ nổi (#328, #329). Câu nào của ai: xem fake-whisper-server.mjs
+  const fits = (r: (string | null | undefined)[]) => expect([['me', 'You', 'Xin chào'], ['them', 'Others', 'Hôm nay']]).toContainEqual([r[0], r[1], r[2]!.slice(0, 8).trim()]);
+  /** Người nói, tên và chữ của từng phần tử khớp row (một câu trước, hay vùng câu đang hiện) */
+  const said = (p: Page, row: string, by: string, text: string) => p.locator(row).evaluateAll((els, [b, x]) => els.map(e => [(e as HTMLElement).dataset.voice || /is-(me|them)/.exec(e.className)?.[1], e.querySelector(b!)?.textContent, e.querySelector(x!)?.textContent]), [by, text]);
+  const both = async (p: Page, row: string, by: string, text: string) => { const all = await said(p, row, by, text); all.forEach(fits); return new Set(all.map(x => x[0])).size; };
+  await expect.poll(() => both(page, '#transcript-list .t-line', '.t-spk strong', '.t-text'), { timeout: 30_000 }).toBe(2); await both(page, '.editor.rl', '.rl-who', '.rl-say');
+  await run!.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.close(); });
+  const popup = () => run!.app.windows().find(p => p.url().endsWith('popup.html')); await expect.poll(() => !!popup()).toBe(true); const pop = popup()!; await expect(pop.locator('[data-by] strong')).toBeVisible({ timeout: 15_000 });
+  // Câu đang hiện và các câu trước ở tấm cao, gộp lại phải có cả hai người
+  await both(pop, '[data-area]', '[data-by] strong', '[data-say]'); await pop.locator('[data-grip]').click(); await expect.poll(async () => { const now = await said(pop, '[data-area]', '[data-by] strong', '[data-say]'); const old = await said(pop, '.s-line', '.s-at strong', ':scope > :last-child'); [...now, ...old].forEach(fits); return new Set([...now, ...old].map(x => x[0])).size; }, { timeout: 30_000 }).toBe(2);
+  await run!.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!; w.showInactive(); w.emit('focus'); });
 
   await page.getByRole('button', { name: 'Take a screenshot or change language' }).click();
   const item = page.getByRole('menuitem', { name: "Others' language" }); await expect(item).toContainText('Vietnamese'); await item.click();
