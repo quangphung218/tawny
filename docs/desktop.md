@@ -574,7 +574,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | Khi | Ở đâu |
 | --- | --- |
 | Không có tiếng quá `recording.silenceMin` phút (mặc định 15 cho máy chưa lưu mức khác) | `recWatch`, `src/recording/capture.ts` |
-| Ghi chú gắn lịch hôm nay đã quá giờ `end` 5 phút và 2 phút gần nhất không có tiếng | `recWatch` |
+| Ghi chú gắn lịch hôm nay đã quá giờ kết thúc 5 phút (giờ muộn hơn giữa ghi chú và lịch) và 2 phút gần nhất không có tiếng | `recWatch` |
 | Đủ `recording.maxMin` phút (mặc định 180) | `recWatch` |
 | Máy ngủ hay thức dậy (`powerMonitor` `suspend`, `resume`) | `powerStop`, `src/recording/capture.ts` |
 
@@ -917,7 +917,9 @@ Công tắc Cài đặt › Lịch › Lịch trên máy Mac (`settings.calendar
 
 - App đồng bộ khi mở app, khi focus cửa sổ, mỗi 10 phút và khi bật công tắc.
 - Sự kiện hôm nay và ngày mai thành ghi chú lịch. App bỏ sự kiện cả ngày.
-- App không sửa hay xoá ghi chú đã có nội dung. Nội dung gồm ghi chú tay, lời thoại, file ghi âm, tóm tắt, thư mục, nhãn và các mục khác. Nếu sự kiện bị huỷ, app chỉ xoá ghi chú chưa có nội dung.
+- App không xoá ghi chú đã có nội dung (`hasContent`) và không sửa chữ của người dùng. Nội dung gồm ghi chú tay, lời thoại, file ghi âm, tóm tắt, thư mục, nhãn và các mục khác. Nếu sự kiện bị huỷ, app chỉ xoá ghi chú chưa có nội dung.
+- Ngày và giờ của ghi chú theo lịch cho tới khi cuộc họp đã diễn ra trong ghi chú (`held`). Các dấu hiệu là bản ghi, lời thoại, bản tóm tắt, phiên bản tóm tắt và ảnh chụp. Chữ gõ, thư mục, nhãn, tài liệu và dấu không chặn giờ mới.
+- App không đổi ngày và giờ của ghi chú đang ghi hay đã ghi. Luật tự dừng dùng giờ kết thúc muộn hơn giữa ghi chú và lịch (`recPastCalendarEnd`).
 - Khi sự kiện đổi giờ, ghi chú giữ id. App tìm lại ghi chú bằng id sự kiện và giờ gốc của lần họp (`src/calendar/match.ts`).
 - App giữ tên người dùng đã đổi (`calTitle` là tên lịch đã ghi vào ghi chú). Giờ vẫn theo lịch.
 - App không tạo lại ghi chú lịch đã xoá. `settings.calDeleted` nhớ đúng lần họp đó tới khi qua ngày. Mọi đường xoá ghi chú phải gọi `rememberDeleted()`. Khôi phục ghi chú thì app gọi `forgetDeleted()`. Trước mỗi lần đồng bộ, app thêm lại các ghi chú lịch đang ở thùng rác vào danh sách này.
