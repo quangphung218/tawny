@@ -112,7 +112,7 @@ async function answer(a: TranslateAsk, signal: AbortSignal): Promise<string> {
 }
 /** Dịch một câu; '' khi lỗi hay bị huỷ */
 export async function translateLine(raw: unknown, owner = 0): Promise<string> {
-  const a = parseAsk(raw); if (!a || !want) return '';
+  const a = parseAsk(raw); if (!a) return '';
   const id = `${owner}:${a.id}`; const ctrl = new AbortController(); jobs.set(id, ctrl);
   try { return await answer(a, ctrl.signal); } catch { return ''; } finally { if (jobs.get(id) === ctrl) jobs.delete(id); }
 }

@@ -12,6 +12,8 @@ import { cleanAnswer, MAX_NAMES, parseAsk, promptOf } from '../../electron/trans
 const ROOT = path.resolve(import.meta.dirname, '../..'); const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-translate-'));
 const ipc = vi.hoisted(() => new Map<string, (e: any, ...a: any[]) => any>());
 vi.mock('electron', () => ({ app: { isPackaged: false, getPath: () => tmp, getAppPath: () => tmp }, BrowserWindow: {}, dialog: {}, ipcMain: { handle(c: string, f: any) { ipc.set(c, f); }, on(c: string, f: any) { ipc.set(c, f); } }, net: { fetch: (u: string, i: any) => fetch(u, i) } }));
+const spawned = vi.hoisted(() => ({ n: 0 }));
+vi.mock('node:child_process', async real => { const m = await real<typeof import('node:child_process')>(); return { ...m, spawn: (...a: any[]) => { spawned.n++; return (m.spawn as any)(...a); } }; });
 const tr = await import('../../electron/translate'); const dl = await import('../../electron/whisper-download');
 
 const LOG = path.join(tmp, 'log'); const HOLD = path.join(tmp, 'hold'); const DIE = path.join(tmp, 'die'); const BYTES = Buffer.alloc(120_000, 7);
@@ -57,7 +59,10 @@ describe.runIf(process.platform !== 'win32')('dịch ở tiến trình chính', 
     const args: string[] = log()[0].args; const v = (k: string) => args[args.indexOf(k) + 1];
     expect([v('--host'), v('-np'), v('--cache-ram'), v('-c'), v('-m')]).toEqual(['127.0.0.1', '1', '0', '2048', file]); expect(args.join(' ')).not.toMatch(/key/i); expect(Number(v('-t'))).toBeLessThanOrEqual(4);
     expect((await fetch(`http://127.0.0.1:${v('--port')}/v1/chat/completions`, { method: 'POST', body: '{}' })).status).toBe(401);
-    expect(await ask(1, 'Hello Lan.')).toBe('VI: Hello Lan.'); expect((await call('tawny:wmodels-remove', 'tr')).result).toBe('active'); expect(existsSync(file)).toBe(true);
+    expect(await ask(1, 'Hello Lan.')).toBe('VI: Hello Lan.');
+    // Câu dịch bị cắt vì hết token, và trang lạ hỏi lúc server đang chạy
+    expect(await ask(2, 'Too long.')).toBe(''); expect(await ipc.get('tawny:translate-line')!({ ...from, senderFrame: { url: 'https://x' } }, { id: 3, text: 'x' })).toBe('');
+    expect((await call('tawny:wmodels-remove', 'tr')).result).toBe('active'); expect(existsSync(file)).toBe(true);
   });
   it('chưa bật, trang lạ hay dữ liệu sai: không dịch, không chạy server', async () => {
     expect(await ask(1)).toBe(''); const other = { ...from, senderFrame: { url: 'https://x' } };
@@ -78,6 +83,9 @@ describe.runIf(process.platform !== 'win32')('dịch ở tiến trình chính', 
     vi.stubEnv('FAKE_LLAMA_LOAD_MS', '1500'); const s = call('tawny:translate-start'); await vi.waitFor(() => expect(pids()).toHaveLength(2)); call('tawny:translate-stop'); vi.stubEnv('FAKE_LLAMA_LOAD_MS', '0');
     const again = call('tawny:translate-start'); expect(await s).toBe(false); expect(await again).toBe(true); expect(pids().filter(alive)).toHaveLength(1);
   }, 20_000);
+  it('bật rồi tắt ngay: không chạy server nào', async () => {
+    const before = spawned.n; const s = call('tawny:translate-start'); call('tawny:translate-stop'); expect(await s).toBe(false); await tr.stopTranslate(); expect(spawned.n).toBe(before);
+  });
   it('trạng thái ghi về không ghi: dừng server dù renderer không báo', async () => {
     await call('tawny:translate-start'); tr.translateRec(true); tr.translateRec(true); expect(tr.translateRunning()).toBe(true); tr.translateRec(false); await vi.waitFor(() => expect(pids().filter(alive)).toEqual([]));
   });
