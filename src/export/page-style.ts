@@ -90,6 +90,7 @@ figcaption,.clip{color:var(--ink-2);font-size:15px;margin-top:4px}
 .full h2{position:static;width:auto;margin-bottom:10px;padding-bottom:6px;border-bottom:3px solid var(--ink)}
 .find{display:flex;align-items:center;gap:12px;margin:0 0 14px}
 .find input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--page);border:1px solid var(--rule);border-radius:10px;padding:8px 12px}
+.find output:empty{display:none}
 .find output{color:var(--ink-2);font-size:15px;white-space:nowrap}
 .lines li{margin:0 0 10px}
 .ts{font:inherit;font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink-2);background:none;border:0;padding:0;margin-right:6px}
@@ -163,6 +164,7 @@ h2{break-after:avoid}
 figcaption,.clip,.ts{font-size:12.5px}
 figure img{max-height:200mm}
 .player,.find,footer{display:none}
-li,figure{break-inside:avoid}
+li,figure,.group:not(:has(li:nth-child(5))){break-inside:avoid}
+.group li:nth-child(-n+3):not(:last-child){break-after:avoid}
 p,li{orphans:2;widows:2}
 }`;

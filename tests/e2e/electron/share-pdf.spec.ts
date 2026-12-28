@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -27,8 +27,11 @@ const ja = { ...big, id: 'n-share-ja', title: 'VinaTech様 スプリントレビ
 const mine = (count: number, times = 1) => Array.from({ length: count }, (_, i) => ({ text: `Đầu việc ${i + 1}: ${'chuẩn bị tài liệu và gửi cho phòng dự án của khách xem trước, '.repeat(times)}cuối việc ${i + 1}.`, owner: 'me', done: false }));
 const one = { ...big, id: 'n-share-one', title: 'Mot nguoi', enhanced: { ...big.enhanced, actions: mine(14) } };
 /** Tóm tắt nhiều dòng đẩy mục việc xuống dần, để tiêu đề của mục rơi vào quanh cuối trang 1 */
-const LINES = [18, 20, 22];
+const LINES = [6, 8, 10, 12, 20];
 const low = LINES.map(k => ({ ...big, id: `n-share-low-${k}`, title: `Cuoi trang ${k}`, attendees: ['me'], enhanced: { ...big.enhanced, decisions: [], summary: Array.from({ length: k }, (_, i) => `Dòng ${i}`).join('\n'), actions: mine(6, 3) } }));
+/** Tên dài hai dòng, mỗi người một việc một dòng: tên cao hơn việc. Số dòng tóm tắt đẩy chỗ ngắt trang đi từng dòng một */
+const SHIFT = [1, 2, 3, 4, 5, 6];
+const many = SHIFT.map(k => ({ ...big, id: `n-share-many-${k}`, title: `Nhieu nguoi ${k}`, attendees: ['me'], enhanced: { ...big.enhanced, decisions: [], points: [], questions: [], summary: Array.from({ length: k }, (_, i) => `Dòng ${i}`).join('\n'), actions: Array.from({ length: 24 }, (_, i) => ({ text: `Việc ngắn ${i + 1}.`, owner: `Ngọc${i + 1}a Đặng Trần Phương Uyên${i + 1}b`, done: false })) } }));
 const line = (i: number) => `Câu ${i} mở đầu, ${i % 7 === 0 ? 'đoạn này dài để xuống nhiều dòng trên giấy, '.repeat(6) : ''}bàn về kế hoạch phát hành, hết câu ${i}.`;
 let run: Launched; let app: ElectronApplication; let page: Page; let tmp = '';
 
@@ -38,7 +41,7 @@ test.beforeAll(async () => {
   run = await launchApp(); ({ app, page } = run);
   await waitBooted(page);
   await editStore(page, s => {
-    s.notes.unshift({ ...big, transcript: TALK(2400, 3) }, { ...ja, transcript: TALK(20, 3) }, { ...one, transcript: TALK(20, 3) }, ...low.map(n => ({ ...n, transcript: TALK(20, 3) })), { id: ID, title: 'Họp với Chị Hà', date: '2026-10-02', start: '09:00', end: '', calendar: false, attendees: ['me', 'spk2', 'Nguyễn Lan'], folder: '', tags: [], template: 'general', duration: 60, raw: 'Ghi chú riêng của tôi',
+    s.notes.unshift({ ...big, transcript: TALK(2400, 3) }, { ...ja, transcript: TALK(20, 3) }, { ...one, transcript: TALK(20, 3) }, ...[...low, ...many].map(n => ({ ...n, transcript: TALK(20, 3) })), { id: ID, title: 'Họp với Chị Hà', date: '2026-10-02', start: '09:00', end: '', calendar: false, attendees: ['me', 'spk2', 'Nguyễn Lan'], folder: '', tags: [], template: 'general', duration: 60, raw: 'Ghi chú riêng của tôi',
       speakers: { spk2: 'Chị Hà' }, tsource: 'whisper-local', transcript: Array.from({ length: COUNT }, (_, i) => [i % 2 ? 'spk2' : 'me', line(i), i * 3]),
       enhanced: { summary: 'Chốt phương án hai. Nguyễn Lan trình bày tiến độ.', points: ['<img src=x onerror=alert(1)>'], decisions: [], actions: [{ text: 'Gửi biên bản', owner: 'spk2', done: false }], questions: [] } });
   });
@@ -105,6 +108,19 @@ test('mục việc rơi vào cuối trang: tiêu đề và tên người ở cù
   const seen: number[] = [];
   for (const k of LINES) { const { pages } = await save(`n-share-low-${k}`, `cuoi-trang-${k}.pdf`); const first = pageOf(pages, 'Đầu việc 1:'); expect([pageOf(pages, 'Ai làm gì'), pageOf(pages, 'cuối việc 1.')], `${k} dòng`).toEqual([first, first]); seen.push(first); }
   expect(new Set(seen).size, 'phải có ca ở trang 1 và ca sang trang 2').toBe(2);
+});
+
+test('24 người tên hai dòng, mỗi người một việc ngắn: tên luôn ở cùng trang với việc của người đó', async () => {
+  for (const k of SHIFT) {
+    const { pages } = await save(`n-share-many-${k}`, `nhieu-nguoi-${k}.pdf`); expect(pages.length).toBeGreaterThan(1);
+    const at = (f: (i: number) => string) => Array.from({ length: 24 }, (_, i) => pageOf(pages, f(i + 1))); const task = at(i => `Việc ngắn ${i}.`); expect(task).not.toContain(-1);
+    expect([at(i => `Ngọc${i}a`), at(i => `Uyên${i}b`)], `${k} dòng tóm tắt`).toEqual([task, task]);
+  }
+});
+test('tên cuộc họp rất dài: chân trang cắt tên, ngày và số trang còn đủ', async () => {
+  const html = `<head><title>${'Họp rà soát tiến độ '.repeat(12)}</title><meta name="footer" content=", 24/12/2026"><style></style></head><p>x</p>`;
+  const bytes = await page.evaluate(async h => [...new Uint8Array(await (window as any).tawny.sharePdf(h))], html); const file = path.join(tmp, 'chan-trang.pdf'); writeFileSync(file, Buffer.from(bytes));
+  const p = readPdf(file).pages[0]!; expect(flat(p.foot)).toMatch(/24\/12\/20261\/1$/); expect(p.box[2]).toBeLessThanOrEqual(p.w - 10 * MM);
 });
 
 test('bật Ghi chú của tôi thì PDF có mục đó', async () => {
