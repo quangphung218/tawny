@@ -9,6 +9,7 @@ import { onClick } from '../../src/events/click';
 import { onShortcutKey } from '../../src/events/keys';
 import { media } from '../../src/recording/capture';
 import { appendLine, dropLine, newLines } from '../../src/recording/live';
+import { noteVoice } from '../../src/recording/line-voice';
 import { enterReading, leaveReading, notesWidth, onStageKey, stage, stageStart } from '../../src/recording/live-stage';
 import { render } from '../../src/router';
 import { openFindBar } from '../../src/transcript/edit';
@@ -156,5 +157,51 @@ describe('đọc lại', () => {
   });
   it('dừng ghi lúc đang đọc lại: về màn ghi chú thường, lần ghi sau không mở sẵn đọc lại', () => {
     enterReading(0); rec.active = false; render(); expect($('.rl')).toBeNull(); expect(stage.reading).toBe(false); expect($('.rl-tools')).toBeNull(); leaveReading();
+  });
+});
+
+describe('màu và tên của người nói (#329)', () => {
+  /** Câu được chép từ một kênh của bản ghi hai kênh */
+  const from = (track: 'me' | 'them', text: string, at: number) => { const l: any = [track === 'me' ? 'me' : 'spk2', text, at, at + 1]; noteVoice(l, track); appendLine(n, l); return l; };
+  const now = () => [$('.editor.rl')!.dataset.voice, $('.rl-who')!.textContent, $('.rl-time')!.textContent, big()];
+  const rows = () => [...document.querySelectorAll<HTMLElement>('.rl-turn:not([hidden])')].map(r => [r.dataset.voice, r.querySelector('strong')!.textContent, r.querySelector('span')!.textContent]);
+  const more = () => { const m = $('.rl-more')!; return m.hidden ? '' : m.textContent; };
+  const live = (turns: any[], pending = true) => { media.live = { session: { ok: true, pending, turns } } as any; };
+  const T = (track: string, a: number, b = a + 2) => ({ track, from: a, to: b });
+
+  it('màu, tên và giờ đổi cùng lúc với chữ: câu còn đang đợi đủ 1,5 giây thì chưa đổi gì', () => {
+    from('me', 'Một.', 5); expect(now()).toEqual(['me', 'You', '00:05', 'Một.']); vi.advanceTimersByTime(300); from('them', 'Hai.', 65);
+    expect(now()).toEqual(['me', 'You', '00:05', 'Một.']); vi.advanceTimersByTime(STAY_MS - 301); expect(now()[0]).toBe('me'); vi.advanceTimersByTime(1); expect(now()).toEqual(['them', 'Others', '01:05', 'Hai.']);
+    render(); expect(now()).toEqual(['them', 'Others', '01:05', 'Hai.']);
+  });
+  it('mức âm đổi người nói: nhãn đổi, màu và tên của câu không đổi', () => {
+    from('me', 'Một.', 5); vi.advanceTimersByTime(STAY_MS); media.live = null; const was = now(); stage.meter.step({ mic: 0, sys: .5 } as any, { both: true, paused: false, pending: false }, Date.now()); vi.advanceTimersByTime(1000); expect(now()).toEqual(was);
+  });
+  it.each([['một nguồn âm thanh', 'off', 'me'], ['không rõ kênh', 'on', undefined]])('%s: trung tính, không tên, ở câu lớn, các câu trước và dải đọc lại', (_n, other, track) => {
+    rec.other = other; for (const [i, x] of ['Một.', 'Hai.'].entries()) { const l: any = ['me', x, i, i + 1]; noteVoice(l, track as any); appendLine(n, l); vi.advanceTimersByTime(STAY_MS); }
+    expect(now().slice(0, 2)).toEqual(['', '']); expect($('#transcript-list .t-line')!.className).not.toMatch(/is-me|is-them/); expect($('.rl-strip-who')!.textContent).toBe('');
+  });
+  it('các câu trước và dải đọc lại có tên; đổi tên thì mọi chỗ theo tên mới', () => {
+    from('them', 'Một.', 1); vi.advanceTimersByTime(STAY_MS); from('me', 'Hai.', 4); vi.advanceTimersByTime(STAY_MS); from('them', 'Ba.', 8);
+    const list = () => [...document.querySelectorAll('#transcript-list .t-line')].map(r => [/is-(me|them)/.exec(r.className)?.[1], r.querySelector('.t-spk')!.textContent]);
+    expect(list()).toEqual([['them', 'Others'], ['me', 'You'], ['them', 'Others']]); expect($('.rl-strip-who')!.textContent).toBe('Others:');
+    n.speakers = { spk2: 'Sakura' }; render(); expect(list()[0]).toEqual(['them', 'Sakura']); expect(now().slice(0, 2)).toEqual(['them', 'Sakura']); expect($('.rl-strip-who')!.textContent).toBe('Sakura:');
+  });
+  it('gỡ câu đang lớn: màu và tên về theo câu trước nó', () => {
+    from('them', 'Câu gốc.', 1); vi.advanceTimersByTime(STAY_MS); const b = from('me', 'Lặp.', 2); expect(now()[0]).toBe('me'); dropLine(n, b); expect(now()).toEqual(['them', 'Others', '00:01', 'Câu gốc.']);
+  });
+  it('lượt chưa có chữ: tối đa 2 hàng có tên và giờ, nhiều hơn thì "+N"; chữ tới thì hàng biến mất; không node nào bị gỡ', () => {
+    const nodes = [...$('.rl-turns')!.querySelectorAll('*')]; live([T('me', 3), T('them', 6)]); vi.advanceTimersByTime(250); expect(rows()).toEqual([['me', 'You', '00:03'], ['them', 'Others', '00:06']]); expect(more()).toBe('');
+    live([T('me', 3), T('them', 6), T('me', 9)]); vi.advanceTimersByTime(250); expect(rows()).toHaveLength(2); expect(more()).toBe('+1 turn to write'); live([T('me', 3), T('them', 6), T('me', 9), T('them', 12)]); vi.advanceTimersByTime(250); expect(more()).toBe('+2 turns to write');
+    live([T('them', 6)]); from('me', 'Một.', 3); expect(rows()).toEqual([['them', 'Others', '00:06']]); expect(more()).toBe(''); live([]); vi.advanceTimersByTime(250); expect($('.rl-turns')!.hidden).toBe(true); expect([...$('.rl-turns')!.querySelectorAll('*')]).toEqual(nodes);
+  });
+  it.each(['off', 'wait', ''])('chỉ nghe được một nguồn âm thanh (%s): không có hàng chấm', other => { rec.other = other; live([T('me', 3)]); vi.advanceTimersByTime(250); expect(rows()).toEqual([]); });
+  it('kênh máy bị ngắt giữa chừng: câu nói trước đó giữ tên dù chữ tới sau; câu và lượt nói sau đó trung tính, không tên', () => {
+    (rec as any).otherEndedAt = 20; rec.other = 'ended'; live([T('me', 18), T('me', 25)]); vi.advanceTimersByTime(250); expect(rows()).toEqual([['me', 'You', '00:18']]);
+    from('them', 'Trước lúc ngắt.', 12); expect(now()).toEqual(['them', 'Others', '00:12', 'Trước lúc ngắt.']); vi.advanceTimersByTime(STAY_MS); from('me', 'Sau lúc ngắt.', 25); expect(now()).toEqual(['', '', '00:25', 'Sau lúc ngắt.']);
+  });
+  it('hai người nói cùng một chữ: màu, tên và giờ vẫn đổi', () => { from('me', 'Vâng.', 5); vi.advanceTimersByTime(STAY_MS); from('them', 'Vâng.', 8); expect(now()).toEqual(['them', 'Others', '00:08', 'Vâng.']); });
+  it('tạm dừng khi còn lượt đang chép: chữ tới thì hàng vẫn biến mất', () => {
+    live([T('them', 6)]); vi.advanceTimersByTime(250); rec.paused = true; render(); expect(rows()).toHaveLength(1); live([], false); vi.advanceTimersByTime(250); expect(rows()).toEqual([]);
   });
 });

@@ -77,6 +77,11 @@ export class Segmenter {
   get seconds() { return (this.hop * HOP + this.rest.length) / SEG_RATE; }
   /** Giây bắt đầu của đoạn đang mở */
   get openStart(): number | null { return this.cur ? this.cur.start : null; }
+  /** Phần đang nói, chưa đóng thành đoạn; null khi tiếng còn quá ngắn, có thể bị bỏ */
+  get speaking(): { from: number; to: number; joined: boolean } | null {
+    const c = this.cur; if (!c || (!c.joined && c.speech < MIN_SPEECH_HOPS)) return null;
+    return { from: c.start + c.overlap * HOP / SEG_RATE, to: c.start + (c.hops.length - c.quiet) * HOP / SEG_RATE, joined: c.joined };
+  }
   /** Đang có đoạn mở */
   get isOpen() { return !!this.cur; }
 

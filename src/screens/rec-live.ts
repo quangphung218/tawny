@@ -7,7 +7,7 @@ import type { Note } from '../data/types';
 import { t } from '../i18n';
 import { autoShotButtonHtml } from '../media/auto-shot';
 import { clipActive, clipLabel, previewHtml } from '../media/view';
-import { notesWidth, stage, wordsLater } from '../recording/live-stage';
+import { MAX_TURNS, notesWidth, stage, stageVoice, wordsLater } from '../recording/live-stage';
 import { micWarnHtml } from '../recording/mic-warn';
 import { onlyYouLiveHtml, otherWarnHtml } from '../recording/sources';
 import { mascot } from '../shell/widgets';
@@ -39,6 +39,8 @@ function barHtml(n: Note) {
       <button class="btn btn-danger rec-stop" data-action="rec-stop" aria-label="${t('editor.rec.stop')}">${icon('stop', 'icon icon-sm')}<span class="rec-stop-long">${t('editor.rec.stop')}</span><span class="rec-stop-short">${t('shell.recbar.stop')}</span></button>
     </div>`;
 }
+/** Các lượt chưa có chữ: live-stage.ts điền tên, giờ và bề dài của hàng chấm */
+const turnsHtml = () => `<div class="rl-turns" data-keep hidden><div>${'<div class="rl-turn" hidden><i class="rl-dot" aria-hidden="true"></i><strong></strong><span></span><i class="rl-dots" aria-hidden="true"></i></div>'.repeat(MAX_TURNS)}</div><span class="rl-more" hidden></span></div>`;
 const tab = (value: 'side' | 'notes', label: string) => `<button type="button" data-action="editor-pane" data-value="${esc(value)}" aria-pressed="${ui.editorPane === value}">${label}</button>`;
 
 /* Cây .screen > .editor > (.editor-head, .editor-grid > .pane-notes > .pane-body) giống hệt màn ghi chú thường (screens/editor.ts), kể cả
@@ -48,7 +50,7 @@ const tab = (value: 'side' | 'notes', label: string) => `<button type="button" d
 export function renderRecLive(n: Note) {
   const w = tWindow(n); const wide = notesWidth();
   return `<section class="screen" aria-labelledby="note-title-input">
-    <div class="editor rl${stage.hold.shown ? ' has-said' : ''}${stage.reading ? ' is-reading' : ''}" style="--rl-notes:${esc(wide.now)}px">
+    <div class="editor rl${stage.hold.shown ? ' has-said' : ''}${stage.reading ? ' is-reading' : ''}" data-voice="${esc(stageVoice())}" style="--rl-notes:${esc(wide.now)}px">
       <div class="editor-head rl-head"><a class="btn btn-icon btn-sm btn-ghost note-back" href="#/notes" aria-label="${t('editor.back')}" title="${t('editor.back')}">${icon('back', 'icon icon-sm')}</a>
         <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
@@ -58,9 +60,9 @@ export function renderRecLive(n: Note) {
         <div class="pane pane-notes rl-notes" role="group" aria-labelledby="rl-notes-h"><h2 id="rl-notes-h">${t('editor.tab.mine')}</h2>
           <div class="pane-body">${marksHtml(n)}<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}</div></div>
         <div class="rl-talk" id="side-pane">
-          <div class="rl-ground" aria-hidden="true"></div>
-          <div class="rl-now" id="rl-now" tabindex="0" role="group" aria-labelledby="rl-label" aria-live="off"><span class="rl-at" data-keep></span><p class="rl-say" data-keep><span></span></p>${wordsLater(n) ? '' : `<p class="rl-hint">${t('editor.t.appearsHere')}</p>`}</div>
-          <button type="button" class="rl-strip" data-action="rl-back" ${stage.reading ? '' : 'hidden'}><canvas class="rl-mini" data-keep aria-hidden="true"></canvas><span class="rl-strip-text od-fill od-truncate" data-keep></span><strong class="od-nowrap">${t('recording.live.back')}</strong>${icon('chevron', 'icon icon-sm')}</button>
+          <div class="rl-ground" data-keep aria-hidden="true"><i></i></div>
+          <div class="rl-now" id="rl-now" tabindex="0" role="group" aria-labelledby="rl-label" aria-live="off"><span class="rl-at" data-keep><strong class="rl-who"></strong> <span class="rl-time"></span></span><p class="rl-say" data-keep><span></span></p>${wordsLater(n) ? '' : `<p class="rl-hint">${t('editor.t.appearsHere')}</p>`}${turnsHtml()}</div>
+          <button type="button" class="rl-strip" data-action="rl-back" ${stage.reading ? '' : 'hidden'}><canvas class="rl-mini" data-keep aria-hidden="true"></canvas><span class="od-fill od-truncate" data-keep><strong class="rl-strip-who"></strong> <span class="rl-strip-text"></span></span><strong class="od-nowrap">${t('recording.live.back')}</strong>${icon('chevron', 'icon icon-sm')}</button>
           <div class="rl-find">${findBarHtml(n)}</div>
           <div class="rl-line"><canvas class="rl-wave" data-keep aria-hidden="true"></canvas><span class="rl-label" id="rl-label" data-keep></span><span class="rl-owl" data-keep aria-hidden="true">${mascot('idle')}</span></div>
           <div class="rl-lines" id="transcript-body"><div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${windowLines(n, w)}</div></div>

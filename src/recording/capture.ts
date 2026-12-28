@@ -30,6 +30,7 @@ import { micProblemModal, permExplainModal } from './errors';
 import { audioExt, detachAudio, dropGoneAudio, pickMime } from './files';
 import type { LangSpan, Note } from '../data/types';
 import type { Track } from '../transcript/segmenter';
+import { noteVoice } from './line-voice';
 import { appendLine, dropLine, newLines, scheduleLine } from './live';
 import { finishLive, liveOn, startLiveTap, stopLiveTap } from './live-tap';
 import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcript/live';
@@ -223,7 +224,7 @@ async function capture(n, micStream, micOnly = false, quick = false) {
   if (liveOn() && media.ctx && tapSrc) {
     const live = await startLiveTap(media.ctx, tapSrc, tapStereo, {
       // Ghi chú bị xoá (hay dữ liệu bị đặt lại) giữa chừng: không ghi vào object đã rời khỏi state
-      onLine: line => { if (noteById(n.id) === n) appendLine(n, line); },
+      onLine: (line, track) => { if (noteById(n.id) === n) { noteVoice(line, track); appendLine(n, line); } },
       onDrop: line => { if (noteById(n.id) === n) dropLine(n, line); },
       lang: (track, at) => (track ? trackLang(n, track, at) : noteLang(n)),
       lock: (track, lang) => { if (noteById(n.id) === n) { lockTrackLang(n, track, lang); save(); } },
@@ -447,7 +448,7 @@ export function otherWarnClose() { if (media.otherSilence) otherSilenceClose(med
 function otherEnded() {
   if (rec.other !== 'on' && rec.other !== 'wait') return;
   if (rec.micGone) { stopLost('both'); return; }
-  rec.other = rec.other === 'wait' ? 'off' : 'ended'; rec.otherWarn = false;
+  rec.other = rec.other === 'wait' ? 'off' : 'ended'; rec.otherEndedAt = rec.seconds; rec.otherWarn = false;
   toast(sysAudioEndedText(), 'info', 4000); render();
 }
 function setMicWarn(w: string) { if ((rec.micWarn || '') === w) return; rec.micWarn = w; render(); }

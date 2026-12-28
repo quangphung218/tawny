@@ -23,11 +23,13 @@ import { ensureLine, followTail, measureWindow, winMode } from '../transcript/wi
 import { media } from './capture';
 import { liveOn } from './live-tap';
 import { isRecorded, pushMark } from './live';
+import { lineName, type LineVoice, lineVoice, twoVoices, twoVoicesAt, voiceLabel } from './line-voice';
 import { Wave } from './wave';
 
 /* =====================================================================
    PHẦN CHẠY CỦA MÀN ĐANG GHI (#329; HTML ở screens/rec-live.ts)
    1. Câu lớn: câu mới nhất theo giờ nói, đứng ít nhất STAY_MS (detect/voices.ts Hold, dùng chung với cửa sổ nổi).
+      Màu và tên là của người nói câu đó (line-voice.ts), chỉ đổi cùng lúc với chữ. Lượt chưa có chữ là một hàng chấm dưới câu lớn.
    2. Nhịp đo TICK_MS: nhãn và sóng theo mức âm, không chờ chữ. Im lặng, tạm dừng, cửa sổ ẩn, Giảm chuyển động: không vẽ khung nào.
    3. Đọc lại: cuộn lên, Page Up, ↑ mở cả lời thoại; bấm dải, Esc, End hay cuộn tới cuối thì về.
    4. Mép ghi chú: kéo hoặc ←/→.
@@ -41,6 +43,11 @@ const NOTES = { def: 340, min: 280, step: 24, wide: 480 };
 /** Độ dài câu cho từng bậc cỡ chữ (CSS fit-a, fit-b, fit-c); dài hơn thì bậc cuối */
 const FITS: [cls: string, chars: number][] = [['fit-a', 60], ['fit-b', 125], ['fit-c', Infinity]];
 const END_PX = 2;
+/** Số hàng chấm tối đa dưới câu lớn */
+export const MAX_TURNS = 2;
+/** Chiều cao một hàng chấm (CSS .rl-turn, khổ hẹp thấp hơn), và khoảng trống dưới câu lớn */
+const turnH = () => (innerWidth < 768 ? 18 : 22);
+const FOOT = 8;
 
 export const stage = {
   hold: new Hold<TranscriptLine>(), reading: false, meter: new VoiceMeter(),
@@ -49,6 +56,8 @@ export const stage = {
   /** Người dùng vừa cuộn: chỉ lúc đó cuộn mới mở hay đóng đọc lại, code tự cuộn (focus dòng, tìm, bù khoảng trống) thì không */
   hand: 0, held: false,
   look: '' as Who, top: 0, drawn: '',
+  /** Số hàng chấm còn đủ chỗ dưới câu đang hiện (fit) */
+  rows: MAX_TURNS,
   /** fresh: bản ghi mới, chưa vào màn này lần nào. typing: lúc bắt đầu ghi đang gõ ở một ô không có trên màn này */
   fresh: false, typing: false,
 };
@@ -113,31 +122,63 @@ export function stageLines() {
     if (wait > 0) stage.next ??= setTimeout(() => { stage.next = null; stageLines(); }, wait);
     else { h.take(want); fresh = true; }
   }
-  say(n, fresh); markRows(n); pin();
+  say(n, fresh); turns(); markRows(n); pin();
 }
+/** Người nói của câu đang hiện */
+export const stageVoice = (): LineVoice => (stage.hold.shown ? lineVoice(stage.hold.shown) : '');
 /** Bản ghi này không chép trực tiếp: màn nói lời thoại có lúc nào, thay vì "Đang nghe…". '' khi có chép trực tiếp */
 export function wordsLater(n: Note): string { return n.tsource === 'whisper-pending' && !liveOn() ? t(usesBundled() && whisperModelMissingNow() ? 'editor.t.whisperNoModel' : 'editor.t.whisperAfter') : ''; }
 function say(n: Note, fresh: boolean) {
   const el = root()!; const line = stage.hold.shown; const p = $('.rl-say', el) as HTMLElement; const text = p.firstElementChild as HTMLElement;
-  el.classList.toggle('has-said', !!line);
-  const words = line ? line[1] : rec.paused ? t('editor.t.paused') : wordsLater(n) || t('editor.t.listeningNow');
-  setText($('.rl-at', el), line ? fmtTimer(lineTime(line, n.transcript.lastIndexOf(line))) : '');
-  setText($('.rl-strip-text', el), line ? words : '');
-  if (text.textContent === words && p.dataset.fit) return;
-  setText(text, words); fit();
+  paint(el, fresh && el.classList.contains('has-said')); el.classList.toggle('has-said', !!line);
+  const words = line ? line[1] : rec.paused ? t('editor.t.paused') : wordsLater(n) || t('editor.t.listeningNow'); const name = line ? lineName(n, line) : '';
+  setText($('.rl-who', el), name); setText($('.rl-time', el), line ? fmtTimer(lineTime(line, n.transcript.lastIndexOf(line))) : '');
+  setText($('.rl-strip-who', el), name && `${name}:`); setText($('.rl-strip-text', el), line ? words : '');
+  // Kênh máy vừa có tiếng: phải chừa hàng chấm, đo lại dù chữ như cũ
+  const two = `${twoVoices()}`;
+  if (text.textContent === words && p.dataset.fit && p.dataset.two === two) return;
+  const same = text.textContent === words; p.dataset.two = two; setText(text, words); fit(); if (same) return;
   if (fresh && !still()) text.animate?.([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
 }
-/** Chọn cỡ chữ một lần khi chữ tới (và khi khung đổi cỡ): theo độ dài, không vừa thì cỡ nhỏ hơn, cỡ nhỏ nhất vẫn không vừa thì hiện các dòng cuối */
+/** Nền theo người nói câu đang hiện. move: màu mới phủ dần từ hàng chấm xuống trên màu cũ (một lớp, một transform) */
+function paint(el: HTMLElement, move: boolean) {
+  const v = stageVoice(); const was = el.dataset.voice || ''; if (was === v) return; el.dataset.voice = v;
+  const ground = $('.rl-ground', el) as HTMLElement; ground.style.setProperty('--rl-was', `var(--voice-${was || 'none'})`);
+  if (move && !still()) (ground.firstElementChild as HTMLElement).animate?.([{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(.2,.9,.3,1)' });
+}
+/** Các lượt chưa có chữ, lượt nói trước ở trên. Hết chỗ hay quá MAX_TURNS hàng thì phần còn lại là một con số. Node có sẵn, chỉ ẩn hiện */
+function turns() {
+  const box = $('.rl .rl-turns') as HTMLElement | null; if (!box) return;
+  const all = (twoVoices() && media.live?.session.turns.filter(x => twoVoicesAt(x.from))) || []; const show = Math.min(all.length, stage.rows);
+  const hide = (x: HTMLElement, on: boolean) => { if (x.hidden !== on) x.hidden = on; };
+  ($$('.rl-turn', box) as HTMLElement[]).forEach((row, i) => {
+    const x = i < show ? all[i] : undefined; hide(row, !x); if (!x) return;
+    if (row.dataset.voice !== x.track) row.dataset.voice = x.track;
+    setText($('strong', row), voiceLabel(x.track)); setText($('span', row), fmtTimer(x.from));
+    // Hai chấm mỗi giây nói. Giảm chuyển động: hàng không dài ra
+    const w = `${(still() ? 6 : Math.min(60, 3 + Math.floor((x.to - x.from) * 2))) * 8}px`; const dots = $('.rl-dots', row) as HTMLElement; if (dots.style.width !== w) dots.style.width = w;
+  });
+  const more = $('.rl-more', box) as HTMLElement; const left = all.length - show; hide(more, !left); if (left) setText(more, t('recording.live.moreTurns', { count: left }));
+  hide(box, !all.length);
+}
+/** Chọn cỡ chữ một lần khi chữ tới (và khi khung đổi cỡ), rồi xem dưới câu còn chỗ cho mấy hàng chấm */
 function fit() {
+  fitSay(); const box = $('.rl .rl-now') as HTMLElement | null; const p = $('.rl .rl-say') as HTMLElement | null; if (!box?.clientHeight || !p) return;
+  stage.rows = Math.max(1, Math.min(MAX_TURNS, Math.floor((box.getBoundingClientRect().bottom - p.getBoundingClientRect().bottom - FOOT) / turnH())));
+}
+/** Cỡ chữ theo độ dài, không vừa thì cỡ nhỏ hơn, cỡ nhỏ nhất vẫn không vừa thì hiện các dòng cuối */
+function fitSay() {
   const el = root(); const box = el && $('.rl-now', el) as HTMLElement; const p = el && $('.rl-say', el) as HTMLElement; if (!el || !box || !p) return;
   const text = p.firstElementChild as HTMLElement; const len = (text.textContent || '').length;
   let i = stage.hold.shown ? FITS.findIndex(([, chars]) => len <= chars) : 1;
   if (innerWidth >= 1180 && notesWidth().now >= NOTES.wide) i = Math.min(i + 1, FITS.length - 1);
   p.classList.remove('is-long'); p.style.height = '';
+  // Bản ghi hai bên luôn chừa một hàng chấm: có lượt đang chép thì câu đang hiện không phải đổi cỡ
+  const foot = FOOT + (twoVoices() ? turnH() : 0);
   for (; ; i++) {
     p.dataset.fit = FITS[i]![0];
     // Một từ dài hơn cả dòng cũng tính là không vừa: chỉ cỡ nhỏ nhất mới được ngắt giữa từ
-    const room = box.clientHeight - (p.offsetTop - box.offsetTop) - 8;
+    const room = box.getBoundingClientRect().bottom - p.getBoundingClientRect().top - foot;
     if (p.scrollHeight <= room && p.scrollWidth <= p.clientWidth) return;
     if (i < FITS.length - 1) continue;
     if (p.scrollHeight > room) { const lh = parseFloat(getComputedStyle(p).lineHeight) || 1; p.classList.add('is-long'); p.style.height = `${Math.max(1, Math.floor(room / lh)) * lh}px`; }
@@ -150,8 +191,10 @@ const isMarked = (n: Note, i: number) => !!n.marks?.length && n.marks.some(m => 
 /** Lớp của dòng i khi vẽ ra (tLine): cửa sổ dòng render thêm dòng lúc cuộn, không qua markRows */
 export function rowClass(n: Note, i: number): string {
   if (!rec.active || rec.noteId !== n.id) return '';
-  return (i >= nowIndex(n) ? ' is-now' : '') + (isMarked(n, i) ? ' is-marked' : '');
+  const v = lineVoice(n.transcript[i]!); return (i >= nowIndex(n) ? ' is-now' : '') + (isMarked(n, i) ? ' is-marked' : '') + (v ? ` is-${v}` : '');
 }
+/** Tên trên một dòng lúc đang ghi, giống tên ở câu lớn; '' thì tLine dùng tên thường */
+export function rowName(n: Note, line: TranscriptLine): string { return rec.active && rec.noteId === n.id ? lineName(n, line) : ''; }
 function markRows(n: Note) {
   const box = list(); if (!box) return;
   const now = nowIndex(n);
@@ -170,7 +213,10 @@ function markRows(n: Note) {
 function stopTick() { if (stage.timer) { clearTimeout(stage.timer); stage.timer = null; } }
 function tick() {
   stopTick(); const el = root();
-  if (!el || !stageOn() || rec.paused || windowHidden()) return;
+  if (!el || !stageOn() || windowHidden()) return;
+  turns();
+  // Tạm dừng: chỉ còn chờ chữ của các lượt đã nói
+  if (rec.paused) { if (media.live?.session.pending) stage.timer = setTimeout(tick, SLOW_MS); return; }
   const v = liveVoice(stage.meter);
   if (v.mic || v.sys) media.lastVoice = Date.now();
   const cv = $(stage.reading ? '.rl-mini' : '.rl-wave', el) as HTMLCanvasElement;
