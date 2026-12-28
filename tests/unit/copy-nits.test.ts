@@ -4,7 +4,8 @@ import { replaceState, state, ui } from '../../src/core/state';
 import { greeting, noteById } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { setLocale } from '../../src/i18n';
-import { endDot, sidePaneHtml, versionMenu } from '../../src/screens/editor';
+import { render } from '../../src/router';
+import { endDot, noteMenu, sidePaneHtml } from '../../src/screens/editor';
 
 /* #236: chữ nhỏ sai ở bản 0.3.1 */
 beforeEach(() => { freezeTime(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; });
@@ -43,12 +44,12 @@ describe('câu chào của Hỏi đáp trong ghi chú', () => {
   });
 });
 
-describe('menu phiên bản tóm tắt', () => {
-  it('rộng hơn menu thường (menu-wide), nhãn dài xuống dòng thay vì cắt', () => {
-    const n = noteById('n-standup-0210')!;
+describe('phiên bản tóm tắt', () => {
+  it('nằm trong ⋯, ghi bản đang xem (#351)', () => {
+    const n = noteById('n-standup-0210')!; render();
     const btn = document.createElement('button'); document.body.append(btn);
-    versionMenu(n.id, btn);
-    const menu = document.querySelector('.menu[role="menu"]')!;
-    expect(menu.classList.contains('menu-wide')).toBe(true);
+    noteMenu(n.id, btn);
+    const item = [...document.querySelectorAll('.menu[role="menu"] button')].find(b => b.textContent!.includes('Summary versions'))!;
+    expect(item.textContent).toContain('Version 1/1'); expect(item.getAttribute('aria-haspopup')).toBe('menu');
   });
 });

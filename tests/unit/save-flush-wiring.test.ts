@@ -1,6 +1,6 @@
 import { freezeTime, mem, mountApp } from './helpers/env';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { replaceState, state } from '../../src/core/state';
+import { replaceState, state, ui } from '../../src/core/state';
 import { flushSave, save, savePending } from '../../src/data/save';
 import { STORE_KEY } from '../../src/data/store';
 import { installEvents } from '../../src/events';
@@ -22,7 +22,7 @@ beforeEach(() => {
   freezeTime();
   mem.clear(); mountApp();
   state.settings.onboarded = true; replaceState({ ...state }); save();
-  history.replaceState(null, '', `#/note/${NOTE}`); render();
+  history.replaceState(null, '', `#/note/${NOTE}`); render(); ui.noteTab = 'mine'; render(); // ghi chú có biên bản mở ở tab Biên bản (#351)
 });
 afterEach(() => { flushSave(); vi.restoreAllMocks(); vi.useRealTimers(); });
 

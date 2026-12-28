@@ -8,7 +8,7 @@ import { fresh } from '../../src/data/store';
 import { setLocale } from '../../src/i18n';
 import { closeModal } from '../../src/overlays/modal';
 import { renderAI } from '../../src/screens/ai';
-import { transcriptPaneHtml } from '../../src/screens/editor';
+import { noteMenu, transcriptPaneHtml } from '../../src/screens/editor';
 import { fmtSize } from '../../src/desktop/whisper-models';
 
 /* #177: các lỗi chữ nhỏ trên bản desktop. */
@@ -65,12 +65,14 @@ describe('dung lượng từ 1 GB hiện bằng GB, cùng số với Model AI', 
 describe('tên ngôn ngữ trong câu theo ngôn ngữ giao diện', () => {
   it('giao diện tiếng Việt: "Ngôn ngữ: tiếng Anh", nút "Chép lại bằng tiếng Việt"/"tiếng Anh"', () => {
     setLocale('vi');
+    // Nút chép lại nằm trong ⋯ (#351)
+    const redo = (lang: string) => { const n = whisperNote({ lang }); state.notes = [n as any]; const b = document.createElement('button'); document.body.append(b); noteMenu(n.id, b); return document.querySelector('.menu:not(.is-leaving) [data-action="whisper-run"][data-lang]')!.textContent; };
     const en = pane(whisperNote({ lang: 'en' })).querySelector('.t-lang')!;
     expect(en.textContent).toContain('Ngôn ngữ: tiếng Anh');
-    expect(en.textContent).toContain('Chép lại bằng tiếng Việt');
+    expect(redo('en')).toContain('Chép lại bằng tiếng Việt');
     const vi = pane(whisperNote({ lang: 'vi' })).querySelector('.t-lang')!;
     expect(vi.textContent).toContain('Ngôn ngữ: tiếng Việt');
-    expect(vi.textContent).toContain('Chép lại bằng tiếng Anh');
+    expect(redo('vi')).toContain('Chép lại bằng tiếng Anh');
     expect(vi.textContent).not.toContain('English');
   });
   it('giao diện English: "Language: Vietnamese", không có "Tiếng Việt"', () => {

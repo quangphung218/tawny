@@ -8,6 +8,7 @@ import { save, saveSoon } from '../data/save';
 import type { Note } from '../data/types';
 import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
+import { showMine } from '../screens/editor';
 import { pickCaptureSource } from './picker';
 import { addMedia, addShot, hasPreview, removeShots, IMAGE_TYPES, mediaRefs, mediaURL, mediaUsage, mermaidBlocks, slideOf } from './store';
 
@@ -115,7 +116,7 @@ export async function addImages(n: Note, files: File[], area: HTMLTextAreaElemen
 export function pickImages(noteId: string) {
   const n = noteById(noteId); if (!n) return;
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = IMAGE_TYPES.join(','); inp.multiple = true;
-  inp.addEventListener('change', () => { void addImages(n, [...(inp.files || [])], $('#notes-area') as HTMLTextAreaElement | null); });
+  inp.addEventListener('change', () => { showMine(n); void addImages(n, [...(inp.files || [])], $('#notes-area') as HTMLTextAreaElement | null); });
   inp.click();
 }
 

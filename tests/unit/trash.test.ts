@@ -27,6 +27,7 @@ import { paletteItems } from '../../src/overlays/palette';
 import { proc } from '../../src/processing';
 import { purgeOldAudio } from '../../src/recording/files';
 import { render } from '../../src/router';
+import { attachTimes } from '../../src/transcript/times';
 import { importAudio, importInboxAudio, importTranscriptFile } from '../../src/transcript/import';
 import { queuedNotes } from '../../src/transcript/queue';
 
@@ -90,7 +91,7 @@ afterEach(async () => { closeModal(true); await tick(); delete (window as any).t
 
 describe('xoá, Hoàn tác, Khôi phục', () => {
   it('không hỏi, về màn Ghi chú, thông báo có Hoàn tác; Hoàn tác mở lại ghi chú đủ mọi phần, đúng vị trí cũ', async () => {
-    full('Khác 1'); const n = full(); full('Khác 2'); const was = snap(n); const order = state.notes.map(x => x.id);
+    full('Khác 1'); const n = full(); full('Khác 2'); attachTimes(n, n.enhanced); const was = snap(n); const order = state.notes.map(x => x.id);
     open('note/' + n.id); click('delete-note', { note: n.id }); await tick();
     expect(modalTitle()).toBeNull(); expect(location.hash).toBe('#/notes'); expect(toasts().join()).toContain('Moved to trash');
     expect(trashed().map(x => x.id)).toEqual([n.id]); expect(files(n)).toEqual([true, true, true]);

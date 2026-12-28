@@ -1,6 +1,7 @@
 import { $, esc } from '../core/dom';
-import { anyNote } from '../data/trash';
-import { tLine } from '../screens/editor';
+import { anyNote, inTrash } from '../data/trash';
+import { tLine, tScrollBehavior } from '../screens/editor';
+import { voices } from '../screens/note-strip';
 import { lineTime } from './times';
 
 /* ---------- Lời thoại dài: chỉ render một cửa sổ dòng (#72) ----------
@@ -51,10 +52,11 @@ export type TWin = { start: number; end: number; cur: number; tab: number; len: 
  *  .pane bỏ max-height (screens.css @media max-width 1180px), khung cao theo nội dung, cái cuộn là .main hay trang:
  *  người dùng thấy đầu lời thoại trước, nên khung mới mở ở đầu như khi chưa có cửa sổ. */
 const paneScrolls = () => typeof matchMedia !== 'function' || !matchMedia('(max-width: 1180px)').matches;
-/** Cửa sổ để vẽ lời thoại của n: lấy lại từ khung đang hiện của cùng ghi chú, khung mới thì là cuối (khổ hẹp: đầu) lời thoại. */
+/** Cửa sổ để vẽ lời thoại của n: lấy lại từ khung đang hiện của cùng ghi chú. Khung mới mở ở đầu lời thoại (#351); đang ghi, hay ghi chú
+    trong thùng rác ở khổ rộng, thì mở ở cuối. */
 export function tWindow(n: Note): TWin {
   const len = n.transcript.length; const list = listOf(n);
-  let want = winMode.tail || paneScrolls() ? len - T_WIN : 0, cur = 0, h: number | null = null, playing = -1, keep = -1;
+  let want = winMode.tail || (inTrash(n as any) && paneScrolls()) ? len - T_WIN : 0, cur = 0, h: number | null = null, playing = -1, keep = -1;
   if (list) {
     const oldLen = num(list.dataset.len, len); const atTail = !winMode.hold && num(list.dataset.end, oldLen) >= oldLen;
     // Đang ở cuối thì bám cuối khi có dòng mới; lời thoại bị thay (tạo lại bằng whisper, xoá) thì kẹp lại trong khoảng mới
@@ -76,7 +78,7 @@ export function windowAttrs(n: Note, w: TWin) {
   return `data-note="${esc(n.id)}" data-start="${esc(w.start)}" data-end="${esc(w.end)}" data-len="${esc(w.len)}" data-cur="${esc(w.cur)}"${w.h !== null ? ` data-h="${esc(w.h)}"` : ''}${w.playing >= 0 ? ` data-playing="${esc(w.playing)}"` : ''}${w.len > T_WIN ? ' data-win' : ''}${style}`;
 }
 export function windowLines(n: Note, w: TWin, from = w.start, to = w.end) {
-  let s = ''; for (let i = from; i < to; i++) s += tLine(n.transcript[i], i, n, w.tab);
+  const colors = voices(n as any); let s = ''; for (let i = from; i < to; i++) s += tLine(n.transcript[i], i, n, w.tab, i === w.playing, colors);
   return s;
 }
 
@@ -203,13 +205,22 @@ export function lineAt(n: Note, t: number) {
   let idx = 0; n.transcript.forEach((l, i) => { if (lineTime(l, i) <= t + 0.2) idx = i; });
   return idx;
 }
+/** Đưa dòng vào chỗ thấy được của khung lời thoại. Màn ghi chú cuộc họp ở khổ rộng chỉ cuộn khung đó: biên bản bên trái đứng yên (#351).
+    ifHidden: dòng đã thấy trọn thì không cuộn. */
+export function scrollToLine(line: HTMLElement, ifHidden = false) {
+  const behavior = tScrollBehavior(); const body = line.closest('#transcript-body');
+  if (!body || innerWidth < 768 || !line.closest('.is-meet')) { line.scrollIntoView({ block: 'center', behavior }); return; }
+  const b = body.getBoundingClientRect(), r = line.getBoundingClientRect(); const bottom = Math.min(b.bottom, innerHeight);
+  if (ifHidden && r.top >= b.top + 8 && r.bottom <= bottom - 24) return;
+  body.scrollTo({ top: body.scrollTop + r.top - b.top - Math.max(16, (bottom - b.top - r.height) / 3), behavior });
+}
 /** Tô dòng đang phát theo file ghi âm; dòng chưa render được tô khi cửa sổ dời tới (data-playing). */
 export function markPlaying(au: HTMLAudioElement) {
   const list = $('#transcript-list') as HTMLElement | null; if (!list) return;
   const n = anyNote(list.dataset.note); if (!n) return;
   let cur = -1; n.transcript.forEach((l, i) => { if (lineTime(l, i) <= au.currentTime + 0.2) cur = i; });
   const playing = au.paused ? -1 : cur;
-  if (playing >= 0) list.dataset.playing = String(playing); else delete list.dataset.playing;
+  const was = list.dataset.playing; if (playing < 0) { if (was !== undefined) delete list.dataset.playing; } else if (was !== String(playing)) list.dataset.playing = String(playing);
   rendered(list).forEach(l => l.classList.toggle('is-playing', +l.dataset.i === playing));
 }
 

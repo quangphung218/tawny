@@ -50,14 +50,8 @@ textarea.title-input { display: block; resize: none; overflow: hidden; field-siz
 :where([data-ds="calm"]) .pane-notes .tab > .icon { display: none; }
 :where([data-ds="calm"]) .pane-notes .tab::after { left: 0; right: 0; height: 2px; border-radius: 0; }
 :where([data-ds="calm"]) .pane-notes .tab[aria-selected="true"] { color: var(--ink); }
-/* Chọn phiên bản: chữ meta cạnh tab, bấm mở menu phiên bản.
-   #236: tab không bao giờ bị cắt để nhường chỗ cho nút. Nút co trước (tên model rút gọn, cơ sở 9rem vừa "Phiên bản 2/2" và mũi tên),
-   rộng tối đa bằng nội dung; hàng không đủ 9rem thì nút xuống dòng dưới tab, sát phải. */
+/* #236: tab không bao giờ bị cắt; hàng không đủ chỗ thì xuống dòng. */
 :where([data-ds="calm"]) .pane-notes > .pane-head-tabs { flex-wrap: wrap; row-gap: 0; }
-.ver-pick { display: inline-flex; align-items: center; gap: 6px; flex: 1 1 9rem; min-width: 0; max-width: max-content; min-height: 36px; margin: 0 0 4px auto; padding: 0 8px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink-2); font: 600 var(--t-meta, 13px) var(--font-body); cursor: pointer; }
-.ver-pick:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
-@media (hover: hover) { .ver-pick:hover { background: var(--hover-bg); color: var(--ink); } }
-.ver-pick .ver-pick-chev { width: 16px; height: 16px; flex: none; }
 /* #215: hộp cách hàng tab 16 px nên cao 100% trừ 16 px, để vừa khung (trước đó khung luôn cuộn và mất viền dưới) */
 :where([data-ds="calm"]) .pane-notes .notes-area { height: calc(100% - var(--g2)); min-height: min(460px, calc(100% - var(--g2))); margin-top: var(--g2); border: 1px solid var(--line); border-radius: var(--r-card); }
 /* #217 review: ở layout xếp dọc (≤ 1180px) khung cao theo nội dung, nên min() ở trên ra số nhỏ (317 px ở 1024×700) và hộp thấp hơn main.
@@ -99,7 +93,6 @@ textarea.title-input { display: block; resize: none; overflow: hidden; field-siz
   /* Chọn phiên bản xuống hàng riêng dưới tab, tab không bị bóp chữ */
   :where([data-ds="calm"]) .pane-notes > .pane-head-tabs { flex-wrap: wrap; row-gap: 0; }
   :where([data-ds="calm"]) .pane-notes > .pane-head-tabs > .tabs { flex: 1 1 100%; }
-  .ver-pick { max-width: 100%; margin: 4px 0 8px; padding-left: 0; }
 }
 /* #317: cửa sổ 360 px có thanh cuộn chiếm 15 px thì ba tab tiếng Việt kèm chấm Bản tóm tắt rộng hơn hàng 9 px: bớt khoảng cách giữa các tab */
 @media (max-width: 480px) { :where([data-ds="calm"]) .pane-notes .tabs { gap: var(--g2); } }

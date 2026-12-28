@@ -83,7 +83,7 @@ export function stageBefore() {
   const on = stageOn(); document.documentElement.classList.toggle('is-rec-live', on); winMode.tail = on;
   if (!on) { setReading(false); stopTick(); return; }
   // Dừng ghi (kể cả tự dừng) lúc đang gõ thì vẫn ở tab Ghi chú của tôi, ô đang gõ còn nguyên
-  ui.noteTab = 'mine'; ui.chatOpen = false;
+  ui.noteTab = 'mine'; ui.tabNote = rec.noteId; ui.chatOpen = false;
   // Cửa sổ hẹp: bắt đầu ở tab Lời thoại, trừ khi đang gõ
   if (stage.fresh) { stage.fresh = false; ui.editorPane = stage.typing || document.activeElement?.closest('.pane-notes') ? 'notes' : 'side'; }
 }

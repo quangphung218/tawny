@@ -30,6 +30,8 @@ const panel = (page: Page) => page.locator('#send-panel');
 const sw = (page: Page, name: string) => panel(page).locator(`[name="${name}"]`);
 const flip = (page: Page, name: string) => panel(page).locator('label.switch', { has: page.locator(`[name="${name}"]`) }).click();
 const openParts = async (page: Page) => { await send(page).click(); await page.getByRole('menuitem', { name: 'Choose the parts…' }).click(); await expect(panel(page)).toBeVisible(); };
+/** Ghi chú có biên bản mở ở tab Biên bản (#351): sang tab Ghi chú của tôi */
+const mine = async (page: Page) => { await page.locator('.pane-notes [data-value="mine"]').click(); await expect(page.locator('#notes-area')).toBeVisible(); };
 /** Chữ đang sáng và chữ đang mờ trong ghi chú: tính opacity thật của mọi lớp cha, không đọc data-send */
 const seen = (page: Page) => page.evaluate(async () => {
   await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
@@ -45,8 +47,7 @@ const seen = (page: Page) => page.evaluate(async () => {
 const save = async (page: Page, click: () => Promise<void>) => { const [dl] = await Promise.all([page.waitForEvent('download'), click()]); return { name: dl.suggestedFilename(), html: readFileSync((await dl.path())!, 'utf8') }; };
 
 test('trang web sau hai lần bấm; phần sáng trong ghi chú là phần trong file, phần mờ thì không', async ({ page }) => {
-  await seed(page);
-  await expect(page.locator('#notes-area')).toBeVisible(); // đang ở Ghi chú của tôi
+  await seed(page); await mine(page); // đang ở Ghi chú của tôi
   await send(page).click();
   const s = await seen(page);
   const { name, html } = await save(page, () => page.getByRole('menuitem', { name: 'Web page', exact: true }).click());
@@ -86,7 +87,7 @@ test('VoiceOver: tên menu kê đúng các mục có nội dung; menu và bảng
 });
 
 test('chỉ dùng bàn phím: mở, chọn phần, Tab đi vòng trong bảng, Esc đóng, về tab cũ, focus về nút', async ({ page }) => {
-  await seed(page);
+  await seed(page); await mine(page);
   await send(page).focus(); await page.keyboard.press('Enter');
   await expect(page.getByRole('menuitem', { name: 'Web page', exact: true })).toBeFocused();
   await expect(page.locator('.enhanced')).toBeVisible();
@@ -108,11 +109,13 @@ test('chỉ dùng bàn phím: mở, chọn phần, Tab đi vòng trong bảng, E
 
 test('mở menu rồi Esc: ⌘Z vẫn bỏ chữ vừa gõ, con trỏ và chỗ cuộn của ô ghi chú không đổi', async ({ page }) => {
   await seed(page, { raw: Array.from({ length: 120 }, (_, i) => `Dòng ${i}`).join('\n'), shots: [] });
-  const area = page.locator('#notes-area'); await area.click(); await area.evaluate((el: HTMLTextAreaElement) => { el.setSelectionRange(el.value.length, el.value.length); });
+  await mine(page); const area = page.locator('#notes-area'); await area.click(); await area.evaluate((el: HTMLTextAreaElement) => { el.setSelectionRange(el.value.length, el.value.length); });
   const before = await area.inputValue(); await page.keyboard.type(' them');
-  const at = () => area.evaluate((el: HTMLTextAreaElement) => [el.scrollTop, el.selectionStart, scrollY]); const was = await at(); expect(was[0] + was[2]).toBeGreaterThan(0);
+  await page.evaluate(() => { document.querySelector('.main')!.scrollTop = 12; }); // #351: cả trang cuộn; muốn bấm Gửi biên bản thì đầu trang phải đang thấy
+  const at = () => area.evaluate((el: HTMLTextAreaElement) => [el.scrollTop + document.querySelector('.main')!.scrollTop, el.selectionStart, scrollY]); const was = await at(); expect(was[0] + was[2]).toBeGreaterThan(0);
+  const open = () => send(page).evaluate((b: HTMLElement) => { b.focus({ preventScroll: true }); b.click(); }); // không dùng chuột của Playwright: nó tự cuộn trang trước khi bấm
   for (const how of ['menu', 'panel']) {
-    if (how === 'menu') { await send(page).click(); await expect(menu(page)).toBeVisible(); } else await openParts(page);
+    await expect(menu(page)).toHaveCount(0); await open(); await expect(menu(page)).toBeVisible(); if (how === 'panel') { await page.getByRole('menuitem', { name: 'Choose the parts…' }).click(); await expect(panel(page)).toBeVisible(); }
     await expect(area).toBeHidden(); await page.keyboard.press('Escape'); await expect(area).toBeVisible(); expect(await at(), how).toEqual(was);
   }
   await area.focus(); await page.keyboard.press('ControlOrMeta+z'); expect(await area.inputValue()).toBe(before);
@@ -142,7 +145,7 @@ test('bật Lời thoại khi Hỏi đáp đang mở, và ở cửa sổ 360 px:
   await page.keyboard.press('Escape'); await expect(page.locator('.chat-panel')).toBeVisible();
   await page.locator('[data-action="toggle-chat"]:visible').first().click();
 
-  await page.setViewportSize({ width: 360, height: 740 }); await page.locator('[data-action="editor-pane"][data-value="notes"]').click();
+  await page.setViewportSize({ width: 360, height: 740 }); await page.locator('[data-action="mt-tab"][data-value="mine"]').click();
   await openParts(page); await expect(page.locator('.enhanced')).toBeVisible(); await flip(page, 'transcript');
   await expect(page.locator('#transcript-list')).toBeVisible(); expect((await seen(page)).lit).toContain('Lời thoại một');
   const top = await page.locator('#transcript-body').evaluate(el => el.getBoundingClientRect().top); expect(top).toBeLessThan((await panel(page).boundingBox())!.y);
@@ -160,7 +163,7 @@ test('giảm chuyển động: không có hiệu ứng khi mờ đi', async ({ p
 
 test('cuộc họp hai giờ: menu mở dưới 100 ms, kể từ tab Ghi chú của tôi', async ({ page }) => {
   await seed(page, { transcript: Array.from({ length: 2400 }, (_, i) => [i % 2 ? 'spk2' : 'me', `Câu ${i}: phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới.`, i * 3]) });
-  const times: number[] = [];
+  await mine(page); const times: number[] = [];
   for (let i = 0; i < 9; i++) {
     await expect(page.locator('#notes-area')).toBeVisible();
     // Từ lúc bấm tới khung hình đầu có menu và vùng sáng

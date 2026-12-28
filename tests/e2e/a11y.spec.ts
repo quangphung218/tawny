@@ -8,12 +8,13 @@ const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 test.use({ viewport: { width: 1280, height: 820 } });
 
-type Screen = { name: string; hash: string; onboarded: boolean; palette?: boolean; tab?: string };
+type Screen = { name: string; hash: string; onboarded: boolean; palette?: boolean; tab?: string; analysis?: boolean };
 const SCREENS: Screen[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/person/leo%20garcia', '#/recordings', '#/settings/ai', '#/settings']
     .map(hash => ({ name: hash.slice(2), hash, onboarded: true })),
-  // Trình soạn: cả hai tab Bản tóm tắt và Phân tích (tiêu đề h4 của các mục nằm dưới h1 ẩn, h2 của khung)
-  ...['enhanced', 'analysis'].map(tab => ({ name: 'note/' + tab, hash: '#/note/n-standup-0210', onboarded: true, tab })),
+  // Trình soạn: tab Biên bản là màn mặc định ở trên; thêm Ghi chú của tôi và hộp Phân tích mở từ ⋯ (#351)
+  { name: 'note/mine', hash: '#/note/n-standup-0210', onboarded: true, tab: 'mine' },
+  { name: 'note/analysis', hash: '#/note/n-standup-0210', onboarded: true, analysis: true },
   { name: 'onboarding', hash: '#/home', onboarded: false },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true },
 ];
@@ -35,6 +36,7 @@ async function open(page: Page, s: Screen, theme: 'light' | 'dark') {
   await page.reload();
   await page.locator(s.onboarded ? '#view .screen' : '#onboard-root .onboard-card').first().waitFor();
   if (s.tab) await page.locator(`[data-action="note-tab"][data-value="${s.tab}"]`).click();
+  if (s.analysis) { await page.locator('.toolbar [data-action="open-note-menu"]').click(); await page.locator('.menu [data-action="open-analysis"]').click(); await page.locator('#modal-root .analysis').waitFor(); }
   if (s.palette) { await page.keyboard.press('ControlOrMeta+k'); await page.locator('#palette-input').waitFor(); }
   // Hết chuyển động vào màn (stagger, mascot)
   await page.waitForTimeout(300);

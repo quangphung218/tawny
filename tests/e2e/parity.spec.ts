@@ -44,13 +44,8 @@ type Shot = { name: string; hash: string; onboarded: boolean; palette?: boolean;
    bị cắt (lỗi NOTES-390). App đã sửa nên vùng này cố ý khác; tests/e2e/audit/app-shell.spec.ts kiểm.
    Ở đây vẫn so đầu màn, nút Ghi chú mới, ô tìm và thanh dưới. */
 const NOTES_390_FIXED = ['.notes-layout'];
-/* #186: màn ghi chú cố ý khác prototype ở cả vùng trình soạn: đầu trang một dòng (Quay lại · trạng thái · Ghi âm/Xuất/⋯ không
-   viền), thư mục và #nhãn là chữ trên dòng meta, không còn thanh công cụ riêng, chọn phiên bản cạnh tab gạch chân, khung Lời thoại
-   phẳng với một dòng nguồn. Đầu trang ngắn hơn nên mọi thứ bên dưới dời lên: ẩn (giữ chỗ) cả .editor. Vẫn so thanh bên,
-   thanh trên và thanh dưới. Hành vi do tests/e2e/note-view.spec.ts kiểm, axe do a11y.spec.ts kiểm. */
-const NOTE_186_CHANGED = ['.editor'];
 /* #211: giấy ghi chú (Ghi chú của tôi, Bản tóm tắt nằm trên giấy theo lưới 28 px; Cài đặt › Chung có thêm dòng Giấy ghi chú).
-   Hai vùng đã khác prototype và đã được bỏ qua: .editor (NOTE_186_CHANGED) và .settings-layout (SETTINGS_189), nên không thêm
+   Hai vùng đã khác prototype và đã được bỏ qua: .editor (nay là NOTE_351) và .settings-layout (SETTINGS_189), nên không thêm
    selector mới. Hành vi do tests/e2e/note-paper.spec.ts kiểm. */
 /* T106 làm theo CSV ở bốn chỗ prototype khác: thanh phiên bản ghi "Tạo bởi …" (TT-03) và ẩn "Thử model khác" khi chưa
    Kết nối (SS-01), bảng ⌘K có lệnh Chạy thử phát hiện khi đang ghi (PH-19), nút "Điền lại câu lệnh gốc" (AI-13).
@@ -72,16 +67,11 @@ const TAG_RAIL = '.tag-rail';
 const NOTES_191 = ['.notes-layout'];
 const FOLDERS_NOTES = [...FOLDERS_SIDEBAR, ...NOTES_191, TAG_RAIL];
 // Vùng chỉ app có: prototype không có nên không chờ (vẽ cùng lượt với .notes-layout, chờ .notes-layout là đủ)
-/* #153: đầu khung lời thoại có thêm nút Tìm và thay (kính lúp) trước nút Chép, prototype không có. Bỏ hẳn nút này; tên người
-   nói trong từng dòng thành nút (.t-spk) nhưng vẽ như chữ đậm cũ nên không cần bỏ. Hành vi do tests/e2e/transcript-edit.spec.ts kiểm. */
-const T_FIND_153 = '[data-action="t-find-open"]';
-const TRANSCRIPT_FIND_153 = [T_FIND_153];
-const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)', T_FIND_153]);
-/* P9: cụm nhãn ở hàng meta của trình soạn (nhãn kèm nút bỏ, chip Thêm nhãn) do screens/tags.ts vẽ; bấm Thêm nhãn mở ô nhập
-   tại chỗ có menu gợi ý thay cho hộp thoại của prototype. Bỏ vùng này; hành vi do tests/e2e/audit/tags-inline.spec.ts kiểm. */
-const TAGS_EDITOR = ['.meta-row > .od-cluster'];
-// Ô chọn tự vẽ (core/select.ts) đứng ngay sau select gốc, ẩn cả hai
-const FOLDERS_EDITOR = [...FOLDERS_SIDEBAR, '#folder-select', '#folder-select + .sel-box', ...TAGS_EDITOR, ...TRANSCRIPT_FIND_153];
+const APP_ONLY = new Set([TAG_RAIL, '.settings-row:has(#ui-lang-select)']);
+/* #351 (gồm cả vùng .editor bỏ qua từ #186): ghi chú cuộc họp có dải cuộc họp, tờ Biên bản và khung Lời thoại xếp lại; thanh bên còn dải biểu tượng 72 px của màn đang ghi,
+   dưới 768 px không còn thanh trên. Cả màn, thanh bên và thanh trên cố ý khác prototype về kích thước: bỏ hẳn ở cả hai trang, chỉ còn
+   so nền. Thẻ Sắp họp (.detect-root) nằm sát đáy vì không còn thanh dưới; vẫn so thẻ này ở các màn khác. Hành vi do tests/e2e/strip/ kiểm, axe do a11y.spec.ts và strip/strip.spec.ts kiểm. */
+const NOTE_351 = ['#view > .screen', '#sidebar', '.topbar', '.bottom-nav', '.detect-root'];
 /* i18n: tên sản phẩm hiển thị đổi từ "Tawny" thành "Tawny" (cả bản tiếng Việt), chữ ngắn hơn nên vùng tên cố ý khác.
    Ẩn (giữ chỗ) ở mọi màn; tests/e2e/i18n.spec.ts kiểm tên Tawny. */
 const BRAND = ['.brand-name'];
@@ -132,7 +122,7 @@ const ONBOARD_190 = [ONBOARD_CARD_190];
 APP_ONLY.add(ONBOARD_CARD_190);
 const SHOTS: Shot[] = [
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/settings']
-    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: [...NAV_189, ...(hash === '#/notes' ? [...FOLDERS_NOTES, ...NOTES_FILTERS_189] : hash.startsWith('#/note/') ? FOLDERS_EDITOR : hash === '#/home' ? [...FOLDERS_SIDEBAR, ...HOME_188] : FOLDERS_SIDEBAR)], ...(hash === '#/settings' ? { skip: SETTINGS_189 } : {}), ...(hash.startsWith('#/note/') ? { skip: NOTE_186_CHANGED } : {}), ...(hash === '#/notes' ? { skip: NOTES_189, skipNarrow: NOTES_390_FIXED } : {}) })),
+    .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash.startsWith('#/note/') ? NOTE_351 : [...NAV_189, ...(hash === '#/notes' ? [...FOLDERS_NOTES, ...NOTES_FILTERS_189] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ...HOME_188] : FOLDERS_SIDEBAR)], ...(hash === '#/settings' ? { skip: SETTINGS_189 } : {}), ...(hash === '#/notes' ? { skip: NOTES_189, skipNarrow: NOTES_390_FIXED } : {}) })),
   { name: 'onboarding', hash: '#/home', onboarded: false, hide: ONBOARD_190 },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true, skip: PALETTE_INPUT_188, hide: [...NAV_189, ...FOLDERS_SIDEBAR, ...HOME_188] },
 ];

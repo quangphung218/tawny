@@ -15,6 +15,7 @@ Tawny records meetings and turns speech into text. It summarises each meeting in
 - [Record a meeting](#record-a-meeting)
 - [Calendar and meeting prompts](#calendar-and-meeting-prompts)
 - [Import an existing recording](#import-an-existing-recording)
+- [Use the meeting strip](#use-the-meeting-strip)
 - [Use the transcript](#use-the-transcript)
 - [Summarise a meeting](#summarise-a-meeting)
 - [Track action items](#track-action-items)
@@ -458,22 +459,42 @@ When the file is complete, Tawny makes a note with the date and time of the reco
 
 To see all notes with a recording, click the **With recording** (*Có ghi âm*) filter on the Notes screen. In a note, the recording strip has play, **Transcribe**, **Transcribe again**, **Download**, and **Delete recording**. **Delete recording** keeps the transcript and the note.
 
+## Use the meeting strip
+
+The meeting strip is the sound wave of the full meeting. It is below the title of the note. Each person has one color.
+
+- **Bars**: a high bar means that people said more at that point. The row of dots is silence.
+- **Color areas** below the wave show who spoke most in that part. **Discussion** shows a part where two or more people took turns.
+- **Flags with a number** are decisions. The minutes use the same numbers.
+- **Stars** are the moments that you marked. **Small pictures** are the screenshots from the meeting.
+
+To use the strip:
+
+1. Click the strip, a flag, a star, or a picture. The recording plays from that point, and the transcript moves to that sentence.
+2. To play or pause, click the round button at the start of the strip.
+3. To see who spoke and what they said, point at the strip.
+4. To see only one person, click their name. To see everyone again, click the name again.
+
+When you scroll down, the strip becomes a thin bar at the top of the window. You can play and move in the recording from this bar.
+
+If the note has no recording, the strip has no play button. A click then moves the transcript to the sentence. A text file without timestamps shows only the row of dots.
+
 ## Use the transcript
 
 ![A note with the transcript on the right, one line per speaker](media/en-transcript.png)
 
-Open a note. The **Transcript** panel is on the right. In a narrow window, click the **Transcript** button to show the panel.
+Open a note. The **Transcript** panel is on the right. In a narrow window, click the **Transcript** tab next to the **Minutes** tab.
 
 - Each segment shows the speaker and a timestamp. To play from a point, click its timestamp. Use the arrow keys to move between segments. Press Enter to play.
 - The line above the transcript tells how Tawny made it. After whisper.cpp transcribes a recording, the line says "Transcribed".
-- The panel has **Transcribe again**, **Download recording**, and a copy button for the full transcript.
+- The panel has a copy button for the full transcript. The ⋯ menu has **Transcribe again** and **Download recording**.
 - Under this line, the panel shows the language that whisper.cpp used. If you and the other people speak different languages, it shows both.
   - If you did not select a meeting language, Tawny detects only the language of the other people. If it hears too little speech, or a third language, it uses the meeting language.
   - With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech one time.
   - Tawny selects Vietnamese, unless English is clearly more probable.
   - If Tawny recorded both sides, it selects one language for you and one for the other people.
   - Tawny keeps that language for the full meeting, also when you transcribe it again.
-  - If the language is wrong, click **Transcribe again in English** or **Transcribe again in Vietnamese**. If Tawny recorded both sides, these buttons use one language for both sides. To go back, click **Detect the language again**.
+  - If the language is wrong, open ⋯ and click **Transcribe again in English** or **Transcribe again in Vietnamese**. If Tawny recorded both sides, these buttons use one language for both sides. To go back, click **Detect the language again**.
 - Tawny removes lines that whisper often writes by mistake on silence or noise. These include YouTube outros ("Thanks for watching", "subscribe to the channel"), sound labels such as "[Music]", and lines with only punctuation.
 - To rename speakers, open the **⋯** menu of the note and choose **Name speakers**. **Delete transcript** is in the same menu.
   - The name fields suggest the people in the calendar event first, then names from your other notes.
@@ -494,19 +515,24 @@ Speaker separation runs on your computer. It adds a few minutes for long meeting
 
 ![The Summary tab: overview, key points, decisions, action items and open questions](media/en-summary.png)
 
-In a note, click **Summarise meeting** or press ⌘ Enter. The note must have typed notes or a transcript, and no recording in progress. The **Summary** tab shows an overview, key points, decisions, action items, and open questions.
+In a note, click **Summarise meeting** or press ⌘ Enter. The note must have typed notes or a transcript, and no recording in progress. The **Minutes** tab shows decisions, action items, the summary, key points, and open questions. If the meeting has no decisions, the summary is first.
+
+While the model writes, the note shows **Writing the minutes…** and **Cancel**. You can continue to type notes. If the model cannot finish, click **Try again**. To get the main sentences from the transcript, click **Quick summary**.
 
 - To edit text, click it. To hear a point or see the original transcript, click the timestamp next to it.
+- To hear the moment of a decision, click its number. A number with an outline has no timestamp.
+- To change the owner of a task, click the name below the task. You can also select **Not assigned**.
+- To change the due date, click the date next to the name. To remove it, delete the text.
 - The sample data includes a summary marked "Sample result, not from a real model". To get a summary from your model, summarise again.
-- Each run makes a new version. The version bar has these options:
-  - Go back and forward between versions. Older versions are read-only.
+- Each run makes a new version. To see the versions, click ⋯ › **Summary versions**. The menus have these options:
+  - Open an older version. Older versions are read-only.
   - **Use this version**.
   - **Compare** two versions side by side.
   - **Try another model**: one model, or two models in parallel to compare.
 
   The current version stays until you choose a different one.
 
-The **My notes** tab has the text that you typed. **Analysis** shows segments, words, speaking pace, who spoke most, and keywords. Tawny calculates these on your computer. If some meetings are not summarised yet, Home and Action items show **Summarise N pending meetings**.
+The **My notes** tab has the text that you typed. Click ⋯ › **Analysis** to see segments, words, speaking pace, who spoke most, and keywords. Tawny calculates these on your computer. If some meetings are not summarised yet, Home and Action items show **Summarise N pending meetings**.
 
 ## Track action items
 
@@ -518,7 +544,7 @@ Each summary extracts action items. The **Action items** screen collects them by
 - Filter by **Open**, **Done**, or **All**.
 - Delete an item with the bin. To undo, use the notification or press ⌘Z.
 
-To add an item, click **Add item** in the Summary tab. Home shows open items on the right.
+To add an item, click **Add item** in the **Minutes** tab. Home shows open items on the right.
 
 ### See the page of one person
 
@@ -683,7 +709,7 @@ New notes select their template in this order:
 2. The template that you chose last time for a meeting with the same title. When you change the template of a recurring meeting, Tawny asks whether to use it next time.
 3. The default template.
 
-The **Template** button in the note shows the template and the reason for the choice. For example: "Template: 1:1 meeting · from title". To change the template, click the button.
+The **Template** button in the note shows the template and the reason for the choice. For example: "Template: 1:1 meeting · from title". To change the template, click the button. If the note has a transcript or minutes, click ⋯ › **Template**.
 
 ## Find notes with search and Quick find (⌘K)
 
@@ -704,6 +730,9 @@ To see the shortcuts, press `?` at any time.
 | Summarise meeting | ⌘ Enter |
 | Ask about the meeting | C |
 | Jump between notes and transcript | ⌘ J |
+| Meeting strip: back / forward 5 seconds | ← / → |
+| Meeting strip: previous / next decision | Shift ← / Shift → |
+| Meeting strip: play / pause | Space |
 | Undo the last delete | ⌘ Z |
 | Home / Notes / Action items / Notes with recording / Settings › AI models | G then H / N / T / R / A |
 | Show shortcuts | ? |
@@ -731,7 +760,7 @@ To close the menu and go back to your previous view, press Esc. When a note has 
 
 Unavailable items are grey and show the reason.
 
-Each task in the summary shows the person who must do it. The AI can give a task to two or more people, or to a person who is not an attendee. The file then shows the names that the AI gave. If the AI gives no name, the file shows **Not assigned**. The task stays in your **Tasks**.
+Each task in the summary shows the person who must do it. The AI can give a task to two or more people, or to a person who is not an attendee. The file then shows the names that the AI gave. If the AI gives no name, the file shows **Not assigned**. The task stays in your **Tasks**. To give the task to a person, click **Not assigned** below the task in the **Minutes** tab. Then select a person.
 
 **Choose what to send:**
 

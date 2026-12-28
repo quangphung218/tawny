@@ -43,7 +43,7 @@ async function finished(id: string) {
     .toEqual({ source: 'whisper-local', live: false, text: expect.stringContaining('Hôm nay mình chốt phương án hai.'), waits: false, summary: true });
   await page.evaluate(x => { location.hash = '#/note/' + x; }, id);
   await expect(page.locator('#transcript-list')).toContainText('Hôm nay mình chốt phương án hai.');
-  await expect(page.locator('.note-crumb .badge')).toHaveText('Summarized');
+  await expect(page.locator('.editor-head .badge')).toHaveCount(0); await expect(page.locator('.toolbar [data-action="open-share"]')).toHaveText('Send minutes');
 }
 
 test.beforeAll(async () => {

@@ -120,7 +120,7 @@ test('xoá, Hoàn tác, xoá lại, Khôi phục, Xoá ngay: chuột', async ({ 
   const before = (await store(page)).notes.find((n: any) => n.id === NOTE);
   await deleteFromMenu(page); await expect(page.locator('#modal-root')).toBeEmpty(); await expect(page).toHaveURL(/#\/notes$/);
   await page.locator('[data-toast-undo]').click(); await expect(page).toHaveURL(new RegExp(NOTE + '$'));
-  expect((await store(page)).notes.find((n: any) => n.id === NOTE)).toEqual(before); await expect(page.locator('#notes-area')).toBeVisible();
+  expect((await store(page)).notes.find((n: any) => n.id === NOTE)).toEqual(before); await expect(page.locator('.editor.is-meet .enhanced')).toBeVisible();
   await deleteFromMenu(page); await page.reload(); await chip(page).click();
   await page.getByRole('button', { name: /^Restore: / }).click(); await expect(chip(page)).toHaveCount(0);
   await page.goto('/#/note/' + NOTE); await deleteFromMenu(page); await chip(page).click();

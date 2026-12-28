@@ -43,7 +43,7 @@ test('hộp thoại giữ Tab vòng bên trong, Esc đóng và trả focus về 
   await openApp(page);
 
   // #189: nút phím tắt ở chân thanh bên bỏ; ? mở bảng phím tắt từ control đang focus
-  const opener = page.locator('#sidebar a[href="#/tasks"]');
+  const opener = page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/tasks"]');
   await opener.focus();
   await page.keyboard.press('?');
   const dialog = page.locator('#modal-root [role="dialog"]');

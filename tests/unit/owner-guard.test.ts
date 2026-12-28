@@ -13,6 +13,7 @@ const ALLOW: Record<string, [number, string]> = {
   'src/events/forms.ts': [1, 'Ghi người vừa chọn (set-owner), không đọc'],
   'src/export/minutes-page.ts': [1, 'Hàm owner của MinutesView, không phải owner của việc'],
   'src/export/share-page.ts': [2, 'Gom id để đánh số Person N; hàm owner của names()'],
+  'src/screens/editor.ts': [1, 'Ô chọn người làm: so id với danh sách, tên lấy từ ownerChoices và ownerName'],
   'src/reminders/link.ts': [3, 'So owner với "me" và với bản cũ để chọn việc gửi sang Lời nhắc, không hiện tên'],
   'electron/updater.ts': [2, 'REPO.owner của GitHub, không phải việc'],
 };

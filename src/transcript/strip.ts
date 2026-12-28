@@ -16,6 +16,8 @@ export const CHAPTER_SLICES = 100;
 const LEAD = 0.6;
 /** Chương ngắn hơn chừng này lát thì nhập vào chương kề */
 const MIN_SLICES = 4;
+/** Ranh giới chương dời tối đa chừng này lát để về đúng chỗ đổi người: 2 lát do xét chung với lát kề, 3 lát do nhập đoạn ngắn */
+const SHIFT = 5;
 /** Khoảng im lặng từ chừng này lát và chừng này giây thì không thuộc chương nào */
 const GAP_SLICES = 3;
 const GAP_SECONDS = 30;
@@ -128,10 +130,29 @@ export function chapters(talk: Talk): Chapter[] {
       const len = (r?: Run) => (r ? r.b - r.a : -1); const j = len(runs[i - 1]) >= len(runs[i + 1]) ? i - 1 : i;
       const [x, y] = [runs[j]!, runs[j + 1]!]; runs.splice(j, 2, { a: x.a, b: y.b, who: leader(x.a, y.b) }); runs = join(runs);
     }
+    settle(runs, slices);
     // Tên tính lại trên đúng các lát của chương, để luật 60% đúng với chương hiện ra
     out.push(...join(runs.map(r => ({ ...r, who: leader(r.a, r.b) }))));
   }
   return out.map(r => ({ from: r.a * step, to: r.b * step, who: r.who }));
+}
+/** Xét chung với lát kề làm đoạn nói liền (nhiều từ) lấn sang đoạn trao đổi (ít từ) tới 2 lát. Dời từng ranh giới tới chỗ có ít lát nằm
+    sai bên nhất. Bằng nhau thì chương của một người ngắn hơn: giờ hiện ra là lúc người đó nói liền. */
+function settle(runs: Run[], slices: Slice[]) {
+  // Nói liền: từ 60% số từ của lát, và từ nửa mức trung bình của người đó trong chương. Lát trao đổi thưa có thể tình cờ nghiêng về một người
+  const usual = runs.map(r => { let w = 0; if (r.who !== null) for (let i = r.a; i < r.b; i++) w += slices[i]!.by.get(r.who) || 0; return w / (r.b - r.a); });
+  const steady = (i: number, k: number) => { const s = slices[i]!; const w = s.by.get(runs[k]!.who!) || 0; return w > 0 && w >= s.words * LEAD && w >= usual[k]! / 2; };
+  /** Lát i nằm trong chương k là sai bên, khi chương kề là j */
+  const wrong = (i: number, k: number, j: number) => (runs[k]!.who === null ? runs[j]!.who !== null && steady(i, j) : !steady(i, k));
+  for (let k = 1; k < runs.length; k++) {
+    const x = runs[k - 1]!; const y = runs[k]!; const from = Math.max(x.a + MIN_SLICES, y.a - SHIFT); const to = Math.min(y.b - MIN_SLICES, y.a + SHIFT); if (from >= to) continue;
+    let best = y.a; let least = Infinity;
+    for (let c = from; c <= to; c++) {
+      let bad = 0; for (let i = from; i < to; i++) if (i < c ? wrong(i, k - 1, k) : wrong(i, k, k - 1)) bad++;
+      if (bad < least || (bad === least && y.who !== null)) { least = bad; best = c; }
+    }
+    x.b = y.a = best;
+  }
 }
 /** Nối các đoạn kề nhau cùng người dẫn */
 function join(runs: Run[]): Run[] {

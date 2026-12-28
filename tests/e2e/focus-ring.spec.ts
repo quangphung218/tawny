@@ -139,7 +139,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     test('hộp không có ô nhập (phím tắt ?): focus vào khung hộp, không vào nút nào; Esc trả vòng cho nút mở bằng phím', async ({ page }) => {
       await openApp(page, theme, '#/home');
-      const opener = page.locator('#sidebar a[href="#/tasks"]');
+      const opener = page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/tasks"]');
       await tabTo(page, opener);
       await page.keyboard.press('?');
       const box = page.locator('#modal-root .modal');

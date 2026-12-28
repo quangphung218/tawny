@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TranscriptLine } from '../../src/data/types';
+import { fmtTimer } from '../../src/core/format';
 import * as strip from '../../src/transcript/strip';
 import { flagLabel, flags, readTalk } from '../../src/transcript/strip';
 
@@ -65,6 +66,13 @@ describe('chương', () => {
     expect(got.map(c => c.who)).toEqual(['spk2', null, 'me']); expect(got[2]!.to).toBe(1000);
     // Ranh giới lệch tối đa một lát (10 giây)
     expect(Math.abs(got[1]!.from - 400)).toBeLessThanOrEqual(10); expect(Math.abs(got[2]!.from - 700)).toBeLessThanOrEqual(10); expect(got[1]!.from).toBe(got[0]!.to);
+  });
+  it('chương của một người bắt đầu lúc người đó nói liền, không lấn sang đoạn trao đổi trước đó', () => {
+    // Mẫu của ảnh #351: cuộc họp 45:02, một lát 27 giây. Minh Thu nói liền từ 02:40, Trần Quốc Dũng từ 13:30
+    const l = [...swap(['me', 'spk2', 'spk3'], 0, 160, 36), ...talk('spk3', 160, 700, 160), ...swap(['me', 'spk2'], 700, 810, 36), ...talk('spk2', 810, 1330, 160)];
+    const lead = chapters(l, 2702).filter(c => c.who).map(c => [c.who, fmtTimer(c.from)]); expect(lead).toEqual([['spk3', '02:42'], ['spk2', '13:30']]);
+    // Hết lượt nói liền thì chương cũng hết: đoạn trao đổi thưa sau đó không bị tính cho người vừa nói
+    expect(names([...talk('spk3', 0, 500, 160), ...swap(['me', 'spk2', 'spk4'], 500, 1000, 36)])).toEqual([['spk3', 0, 500], [null, 500, 1000]]);
   });
   it('ranh giới 60%', () => {
     const mix = (a: number) => Array.from({ length: 100 }, (_, i): TranscriptLine[] => [['spk2', words(a), i * 10, i * 10 + 5], ['spk3', words(10 - a), i * 10 + 5, i * 10 + 10]]).flat();

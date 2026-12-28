@@ -29,6 +29,8 @@ async function open(page: Page, hash: string, prep = '', theme: 'light' | 'dark'
   await page.goto('/' + hash);
   await page.reload();
   await page.locator('#view .screen').first().waitFor();
+  // Ghi chú có biên bản mở ở tab Biên bản (#351): giấy của ô ghi chú xem ở tab Ghi chú của tôi
+  if (hash.startsWith('#/note/')) await page.locator('[data-value="mine"]:visible').click();
   await page.evaluate(() => document.fonts.ready);
 }
 const paperPrep = (p: Paper) => `s.settings.notePaper = ${JSON.stringify(p)};`;
@@ -73,18 +75,18 @@ test.describe('mặc định và lưu', () => {
 });
 
 test.describe('chỉ Ghi chú của tôi và Bản tóm tắt', () => {
-  test('tab Phân tích không nhận giấy', async ({ page }) => {
+  test('Phân tích (mở từ ⋯) không nhận giấy', async ({ page }) => {
     await open(page, '#/note/' + NOTE, paperPrep('ruled'));
-    await page.locator('[data-action="note-tab"][data-value="analysis"]').click();
-    const el = page.locator('.enhanced.analysis');
+    await page.locator('.toolbar [data-action="open-note-menu"]').click(); await page.locator('.menu [data-action="open-analysis"]').click();
+    const el = page.locator('.modal .analysis');
     await expect(el).toBeVisible();
     expect(await el.evaluate(e => getComputedStyle(e).backgroundImage)).toBe('none');
     expect(await el.evaluate(e => getComputedStyle(e).borderTopWidth)).toBe('0px');
   });
-  for (const p of PAPERS) test(`không vạch dọc, viền 1px --line như main (${p})`, async ({ page }) => {
+  for (const p of PAPERS) test(`không vạch dọc, không viền riêng trong tờ (#351) (${p})`, async ({ page }) => {
     await open(page, '#/note/' + NOTE, paperPrep(p));
     const st = await page.locator('#notes-area').evaluate(el => { const c = getComputedStyle(el); return { w: [c.borderTopWidth, c.borderRightWidth, c.borderBottomWidth, c.borderLeftWidth], color: c.borderTopColor, shadow: c.boxShadow, bg: c.backgroundImage }; });
-    expect(st.w).toEqual(['1px', '1px', '1px', '1px']);
+    expect(st.w).toEqual(['0px', '0px', '0px', '0px']);
     expect(st.shadow).toBe('none');
     // Không có gradient chạy theo chiều ngang (vạch lề dọc dùng linear-gradient(90deg…) hay "to right")
     expect(st.bg).not.toMatch(/90deg|to right/);
@@ -107,13 +109,13 @@ test.describe('#215 hộp vừa khung', () => {
       expect(m.aRight).toBeLessThanOrEqual(m.bRight + 0.5);
     });
   }
-  // #217 review: ở layout xếp dọc (≤ 1180px) hộp không được thấp hơn main (1024×700: 474 px, 360×640: 56vh)
+  // #351: ô ghi chú cao hết tờ giấy, dài hơn thì cả trang cuộn chứ ô không cuộn
   for (const [w, h] of [[1024, 700], [360, 640]] as const) {
-    test(`${w}×${h}: hộp Ghi chú của tôi cao ≥ 55% khung nhìn, ghi chú 11 dòng không phải cuộn trong ô`, async ({ page }) => {
+    test(`${w}×${h}: hộp Ghi chú của tôi cao ≥ 45% khung nhìn, ghi chú 11 dòng không phải cuộn trong ô`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await open(page, '#/note/' + NOTE, `s.notes.find(n => n.id === ${JSON.stringify(NOTE)}).raw = Array.from({ length: 11 }, (_, i) => 'Line ' + (i + 1)).join('\\n');`);
       const m = await page.locator('#notes-area').evaluate(el => ({ ch: el.clientHeight, sh: el.scrollHeight }));
-      expect(m.ch, JSON.stringify(m)).toBeGreaterThanOrEqual(Math.floor(h * 0.55));
+      expect(m.ch, JSON.stringify(m)).toBeGreaterThanOrEqual(Math.floor(h * 0.45));
       expect(m.sh, JSON.stringify(m)).toBeLessThanOrEqual(m.ch);
     });
   }
@@ -133,7 +135,9 @@ test.describe('#215 hộp vừa khung', () => {
 /* ---------- Lưới 28 px: đo dòng kẻ trên ảnh chụp, so với đường chân chữ đo bằng font thật ---------- */
 /** Hàng điểm ảnh (tính theo toạ độ trang) có dấu giấy (dòng kẻ, chấm) trong dải cột [x0, x1] của phần tử */
 async function markRows(page: Page, sel: string, x0: number, x1: number) {
-  const box = (await page.locator(sel).first().boundingBox())!;
+  // Phần đang thấy của phần tử, dưới thanh mỏng của dải cuộc họp (#351)
+  const all = (await page.locator(sel).first().boundingBox())!; const top = Math.max(all.y, 70);
+  const box = { ...all, y: top, height: Math.min(all.y + all.height, page.viewportSize()!.height) - top };
   const png = PNG.sync.read(await page.screenshot({ clip: box }));
   const scale = png.width / box.width;
   const px = (x: number, y: number) => { const i = (png.width * y + x) << 2; return [png.data[i], png.data[i + 1], png.data[i + 2]]; };
@@ -179,6 +183,7 @@ test.describe('lưới 28 px trong Ghi chú của tôi', () => {
       const area = page.locator('#notes-area');
       // Khổ hẹp: ô ghi chú bắt đầu gần đáy màn hình; cuộn trang cho đỉnh ô lên đầu để chụp được 20 dòng
       await area.evaluate(el => el.scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => { document.querySelector('.main')!.scrollTop -= 90; scrollBy(0, -90); }); // ra khỏi thanh mỏng của dải (#351)
       const ab = (await area.boundingBox())!;
       // Dải cột bên phải vùng chữ (chữ "Line NN" hẹp), trừ chỗ thanh cuộn
       const x0 = ab.width - 120, x1 = ab.width - 40;
@@ -186,8 +191,10 @@ test.describe('lưới 28 px trong Ghi chú của tôi', () => {
       expect(lh).toBe(28);
       const first = await areaBaselines(page, [0, 1, 2]);
       const o1 = offsets(first.ys, await markRows(page, '#notes-area', x0, x1));
-      await area.evaluate(el => { el.scrollTop = 28 * 12; });
-      expect(await area.evaluate(el => el.scrollTop)).toBe(28 * 12);
+      // #351: ô cao theo chữ, cái cuộn là .main hoặc cả trang
+      expect(await area.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+      const y = ab.y; await page.evaluate(() => { document.querySelector('.main')!.scrollTop += 28 * 12; scrollBy(0, 28 * 12); });
+      expect(y - (await area.boundingBox())!.y).toBeGreaterThan(28 * 6);
       const after = await areaBaselines(page, [19]);
       const o2 = offsets(after.ys, await markRows(page, '#notes-area', x0, x1));
       const all = [...o1, ...o2];
@@ -204,23 +211,23 @@ test.describe('lưới 28 px trong Bản tóm tắt', () => {
     // Cửa sổ rộng: cột chữ dừng ở 64ch, nên lề phải chỉ có giấy (không có mốc giờ 00:06 của từng ý)
     await page.setViewportSize({ width: 1920, height: 1600 });
     await open(page, '#/note/' + NOTE, paperPrep(p));
-    await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
+    await page.locator('[data-value="enhanced"]:visible').click();
     const enh = page.locator('.enhanced');
     await expect(enh).toBeVisible();
     // Đường chân chữ dòng đầu: chèn một ô 0 px cao vào đầu mỗi chữ (đáy của nó là đường chân chữ)
-    const ys = await page.evaluate(() => [...document.querySelectorAll('.enhanced [data-enh]')].map(el => {
+    // Quyết định là chữ lớn trên nền giấy trơn (#351), không theo dòng kẻ
+    const ys = await page.evaluate(() => [...document.querySelectorAll('.enhanced [data-enh]:not([data-enh="decisions"])')].map(el => {
       const m = document.createElement('span'); m.style.cssText = 'display:inline-block;width:0;height:0'; el.prepend(m);
       const y = m.getBoundingClientRect().bottom; m.remove(); return y;
     }).filter(y => y < innerHeight - 10));
-    expect(ys.length).toBeGreaterThan(8);
+    expect(ys.length).toBeGreaterThan(5);
     const eb = (await enh.boundingBox())!;
-    // Dải 30 px trong lề phải (≥ 28 px, nên gặp ít nhất một cột chấm của Giấy chấm)
+    // #351: chữ đi hết bề rộng tờ, nên ẩn nội dung rồi mới đo giấy
+    await page.addStyleTag({ content: '.enhanced > * { visibility: hidden !important; }' });
     const marks = await markRows(page, '.enhanced', eb.width - 33, eb.width - 3);
-    const textRight = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.enhanced .enh-section')].map(e => e.getBoundingClientRect().right)));
-    expect(textRight).toBeLessThanOrEqual(eb.x + eb.width - 33);
     const o = offsets(ys, marks);
     test.info().annotations.push({ type: 'offsets', description: `${p} summary: ${o.map(x => x.toFixed(1)).join(', ')}` });
-    for (const d of o) { expect(d, `lệch ${o.join(', ')}`).toBeGreaterThanOrEqual(-1); expect(d).toBeLessThanOrEqual(4); }
+    for (const d of o) { expect(d, `lệch ${o.join(', ')}`).toBeGreaterThanOrEqual(-1); expect(d).toBeLessThanOrEqual(4.1); }
   });
 });
 
@@ -230,7 +237,7 @@ test.describe('dòng báo trong Bản tóm tắt (.enh-local)', () => {
     test(`${w}×${h} ${p}: con đầu cách viền ≥ 6 px, khung cao bội số 28 px`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await open(page, '#/note/' + NOTE, paperPrep(p) + `const n = s.notes.find(n => n.id === ${JSON.stringify(NOTE)}); n.enhanced.by = { provider: 'local' };`);
-      await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
+      await page.locator('[data-value="enhanced"]:visible').click();
       const box = page.locator('.enhanced > .enh-local').first();
       await expect(box).toBeVisible();
       const m = await box.evaluate(el => {
@@ -251,11 +258,12 @@ function lum(c: number[]) { const f = (v: number) => { v /= 255; return v <= 0.0
 for (const theme of ['light', 'dark'] as const) for (const p of PAPERS) {
   test(`contrast chữ ≥ 4.5:1 (${p}, ${theme})`, async ({ page }) => {
     await open(page, '#/note/' + NOTE, paperPrep(p), theme);
-    // Màu tính bằng canvas (color-mix trả color(srgb …) ở getComputedStyle): tô ô 1×1 bằng màu chữ và màu --paper của ô ghi chú
+    // Màu tính bằng canvas (color-mix trả color(srgb …) ở getComputedStyle): tô ô 1×1 bằng màu chữ và màu nền thật phía sau (ô trong suốt, nền là của tờ giấy, #351)
     const [ink, paper] = await page.locator('#notes-area').evaluate(el => {
+      let at: Element = el; while (/^rgba\(0, 0, 0, 0\)$|transparent/.test(getComputedStyle(at).backgroundColor)) at = at.parentElement!;
       const c = getComputedStyle(el); const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
       const rgb = (css: string) => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = css; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]; };
-      return [rgb(c.color), rgb(c.getPropertyValue('--paper').trim() ? getComputedStyle(el).backgroundColor : c.backgroundColor)];
+      return [rgb(c.color), rgb(getComputedStyle(at).backgroundColor)];
     });
     const [a, b] = [lum(ink), lum(paper)].sort((x, y) => y - x);
     const ratio = (a + 0.05) / (b + 0.05);

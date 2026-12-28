@@ -286,7 +286,7 @@ describe('Gửi biên bản (#350)', () => {
   });
   it('mục trống của bản tóm tắt không ra file nên không sáng', () => {
     show(); exportMenu('n-share', send());
-    expect([...document.querySelectorAll('.enhanced .enh-section[data-part="summary"] h3')].map(h => h.textContent)).toEqual(['Overview', 'Key points', 'Action items']);
+    expect([...document.querySelectorAll('.enhanced .enh-section[data-part="summary"] h3')].map(h => h.textContent)).toEqual(['Summary', 'Who does what', 'Details']);
   });
   it.each(['html', 'pdf'] as const)('%s từ menu: không hộp thoại, file không có lời thoại, ghi chú tay, thư mục, nhãn', async kind => {
     const pages: string[] = []; (window as any).tawny = { sharePdf: async (h: string) => { pages.push(h); return new Uint8Array([1]); } };

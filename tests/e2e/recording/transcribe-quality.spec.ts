@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, noteOf, openApp, recordFor, recordFromHome } from './helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, noteOf, openApp, recordFor, recordFromHome, moreItem } from './helpers';
 
 /* Chất lượng lời thoại (#63): Tự nhận diện nghiêng tiếng Việt + khoá theo cuộc họp, lọc câu bịa. whisper.cpp giả bằng page.route. */
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -54,17 +54,17 @@ test('#63 Tự nhận diện: dò một lần rồi chép bằng tiếng Việt,
   expect(await noteOf(page, id).then(n => n.whisper)).toMatchObject({ lang: 'vi', auto: true });
 
   // Chạy lại bằng nút thường: dùng ngôn ngữ đã khoá, không dò lại
-  await page.locator('.audio-strip [data-action="whisper-run"]').click();
+  await (await moreItem(page, '[data-action="whisper-run"]:not([data-lang])')).click();
   await page.locator('#modal-root [data-action="confirm-ok"]').click();
   await expect.poll(() => calls.length, { timeout: 15_000 }).toBe(3);
   expect(calls[2]).toMatchObject({ language: 'vi' }); expect(calls[2].detect_language).toBeUndefined();
 
   // Nhận sai thì chép lại bằng ngôn ngữ kia
-  await lang.locator('[data-action="whisper-run"][data-lang="en"]').click();
+  await (await moreItem(page, '[data-action="whisper-run"][data-lang="en"]')).click();
   await page.locator('#modal-root [data-action="confirm-ok"]').click();
   await expect(lines.first()).toContainText('Hello everyone.', { timeout: 15_000 });
   expect(calls[3]).toMatchObject({ language: 'en' });
   // Người dùng tự chọn: không còn ghi (detected)
   await expect(lang).toHaveText(/Language: English(?! \(detected\))/);
-  await expect(lang.locator('[data-lang="vi"]')).toHaveText(/Transcribe again in Vietnamese/);
+  await expect(await moreItem(page, '[data-action="whisper-run"][data-lang="vi"]')).toHaveText(/Transcribe again in Vietnamese/);
 });
