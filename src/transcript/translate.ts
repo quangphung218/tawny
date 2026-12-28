@@ -45,6 +45,19 @@ export class Translator {
     const it: Item = { n: ++seq, line, text, before, words, gave: false, at: performance.now(), timer: setTimeout(() => this.late(it), LATE_MS) };
     kept.set(line, { text, tr: '', wait: true }); this.waiting.push(it); this.next();
   }
+  /** Chữ của dòng vừa đổi từ `was`. Câu đang chờ dịch thì dịch theo chữ mới; chỉ đổi dấu câu thì giữ bản dịch đã có. Trả true khi phải dịch lại
+      từ đầu (nơi gọi gọi add) */
+  change(line: TranscriptLine, was: string): boolean {
+    const k = kept.get(line); if (this.off || !k || k.text !== was) return false;
+    const text = line[1]; const it = this.now?.it.line === line ? this.now.it : this.waiting.find(x => x.line === line);
+    if (it) {
+      it.text = text; kept.set(line, { ...k, text });
+      if (this.now?.it === it) { this.drop(); this.waiting.push(it); this.waiting.sort((a, b) => a.n - b.n); this.next(); }
+      return false;
+    }
+    const words = (s: string) => s.replace(/[\p{P}\s]+$/u, ''); if (k.tr && words(was) !== words(text)) return true;
+    kept.set(line, { ...k, text }); return false;
+  }
   /** Whisper bắt đầu hay xong một đoạn */
   hold(on: boolean) {
     if (this.held) clearTimeout(this.held); this.held = null; if (this.off) return;

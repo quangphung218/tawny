@@ -45,6 +45,8 @@ async function record(env: Record<string, string> = {}) {
   await page.locator('[data-action="new-rec"]').first().click(); await waitRecording(page);
   return page;
 }
+/** Chỉ người khác nói: câu lớn là câu mới nhất, mà micro giả kêu bíp không nghỉ nên câu của Bạn chiếm chỗ đó gần như suốt bản ghi (#330) */
+const ALONE = { FAKE_WHISPER_TRACKS: 'them' };
 const button = (page: Page) => page.locator('#rec-translate');
 const agree = async (page: Page) => { await button(page).click(); await expect(page.locator('.modal #modal-title')).toHaveText('Download the translation model?'); await page.locator('[data-action="confirm-ok"]').click(); };
 const orig = (page: Page) => page.locator('.rl-orig');
@@ -64,7 +66,7 @@ async function stop(page: Page) {
 
 test('bật lần đầu: hỏi, tải có phần trăm, rồi dịch; câu gốc hiện trước; có ở cửa sổ nổi; dừng ghi thì server dừng', async () => {
   test.setTimeout(120_000); slow = 150;
-  const page = await record(); await expect(button(page)).toHaveAttribute('aria-pressed', 'false'); expect(log()).toEqual([]);
+  const page = await record(ALONE); await expect(button(page)).toHaveAttribute('aria-pressed', 'false'); expect(log()).toEqual([]);
   await agree(page); await expect(button(page)).toHaveText(/[1-9]\d?%/); await expect(button(page)).toHaveText('Translate', { timeout: 15_000 }); expect((await settingsOf(page)).recording.translate).toBe(true);
   writeFileSync(HOLD, ''); await expect(orig(page)).toHaveText('Translating…', { timeout: 40_000 }); await expect(page.locator('.rl-say')).not.toContainText('VI:');
   rmSync(HOLD); await expect(page.locator('.rl-say')).toContainText('VI: ', { timeout: 30_000 }); await expect(orig(page)).not.toHaveText(/^$|Translating|VI:/);
@@ -81,7 +83,8 @@ test('bật lần đầu: hỏi, tải có phần trăm, rồi dịch; câu gố
   const { id } = await stop(page); await closeReview(page); await done(page, id); await expect.poll(alive, { timeout: 5000 }).toEqual([]); const n = await noteOf(page, id); expect(n.captions).toBeUndefined();
   const lines = page.locator('#transcript-list .t-line'); const text = lines.first().locator('.t-text'); await expect(view(page, 'orig')).toHaveAttribute('aria-pressed', 'true'); await expect(text).toHaveText(n.transcript[0]![1]);
   await view(page, 'tr').click(); await expect(text).toHaveText(`VI: ${n.transcript[0]![1]}`); await shot(page, 'after-tr');
-  await view(page, 'both').click(); await expect(text).toHaveCount(2); const [l, r] = [await text.nth(0).boundingBox(), await text.nth(1).boundingBox()]; expect(r!.x).toBeGreaterThan(l!.x + l!.width - 1); expect(Math.abs(r!.y - l!.y)).toBeLessThan(2); await shot(page, 'after-both');
+  // Màn hình của máy CI hẹp: khung lời thoại không đủ chỗ cho hai cột, nên đặt bề rộng rõ ràng
+  await width(page, 1280); await view(page, 'both').click(); await expect(text).toHaveCount(2); const [l, r] = [await text.nth(0).boundingBox(), await text.nth(1).boundingBox()]; expect(r!.x).toBeGreaterThan(l!.x + l!.width - 1); expect(Math.abs(r!.y - l!.y)).toBeLessThan(2); await shot(page, 'after-both');
   // 360 px: hai cột xếp dọc, không tràn ngang
   await width(page, 360); const [a, b] = [await text.nth(0).boundingBox(), await text.nth(1).boundingBox()]; expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height - 1); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await shot(page, 'after-both-360');
   // Tên và thuật ngữ từ menu của khung lời thoại
@@ -131,7 +134,7 @@ test('server dịch thoát giữa chừng: câu đó giữ câu gốc, câu sau 
 
 test('tắt dịch và dừng ghi lúc đang dịch: câu gốc ở lại, tiến trình thoát', async () => {
   test.setTimeout(150_000); writeFileSync(HOLD, '');
-  const page = await record(); await agree(page); await expect(orig(page)).toHaveText('Translating…', { timeout: 60_000 }); expect(alive()).toHaveLength(1);
+  const page = await record(ALONE); await agree(page); await expect(orig(page)).toHaveText('Translating…', { timeout: 60_000 }); expect(alive()).toHaveLength(1);
   await button(page).click(); await expect(orig(page)).toHaveText(''); await expect.poll(alive, { timeout: 5000 }).toEqual([]);
   await button(page).click(); await expect(orig(page)).toHaveText('Translating…', { timeout: 60_000 }); expect(alive()).toHaveLength(1);
   const n = await stop(page); expect(n.transcript.length).toBeGreaterThan(0); await closeReview(page);

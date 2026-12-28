@@ -222,10 +222,12 @@ npx playwright test tests/e2e/electron/whisper-dev.spec.ts
 
 - `LIVE_RUNS=5`: chạy mỗi trường hợp 5 lượt.
 - `LIVE_ONLY="vi · nghỉ 0 "`: chạy một trường hợp.
+- `LIVE_MODEL=ggml-large-v3-turbo-q5_0.bin LIVE_FAST_MODEL=ggml-small-q5_1.bin`: dùng model lớn thật và model nhỏ ở server thứ hai như app.
+- `LIVE_MINUTES=30 LIVE_ONLY=vi`: đo một bản ghi dài 30 phút.
 - `LIVE_SLOW_MS=5000`: giả model đang chọn chậm.
 - `LIVE_GATE=1`: test đỏ khi vượt mục tiêu.
 
-Kết quả: [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md).
+Kết quả: [reports/live-latency-2026-12-29.md](reports/live-latency-2026-12-29.md). Số đo lần đầu của #330: [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md).
 
 Tạo lại fixture: `say -v Linh -o tests/wer/fixtures/<tên>.wav --file-format=WAVE --data-format=LEI16@16000 "$(cat tests/wer/fixtures/<tên>.txt)"`.
 

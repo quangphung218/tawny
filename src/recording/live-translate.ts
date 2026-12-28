@@ -61,6 +61,12 @@ export function translateNew(n: Note, line: TranscriptLine, track?: Track, lang?
   if (now?.noteId !== n.id || track !== 'them' || (lang !== 'en' && lang !== 'ja')) return;
   now.t.add(line, linesBefore(n.transcript, line, l => lineVoice(l) === 'them'), wordsFor(line[1], keepWords(n))); shown(line);
 }
+/** Phần cuối của câu vừa đổi (live.ts fixLine). was: chữ cũ */
+export function translateFixed(n: Note, line: TranscriptLine, was: string) {
+  if (now?.noteId !== n.id) return;
+  if (now.t.change(line, was)) now.t.add(line, linesBefore(n.transcript, line, l => lineVoice(l) === 'them'), wordsFor(line[1], keepWords(n)));
+  shown(line);
+}
 /** Whisper bắt đầu hay xong một đoạn: nhường GPU */
 export function holdTranslate(busy: boolean) {
   // Lời thoại trực tiếp đã lỗi: không còn câu nào để dịch, tắt server thay vì để chạy tới hết bản ghi

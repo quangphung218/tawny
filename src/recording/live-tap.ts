@@ -21,6 +21,8 @@ export interface LiveTap { session: LiveSession; node: AudioWorkletNode; model: 
 export interface LiveSink {
   /** lang: ngôn ngữ đã dùng để chép dòng này, chỉ có khi ghi hai kênh */
   onLine(l: TranscriptLine, track?: Track, lang?: string): void; onDrop?(l: TranscriptLine): void;
+  /** LiveDeps.onFix */
+  onFix?(l: TranscriptLine, text: string, end: number): boolean;
   /** Ngôn ngữ tại giây `at`. Hỏi lại cho từng đoạn, vì người dùng có thể đổi giữa lúc ghi. track: thiếu khi chỉ ghi micro */
   lang(track?: Track, at?: number): string;
   /** App vừa nhận ra ngôn ngữ của track */
@@ -54,11 +56,11 @@ export class LiveLangs {
     if (lang !== 'auto' || !track) {
       if (track) this.used.set(track, lang);
       const data = await send(lang); const other = heardLang(data);
-      if (track === 'me' && other && other !== lang && data.segments?.length) this.odd.push({ from: s.start, to: s.start + s.pcm.length / SEG_RATE, heard: other });
+      if (track === 'me' && other && other !== lang && data.segments?.length) this.odd.push({ from: s.start + (s.overlap || 0), to: s.start + s.pcm.length / SEG_RATE, heard: other });
       return data;
     }
     const v = this.votes.get(track) || new LangVote(langCode(this.sink.lang())); this.votes.set(track, v);
-    const heard = await v.hear(send, () => s.pcm.length / SEG_RATE - (s.overlap || 0)); let data = heard.data;
+    const heard = await v.hear(send, () => (s.again ? 0 : s.pcm.length / SEG_RATE - (s.overlap || 0))); let data = heard.data;
     if (heard.lang === null) return data;
     const pick = v.pick; if (heard.lang !== pick) data = await send(pick);
     this.used.set(track, pick);
@@ -95,12 +97,12 @@ export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSy
     const langs = new LiveLangs(sink);
     const ask = async (s: Segment, signal: AbortSignal, lang: string) => {
       await warm; const wav = toWav(s.pcm);
-      return model.run(base => whisperSegment(wav, signal, lang, base, base ? undefined : ms => model.timed(ms)), signal);
+      return model.run(base => whisperSegment(wav, signal, lang, base, base || s.again ? undefined : ms => model.timed(ms)), signal);
     };
     const session = new LiveSession({
       async transcribe(s, prev, signal) { return whisperLines(await langs.ask(s, lang => ask(s, signal, lang)), speakerOf(s.track), prev); },
       sameLang: (a, b) => sink.lang(a.track, a.start) === sink.lang(b.track, b.start),
-      onDrop: sink.onDrop, onLine: (l, track) => sink.onLine(l, track, langs.usedFor(track)), onBusy: sink.onBusy,
+      onDrop: sink.onDrop, onFix: sink.onFix, onLine: (l, track) => sink.onLine(l, track, langs.usedFor(track)), onBusy: sink.onBusy,
     });
     node.port.onmessage = (e: MessageEvent) => { const d = e.data; if (d && d.mic) session.feed(d.mic, d.sys || null); };
     src.connect(node);
