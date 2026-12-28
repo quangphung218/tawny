@@ -76,6 +76,14 @@ describe('việc dịch', () => {
     rec.active = true; yieldTranslate(); await tick(); expect(calls).toContain('abort ' + asks[1]!.a.id); expect(calls.at(-1)).toBe('stop note'); await tick(30_000); expect(asks).toHaveLength(2); expect(trs()).toEqual(['VI 1', null, null]);
     rec.active = false; auto = vi1; await tick(5000); expect(asks[2]!.a.text).toBe(EN[1]); expect(trs()).toEqual(['VI 1', 'VI ' + EN[1], 'VI ' + EN[2]]);
   });
+  it('bản ghi rất ngắn, bắt đầu rồi dừng trong lúc việc dịch đang nghỉ giữa hai lần thử: xin lại server rồi dịch tiếp, không báo lỗi', async () => {
+    let up = false; const tr = (window as any).tawny.translate; const { start, line, stop } = tr; tr.start = (w: string) => { up = true; return start(w); }; tr.stop = (w: string) => { up = false; stop(w); }; tr.line = (a: any) => (up ? line(a) : Promise.resolve(null));
+    auto = null; await run(1300); rec.active = true; yieldTranslate(); await tick(50); rec.active = false; auto = vi1; await tick(10_000); expect(trs()).toEqual(EN.map(x => 'VI ' + x)); expect(toasts()).toEqual([]);
+  });
+  it('bị bản ghi mới cắt ngang nhiều lần, hay lỗi lẻ tẻ xen giữa các câu dịch được: không coi là hỏng', async () => {
+    auto = null; await run(1300); for (let i = 0; i < 4; i++) { rec.active = true; yieldTranslate(); await tick(3000); rec.active = false; await tick(4000); }
+    expect(toasts()).toEqual([]); n.transcript = Array.from({ length: 5 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); let k = 0; auto = a => (k++ % 2 ? vi1(a) : null); asks.at(-1)!.done(null); await tick(20_000); expect(trs()).not.toContain(null); expect(toasts()).toEqual([]);
+  });
   it('app thoát giữa chừng: phần đã dịch nằm trong dữ liệu đã lưu, lần sau dịch tiếp phần còn lại', async () => {
     n.transcript = Array.from({ length: 30 }, (_, i) => L('spk2', `Line number ${i}.`, i * 5)); auto = null; await run(1300);
     for (let i = 0; i < 12; i++) { asks[i]!.done('VI ' + i); await tick(600); }
@@ -115,6 +123,10 @@ describe('bản dịch gắn với chữ của dòng', () => {
     expect(trs()).toEqual(['VI ' + EN[0], null, 'VI ' + EN[2]]); expect($('.t-line[data-i="1"] .t-text')!.textContent).toBe('We ship on Monday.'); expect(trReady(n)).toBe(true);
     await tick(2000); expect(asks.map(x => x.a.text)).toEqual(['We ship on Monday.']); asks[0]!.done('VI thứ Hai'); await tick(3000); expect($('.t-line[data-i="1"] .t-text')!.textContent).toBe('VI thứ Hai');
   });
+  it('đang gõ ở ô sửa mà bản dịch của chính dòng đó tới: ô sửa và chữ đang gõ còn nguyên', async () => {
+    auto = null; click($('[data-action="t-tr-view"][data-value="both"]')); n.transcript[1][1] = 'We ship soon.'; save(); await tick(1500); startEdit(n.id, 1); const f = $('[data-tedit]')!; f.focus(); f.textContent = 'We ship so'; asks[0]!.done('VI sớm'); await tick();
+    expect($('[data-tedit]')).toBe(f); expect(document.activeElement).toBe(f); expect(f.textContent).toBe('We ship so');
+  });
   it('sửa trong lúc dòng đó đang được dịch: kết quả của chữ cũ bị bỏ', async () => {
     auto = null; n.transcript[0][1] = 'Hello.'; save(); await tick(1500); n.transcript[0][1] = 'Hello there.'; asks[0]!.done('VI cũ'); await tick(); expect(trs()[0]).toBeNull(); asks[1]!.done('VI mới'); await tick(); expect(trs()[0]).toBe('VI mới');
   });
@@ -146,7 +158,7 @@ describe('dữ liệu', () => {
     await run(); n.tr.view = 'both'; n.terms = { add: ['Lan'], del: ['Weekly'] }; const b = blankNote('Trash'); state.trash = [{ ...b, transcript: JSON.parse(JSON.stringify(n.transcript)), deletedAt: Date.now() } as any];
     const f = readBackup(makeBackup()) as any; expect(f.ok, f.msg).toBe(true); expect(restoreBackup(f.data)).toBe('saved'); const m: any = state.notes.find(x => x.id === n.id); expect(m.transcript).toEqual(n.transcript); expect(m.transcript[0][4]).toBeNull(); expect(m.tr).toEqual({ on: true, done: true, view: 'both' }); expect(m.terms).toEqual(n.terms); expect(state.trash![0]!.transcript[0]![5]).toEqual({ s: EN[0], t: 'VI ' + EN[0] });
   });
-  it.each([[{ s: 1, t: 'x' }, false], [{ s: 'a', t: 'b' }, true], [{ s: 'a', t: 'b', c: 1 }, true], ['x', false]])('phần tử thứ 6 %j: đúng dạng = %s', (x, ok) => { expect(notesOk([{ ...blankNote('a'), transcript: [['me', 'a', 0, 1, null, x]] }])).toBe(ok); });
+  it.each([[null, true], [{ s: 1, t: 'x' }, false], [{ s: 'a', t: 'b' }, true], [{ s: 'a', t: 'b', c: 1 }, true], ['x', false]])('phần tử thứ 6 %j: đúng dạng = %s', (x, ok) => { expect(notesOk([{ ...blankNote('a'), transcript: [['me', 'a', 0, 1, null, x]] }])).toBe(ok); });
   it.each([['tr', { on: 'yes' }], ['tr', { view: 'x' }], ['captions', [[1, 2]]], ['terms', { add: [1] }]])('trường %s sai dạng: file sao lưu bị từ chối, dữ liệu cũ nâng phiên bản thì bỏ trường', (k, v) => {
     const bad = { ...blankNote('a'), transcript: [['me', 'a', 0, 1, null, { s: 2 }]], [k]: v }; expect(notesOk([{ ...bad, transcript: [] }])).toBe(false);
     const s: any = migrate({ ...JSON.parse(JSON.stringify(fresh())), notes: [bad], schemaVersion: 14 }); expect(s.schemaVersion).toBe(15); expect(s.notes[0][k]).toBeUndefined(); expect(s.notes[0].transcript).toEqual([['me', 'a', 0, 1, null]]);

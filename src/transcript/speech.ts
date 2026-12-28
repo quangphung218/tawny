@@ -1,3 +1,4 @@
+import { wordCount } from '../core/cjk';
 import { isDesktop } from '../config/platform';
 import { rec } from '../core/state';
 import { toast } from '../core/toast';
@@ -22,7 +23,7 @@ export function speechStart(n, local) {
     sr.onresult = ev => {
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const r = ev.results[i]; const text = r[0].transcript.trim(); if (!text) continue;
-        if (r.isFinal) { const words = text.split(/\s+/).length; appendLine(n, [rec.speaker || 'me', text.charAt(0).toUpperCase() + text.slice(1), Math.max(0, rec.seconds - Math.round(words / 2.5))]); }
+        if (r.isFinal) { const words = wordCount(text); appendLine(n, [rec.speaker || 'me', text.charAt(0).toUpperCase() + text.slice(1), Math.max(0, rec.seconds - Math.round(words / 2.5))]); }
       }
     };
     sr.onerror = ev => { if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'network' || ev.error === 'language-not-supported') { media.srOn = false; n.tsource = 'model-sample'; save(); toast(t('transcript.speech.fallback'), 'info', 4500); scheduleLine(); render(); } };
