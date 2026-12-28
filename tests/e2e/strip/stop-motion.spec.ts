@@ -21,8 +21,8 @@ async function settled(page: Page) {
   await expect(landing(page)).toHaveCount(0); await expect(page.locator('#strip-ghost')).toBeHidden();
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane-notes, .pane-side, .strip-wave, .strip-area, .strip-owl, .strip-flag > *')].filter(e => { const c = getComputedStyle(e); return c.opacity !== '1' || !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(c.transform); }).length)).toBe(0);
 }
-/** Ghi lại vào ghi chú đã có bản ghi: app hỏi thay bản cũ */
-async function recordAgain(page: Page) { await page.evaluate(() => (document.querySelector('[data-action="rec-start"]') as HTMLElement).click()); await page.locator('#modal-root .modal-foot .btn').last().click(); await expect(page.locator('.editor.rl')).toBeVisible(); }
+/** Ghi lại vào ghi chú đã có bản ghi: app hỏi thay bản cũ. Chờ qua 1 giây: dừng sớm hơn thì file ghi rỗng, không có dải nên không có chuyển động. */
+async function recordAgain(page: Page) { await page.evaluate(() => (document.querySelector('[data-action="rec-start"]') as HTMLElement).click()); await page.locator('#modal-root .modal-foot .btn').last().click(); await expect(page.locator('.editor.rl')).toBeVisible(); await recordFor(page, 1); }
 const stop = (page: Page) => page.locator('[data-action="rec-stop"]').click();
 /** Đang ghi, đã có hai câu và có tiếng trên sóng. Có AI (giả, trả lời sau `delay` ms) thì ghi chú ở lại tab Ghi chú của tôi */
 async function talking(page: Page, { delay = 8000, settings = {} }: { delay?: number; settings?: Record<string, any> } = {}) {
@@ -37,6 +37,7 @@ test('chạy đúng một lần: sóng đi từ hàng chấm lên dải, thanh g
     for (const a of document.querySelector('.is-meet')!.getAnimations({ subtree: true })) if (a.playState === 'paused') a.currentTime = t; const q = (s: string) => document.querySelector(s) as HTMLElement; const o = (s: string) => +getComputedStyle(q(s)).opacity; const box = q('.strip-in'); const m = new DOMMatrix(getComputedStyle(q('.strip-wave')).transform);
     return { line: Math.round(box.getBoundingClientRect().top + parseFloat(box.style.getPropertyValue('--mid')) + m.f), notes: Math.round(q('.pane-notes').getBoundingClientRect().left), owl: Math.round(q('.strip-owl').getBoundingClientRect().left), rail: q('#sidebar').getBoundingClientRect().width, bar: o('.strip-ghost .rec-toolbar'), say: o('.strip-ghost .rl-now'), area: o('.strip-area'), wave: o('.strip-wave') };
   }, t);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('#strip-bar')!).visibility)).toBe('hidden');
   const a = await at(0); expect(a).toMatchObject({ bar: 1, say: 1, area: 0, wave: 0, rail: from.rail }); expect(Math.abs(a.line - from.line)).toBeLessThan(2); expect(Math.abs(a.notes - from.notes)).toBeLessThan(2); expect(Math.abs(a.owl - from.owl)).toBeLessThan(2);
   const b = await at(400); expect(b).toMatchObject({ bar: 0, say: 0, area: 0 }); expect(b.line).toBeLessThan(a.line - 40); expect(b.notes).toBeLessThan(a.notes - 200);
   const c = await at(800); expect(c).toMatchObject({ area: 0, wave: 1, rail: from.rail }); expect(c.line).toBeLessThan(b.line); const d = await at(1249); expect(d.area).toBeGreaterThan(0.95); expect(d).toMatchObject({ line: c.line, notes: c.notes, owl: c.owl });
@@ -72,6 +73,13 @@ test('nhấn chuột mà không có lần nhả (menu chuột phải của macOS
     if (k) await recordAgain(page); else { await talking(page, { settings: { autoEnhance: false } }); await watchRuns(page); }
     await stop(page); await expect(landing(page)).toHaveCount(1); await page.evaluate(() => { document.querySelector('#notes-area')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 })); }); await page.waitForTimeout(1500); await expect(landing(page)).toHaveCount(1);
     await page.evaluate(t => { (t === 'blur' ? window : document.querySelector('#notes-area')!).dispatchEvent(new Event(t, { bubbles: t !== 'blur' })); }, type); await settled(page); expect(await runs(page)).toBe(k + 1);
+    await page.locator('.modal').getByRole('button', { name: 'Save', exact: true }).click(); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+  }
+});
+test('cuộn, đổi cỡ cửa sổ, cửa sổ bị ẩn giữa chừng: kết thúc ngay; bản sao không có nút nào trùng', async ({ page }) => {
+  for (const [k, act] of [() => page.mouse.wheel(0, 40), () => page.setViewportSize({ width: 1200, height: 820 }), () => page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); })].entries()) {
+    if (k) await recordAgain(page); else { await talking(page, { settings: { autoEnhance: false } }); await watchRuns(page, 150); }
+    await stop(page); await expect(landing(page)).toHaveCount(1); expect(await page.locator('#strip-ghost [id], #strip-ghost [data-action]').count()).toBe(0); await act(); await settled(page); expect(await runs(page)).toBe(k + 1);
     await page.locator('.modal').getByRole('button', { name: 'Save', exact: true }).click(); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
   }
 });
