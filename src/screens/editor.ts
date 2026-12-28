@@ -14,6 +14,7 @@ import { $, $$, esc, icon, IS_MAC, MOD_LABEL, setText } from '../core/dom';
 import { nowHM, todayISO } from '../core/clock';
 import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
 import { rec, state, ui } from '../core/state';
+import { toast } from '../core/toast';
 import { highlight } from '../data/search';
 import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
@@ -412,10 +413,20 @@ export function patchTask(el: HTMLElement, n, a) {
   row.querySelector('[data-action="toggle-action"]')?.setAttribute('aria-label', t('editor.enh.markDone', { text: a.text })); row.querySelector('[data-action="remove-action"]')?.setAttribute('aria-label', t('editor.enh.removeAction', { text: a.text }));
 }
 /** Xoá hết chữ của một quyết định là bỏ quyết định đó: gỡ dòng, đánh số lại. Đang giữ chuột thì chờ nhả, để dòng không chạy khỏi con trỏ giữa lúc bấm. */
-export function dropDecision(el: HTMLElement, n) { setTimeout(() => removeDecision(el, n)); }
-function removeDecision(el: HTMLElement, n) {
-  if (document.querySelector('#view :active')) { document.addEventListener('pointerup', () => dropDecision(el, n), { once: true }); return; }
-  const ol = el.closest<HTMLElement>('.decided'); if (!ol?.isConnected || el.textContent!.trim() || document.activeElement === el) return;
+export function dropDecision(el: HTMLElement, n, e = n.enhanced, i = +el.dataset.index!) { setTimeout(() => removeDecision(el, n, e, i)); }
+/** Chữ của quyết định ngay trước khi bị xoá hết, theo biên bản và vị trí: dòng có thể đã rời trang khi hiện Hoàn tác */
+const cleared = new WeakMap<object, Map<number, string>>();
+export function keepDecision(e, i: number, text: string) { if (text.trim()) cleared.set(e, (cleared.get(e) || new Map()).set(i, text)); }
+/** Hoàn tác như khi xoá việc. Ô trống vẫn giữ chỗ trong biên bản nên trả chữ là đủ, giờ và số thứ tự theo cũ. */
+function offerDecision(e, i: number) {
+  const text = cleared.get(e)?.get(i); if (!text || String(e.decisions[i] || '').trim()) return; cleared.get(e)!.delete(i);
+  toast(t('events.decision.removed', { text: esc(text) }), 'info', 5000, () => { e.decisions[i] = text; save(); render(); toast(t('events.decision.restored'), 'success', 1800); });
+}
+function removeDecision(el: HTMLElement, n, e, i: number) {
+  if (document.querySelector('#view :active')) { document.addEventListener('pointerup', () => dropDecision(el, n, e, i), { once: true }); return; }
+  if (document.activeElement === el) return;
+  offerDecision(e, i);
+  const ol = el.closest<HTMLElement>('.decided'); if (!ol?.isConnected || el.textContent!.trim()) return;
   const li = el.closest('li')!; const at = [...ol.children].indexOf(li); const inside = li.contains(document.activeElement);
   li.remove(); const list = numbered(n, viewedSummary(n)?.e);
   // Shift+Tab đưa focus tới nút số của chính dòng này: sang quyết định kề, hết quyết định thì sang tóm tắt

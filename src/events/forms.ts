@@ -21,7 +21,7 @@ import { precheckSwitchMic } from '../recording/precheck';
 import { render, route } from '../router';
 import { saveAIForm } from '../screens/ai';
 import { sendAsk } from '../screens/ask';
-import { dropDecision, patchTask, refreshRestTools, sendChat } from '../screens/editor';
+import { dropDecision, keepDecision, patchTask, refreshRestTools, sendChat } from '../screens/editor';
 import { homeTicked } from '../screens/home';
 import { clearInlineError, commitFolderEdit } from '../screens/folders';
 import { ob, setObLang } from '../screens/onboarding';
@@ -120,7 +120,7 @@ function minutesFocusOut(el: HTMLElement) {
   if (key === 'summary') n.enhanced.summary = v;
   else if (key === 'actions') { const a = n.enhanced.actions[i]; if (v !== withoutDueTail(a.text)) setActionText(n, a, v && dueTail(v) === null ? v + rawDueTail(a.text) : v); if (!away) patchTask(el, n, a); }
   else if (key === 'due') { const a = n.enhanced.actions[i]; if (v !== el.dataset.shown) { setDue(n, a, v); el.dataset.shown = v; } if (!away) patchTask(el, n, a); }
-  else n.enhanced[key][i] = v;
+  else { if (key === 'decisions' && !v) keepDecision(n.enhanced, i, String(n.enhanced.decisions[i] || '')); n.enhanced[key][i] = v; }
   save();
   // Quyết định vừa sửa: chữ trên cờ của dải đổi theo; xoá hết chữ là bỏ quyết định, các số sau dồn lại
   if (key === 'decisions') { if (v) drawStrip(); else dropDecision(el, n); }
