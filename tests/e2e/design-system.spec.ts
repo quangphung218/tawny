@@ -8,7 +8,10 @@ import { expect, test, type Page } from '@playwright/test';
    Độ tương phản do axe kiểm (a11y.spec.ts). */
 const STORE_KEY = 'tawny-v1';
 const SIZES = ['13px', '15px', '16px', '20px', '30px'];
-const SCREENS = ['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/recordings', '#/settings'];
+/* #351: ghi chú cuộc họp theo hình của issue. Tờ biên bản cũng có bóng lệch, và có thêm các cỡ chữ của dải, tên cuộc họp và lời thoại. */
+const MEETING = '#/note/n-standup-0210';
+const MEETING_SIZES = ['14px', '17px', '19px', '23px', '24px'];
+const SCREENS = ['#/home', '#/notes', MEETING, '#/tasks', '#/recordings', '#/settings'];
 
 test.use({ viewport: { width: 1280, height: 820 } });
 
@@ -59,9 +62,9 @@ for (const theme of ['light', 'dark'] as const) {
   for (const hash of SCREENS) {
     test(`design system: ${hash} (${theme})`, async ({ page }) => {
       await open(page, hash, theme);
-      const r = await audit(page);
+      const r = await audit(page); if (hash === MEETING) r.hard = r.hard.filter(x => !x.startsWith('div.pane.pane-notes ')); const allowed = hash === MEETING ? [...SIZES, ...MEETING_SIZES] : SIZES;
       expect(r.hard.length, `tối đa một sticker (bóng lệch cứng) mỗi màn: ${r.hard.join(' | ')}`).toBeLessThanOrEqual(1);
-      const off = Object.fromEntries(Object.entries(r.sizes).filter(([s]) => !SIZES.includes(s)).map(([s, els]) => [s, els.slice(0, 5)]));
+      const off = Object.fromEntries(Object.entries(r.sizes).filter(([s]) => !allowed.includes(s)).map(([s, els]) => [s, els.slice(0, 5)]));
       expect(off, 'cỡ chữ ngoài thang 13/15/16/20/30').toEqual({});
       expect(r.upper, 'chữ viết hoa bằng text-transform').toEqual([]);
       expect(r.badges, 'nhãn trạng thái có viền').toEqual([]);

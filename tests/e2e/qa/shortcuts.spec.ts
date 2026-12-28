@@ -77,6 +77,7 @@ test('KB-05 ⌘Enter khi chưa có model: hộp "Chưa có AI để tóm tắt" 
   q = await QaApp.open();
   const p = q.page;
   await q.go('#/note/n-1on1-minh');
+  await p.locator('.pane-notes [data-value="mine"]').click(); // ghi chú có lời thoại hay biên bản: ô ghi chú ở tab thứ hai (#351)
   await p.locator('#notes-area').click();
   await p.keyboard.press('Meta+Enter');
   await expect(p.locator('.modal #modal-title')).toHaveText('Chưa có AI để tóm tắt');

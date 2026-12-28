@@ -565,11 +565,12 @@ export function queueTranscript(n, opts: Record<string, any> = {}) {
     Đang gõ ghi chú hay đang mở Hỏi đáp thì không dời màn, chỉ báo bằng toast. */
 function showWait(text: string) {
   const box = $('[data-wait]');
-  const seen = () => { if (!box) return false; const r = box.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+  const seen = () => { if (!box) return false; const r = box.getBoundingClientRect(); const b = box.closest('#transcript-body')?.getBoundingClientRect(); return r.height > 0 && r.top >= Math.max(0, b?.top ?? 0) && r.bottom <= Math.min(innerHeight, b?.bottom ?? innerHeight); };
   if (seen()) return;
   if (!box || document.activeElement?.matches('input, textarea')) { toast(text, 'info', 6000); return; }
   setEditorPane('side');
-  if (!seen()) box.scrollIntoView?.({ block: 'center' });
+  // Khung Lời thoại có thể thấp hơn khung chờ (thẻ Sắp họp che góc dưới, #351): đưa tên bước và số đã tải ra trước
+  if (!seen()) (box.querySelector('[data-w="count"]') || box).scrollIntoView?.({ block: 'center' });
 }
 /* Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt và trước khi xoá file (Chỉ giữ lời thoại);
    lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp).
