@@ -98,7 +98,7 @@ test('đang gõ mà để chuyển động tự xong: gõ trước và sau lúc 
 
 test('đổi màn và ghi lại giữa chừng: có tác dụng ngay, không để lại gì', async ({ page }) => {
   const id = await talking(page); await watchRuns(page, 150); await stop(page); await expect(landing(page)).toHaveCount(1);
-  await page.evaluate(() => { location.hash = '#/tasks'; }); await expect(landing(page)).toHaveCount(0); await expect(page.locator('#strip-ghost')).toHaveCount(0); 
+  await page.evaluate(() => { location.hash = '#/tasks'; }); await expect(landing(page)).toHaveCount(0); await expect(page.locator('#strip-ghost')).toHaveCount(0);
   await page.evaluate(x => { location.hash = `#/note/${x}`; }, id); await expect(page.locator('.is-meet')).toBeVisible(); await settled(page); expect(await runs(page)).toBe(1);
   // Ghi thêm vào ghi chú này rồi dừng: một lượt mới; bấm Ghi âm mới giữa lượt đó thì vào thẳng màn đang ghi
   await recordAgain(page); await stop(page); await expect(landing(page)).toHaveCount(1); expect(await runs(page)).toBe(2);
