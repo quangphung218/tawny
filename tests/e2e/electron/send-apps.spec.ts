@@ -55,6 +55,7 @@ test('chưa bấm gửi thì không gọi mạng; nối, gửi thử, gửi đú
   await flip(page, 'notes'); await to(page, 'Update Notion · Team notes').click(); await expect(toast(page)).toContainText('Updated Notion · Team notes.'); expect(fake.made).toHaveLength(1); expect(fake.made[0].kids).toContain(mine); expect(fake.lines()).toContain('Dòng riêng tư của tôi'); expect(new Set(fake.lines()).size).toBe(fake.lines().length);
 
   // Renderer không hỏi được bí mật, và không file, log hay bản sao lưu nào có nó
+  expect(await page.evaluate(ids => ids.map(i => { const k = (window as any).tawny.secrets; return [k.has(i), k.delete(i), k.set(i, 'x')].filter(x => x !== undefined); }), secretIds())).toEqual(secretIds().map(() => [{ has: false, hint: '' }, false])); expect(secretIds()).toHaveLength(2);
   const seen = await page.evaluate(async ids => { const w = window as any; return JSON.stringify([ids.map(i => w.tawny.secrets.has(i)), w.tawny.secrets.unreadable(), await w.tawny.send.state(), { ...localStorage }, w.tawny.notes.load()]); }, secretIds());
   await settings(page); await page.evaluate(() => { const w = window as any; const make = URL.createObjectURL.bind(URL); URL.createObjectURL = (b: any) => { w.__file = b; return make(b); }; });
   await page.locator('[data-action="backup"]').click(); await expect.poll(() => page.evaluate(() => (window as any).__file?.text())).toContain('Họp ngân sách'); const backup: string = await page.evaluate(() => (window as any).__file.text());
