@@ -6,14 +6,14 @@ import { whoName } from './query';
 import type { ActionItem, Note } from './types';
 
 /* =====================================================================
-   Việc còn mở từ lần trước (#276). Họp lặp: Trang chủ hiện việc còn mở của buổi trước dưới dải "Cuộc họp tiếp theo",
+   Việc còn mở từ lần trước (#276). Họp lặp: Trang chủ hiện việc còn mở của buổi trước ở thẻ "Còn mở từ lần trước",
    và khi bắt đầu ghi buổi này thì thêm các việc đó vào ghi chú mới, dưới mục "Từ lần trước".
    Buổi trước: ghi chú đã tóm tắt, trước buổi này, cùng chuỗi lịch (Note.series), hoặc cùng tiêu đề (như isRecurring ở
    docs/templates.ts) và phần lớn người dự trùng. Lấy buổi gần nhất; buổi đó không còn việc mở thì không có gì.
    ===================================================================== */
 
 /** Số việc còn mở hiện ở Trang chủ; ghi chú mới nhận đủ mọi việc còn mở */
-export const LAST_TIME_MAX = 5;
+export const LAST_TIME_MAX = 3;
 
 /** Người dự trừ chính mình, theo tên đã chuẩn hoá (ghi chú từ lịch lưu tên, dữ liệu mẫu lưu id) */
 function people(n: Note): Set<string> {

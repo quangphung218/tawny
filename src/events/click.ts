@@ -173,7 +173,7 @@ export function deleteAudioText(title: string) { return t(isDesktop() ? 'events.
 export function clearAudioAllText() { return t(isDesktop() ? 'events.clearAudioAll.textDesktop' : 'events.clearAudioAll.textWeb'); }
 /** Màn chào (#190): bấm Bắt đầu (hay Enter trong ô tên) là đồng ý chính sách, ghi policyAccepted như khi còn ô tích. Tên đọc thẳng từ ô nhập. */
 export function finishOnboarding() { state.settings.policyAccepted = { at: Date.now(), version: 1 }; state.settings.onboarded = true; state.settings.name = obName(); state.settings.language = state.settings.language || getLocale(); state.settings.defaultTemplate = state.settings.defaultTemplate || 'general'; state.settings.firstRun = { done: {}, setup: obSetup() }; state.settings.calendars = { google: false, outlook: false }; save(); go('home'); render(); toast(t('events.welcome', { name: esc(state.settings.name || t('common.you')) }), 'success', 5000); }
-function focusHeroRec() { const b = $('.home-head [data-action="new-rec"]'); if (b) b.focus(); }
+function focusHeroRec() { const b = $('.home-hero .btn-primary'); if (b) b.focus(); }
 export function onClick(e) {
   const btn = e.target.closest('[data-action]'); if (!btn) return;
   if (btn.matches('input[type="checkbox"], input[type="radio"], select')) return; // xử lý ở change

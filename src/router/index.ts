@@ -15,6 +15,7 @@ import { createNote, fillAudio, focusTLine, renderEditor } from '../screens/edit
 import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
+import { drawDay } from '../screens/home-day';
 import { syncSend } from '../export/share-dialog';
 import { renderNotes } from '../screens/notes';
 import { personTitle, renderPerson } from '../screens/person';
@@ -155,6 +156,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
   }
   // Đọc ghi chú trong thùng rác (#316)
   if (r.name === 'trash') { pinPanes(); fillAudio(); void fillMedia(); }
+  drawDay(); // đường chấm của ngày ở Trang chủ (#352); màn khác thì dừng hẹn giờ mỗi phút
   if (r.name === 'notes' && entered) showTrashChip();
   if (r.name === 'tasks' && entered) firstRunStep('tasks');
   // Câu hỏi gõ ở ⌘K (#188): gửi sau khi màn Hỏi vẽ xong, một lần (sendAsk tự vẽ lại màn)
