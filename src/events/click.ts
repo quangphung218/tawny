@@ -67,6 +67,7 @@ import { obName, obPolicyModal, obSetup, holdDownload, resetOnboarding } from '.
 import { pickQuick, probeLocal, quickInUse, refreshQuick } from '../ai/quick-setup';
 import { downloadRecommended, importModel, modelAction } from '../desktop/whisper-models';
 import { confirmGuess, rejectGuess } from '../transcript/voices';
+import { replaceContent } from '../transcript/voice-names';
 import { voiceRemove, voicesChanged, voicesClear } from '../desktop/voice-profiles';
 import { cancelDiarizeModels, getDiarizeModels, importDiarizeModels } from '../desktop/diarize-models';
 import { announce } from '../core/announce';
@@ -416,7 +417,7 @@ export function onClick(e) {
     case 'inbox-off': void turnOffInbox(); break;
     case 'dest-slack': case 'dest-notion': case 'dest-pick': case 'dest-test': case 'dest-remove': void onDestClick(btn); break; // Slack, Notion (#155)
     case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; delete c.links; [c.enhanced, ...(c.versions || []).map(v => v.data)].forEach(e => (e?.actions || []).forEach(unlink)); state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
-    case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { n.transcript = []; dropTranslation(n!); save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
+    case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { replaceContent(n, { lines: [] }); dropTranslation(n!); save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
     case 'delete-note': deleteNote(n!); break;
     case 'trash-back': case 'trash-restore': case 'trash-delete': case 'trash-empty': onTrashClick(btn); break; // thùng rác (#316)
     case 'add-tag': startTagEdit(n.id); break; // chip đổi thành ô nhập tại chỗ (screens/tags.ts)

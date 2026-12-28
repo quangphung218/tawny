@@ -181,7 +181,8 @@ it('mọi chỗ gán file ghi âm cho ghi chú đều ghi cờ chờ trước l�
   };
   const root = path.join(import.meta.dirname, '../../src'); const found: Record<string, number> = {}; const missing: string[] = [];
   for (const f of readdirSync(root, { recursive: true }) as string[]) {
-    if (!f.endsWith('.ts')) continue;
+    // replaceContent chỉ gán giúp: các chỗ gọi nó đưa `audio: { id` và được đếm ở đây
+    if (!f.endsWith('.ts') || f.endsWith('voice-names.ts')) continue;
     const src = readFileSync(path.join(root, f), 'utf8'); const k = f.replaceAll('\\', '/');
     for (const m of src.matchAll(/\.audio\s*=(?!=)|\baudio:\s*\{\s*id\b/g)) {
       found[k] = (found[k] || 0) + 1;

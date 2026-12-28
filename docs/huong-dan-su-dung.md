@@ -632,6 +632,8 @@ App có thể nhận ra giọng của người bạn đã đặt tên và gợi 
 3. Sau cuộc họp, đặt tên người nói. App lưu mẫu giọng của người đó.
 4. Ở cuộc họp sau, tên app nhận ra có nhãn "gợi ý". Bấm vào tên, rồi chọn **Đúng là …** hoặc **Không phải …**. Bấm **Lưu** trong hộp **Đặt tên người nói** cũng là xác nhận mọi tên gợi ý.
 
+- Nếu bạn gõ tên trước khi app tách xong người nói, tên đó là gợi ý. Xác nhận tên để app lưu mẫu giọng.
+- Nếu bạn ghi đè bản ghi, app bỏ tên người bên kia của bản ghi cũ.
 - App chỉ gợi ý khi giọng khớp rõ và người đó nói ít nhất 6 giây. Nếu không chắc, app giữ "Người bên kia".
 - Mẫu giọng là dữ liệu sinh trắc. App chỉ lưu trên máy này, không gửi đi và không đưa vào bản sao lưu. Hãy báo cho người dự họp trước khi bật.
 - Để xoá mẫu giọng của một người hay của mọi người, dùng danh sách dưới công tắc. Khi bạn tắt công tắc, app xoá hết mẫu giọng. Tên trong ghi chú vẫn giữ.

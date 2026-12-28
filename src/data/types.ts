@@ -28,7 +28,7 @@ export interface NoteTranslation { on?: true; stopped?: true; done?: true; view?
 /** import: file ghi âm tải lên ở bản web (lời thoại mẫu); file: lời thoại nhập từ file .vtt/.srt/.txt (#164, note.transcriptFile) */
 export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample' | 'import' | 'file';
 
-export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean;
+export interface NoteAudio { id: string; mime: string; size: number; duration: number; createdAt: number | string; imported?: boolean; recovered?: boolean; /** tên file đã nhập */ name?: string;
   /** 'mic+system': kênh 0 là micro, kênh 1 là âm thanh của máy (recording/capture.ts); thiếu là file mono hoặc file cũ */
   channels?: 'mic+system';
   /** Bản ghi chỉ có giọng người dùng dù cần cả người khác: thiếu quyền, máy không thu được (#284) */
@@ -85,7 +85,10 @@ export interface Note {
   guessed?: Record<string, string>;
   /** Id file ghi âm đã tách người nói xong: từ đó mỗi spkN là một người. Chép lại thì bỏ */
   diarized?: string;
-  /** Tên spkN của lần tách trước, có từ lúc chép lại tới khi tách xong (#154, transcript/voice-names.ts) */
+  /** Lượt tách hiện tại, và lượt mà người dùng đã đặt tên của từng spkN (#154, transcript/voice-names.ts). Thiếu: ghi chú cũ hoặc chưa tách lần nào */
+  split?: string;
+  namedIn?: Record<string, string>;
+  /** Chỉ còn ở ghi chú cũ: tên spkN của lần tách trước, khi app đóng giữa lúc chép lại và tách xong */
   splitNames?: Record<string, string>;
   chat?: any[];
   whisper?: any;

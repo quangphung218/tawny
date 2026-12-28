@@ -58,6 +58,12 @@ test('đặt hai tên ở cuộc họp đầu, cuộc họp sau điền đúng h
   await page.locator('.t-line .t-spk').nth(1).click(); await page.getByRole('menuitem', { name: 'Not Lan' }).click(); await expect(page.locator('.t-line .t-guess')).toHaveCount(0);
   await expect.poll(() => Object.fromEntries(JSON.parse(readFileSync(file, 'utf8')).profiles.map((p: any) => [p.name, p.samples.length]))).toEqual({ Lan: 1, 'Hùng': 2 });
 
+  // Ghi đè bằng cuộc họp khác: người thứ nhất là Lan, người thứ hai chưa ai đặt tên. Tên "Hùng" đã xác nhận ở bản ghi cũ không sang bản ghi mới, mẫu còn nguyên
+  heard(3, 7); const was = (await noteOf(page, second)).audio.id; await page.locator('#view [data-action="rec-start"]').first().click(); await expect(page.locator('.modal #modal-title')).toHaveText('Replace the old recording?'); await page.locator('[data-action="confirm-ok"]').click();
+  await waitRecording(page); await recordFor(page, 5); await page.locator('[data-action="rec-stop"]').first().click(); await expect(page.locator('.modal #modal-title')).toHaveText('Review recording', { timeout: 15_000 }); await page.locator('.modal [data-action="review-save"][data-then="none"]').click();
+  await expect.poll(async () => { const x = await noteOf(page, second); return x.audio?.id !== was && x.diarized === x.audio?.id; }, { timeout: 30_000 }).toBe(true); await expect(page.locator('.t-line .t-who strong')).toHaveText(['Lan', 'Other side 2']); await expect(page.locator('.t-line .t-guess')).toHaveText(['suggested']);
+  expect(Object.fromEntries(JSON.parse(readFileSync(file, 'utf8')).profiles.map((p: any) => [p.name, p.samples.length]))).toEqual({ Lan: 1, 'Hùng': 2 });
+
   // Embedding chỉ có trong voices.json: không trong ghi chú, cài đặt (nguồn của file sao lưu) hay log
   const v = String(JSON.parse(readFileSync(file, 'utf8')).profiles[0].samples[0].embedding[3]);
   const texts = [JSON.stringify(await page.evaluate(() => ({ ...localStorage, notes: (window as any).tawny.notes.load() }))), JSON.stringify(await page.evaluate(() => (window as any).tawny.voices.state())), ...['logs', 'notes'].flatMap(d => (existsSync(path.join(userData, d)) ? readdirSync(path.join(userData, d), { recursive: true }) as string[] : []).map(f => path.join(userData, d, f)).filter(f => statSync(f).isFile()).map(f => readFileSync(f, 'utf8')))];

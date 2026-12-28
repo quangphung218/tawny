@@ -139,8 +139,8 @@ export type DiarizeResult = { ok: true; segments: [number, number, number][] } |
 /** Hồ sơ giọng nói (#154, electron/voice-store.ts): renderer không bao giờ nhận embedding. broken: không đọc được voices.json */
 export interface VoiceState { on: boolean; broken: boolean; profiles: { id: string; name: string; count: number; updatedAt: number }[] }
 /** to: các dòng của id vừa gộp hết sang người này. back: hoàn tác lần gộp từ id sang to. redo: giọng đã nhớ của id
-    có thể lẫn người khác, cần tính lại. heard: vừa tính lại xong. Chỉ lệnh không có bốn cờ này là người dùng đặt tên. name null: không còn tên do người dùng đặt */
-export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: boolean; heard?: boolean; name: string | null }
+    có thể lẫn người khác, cần tính lại. keep (cùng redo): tên đang là gợi ý, giữ mẫu ở hồ sơ của nó. heard: vừa tính lại xong. Chỉ lệnh không có các cờ này là người dùng đặt tên. name null: không còn tên do người dùng đặt */
+export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: boolean; keep?: boolean; heard?: boolean; name: string | null }
 
 /** Cập nhật tự động (electron/update-policy.ts): install = tải nền rồi hỏi khởi động lại (Windows, AppImage); notify = chỉ báo,
     nút Download mở trang release (macOS, deb). disabled: bản này không cập nhật được (chạy từ mã nguồn, thiếu app-update.yml) */
@@ -446,12 +446,12 @@ export interface TawnyBridge {
     remove(id: string): Promise<VoiceState>;
     clear(): Promise<VoiceState>;
     /** Sau diarize.run(run): người nói của ghi chú ứng với số thứ tự nào. names: tên gợi ý; kept: vẫn đúng giọng đã đặt tên ở lần tách
-        trước. taken: tên của người nói không qua tách. null khi đang tắt */
-    bind(run: number, note: string, speakers: Record<string, number>, taken: string[]): Promise<{ names: Record<string, string>; kept: string[] } | null>;
+        trước. taken: tên của người nói không qua tách. split: lượt tách (transcript/voice-names.ts). named: note.namedIn. null khi đang tắt */
+    bind(run: number, note: string, speakers: Record<string, number>, taken: string[], split?: string, named?: Record<string, string>): Promise<{ names: Record<string, string>; kept: string[] } | null>;
     /** Người dùng vừa đặt, đổi, xoá tên hay gộp người nói. need: người có tên mà app chưa có giọng, cần listen */
-    set(note: string, changes: VoiceChange[]): Promise<{ need: string[] }>;
+    set(note: string, changes: VoiceChange[], split?: string): Promise<{ need: string[] }>;
     /** Nghe lại kênh máy (WAV 16 kHz mono) theo giờ các dòng của từng người. false khi không nghe được */
-    listen(note: string, wav: Uint8Array, seconds: number, people: Record<string, [number, number][]>): Promise<boolean>;
+    listen(note: string, wav: Uint8Array, seconds: number, people: Record<string, [number, number][]>, split?: string): Promise<boolean>;
   };
   diarize?: {
     /** Chạy sherpa-onnx trên WAV 16 kHz mono (seconds: độ dài, để tính quá giờ). `id` do renderer đặt, dùng để huỷ */
