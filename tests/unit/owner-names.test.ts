@@ -125,7 +125,7 @@ describe('tóm tắt nhanh gán người theo tên trong câu', () => {
   it.each([
     ['Kiều Lan', LAN], ['Thu Lan', LAN], ['Hoàng Lan', LAN], ['Anna Smith', LAN], ['José Smith', LAN], ['June Smith', LAN], ['Phạm Lan', LAN], ['Kiều Thị Lan', ['Nguyễn Thị Lan']],
   ])('"%s sẽ gửi báo giá", người dự %j: người khác, giữ chữ', (s, people) => { expect(owner(`${s} sẽ gửi báo giá mới cho khách.`, people)).toBe(`? ${s}`); });
-  it.each<[string, string[], string]>([['Perhaps John will send the new quote.', LAN, 'John Smith'], ['Cần Lan và Minh gửi báo giá mới.', ['Nguyễn Lan', 'Trần Minh'], '? Lan và Minh'], ['Thứ Hai Lan sẽ gửi báo giá mới.', ['Lê Hai', 'Nguyễn Lan'], 'Nguyễn Lan']])('"%s", người dự %j: %s', (s, people, want) => { expect(owner(s, people)).toBe(want); });
+  it.each<[string, string[], string]>([['Nhưng Phạm Lan sẽ gửi báo giá mới.', LAN, '? Phạm Lan'], ['Perhaps John will send the new quote.', LAN, 'John Smith'], ['Cần Lan và Minh gửi báo giá mới.', ['Nguyễn Lan', 'Trần Minh'], '? Lan và Minh'], ['Thứ Hai Lan sẽ gửi báo giá mới.', ['Lê Hai', 'Nguyễn Lan'], 'Nguyễn Lan']])('"%s", người dự %j: %s', (s, people, want) => { expect(owner(s, people)).toBe(want); });
   it('câu có tên người dùng, người khác nói: việc của người dùng, không ghi tên người nói', () => { expect(owner('An sẽ gửi báo giá trước thứ sáu.', ['Nguyễn Lan'], 'Nguyễn Lan')).toBe('me'); });
 });
 
