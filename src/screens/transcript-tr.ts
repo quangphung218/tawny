@@ -76,7 +76,7 @@ export function setTrView(n: Note, view: string) {
 /* ---------- Menu của khung Lời thoại ---------- */
 export const termsItem = (n: Note): MenuItem => ({ label: t('transcript.terms.count', { count: termsOf(n).length }), icon: 'tag', action: 'terms-open', data: { note: n.id }, dialog: true });
 export function tMenuButton(n: Note): string {
-  if (!canTranslateNotes() || !n.transcript.length || inTrash(n)) return '';
+  if (!canTranslateNotes() || !n.transcript.length) return '';
   return `<button class="btn btn-icon btn-sm btn-ghost" data-action="t-menu" data-note="${esc(n.id)}" aria-haspopup="menu" aria-label="${t('transcript.tr.menu')}" title="${t('transcript.tr.menu')}">${icon('dots', 'icon icon-sm')}</button>`;
 }
 export function openTMenu(n: Note, btn: HTMLElement) {
