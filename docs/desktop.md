@@ -569,7 +569,7 @@ Trang `src/popup/main.ts` chọn cỡ:
 - Sóng chỉ vẽ khi có mức âm mới, không dùng `requestAnimationFrame`. Khi im lặng, trang không vẽ khung nào.
 - Mỗi câu có sẵn trường `who` và `tr` cho màu người nói và bản dịch. Hai trường này đang trống.
 - Thẻ hỏi ghi tự ẩn sau 10 giây (`AUTO_HIDE_MS`), kết quả sau 20 giây (`RESULT_MS`). Rê chuột thì dừng đếm. Kết quả lỗi và lý do tự dừng không tự ẩn.
-- `recStop()` nhận lý do bắt buộc (`StopReason`, #366). Lý do khác `user` là app tự dừng: cửa sổ nổi hiện lý do đó (`StopState`) thay cho "Đang viết biên bản". Kết quả sau đó đi bằng thông báo macOS.
+- `recStop()` nhận lý do bắt buộc (`StopReason`, #366). Lý do khác `user` là app tự dừng: cửa sổ nổi hiện lý do đó (`StopState`) thay cho "Đang viết biên bản". Kết quả sau đó đi bằng thông báo macOS. Chép lời hay tóm tắt lỗi thì lỗi và nút Thử lại thay lý do, trừ `lost-mic` và `lost-both`.
 - Bản web không có cửa sổ nổi nên giữ thẻ trong trang của prototype.
 
 Renderer (`src/detect/index.ts`) quyết định khi nào hỏi:

@@ -354,6 +354,11 @@ describe('Gửi biên bản (#350)', () => {
     const opening = openParts('n-share'); await vi.waitFor(() => expect(got).toBeTypeOf('function'));
     document.querySelector('#sidebar')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); got(SOUND); await opening; expect(panel()).toBeNull(); expect(lit()).toBeUndefined();
   });
+  it('Esc khi còn đang đọc file ghi âm: đóng, bảng không hiện ra sau đó', async () => {
+    show(); let got!: (b: Blob) => void; vi.spyOn(AudioDB, 'get').mockImplementation(() => new Promise(r => { got = r as never; }) as never);
+    const opening = openParts('n-share'); await vi.waitFor(() => expect(got).toBeTypeOf('function')); expect(lit()).toBeDefined();
+    key(document.body, 'Escape'); expect(lit()).toBeUndefined(); got(SOUND); await opening; expect(panel()).toBeNull();
+  });
   it('phím một chữ trong bảng không chạy phím tắt của app; bấm ra ngoài thì đóng', async () => {
     await open(); const heard = vi.fn(); document.addEventListener('keydown', heard);
     key(go('html'), 'r'); expect(heard).not.toHaveBeenCalled(); document.removeEventListener('keydown', heard);

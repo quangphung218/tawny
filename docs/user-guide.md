@@ -278,7 +278,7 @@ The app stops the recording, saves it, and tells you the reason. It does not ask
 | The maximum length is reached | 3 hours by default |
 | The microphone disconnects and Tawny does not record the other people | See [When the microphone disconnects](#when-the-microphone-disconnects) |
 
-If you are in a different app when the recording stops, the [live transcript window](#live-transcript-window) shows the reason. The reason stays until you click **Open the note** or **Later**.
+If you are in a different app when the recording stops, the [live transcript window](#live-transcript-window) shows the reason. The reason stays until you click **Open the note** or **Later**. If the transcription or the notes then fail, the window shows the error and **Try again**. When the microphone disconnects, the reason stays.
 
 To change or turn off the limits, open **Settings › Advanced › Recording behaviour**.
 
