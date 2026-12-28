@@ -21,7 +21,7 @@ import { trackOf } from './channels';
 import { diarizeRunning } from './diarize';
 import { liveTailBusy, needsRedo } from './live';
 import { whisperRunning } from './whisper';
-import { isGuess } from './voice-names';
+import { isGuess, splitOf } from './voice-names';
 import { linesMoved, namesChanged } from './voices';
 import { ensureLine } from './window';
 
@@ -182,8 +182,12 @@ export function setSpeaker(noteId: string, i: number, who: string, run = false) 
   const changes = idx.map(k => ({ ref: n.transcript[k], before: snapshot(n.transcript[k]) }));
   const old = line[0]; const from = { id: old, name: whoName(n, old) }; const alone = (old !== 'me' || !!personOf(n, old)) && onlyHolder(n, old);
   idx.forEach(k => { n.transcript[k][0] = who; mark(n.transcript[k], EDIT_SPK); });
-  touched(n, idx.length); save(); render(); focusLineOf(n, line); const undoVoices = linesMoved(n, old, who); let undoTasks = () => {};
-  toast(t('transcript.edit.speakerSet', { count: idx.length, name: esc(whoName(n, who)) }), 'success', 3200, () => undoChanges(n.id, changes, () => { undoTasks(); undoVoices(); }));
+  touched(n, idx.length); save(); render(); focusLineOf(n, line); const undoVoices = linesMoved(n, old, who); let undoTasks = () => {}; const split = splitOf(n);
+  toast(t('transcript.edit.speakerSet', { count: idx.length, name: esc(whoName(n, who)) }), 'success', 3200, () => {
+    // Đã tách lại (transcript/voice-names.ts): người nói cũ giờ là id của người khác
+    if (splitOf(n) !== split) { toast(t('transcript.edit.undoLost'), 'error', 5000); return; }
+    undoChanges(n.id, changes, () => { undoTasks(); undoVoices(); });
+  });
   if (alone) undoTasks = askMoveTasks(n, from, who);
   return idx.length;
 }
@@ -224,8 +228,11 @@ export function speakerMenu(noteId: string, i: number, btn: HTMLElement) {
   ];
   openMenu(btn, items, { label: t('transcript.edit.speakerMenu', { name: esc(whoName(n, line[0])) }), subLabel: t('transcript.edit.applyRun') });
 }
+/** Dòng lúc mở hộp Người nói mới: số thứ tự có thể đổi khi tách người nói xong trong lúc hộp mở */
+let newFor: Line | null = null;
 export function newSpeakerModal(noteId: string, i: number) {
   const n = noteById(noteId); if (!n || !n.transcript[i]) return;
+  newFor = n.transcript[i];
   const names = speakerNameList(n);
   openModal({ title: t('transcript.edit.newSpeakerTitle'), body: `<form class="od-stack" style="--od-gap:12px" data-form="t-spk-new" data-note="${esc(n.id)}" data-i="${esc(i)}" id="t-spk-form">
       <div class="field"><label for="t-spk-name">${t('transcript.edit.newSpeakerName')}</label><input class="input" id="t-spk-name" name="name" maxlength="40" autocomplete="off" required${names.attr}>${names.html}</div>
@@ -237,8 +244,9 @@ export function newSpeakerModal(noteId: string, i: number) {
 export function newSpeakerSubmit(f: HTMLFormElement) {
   const name = (f.elements.namedItem('name') as HTMLInputElement).value; const run = (f.elements.namedItem('run') as HTMLInputElement).checked;
   if (!cleanText(name)) { (f.elements.namedItem('name') as HTMLInputElement).focus(); return; }
-  const noteId = f.dataset.note!; const i = +f.dataset.i!;
-  const n = noteById(noteId); if (!n || !n.transcript[i]) { closeModal(true); return; }
+  const noteId = f.dataset.note!; const n = noteById(noteId); if (!n) { closeModal(true); return; }
+  const i = newFor ? n.transcript.indexOf(newFor) : -1;
+  if (i < 0) { closeModal(true); toast(t('transcript.edit.lost', { text: esc(cleanText(name)) }), 'error', 5000); return; }
   if (editBlocked(n.id)) { closeModal(true); blockedToast(); return; }
   const id = addSpeaker(noteId, name); closeModal(true);
   if (id && setSpeaker(noteId, i, id, run)) namesChanged(n, [id]);

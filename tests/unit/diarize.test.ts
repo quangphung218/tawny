@@ -240,7 +240,7 @@ describe('whisper.cpp rồi tách người nói, Chỉ giữ lời thoại (drop
     const n = recorded(); n.diarized = 'a-2'; // lần chép trước đã tách: chép lại thì spk2 lại là cả kênh máy (#154)
     await whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true });
     expect(api.run).not.toHaveBeenCalled();
-    expect(n.audio).toBeUndefined(); expect(n.diarized).toBeUndefined(); expect(n.splitNames).toBeDefined();
+    expect(n.audio).toBeUndefined(); expect(n.diarized).toBeUndefined(); expect(n.split).toBeTruthy();
   });
 });
 

@@ -545,6 +545,8 @@ Tawny can recognize the voices of people that you named and suggest their names 
 3. After a meeting, name the speakers. Tawny saves a voice sample of each person.
 4. In the next meeting, a name that Tawny recognized has the label "suggested". Click the name, then select **Yes, this is …** or **Not …**. If you click **Save** in the **Name speakers** dialog, you confirm all suggested names.
 
+- If you type a name before Tawny separates the speakers, the name is a suggestion. Confirm it to save a voice sample.
+- If you record over a note, Tawny removes the names of the other speakers in the old recording.
 - Tawny suggests a name only for a clear match, and only if the person speaks for at least 6 seconds. If not, the label stays "Other side".
 - Voice samples are biometric data. Tawny keeps them only on this computer. It does not send them, and it does not put them in backups. Tell the participants before you turn this on.
 - To delete the samples of one person or of all people, use the list below the switch. If you turn off the switch, Tawny deletes all samples. Names in your notes stay.

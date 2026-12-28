@@ -27,7 +27,7 @@ import { mascot } from '../shell/widgets';
 import { render, route } from '../router';
 import { type Bleed, trackMutes } from './bleed';
 import { OTHER_NAME, OTHER_SPEAKER, speakerOf, trackOf } from './channels';
-import { forgetSplit } from './voice-names';
+import { replaceContent, sameFile, splitOf } from './voice-names';
 import { HOP, type Track } from './segmenter';
 import { dropEcho, dropOverlap, whisperLines } from './whisper-lines';
 import { type Chunk, CHUNK_S, chunkWav, cutChunks, hasSound, type KeptChunk, langSecond, liveChunks, liveLines, mergeChunks, wavChunks } from './whisper-chunks';
@@ -526,8 +526,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     delete n.noSpeech; delete n.tGone;
     // Lời thoại đã có: hết chờ. Lỗi, huỷ hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
     delete n.whisperQueue;
-    forgetSplit(n);
-    n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
+    replaceContent(n, { lines }); n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     // Tên mặc định của người bên kia; tên người dùng đã đặt ở hộp Xem lại thì giữ khi chạy lại whisper
     if (lines.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
     // lang: mã vi/en, ưu tiên ngôn ngữ server báo như trước (ai/prompts.ts meetingLang đọc để chọn ngôn ngữ tóm tắt). Cài đặt Tự nhận diện: auto: true khoá ngôn ngữ cho ghi chú (dò ra, hoặc người dùng
@@ -583,11 +582,14 @@ function showWait(text: string) {
    lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp).
    Chỉ giữ lời thoại: lời thoại phải lưu được trước (saveResult true) mới xoá file; lưu hỏng thì giữ file, vì app tắt lúc đó mất cả hai (#160). */
 async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Promise<{ wav: Uint8Array; seconds: number }>, after?: () => void) {
+  const split = splitOf(n);
   try {
     if (shouldDiarize(n)) await diarizeNote(n.id, loadSys);
   } finally {
-    if (after) after();
+    if (after && sameFile(n, split)) after();
   }
+  // Ghi chú đã nhận bản ghi khác trong lúc tách: không xoá file, không tóm tắt thay cho bản ghi đó
+  if (!sameFile(n, split)) return;
   // Vào thùng rác trong lúc tách người nói (#316): dừng ở đây, giữ file ghi âm cho lần khôi phục
   if (!state.notes.includes(n)) return;
   // Bản desktop: lời thoại phải tới file trên đĩa (noteWritten) rồi mới xoá file ghi âm

@@ -33,10 +33,12 @@ export function hearSpeakers(run: string, wav: string, segments: Segment[], d: D
 export function eraseVoices(): Promise<void> { return store ? store.erase() : Promise.resolve(); }
 
 const isText = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 200;
+/** Lượt tách của ghi chú (note.split); ghi chú cũ không có */
+const splitOf = (x: unknown) => (isText(x) ? x : '');
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const isRange = (x: unknown): x is Range => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite) && x[0] >= 0 && x[1] > x[0];
 function changesOf(x: unknown): VoiceChange[] {
-  return (Array.isArray(x) ? x : []).filter(c => isObj(c) && isText(c.id)).map(c => ({ id: c.id, ...(isText(c.to) ? { to: c.to } : {}), ...(c.back === true ? { back: true } : {}), ...(c.redo === true ? { redo: true } : {}), ...(c.heard === true ? { heard: true } : {}), name: isText(c.name) ? c.name : null }));
+  return (Array.isArray(x) ? x : []).filter(c => isObj(c) && isText(c.id)).map(c => ({ id: c.id, ...(isText(c.to) ? { to: c.to } : {}), ...(c.back === true ? { back: true } : {}), ...(c.redo === true ? { redo: true } : {}), ...(c.keep === true ? { keep: true } : {}), ...(c.heard === true ? { heard: true } : {}), name: isText(c.name) ? c.name : null }));
 }
 
 export function setupVoices(isAppUrl: (url: string) => boolean) {
@@ -47,16 +49,16 @@ export function setupVoices(isAppUrl: (url: string) => boolean) {
     enable: async (_w, on) => { await (on === true ? s.enable() : s.erase()); return s.state(); },
     remove: async (_w, id) => { if (isText(id)) await s.remove(id); return s.state(); },
     clear: async () => { await s.clear(); return s.state(); },
-    bind: async (w, run, note, speakers, taken) => (isText(note) && isObj(speakers)
-      ? s.bind(`${w}:${run}`, note, Object.fromEntries(Object.entries(speakers).filter((x): x is [string, number] => Number.isInteger(x[1]))), Array.isArray(taken) ? taken.filter(isText) : []) : null),
-    set: async (_w, note, changes) => (isText(note) ? s.set(note, changesOf(changes)) : { need: [] }),
+    bind: async (w, run, note, speakers, taken, split, named) => (isText(note) && isObj(speakers)
+      ? s.bind(`${w}:${run}`, note, Object.fromEntries(Object.entries(speakers).filter((x): x is [string, number] => Number.isInteger(x[1]))), Array.isArray(taken) ? taken.filter(isText) : [], splitOf(split), isObj(named) ? Object.fromEntries(Object.entries(named).filter((x): x is [string, string] => typeof x[1] === 'string')) : undefined) : null),
+    set: async (_w, note, changes, split) => (isText(note) ? s.set(note, changesOf(changes), splitOf(split)) : { need: [] }),
     // Tính lại từ file ghi âm: wav là kênh máy, people là giờ các dòng của từng người. Chạy như một việc tách người nói: cùng file tạm, hạn giờ, chỗ dừng
-    listen: async (w, note, wav, seconds, people) => {
+    listen: async (w, note, wav, seconds, people, split) => {
       if (!isText(note) || !(wav instanceof Uint8Array) || !wav.length || !isObj(people) || !await s.isOn()) return false;
       const gen = s.gen; const d = findDiarizer(); if (!d) return false;
-      const who = new Map(Object.entries(people).filter(([k]) => s.wanted(note, k)).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(isRange)]));
+      const who = new Map(Object.entries(people).filter(([k]) => s.wanted(note, k, splitOf(split))).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(isRange)]));
       if (!who.size) return false; // mẫu đã bị xoá trong lúc chờ
-      const r = await runDiarize(`${w}:voices-${++last}`, wav, Number(seconds) || 0, { diarizer: d, quiet: true, start: job => listen(d, job.wav, who, v => s.add(note, v, gen)) });
+      const r = await runDiarize(`${w}:voices-${++last}`, wav, Number(seconds) || 0, { diarizer: d, quiet: true, start: job => listen(d, job.wav, who, v => s.add(note, v, gen, splitOf(split))) });
       return r.ok;
     },
   };
