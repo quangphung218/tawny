@@ -249,9 +249,9 @@ contextBridge.exposeInMainWorld('tawny', {
     enable: (on: boolean) => ipcRenderer.invoke('tawny:voices', 'enable', on === true),
     remove: (id: string) => ipcRenderer.invoke('tawny:voices', 'remove', id),
     clear: () => ipcRenderer.invoke('tawny:voices', 'clear'),
-    bind: (run: number, note: string, speakers: Record<string, number>, taken: string[]) => ipcRenderer.invoke('tawny:voices', 'bind', run, note, speakers, taken),
-    set: (note: string, changes: unknown[]) => ipcRenderer.invoke('tawny:voices', 'set', note, changes),
-    listen: (note: string, wav: Uint8Array, seconds: number, people: Record<string, [number, number][]>) => ipcRenderer.invoke('tawny:voices', 'listen', note, wav, seconds, people),
+    bind: (run: number, note: string, speakers: Record<string, number>, taken: string[], split?: string, named?: Record<string, string>) => ipcRenderer.invoke('tawny:voices', 'bind', run, note, speakers, taken, split, named),
+    set: (note: string, changes: unknown[], split?: string) => ipcRenderer.invoke('tawny:voices', 'set', note, changes, split),
+    listen: (note: string, wav: Uint8Array, seconds: number, people: Record<string, [number, number][]>, split?: string) => ipcRenderer.invoke('tawny:voices', 'listen', note, wav, seconds, people, split),
   },
   // Tách người nói trên máy (electron/diarize.ts): wav là WAV 16 kHz mono của kênh máy. abort(id) dừng việc đang chạy.
   diarize: {

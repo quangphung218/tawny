@@ -27,7 +27,7 @@ import { usesWhisper, whisperTranscribe } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micConstraints, micDevice, micErrKind, micPermState, micPlugged, needCheck, perm, stopStream } from './devices';
 import { keepDraft, settleDraft } from './draft';
 import { micProblemModal, permExplainModal } from './errors';
-import { audioExt, detachAudio, dropGoneAudio, pickMime } from './files';
+import { audioExt, dropGoneAudio, pickMime } from './files';
 import type { LangSpan, Note } from '../data/types';
 import type { Track } from '../transcript/segmenter';
 import { noteVoice } from './line-voice';
@@ -38,6 +38,7 @@ import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcr
 import { editedCount } from '../transcript/edit';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
 import { shouldDiarize } from '../transcript/diarize';
+import { replaceContent } from '../transcript/voice-names';
 import { autoProcess, procEnd, procStart } from '../processing';
 import { bridge } from '../platform/bridge';
 import { onWindowShown, windowHidden } from '../desktop/window-shown';
@@ -63,7 +64,7 @@ export const media: Record<string, any> = { stream: null, recorder: null, chunks
 
 function askReplace(n, then) {
   if (!n.audio && !n.transcript.length) { then(); return; }
-  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: (n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length })) + (editedCount(n) ? ' ' + t('transcript.edit.lostOnRecord', { count: editedCount(n) }) : ''), okLabel: t('recording.replace.ok'), onOk() { const dropOld = detachAudio(n); n.transcript = []; n.tsource = null; n.duration = 0; save(); dropOld(); void scrubStorage(); then(); } });
+  confirmModal({ title: n.audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: (n.audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(n.audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length })) + (editedCount(n) ? ' ' + t('transcript.edit.lostOnRecord', { count: editedCount(n) }) : ''), okLabel: t('recording.replace.ok'), onOk() { const dropOld = replaceContent(n, { audio: null, lines: [] }); n.tsource = null; n.duration = 0; save(); dropOld(); void scrubStorage(); then(); } });
 }
 
 /* ---------- Cấu hình ghi âm ---------- */
@@ -268,6 +269,8 @@ function listenChannel(ch: 'mic' | 'sys', src: AudioNode) {
 function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, micAnalyser: null, micLevel: null, sysAnalyser: null, sysLevel: null, micSrc: null, merger: null }); }
 export function beginRec(n, mode) {
   keepDraft(n.id); stampLang(n);
+  // Lời thoại và file đã xoá từ trước nên không qua hộp Ghi đè: tên người nói của cuộc họp cũ cũng không áp cho bản ghi mới
+  if (!n.audio && !n.transcript.length) replaceContent(n, { audio: null, lines: [] });
   // Phần còn chờ của bản ghi cũ (#330) không áp cho bản ghi mới: khoảng đã xoá, lượt chép lại và lựa chọn xoá file sau đó
   newLines(n); stageStart(n.id); delete n.tGone; delete n.trackLang; delete n.whisperQueue;
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
@@ -509,9 +512,11 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
     const redo = !!r.redo && hasFile && !!n.audio;
     if (redo) n.whisperQueue = { ...n.whisperQueue, redo: n.audio.id, at: Date.now() }; else { delete n.whisperQueue; delete n.tGone; }
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
-    if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
     n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: mainLang(n), live: true };
-    if (redo || shouldDiarize(n)) n.whisper.post = true; else n.transcript = mergeTurns(n.transcript);
+    const post = redo || shouldDiarize(n); if (post) n.whisper.post = true;
+    replaceContent(n, { lines: post ? n.transcript : mergeTurns(n.transcript) });
+    // Sau replaceContent: chỗ đó bỏ tên của file cũ
+    if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
   }
   saveResult(); render();
 }
@@ -586,7 +591,7 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
       const gone = () => !!n && !allNotes().includes(n);
       if (n && blob.size) {
         const id = uid('a');
-        try { await AudioDB.putDurable(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) };
+        try { await AudioDB.putDurable(id, blob); replaceContent(n, { audio: { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) } });
           // Cùng lần lưu với n.audio (finish): app tắt lúc nào sau đó thì lần mở sau cũng chép tiếp (#358)
           if (n.tsource === 'whisper-pending') n.whisperQueue = queueEntry();
           if (!privCfg().persistAsked) askPersist(true); }

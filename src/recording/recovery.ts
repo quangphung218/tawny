@@ -13,7 +13,8 @@ import { save, saved } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
 import { go } from '../router';
 import { mascot } from '../shell/widgets';
-import { audioExt, detachAudio } from './files';
+import { audioExt } from './files';
+import { replaceContent } from '../transcript/voice-names';
 import { PENDING_KEY, PENDING_META, pendingPart, type PendingMeta } from './capture';
 import { drainQueue, queueEntry } from '../transcript/queue';
 import { usesWhisper } from '../transcript/whisper';
@@ -104,8 +105,7 @@ export async function recoverSave() {
   const id = uid('a');
   // Lưu hỏng: giữ các mẩu, lần mở app sau hỏi lại
   try { await AudioDB.putDurable(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast(recoverFailText(), 'error', 5000); closeModal(); return; }
-  const dropOld = detachAudio(n);
-  n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true, ...(meta.channels ? { channels: meta.channels } : {}), ...(meta.micOnly ? { micOnly: true } : {}) };
+  const dropOld = replaceContent(n, { audio: { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true, ...(meta.channels ? { channels: meta.channels } : {}), ...(meta.micOnly ? { micOnly: true } : {}) } });
   n.duration = Math.max(1, Math.round(meta.seconds / 60));
   if (!n.recLang) stampLang(n);
   // Bản ghi này chưa chép xong: vào hàng chờ, cùng lần lưu với n.audio (#358)

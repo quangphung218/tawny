@@ -1217,11 +1217,16 @@ Các quy tắc:
 - Hồ sơ nằm ở `<userData>/voices.json`, quyền 0600. Có file là công tắc đang bật. Tắt công tắc hay Xoá toàn bộ là xoá file.
 - Embedding không đi qua IPC, không vào log, file sao lưu hay yêu cầu mạng. Giọng của người chưa có tên chỉ nằm trong bộ nhớ của tiến trình chính.
 - Tên chung ("Người bên kia 1", "Người nói 2") và tên của chính người dùng không tạo hồ sơ.
-- Tên đặt trước khi tách người nói là gợi ý, vì lúc đó `spk2` là cả kênh máy. App chỉ lưu mẫu giọng khi ghi chú có `diarized`.
-- App giữ tên người dùng gõ trước khi tách xong, kể cả khi giọng khớp tên khác. Ngoại lệ: giọng cho thấy tên đó là của người nói khác. Tên của lần tách trước (`splitNames`) thì theo giọng.
+- **Lượt tách** là khoảng mà mỗi `spkN` chỉ đúng một người. `note.split` là id của lượt. Lượt mới bắt đầu khi file ghi âm đổi, khi lời thoại đã tách bị thay, và khi tách xong.
+- `note.namedIn` ghi người dùng đặt tên ở lượt nào. Tên khác lượt là gợi ý. App không ghi tên đó vào hồ sơ cho tới khi người dùng xác nhận.
+- Mẫu giọng cũng nhớ lượt của nó. Lệnh của lượt này không đổi được mẫu của lượt khác. Ghi chú và mẫu cũ không có id lượt vẫn dùng được.
+- Mọi chỗ đổi file ghi âm hay thay lời thoại gọi `replaceContent` (`src/transcript/voice-names.ts`). Nếu file đổi, app bỏ tên người bên kia của file cũ. `tests/unit/voice-splits.test.ts` liệt kê các chỗ này.
+- App giữ tên người dùng gõ trước khi tách xong, kể cả khi giọng khớp tên khác. Ngoại lệ: giọng cho thấy tên đó là của người nói khác.
+- Khi tách lại, tên của lượt trước theo giọng. Nếu không nhận ra giọng, tên theo người nói ở cùng giờ trong file.
+- Hộp **Đặt tên người nói** nhớ lượt lúc mở. Nếu lượt đổi trước khi người dùng bấm **Lưu**, tên vừa gõ là gợi ý.
 - Chỉ lệnh đặt hay xác nhận tên lúc công tắc bật mới tạo mẫu giọng. Sửa dòng hay gộp người chỉ chuyển, thay hoặc bỏ mẫu đang có.
 - Khi các dòng của một người chuyển một phần sang người khác, app tính lại giọng theo các dòng còn lại. App làm việc này 8 giây sau lần sửa cuối. Mẫu cũ ở lại tới khi có mẫu mới.
-- Khi người dùng xoá mẫu giọng, app huỷ việc nghe lại đang chờ hay đang chạy của người đó.
+- Khi người dùng xoá mẫu giọng, app huỷ việc nghe lại đang chờ hay đang chạy của người đó. Hồ sơ đã đổi tên cũng vậy.
 - Nếu bước này lỗi hay quá 120 giây, kết quả tách người nói vẫn dùng được.
 
 App điền tên khi cosine từ 0,60 trở lên và hơn hồ sơ thứ hai ít nhất 0,10. Hai số này chọn từ lần đo ngày 28/12/2026 với LibriSpeech test-clean (40 người, 87 chương, âm thanh nén Opus 16 kbit/s):

@@ -6,8 +6,8 @@ import type { Note, TranscriptLine } from '../data/types';
 import { bridge, type DiarizeKind, type DiarizeResult } from '../platform/bridge';
 import { procEnd, procSet, procStart } from '../processing';
 import { render } from '../router';
-import { isOtherName, OTHER_SPEAKER } from './channels';
-import { isGuess, suggestNames } from './voice-names';
+import { OTHER_SPEAKER } from './channels';
+import { finishSplit, splitOf } from './voice-names';
 import { t } from '../i18n';
 
 /* ---------- Tách nhiều người bên kia (tuỳ chọn Tách người nói, chỉ bản desktop) ----------
@@ -64,7 +64,7 @@ export async function diarizeNote(noteId: string, load: (n: Note) => Promise<{ w
   try { return await runDiarize(noteId, n, api, load); } finally { active.delete(noteId); }
 }
 async function runDiarize(noteId: string, n: Note, api: NonNullable<NonNullable<ReturnType<typeof bridge>>['diarize']>, load: (n: Note) => Promise<{ wav: Uint8Array; seconds: number }>): Promise<boolean> {
-  const id = ++lastId; const ctrl = new AbortController();
+  const id = ++lastId; const was = { split: splitOf(n), audio: n.audio!.id }; const ctrl = new AbortController();
   ctrl.signal.addEventListener('abort', () => api.abort(id));
   procStart(n, t('transcript.diarize.stage'), t('transcript.diarize.loading'), ctrl);
   let res: DiarizeResult;
@@ -75,26 +75,16 @@ async function runDiarize(noteId: string, n: Note, api: NonNullable<NonNullable<
   } catch (e) { res = { ok: false, kind: 'error' }; }
   // Bấm Huỷ trên thanh xử lý thì procEnd đã chạy
   if (!ctrl.signal.aborted) procEnd();
-  if (!noteById(noteId)) return false; // đã vào thùng rác (#316): không báo gì
+  const cur = noteById(noteId); if (!cur) return false; // đã vào thùng rác (#316): không báo gì
   if (ctrl.signal.aborted || ('kind' in res && res.kind === 'cancel')) { toast(t('transcript.diarize.cancelled'), 'info', 2500); return false; }
   if ('kind' in res) { toast(FAIL()[res.kind], 'error', 5000); return false; }
-  const cur = noteById(noteId)!;
   const ids = new Map<number, string>(); const lines = assignSpeakers(cur.transcript, res.segments, cur.audio?.duration || 0, ids);
   const who = new Map([...ids].map(([k, spk]) => [spk, k])); // người nói → số thứ tự, để nhận giọng (#154)
-  if (cur.audio) cur.diarized = cur.audio.id;
-  const before = cur.splitNames; delete cur.splitNames;
-  const others = [...new Set(lines.map(l => l[0]).filter(w => /^spk\d+$/.test(w)))];
-  if (others.length < 2) { if (await suggestNames(noteId, id, who, before)) render(); if (!noteById(noteId)) return false; saveResult(); toast(t('transcript.diarize.onlyOne'), 'info', 3000); return false; }
-  cur.transcript = lines;
-  // Tên mặc định Người bên kia 1, 2…; tên người dùng đã đặt thì giữ
-  cur.speakers = cur.speakers || {};
-  // Gợi ý của lần tách trước không còn đúng người
-  for (const w of others) if (isGuess(cur, w)) delete cur.speakers[w];
-  delete cur.guessed;
-  for (const w of others) if (!cur.speakers[w] || (w === OTHER_SPEAKER && isOtherName(cur.speakers[w]))) cur.speakers[w] = t('transcript.otherSideN', { n: Number(w.slice(3)) - 1 });
-  await suggestNames(noteId, id, who, before);
-  if (!noteById(noteId)) return false;
+  // Ghi chú đã nhận file ghi âm khác trong lúc tách: kết quả này là của file cũ
+  if (!await finishSplit(noteId, was, id, who, lines)) return false;
+  const others = new Set(lines.map(l => l[0]).filter(w => /^spk\d+$/.test(w)));
+  if (others.size < 2) { saveResult(); render(); toast(t('transcript.diarize.onlyOne'), 'info', 3000); return false; }
   saveResult(); render();
-  toast(t('transcript.diarize.done', { count: others.length }), 'success', 3500);
+  toast(t('transcript.diarize.done', { count: others.size }), 'success', 3500);
   return true;
 }

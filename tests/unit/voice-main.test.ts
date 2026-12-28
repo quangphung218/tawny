@@ -54,6 +54,23 @@ describe.skipIf(process.platform === 'win32')('IPC tawny:voices', () => {
     expect(await ipc('listen', 'n1', WAV, 60, { spk2: [[0, 12]], spk3: [[13, 30]] })).toBe(true); expect(log()).toContain('voices: 1 of 1 speakers heard'); expect(await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan', heard: true }])).toEqual({ need: [] });
     expect((await ipc('state')).profiles).toMatchObject([{ name: 'Lan', count: 1 }]); expect(readdirSync(path.join(dirs.user, 'tmp'))).toEqual([]);
   });
+  it('lượt tách đi qua IPC: đặt tên, tách lại, chỉ tên đã xác nhận ở đúng lượt mới được giữ', async () => {
+    const WHO = { spk2: 0, spk3: 1 }; await ipc('enable', true); await split(1); await ipc('bind', 1, 'n1', WHO, [], 'a.1', {});
+    expect(await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan' }, { id: 'spk3', name: 'Hùng' }], 'a.1')).toEqual({ need: [] });
+    await split(2); expect(await ipc('bind', 2, 'n1', WHO, [], 'a.2', { spk2: 'a.1', spk3: 'a.' })).toEqual({ names: { spk3: 'Hùng' }, kept: ['spk2'] });
+  });
+  it('nghe lại một người đang là gợi ý: keep giữ mẫu trong hồ sơ, không có keep thì bỏ', async () => {
+    const names = async () => (await ipc('state')).profiles.map((p: any) => p.name);
+    await ipc('enable', true); await split(1); await ipc('bind', 1, 'n1', { spk2: 0 }, [], 'a.1', {}); await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan' }], 'a.1');
+    await ipc('set', 'n1', [{ id: 'spk2', redo: true, keep: true, name: null }], 'a.1'); expect(await names()).toEqual(['Lan']);
+    await ipc('set', 'n1', [{ id: 'spk2', redo: true, name: null }], 'a.1'); expect(await names()).toEqual([]);
+  });
+  it('nghe lại từ file ghi âm: mẫu chỉ vào đúng lượt đã hỏi', async () => {
+    await ipc('enable', true); expect(await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan' }], 'a.1')).toEqual({ need: ['spk2'] });
+    expect(await ipc('listen', 'n1', WAV, 60, { spk2: [[0, 12]] }, 'a.2')).toBe(false);
+    expect(await ipc('listen', 'n1', WAV, 60, { spk2: [[0, 12]] }, 'a.1')).toBe(true); await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan', heard: true }], 'a.1');
+    expect((await ipc('state')).profiles).toMatchObject([{ name: 'Lan', count: 1 }]);
+  });
   it('trang lạ và lệnh lạ bị từ chối; đầu vào sai dạng không làm hỏng file', async () => {
     expect(() => handlers.get('tawny:voices')!({ sender: { id: 1 }, senderFrame: { url: 'https://la.example/' } }, 'state')).toThrow('Not allowed'); expect(() => ipc('constructor')).toThrow('Unknown operation');
     await ipc('enable', true); await ipc('set', 'n1', 'x'); await ipc('set', 5, [{ id: 'a', name: 'b' }]); await ipc('bind', 1, 'n1', null, null); await ipc('remove', {}); expect(await ipc('listen', 'n1', 'x', 1, {})).toBe(false);

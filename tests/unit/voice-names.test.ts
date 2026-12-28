@@ -47,7 +47,7 @@ afterEach(() => { delete (window as any).tawny; vi.clearAllTimers(); vi.useRealT
 describe('sau khi tách người nói', () => {
   it('điền tên nhận ra, đánh dấu gợi ý trong lời thoại; người không chắc giữ tên mặc định; chưa gửi mẫu giọng nào', async () => {
     const n = note(); bound = { names: { spk3: 'Hùng' }, kept: [] }; await split(n);
-    expect(voices.bind.mock.calls[0].slice(1)).toEqual([n.id, { spk2: 1, spk3: 0 }, [String(whoName(n, 'me'))]]);
+    expect(voices.bind.mock.calls[0].slice(1)).toEqual([n.id, { spk2: 1, spk3: 0 }, [String(whoName(n, 'me'))], n.split, {}]);
     expect(n.speakers).toEqual({ spk2: 'Other side 1', spk3: 'Hùng' }); expect(n.guessed).toEqual({ spk3: 'Hùng' }); expect(n.diarized).toBe('a-1');
     expect(tLine(n.transcript[4], 4, n)).toContain('class="t-guess">suggested<'); expect(tLine(n.transcript[1], 1, n)).not.toContain('t-guess');
     expect(voices.set).not.toHaveBeenCalled();
