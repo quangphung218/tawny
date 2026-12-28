@@ -10,6 +10,7 @@ import { isOtherName, OTHER_NAME, OTHER_SPEAKER } from './channels';
    spkN chỉ chỉ đúng một người trong một lượt. Lượt mới bắt đầu khi file ghi âm đổi, khi lời thoại đã tách bị thay, và khi tách xong.
    - note.split: id của lượt, '<file>.<lượt>'. Phần file đổi khi ghi chú nhận file ghi âm khác. Thiếu: ghi chú cũ, hay chưa có lượt nào kết thúc.
    - note.namedIn: người nói → lượt mà người dùng đã đặt tên. Chỉ tên của đúng lượt hiện tại mới được gửi đi thành mẫu giọng (profileName).
+     Tên mặc định không có namedIn. Khi file ghi âm đổi, mọi tên của file cũ được ghi lượt cũ vào đây, nên tên không có namedIn luôn là của file đang dùng.
    Mọi chỗ đổi file ghi âm hay thay cả lời thoại đi qua replaceContent; tests/unit/voice-splits.test.ts quét src/ để giữ luật này. */
 
 const SPK = /^spk\d+$/;
@@ -77,13 +78,14 @@ export function replaceContent(n: Note, by: { audio?: NoteAudio | null; lines?: 
   const empty = !n.audio && !n.transcript.length && !n.split && !Object.keys(n.speakers || {}).some(id => SPK.test(id));
   const stale = !!n.diarized && !!n.audio && n.audio.id !== n.diarized;
   if (stale || (by.audio !== undefined && !empty && (by.audio === null || !!by.lines || !!n.audio || !!n.diarized))) {
+    for (const id of Object.keys(n.speakers || {})) if (SPK.test(id) && n.namedIn?.[id] === undefined) n.namedIn = { ...n.namedIn, [id]: splitOf(n) };
     n.split = nextSplit(n, uid('f')); last.delete(n.id); delete n.diarized; delete n.splitNames;
   } else if (by.lines) forgetSplit(n);
   const dropOld = by.audio === undefined ? () => {} : detachAudio(n);
   if (by.audio) n.audio = by.audio;
   if (by.lines) {
     n.transcript = by.lines;
-    const gone = Object.keys(n.speakers || {}).filter(id => SPK.test(id) && fileOf(n.namedIn?.[id] ?? '') !== fileOf(splitOf(n)));
+    const gone = Object.keys(n.speakers || {}).filter(id => SPK.test(id) && n.namedIn?.[id] !== undefined && fileOf(n.namedIn[id]) !== fileOf(splitOf(n)));
     moveOwners(n, id => (gone.includes(id) ? undefined : id));
     for (const id of gone) { delete n.speakers![id]; if (n.guessed) delete n.guessed[id]; if (n.namedIn) delete n.namedIn[id]; }
   }

@@ -18,7 +18,7 @@ import { speakersModal, speakersSave } from '../../src/recording/review';
 import { diarizeNote } from '../../src/transcript/diarize';
 import { newSpeakerModal, newSpeakerSubmit, setSpeaker } from '../../src/transcript/edit';
 import { importAudio } from '../../src/transcript/import';
-import { forgetSplit, isGuess, profileName } from '../../src/transcript/voice-names';
+import { forgetSplit, isGuess, profileName, replaceContent } from '../../src/transcript/voice-names';
 import { LISTEN_MS } from '../../src/transcript/voices';
 import { postLive } from '../../src/transcript/whisper';
 
@@ -217,6 +217,20 @@ describe('các ca bên cạnh', () => {
     const n = await named(); Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: n.title, mime: 'audio/webm', seconds: 60, channels: 'mic+system' }, keys: [] }); await recoverSave(); expect(shown(n)).toBe('Lan | Hùng');
     await name(n, { spk3: 'Vy' }); await later(); expect(await people()).toEqual({ Lan: 2, 'Hùng': 2 });
   });
+  it('ghi đè, không tách được: người bên kia có tên mặc định, không phải "Speaker 2"', async () => {
+    const n = await named(); await overwrite(n); expect(n.speakers).toEqual({ spk2: 'Other side' }); again(n); expect(n.speakers).toEqual({ spk2: 'Other side' });
+  });
+  it('ghi đè, tách xong chưa đặt tên, chép lại ra thứ tự đảo: việc trong biên bản vẫn đúng người', async () => {
+    const n = await named(); await overwrite(n); n.transcript = LINES([4, 10, 30, 45]); await strangers(n); expect(shown(n)).toBe('- | -');
+    n.enhanced = { actions: [{ owner: 'spk2', text: 'Việc của người nói trước' }, { owner: 'spk3', text: 'Việc của người nói sau' }] };
+    replaceContent(n, { lines: LINES([30, 45, 50]) as any }); expect(n.enhanced.actions.map((x: any) => x.owner)).toEqual(['spk2', 'spk3']);
+    // Người nói sau (28–40) giờ là spk2, người nói trước (4–15, 44–60) là spk3
+    await split(n, TALK, [voice(MAI), voice(6)]); expect(n.enhanced.actions.map((x: any) => x.owner)).toEqual(['spk3', 'spk2']);
+  });
+  it('ghi đè: việc của file cũ giữ tên cũ bằng chữ, kể cả tên mặc định', async () => {
+    const n = note(); await split(n, TALK, [voice(MAI), voice(6)]); n.enhanced = { actions: [{ owner: 'spk3', text: 'Việc cũ' }] }; await overwrite(n);
+    expect(n.enhanced.actions[0]).toMatchObject({ owner: 'me', otherOwner: 'Other side 2' }); expect(n.speakers).toEqual({ spk2: 'Other side' });
+  });
   it('kho giọng lỗi lúc nhận giọng: tên cũ thành gợi ý, mẫu của lượt trước không bị chuyển', async () => {
     const n = await named(); again(n); bindFails = true; await talkAgain(n); expect(shown(n)).toBe('Hùng? | Lan?'); bindFails = false;
     await name(n, { spk2: 'Vy' }); await settle(); expect(await people()).toEqual({ Lan: 2, 'Hùng': 2 }); expect(axes()).toEqual({ Lan: [LAN], 'Hùng': [HUNG] });
@@ -327,8 +341,12 @@ describe('dòng chặn', () => {
 describe('mọi chỗ đổi file ghi âm hay thay lời thoại đi qua replaceContent', () => {
   const sources = import.meta.glob('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   const found = (re: RegExp) => Object.entries(sources).flatMap(([f, text]) => [...text.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '').matchAll(re)].map(m => `${f.replace('../../src/', '')}: ${m[0].replace(/\s+/g, ' ')}`)).sort();
+  // Mọi phép gán, vế phải là gì cũng bắt: `= []` là cách viết đã gây lỗi ghi đè
+  const LINES_SET = /[\w!)]+(?:\.transcript|\[['"]transcript['"]\])!?\s*=(?![=>])\s*[\w.[]+|\.transcript!?\.length\s*=(?!=)|\.transcript!?\.splice\(\s*0\s*[,)]|Object\.assign\(\w+, \{[^;]*\btranscript\b|delete \w+!?\.transcript\b/g;
+  it.each(['n.transcript = []', 'n.transcript = [...a]', "n['transcript'] = x", 'n.transcript! = lines', 'n.transcript.length = 0', 'n.transcript.splice(0, 9)', 'n.transcript.splice(0)', 'Object.assign(n, { transcript: [] })', 'delete n.transcript'])('mẫu quét bắt được: %s', code => { expect(code.match(LINES_SET)).not.toBeNull(); });
+  it.each(['n.transcript === x', 'n.transcript.splice(i, 1)', 'n.transcript.length === 0', 'n.transcript.map(l => l)'])('mẫu quét bỏ qua: %s', code => { expect(code.match(LINES_SET)).toBeNull(); });
   it('thay lời thoại', () => {
-    expect(found(/[\w!)]+(?:\.transcript|\[['"]transcript['"]\])!?\s*=(?!=)\s*[\w.]+|\.transcript!?\.length\s*=(?!=)/g)).toEqual([
+    expect(found(LINES_SET)).toEqual([
       'agents/view.ts: a.transcript = false', 'agents/view.ts: cfg.transcript = d.transcript', 'agents/view.ts: draft.transcript = tr.checked', // công tắc "gửi kèm lời thoại"
       'data/store.ts: n.transcript = Array.isArray', 'data/store.ts: n.transcript = Array.isArray', // đọc ghi chú từ đĩa
       'transcript/voice-names.ts: n.transcript = by.lines', 'transcript/voice-names.ts: n.transcript = lines',

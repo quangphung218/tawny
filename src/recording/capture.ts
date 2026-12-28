@@ -512,10 +512,11 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
     const redo = !!r.redo && hasFile && !!n.audio;
     if (redo) n.whisperQueue = { ...n.whisperQueue, redo: n.audio.id, at: Date.now() }; else { delete n.whisperQueue; delete n.tGone; }
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
-    if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
     n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: mainLang(n), live: true };
     const post = redo || shouldDiarize(n); if (post) n.whisper.post = true;
     replaceContent(n, { lines: post ? n.transcript : mergeTurns(n.transcript) });
+    // Sau replaceContent: chỗ đó bỏ tên của file cũ
+    if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
   }
   saveResult(); render();
 }
