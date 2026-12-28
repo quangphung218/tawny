@@ -18,10 +18,10 @@ export function versionsOf(n) {
   return n.versions;
 }
 export function versionData(n, v) { return v && v.id === n.vActive ? n.enhanced : (v && v.data) || null; }
-function carryDone(from, to) { if (!from || !from.actions || !to || !to.actions) return; to.actions.forEach(a => { const old = from.actions.find(o => o.text.trim().toLowerCase() === a.text.trim().toLowerCase()); if (old) a.done = old.done; }); carryReminders(from.actions, to.actions); }
+function carryDone(n, from, to) { if (!from || !from.actions || !to || !to.actions) return; to.actions.forEach(a => { const old = from.actions.find(o => o.text.trim().toLowerCase() === a.text.trim().toLowerCase()); if (old) a.done = old.done; }); carryReminders(n, from.actions, to.actions); }
 export function pushVersion(n, e, meta) {
   versionsOf(n); const cur = n.versions.find(v => v.id === n.vActive);
-  if (cur) cur.data = n.enhanced; carryDone(n.enhanced, e);
+  if (cur) cur.data = n.enhanced; carryDone(n, n.enhanced, e);
   const id = uid('v'); n.versions.push({ id, at: Date.now(), edited: false, data: null, ...meta });
   n.enhanced = e; n.vActive = id; linkNew(n, e.actions, Date.now());
   // Giữ cả bản vừa thay ra (bản đang dùng trước đó), chỉ xoá bản cũ nhất còn lại (TT-11)
@@ -29,14 +29,14 @@ export function pushVersion(n, e, meta) {
   ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
 }
 export function addVersion(n, e, meta) {
-  versionsOf(n); carryDone(n.enhanced, e);
+  versionsOf(n); carryDone(n, n.enhanced, e);
   const id = uid('v'); n.versions.push({ id, at: Date.now(), edited: false, data: e, ...meta });
   while (n.versions.length > MAX_VERSIONS) { const i = n.versions.findIndex(v => v.id !== n.vActive && v.id !== id); if (i < 0) break; n.versions.splice(i, 1); }
   return id;
 }
 export function useVersion(n, id) {
   const cur = n.versions.find(v => v.id === n.vActive); const tv = n.versions.find(v => v.id === id); if (!tv || tv === cur) return;
-  if (cur) cur.data = n.enhanced; carryDone(n.enhanced, tv.data);
+  if (cur) cur.data = n.enhanced; carryDone(n, n.enhanced, tv.data);
   n.enhanced = tv.data; tv.data = null; n.vActive = id; linkNew(n, n.enhanced?.actions, tv.at || 0); ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null };
 }
 export function verMeta(v) {

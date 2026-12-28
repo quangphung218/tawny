@@ -133,6 +133,19 @@ test('ẩn tên: tên không còn trong file và tên file', async ({ page }, in
   expect(html).toContain('<b>Person 2:</b> Đồng ý phương án hai');
 });
 
+test('ẩn tên: tên người dự, người nói, người dùng trong câu chữ thành Person N, cả trang (#357); việc chung ghi đủ người (#356)', async ({ page }, info) => {
+  const all = 'Alex Morgan, Nguyễn Lan, John Smith, Phạm Thu Hoa, Carlos Vega';
+  await seed(page, { title: `Họp với ${all}`, attendees: ['me', 'Nguyễn Lan', 'John Smith'], raw: `Ghi: ${all}`, speakers: { spk2: 'Phạm Thu Hoa' }, transcript: [['me', 'Lan gửi báo giá', 2], ['spk2', all, 9]],
+    enhanced: { summary: 'Nguyễn Lan trình bày tiến độ. John Smith đồng ý với kế hoạch. Hai bên thanh toán đủ.', points: [all], decisions: ['John Smith duyệt ngân sách'], questions: [all],
+      actions: [{ text: 'Nhắc Nguyễn Lan', owner: 'John Smith', done: false }, { text: 'Đặt phòng họp', owner: 'me', otherOwner: 'Carlos Vega và Nguyễn Lan', done: false }] } });
+  await openDialog(page); const plain = readFileSync((await savePage(page, info)).path, 'utf8'); expect(plain).toContain('Đặt phòng họp (Carlos Vega và Nguyễn Lan)');
+  await openDialog(page); for (const x of ['transcript', 'notes', 'redact']) await turnOn(page, x);
+  const html = readFileSync((await savePage(page, info)).path, 'utf8');
+  for (const s of all.split(', ')) expect(html, s).not.toContain(s);
+  expect(html).toContain('Person 3 trình bày tiến độ. Person 4 đồng ý với kế hoạch. Hai bên thanh toán đủ.');
+  expect(html).toContain('Nhắc Person 3 (Person 4)'); expect(html).toContain('Đặt phòng họp (Person 5, Person 3)'); expect(html).toContain('</b> Person 3 gửi báo giá');
+});
+
 test('cuộc họp một giờ, ghi âm 64 kbps: cỡ hiện đúng, giao diện vẫn chạy trong lúc tạo file', async ({ page }, info) => {
   const lines = Array.from({ length: 1200 }, (_, i) => [i % 2 ? 'spk2' : 'me', `Câu ${i}: phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới.`, i * 3]);
   await seed(page, { transcript: lines }, { junk: 28_800_000 });

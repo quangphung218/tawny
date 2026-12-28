@@ -99,9 +99,9 @@ describe('ẩn tên', () => {
     const n = note({ attendees: ['me', 'Phạm Lan'], enhanced: enhanced({ actions: [act('T', 'me', { otherOwner: 'Pham Lan' })] }) }); state.notes = [n];
     expect(tasksOf(share(n, { redact: true }))).toEqual(['☐ T (Person 2)']);
   });
-  it('câu chữ: tên một từ chỉ thay khi viết hoa; tên chung app tự đặt giữ nguyên; tên người dự trong câu chữ như trước', () => {
+  it('câu chữ: tên một từ chỉ thay khi viết hoa; tên chung app tự đặt giữ nguyên; tên người dự trong câu chữ cũng được thay (#357)', () => {
     const html = redacted({ raw: '', enhanced: enhanced({ summary: 'Họp sáng mai với Mai và Bella Stone. Speaker 9 nói.', actions: [act('A', 'me', { otherOwner: 'Mai' }), act('B', 'me', { otherOwner: 'Speaker 9' })] }) });
-    expect(html).toContain('<p>Họp sáng mai với Person 3 và Bella Stone. Speaker 9 nói.</p>');
+    expect(html).toContain('<p>Họp sáng mai với Person 3 và Person 2. Speaker 9 nói.</p>');
   });
   const both = (owners: string | string[], s: string) => { // cùng câu ở tiêu đề và ở tóm tắt
     const html = redacted({ title: s, raw: '', enhanced: enhanced({ summary: s, actions: [owners].flat().map(x => act('T', 'me', { otherOwner: x })) }) }); const d = new DOMParser().parseFromString(html, 'text/html');
@@ -109,17 +109,19 @@ describe('ẩn tên', () => {
   };
   it.each([['khách hàng', 'Chốt hàng tồn với khách'], ['khách hàng', 'Khách hàng chốt giá'], ['cả nhóm', 'Họp nhóm'], ['Cả nhóm', 'Cả nhóm chốt. Cả hai'], ['the sales team', 'Sales team sync'], ['client', 'Client call'], ['N/A', 'Plan A, N ngày']])(
     'nhãn chung "%s" không phải tên riêng: "%s" giữ nguyên, ô người làm vẫn là Person N', (owner, s) => { expect(both(owner, s)).toEqual({ title: s, summary: s, tasks: ['☐ T (Person 3)'] }); });
-  it.each(['Carlos Vega and Dana Cole', 'Carlos Vega, Dana Cole', 'Carlos Vega (Dana Cole)', 'Carlos Vega và Dana Cole', 'anh Carlos Vega / chị Dana Cole', 'Carlos Vega & Dana Cole', 'Carlos Vega - Dana Cole'])(
-    'nhiều tên trong một chuỗi "%s": từng tên đều bị thay', owner => { expect(both(owner, 'Carlos Vega signs, dana cole pays')).toEqual({ title: 'Person 3 signs, Person 3 pays', summary: 'Person 3 signs, Person 3 pays', tasks: ['☐ T (Person 3)'] }); });
+  it.each(['Carlos Vega and Dana Cole', 'Carlos Vega, Dana Cole', 'Carlos Vega và Dana Cole', 'anh Carlos Vega / chị Dana Cole', 'Carlos Vega & Dana Cole', 'Carlos Vega - Dana Cole'])(
+    'nhiều tên trong một chuỗi "%s": mỗi người một số (#356)', owner => { expect(both(owner, 'Carlos Vega signs, dana cole pays')).toEqual({ title: 'Person 3 signs, Person 4 pays', summary: 'Person 3 signs, Person 4 pays', tasks: ['☐ T (Person 3, Person 4)'] }); });
+  it('cùng người ở hai việc chung thì cùng số', () => { expect(both(['Carlos Vega và Dana Cole', 'Carlos Vega và Bella Stone', 'Dana Cole'], 'x').tasks).toEqual(['☐ T (Person 4, Person 3)', '☐ T (Person 4, Person 2)', '☐ T (Person 3)']); });
+  it('tên thứ hai trong ngoặc có thể là nơi làm: một số cho cả chuỗi, tên nào cũng bị thay', () => { expect(both('Carlos Vega (Dana Cole)', 'Carlos Vega signs, dana cole pays')).toEqual({ title: 'Person 3 signs, Person 3 pays', summary: 'Person 3 signs, Person 3 pays', tasks: ['☐ T (Person 3)'] }); });
   it('tên kèm công ty, tên có từ nối viết thường', () => {
     expect(both('Carlos Vega (Acme)', 'Carlos Vega signs.').summary).toBe('Person 3 signs.');
     expect(both('Ludwig van Dyke', 'The van of Ludwig van Dyke')).toMatchObject({ title: 'The van of Person 3', summary: 'The van of Person 3' });
   });
   it.each([['Anh Nguyễn Văn Minh', 'Nguyễn Văn Minh'], ['Chị Phạm Lan', 'Phạm Lan'], ['Mr. Carlos Vega', 'Carlos Vega'], ['Dr Carlos Vega', 'Carlos Vega'], ['Carlos Vega bên Acme', 'Carlos Vega'], ['Carlos Vega from Acme', 'Carlos Vega'],
-    ['Carlos Vega team', 'Carlos Vega'], ["Carlos Vega's team", 'Carlos Vega'], ['Carlos Vega’s team', 'Carlos Vega'], ['Carlos Vega cùng Dana Cole', 'Dana Cole'], ['Acme | Carlos Vega', 'Carlos Vega'], ['Acme: Carlos Vega', 'Carlos Vega'], ['Acme\nCarlos Vega', 'Carlos Vega'],
+    ['Carlos Vega team', 'Carlos Vega'], ["Carlos Vega's team", 'Carlos Vega'], ['Carlos Vega’s team', 'Carlos Vega'], ['Carlos Vega cùng Dana Cole', 'Carlos Vega'], ['Acme | Carlos Vega', 'Carlos Vega'], ['Acme: Carlos Vega', 'Carlos Vega'], ['Acme\nCarlos Vega', 'Carlos Vega'],
     ['anh Minh', 'Minh'], ['Anh Minh bên kế toán', 'Minh'], ['Minh bên Acme', 'Minh'], ['Phạm Thúy', 'Phạm Thuý'], ['Phạm Lan', 'Pham Lan'], ['Pham Lan', 'Phạm Lan'], ['Đặng Đức', 'Dang Duc'],
     ['PM Carlos Vega', 'Carlos Vega'], ['Team Minh', 'Minh'], ['Minh team', 'Minh'], ['Sếp Minh', 'Minh'], ['BS. Minh', 'Minh'], ['Giám Đốc Minh', 'Minh'], ['Carlos Vega Acme', 'Carlos Vega'], ['Minh phụ trách', 'Minh'], ['Team của Minh', 'Minh'],
-    ['Carlos Vega.', 'Carlos Vega'], ['"Carlos Vega"', 'Carlos Vega'], ['Carlos Vega–Dana Cole', 'Dana Cole'], ['@Carlos Vega', 'Carlos Vega'], ['carlos vega', 'Carlos Vega'], ['anh minh', 'Minh'], ['İbrahim Kaya', 'İbrahim Kaya'],
+    ['Carlos Vega.', 'Carlos Vega'], ['"Carlos Vega"', 'Carlos Vega'], ['Carlos Vega–Dana Cole', 'Carlos Vega'], ['@Carlos Vega', 'Carlos Vega'], ['carlos vega', 'Carlos Vega'], ['anh minh', 'Minh'], ['İbrahim Kaya', 'İbrahim Kaya'],
     ['Phạm Lan Anh', 'Phạm Lan Anh'], ['Nguyễn Văn Toàn', 'Nguyễn Văn Toàn'], ['Jean-Pierre Dubois', 'Jean-Pierre Dubois'], ['Dana O’Brien', 'Dana O’Brien'], ['J. Smith', 'J. Smith'], ['Anh Toàn', 'Toàn'], ['Anh Công', 'Công'], ['Chị Nhân', 'Nhân'], ['Toàn', 'Toàn'], ['Nhân', 'Nhân'], ['Giám đốc Toàn', 'Toàn'], ['Anh Toàn phụ trách', 'Toàn'], ['Công Phượng', 'Công Phượng'],
     ['PM Carlos Vega phụ trách', 'Carlos Vega'], ['Kế toán Phạm Lan phụ trách', 'Phạm Lan'], ['Team Minh phụ trách', 'Minh'],  ['Carlos Vega (Acme)', 'Carlos Vega']])(
     'người làm "%s": "%s" trong câu chữ bị thay', (owner, name) => { const s = `Gặp ${name}, ${name.toUpperCase()} ký`; const want = 'Gặp Person 3, Person 3 ký'; expect(both(owner, s)).toMatchObject({ title: want, summary: want }); });
