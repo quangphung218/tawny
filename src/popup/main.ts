@@ -79,10 +79,10 @@ function afterHtml(c: After, size: Size) {
 const time = () => `<span class="s-dot" aria-hidden="true"></span><span class="s-timer" data-timer>00:00</span>`;
 const quietHtml = () => `<p class="s-note is-warn" role="status">${icon('alert', 'icon icon-sm')}<span>${t('recording.other.silent')}</span></p>`;
 /** Dòng nhỏ trên sóng, chỉ một việc một lúc: micro bị ngắt, micro im lặng, người khác im lặng, nhắc báo mọi người, chỉ thu được một bên, tên cuộc họp trước câu đầu.
-    Micro bị ngắt mà người khác cũng im lặng thì không còn ghi được gì: hiện cả hai dòng */
+    Micro bị ngắt hay im lặng mà người khác cũng im lặng thì hiện cả hai dòng: người dùng có thể đã tự tắt micro và bỏ qua dòng đầu */
 function subHtml(c: Bar, first: boolean) {
   if (c.warn === 'lost') return `<p class="s-note is-warn has-close" role="alert">${icon('alert', 'icon icon-sm')}<span>${t('popup.live.micGone')}</span>${iconBtn('warn-close', t('common.close'), 'x', 'btn-ghost')}</p>${c.quiet ? quietHtml() : ''}`;
-  if (c.warn) return `<p class="s-note is-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.warn === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</span></p>`;
+  if (c.warn) return `<p class="s-note is-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.warn === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</span></p>${c.quiet ? quietHtml() : ''}`;
   if (c.quiet) return quietHtml();
   if (c.remind) return `<p class="s-note">${icon('info', 'icon icon-sm')}<span>${t('recording.started.remind')}</span></p>`;
   if (c.other === 'off' || c.other === 'wait' || c.other === 'ended') return `<p class="s-note"><span>${t('popup.live.onlyYou')}</span></p>`;
