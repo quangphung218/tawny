@@ -7,7 +7,7 @@ import { replaceState, state } from '../../src/core/state';
 import { ownerName, personKey, personPage } from '../../src/data/people';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
-import { noteMarkdown, slackText, summaryMarkdown } from '../../src/export/index';
+import { noteMarkdown, slackText, summaryHtml, summaryMarkdown } from '../../src/export/index';
 import { type ShareKind, type ShareOptions, sharePage } from '../../src/export/share-page';
 
 /* #364: một bảng tên người đi qua mọi cách xuất, Hỏi Tawny và trang của một người. Tên do AI trả đi qua toEnhanced (ownerFor) như thật.
@@ -15,11 +15,11 @@ import { type ShareKind, type ShareOptions, sharePage } from '../../src/export/s
 
 const ME = 'An Vũ';
 const OPT: ShareOptions = { summary: true, transcript: true, notes: true, images: false, audio: false, filed: true, redact: false };
-/** Chữ người đọc thấy trong trang chia sẻ, mỗi khối một dòng */
-const page = (n: any, kind: ShareKind = 'html', o: Partial<ShareOptions> = {}) => sharePage(n, { ...OPT, ...o }, {}, kind).map(x => (typeof x === 'string' ? x : '')).join('')
-  .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<\/(li|p|h\d|div)>/g, '\n').replace(/<[^>]+>/g, '');
+/** Chữ người đọc thấy, mỗi khối một dòng */
+const page = (n: any, kind: ShareKind = 'html', o: Partial<ShareOptions> = {}) => text(sharePage(n, { ...OPT, ...o }, {}, kind).map(x => (typeof x === 'string' ? x : '')).join(''));
+const text = (html: string) => html.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<\/(li|p|h\d|div)>/g, '\n').replace(/<[^>]+>/g, '');
 const EXITS: Record<string, (n: any) => string> = {
-  'summary Markdown': n => summaryMarkdown(n), 'note Markdown': n => noteMarkdown(n), Slack: n => slackText(n), 'web page': n => page(n), PDF: n => page(n, 'pdf'),
+  'summary Markdown': n => summaryMarkdown(n), 'note Markdown': n => noteMarkdown(n), Slack: n => slackText(n), 'Slack (HTML)': n => text(summaryHtml(n)), 'web page': n => page(n), PDF: n => page(n, 'pdf'),
   Ask: n => packContext(rankNotes([n], 'TASK1', n.date), 'TASK1', 8000).ctx,
 };
 function mk(people: string[], j: any) {
@@ -47,8 +47,8 @@ const ROWS: [ai: string, people: string[], show: string[], hide: string[]][] = [
 beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.name = ME; state.notes = []; });
 
 describe('người làm ở mọi cách xuất', () => {
-  for (const [ai, people, show, hide] of ROWS) for (const [k, text] of Object.entries(EXITS)) it(`"${ai}", người dự ${people.join(', ')}: ${k}`, () => {
-    const line = text(task(people, ai)).split('\n').find(x => x.includes('TASK1')) || ''; expect(line).not.toBe('');
+  for (const [ai, people, show, hide] of ROWS) for (const [k, exit] of Object.entries(EXITS)) it(`"${ai}", người dự ${people.join(', ')}: ${k}`, () => {
+    const line = exit(task(people, ai)).split('\n').find(x => x.includes('TASK1')) || ''; expect(line).not.toBe('');
     for (const w of show) expect(line).toContain(w);
     for (const w of hide) expect(line).not.toContain(w);
   });

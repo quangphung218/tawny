@@ -79,14 +79,15 @@ describe('mỗi cảnh báo trong lúc ghi làm cửa sổ nổi khác bản ghi
 });
 
 /* ---------- App tự dừng ---------- */
-const STOPS: Record<Exclude<StopReason, 'user'>, { source?: 'mic-tab'; stop: (n: any) => void | Promise<void> }> = {
-  'mic-lost': { stop: () => micLost() },
-  'both-lost': { source: 'mic-tab', stop: () => { micLost(); expect(rec.active).toBe(true); tab.track.onended!(); } },
-  'recorder-error': { stop: () => { media.recorder.onerror(new Event('error')); } },
-  'max-length': { stop: async () => { recCfg().maxMin = 60; rec.seconds = 3600; await tick(1100); } },
-  silence: { stop: async () => { silent(16); await tick(1100); } },
-  calendar: { stop: async n => { Object.assign(n, { calendar: true, date: '2026-10-02', start: '12:00', end: '13:00' }); silent(3); await tick(1100); } },
-  sleep: { stop: () => power() },
+/** says: dòng cửa sổ nổi phải nói */
+const STOPS: Record<Exclude<StopReason, 'user'>, { says: string; source?: 'mic-tab'; stop: (n: any) => void | Promise<void> }> = {
+  'mic-lost': { says: 'Microphone disconnected, recording stopped', stop: () => micLost() },
+  'both-lost': { says: 'No microphone and no system audio, recording stopped', source: 'mic-tab', stop: () => { micLost(); expect(rec.active).toBe(true); tab.track.onended!(); } },
+  'recorder-error': { says: 'Recording failed and stopped', stop: () => { media.recorder.onerror(new Event('error')); } },
+  'max-length': { says: 'Time limit reached, recording stopped', stop: async () => { recCfg().maxMin = 60; rec.seconds = 3600; await tick(1100); } },
+  silence: { says: 'Long silence, recording stopped', stop: async () => { silent(16); await tick(1100); } },
+  calendar: { says: 'Calendar end time passed, recording stopped', stop: async n => { Object.assign(n, { calendar: true, date: '2026-10-02', start: '12:00', end: '13:00' }); silent(3); await tick(1100); } },
+  sleep: { says: 'Computer went to sleep, recording stopped', stop: () => power() },
 };
 /** Cửa sổ nổi ngay sau khi người dùng bấm dừng */
 async function byUser() { await start(); act('stop'); await tick(); const html = seen(); expect(html).toContain('Writing the notes'); act('later'); await tick(3000); closeModal(true); ui.reviewing = null; setFront('front'); return html; }
@@ -95,21 +96,21 @@ const REASONS = Object.keys(STOPS) as (keyof typeof STOPS)[];
 
 describe('mỗi lần app tự dừng thì cửa sổ nổi nói lý do', () => {
   for (const k of REASONS) it(`${k}: khác lúc người dùng bấm dừng, ở lại tới khi bấm`, async () => {
-    const user = await byUser(); const n = await stopBy(k); const said = title();
-    expect(seen()).not.toBe(user); expect(said).toMatch(/stopped|recording stopped/);
+    const user = await byUser(); const n = await stopBy(k); const said = STOPS[k].says;
+    expect(seen()).not.toBe(user); expect(title()).toBe(said);
     // Lưu xong, chép xong: lý do vẫn còn, kết quả đi bằng thông báo macOS
     await tick(5000); expect(title()).toBe(said); expect(seen()).toContain('The recording is saved.');
     expect(companionDone(n, 'transcript')).toBe(false); expect(title()).toBe(said);
     act('later'); expect(seen()).toBe('');
   });
-  it('mỗi lý do một dòng riêng', async () => {
-    const said: string[] = []; for (const k of REASONS) { await stopBy(k); said.push(title()); act('later'); await tick(3000); closeModal(true); ui.reviewing = null; setFront('front'); }
-    expect(new Set(said).size).toBe(REASONS.length);
+  it('mỗi lý do một dòng riêng', () => { expect(new Set(REASONS.map(k => STOPS[k].says)).size).toBe(REASONS.length); });
+  for (const k of ['silence', 'calendar'] as const) it(`${k}: đang hỏi "kết thúc?" mà không ai trả lời thì lý do thay câu hỏi`, async () => {
+    await stopBy(k, () => { det.end = 'Zoom'; syncCompanion(); expect(title()).toBe('Did the meeting end?'); }); expect(title()).toBe(STOPS[k].says);
   });
-  for (const k of REASONS) it(`${k}: người dùng đã ẩn cửa sổ nổi thì vẫn báo`, async () => { await stopBy(k, () => { act('hide'); expect(seen()).toBe(''); }); expect(title()).toMatch(/stopped/); });
-  it('đã ẩn cửa sổ nổi: báo ngay lúc dừng, không chờ lưu xong file', async () => { await start(); act('hide'); expect(seen()).toBe(''); power(); expect(media.stopping).not.toBeNull(); expect(title()).toMatch(/stopped/); });
+  for (const k of REASONS) it(`${k}: người dùng đã ẩn cửa sổ nổi thì vẫn báo`, async () => { await stopBy(k, () => { act('hide'); expect(seen()).toBe(''); }); expect(title()).toBe(STOPS[k].says); });
+  it('đã ẩn cửa sổ nổi: báo ngay lúc dừng, không chờ lưu xong file', async () => { await start(); act('hide'); expect(seen()).toBe(''); power(); expect(media.stopping).not.toBeNull(); expect(title()).toBe(STOPS.sleep.says); });
   for (const k of REASONS) it(`${k}: vừa rời cửa sổ chính thì vẫn báo; đang ở cửa sổ chính thì không`, async () => {
-    await stopBy(k, () => { setFront('front'); setFront('blur'); }); expect(title()).toMatch(/stopped/); act('later'); await tick(3000); closeModal(true); ui.reviewing = null;
-    await stopBy(k, () => setFront('front')); expect(seen()).toBe(''); setFront('hidden'); await tick(); expect(title()).not.toMatch(/stopped/);
+    await stopBy(k, () => { setFront('front'); setFront('blur'); }); expect(title()).toBe(STOPS[k].says); act('later'); await tick(3000); closeModal(true); ui.reviewing = null;
+    await stopBy(k, () => setFront('front')); expect(seen()).toBe(''); setFront('hidden'); await tick(); expect(title()).not.toBe(STOPS[k].says);
   });
 });
