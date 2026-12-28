@@ -256,7 +256,8 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
     if (err.kind !== 'json' && err.kind !== 'ctx') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }
-    if (opts.quiet) { toast(`${t('ai.sum.failTitle')} · ${esc(n.title)}`, 'error', 8000); return; }
+    // Chạy nền lúc hộp khác đang mở hay đang gõ ghi chú (#358): hộp lỗi sẽ thay hộp đó, cướp con trỏ; báo bằng toast
+    if (opts.quiet || (opts.bg && ($('#modal-root')?.firstElementChild || typingInNotes()))) { toast(`${t('ai.sum.failTitle')} · ${esc(n.title)}`, 'error', 8000); return; }
     openModal({ title: t('ai.sum.failTitle'), body: `${kept ? `<p class="small">${t('ai.sum.keptParts', { kept, total: err.chunks ?? kept })}</p>` : ''}${err.kind === 'json' ? `<p>${t('ai.sum.badJson')}</p>${err.text ? `<pre class="w-err">${esc(err.text.slice(0, 300))}</pre>` : ''}` : llmErrorHtml(err)}`,
       foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a>${canSummarizeLocally(n) ? `<button class="btn" data-action="sum-local" data-note="${esc(n.id)}">${icon('notes', 'icon icon-sm')}${t('ai.local.use')}</button>` : ''}<button class="btn btn-primary" data-action="ver-redo-run" data-note="${esc(n.id)}" data-provider="${esc(use.provider)}" data-model="${esc(use.model)}">${icon('refresh', 'icon icon-sm')}${kept ? t('ai.sum.continue') : t('common.retry')}</button>` });
   }

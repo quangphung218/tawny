@@ -22,8 +22,8 @@ import { save } from '../../src/data/save';
 import { models, setList } from '../../src/desktop/model-status';
 import { onClick } from '../../src/events/click';
 import { deleteNote } from '../../src/events/trash';
-import { setLocale } from '../../src/i18n';
-import { closeModal } from '../../src/overlays/modal';
+import { setLocale, t } from '../../src/i18n';
+import { closeModal, openModal } from '../../src/overlays/modal';
 import type { WModelsList } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
 import { media, PENDING_META, recStop, startCapture } from '../../src/recording/capture';
@@ -119,6 +119,15 @@ describe('app tắt trước khi chép xong', () => {
     const area = $('#notes-area') as HTMLTextAreaElement; if (typing) { area.focus(); area.value = 'abc'; }
     await drainQueue(); await wait(() => n.enhanced); await quiet(); expect(ui.noteTab).toBe(tab);
     if (typing) { expect($('#notes-area')).toBe(area); expect(document.activeElement).toBe(area); expect(area.value).toBe('abc'); }
+  });
+  it.each(['dialog', 'notes', 'idle'] as const)('chép tiếp xong mà model tóm tắt lỗi, lúc đó: %s', async where => {
+    await record(); await stop(); await restart(); aiCfg().llm.provider = 'ollama'; aiCfg().llm.model = 'x'; ui.noteTab = 'mine'; openNote();
+    if (where === 'dialog') openModal({ title: 'Đang mở', body: '<input id="open-input">', foot: '' });
+    const el = $(where === 'dialog' ? '#open-input' : '#notes-area') as HTMLInputElement; if (where !== 'idle') { el.focus(); el.value = 'abc'; }
+    const failed = () => toasts().concat(modalTitle() ?? '').some(x => x.includes(t('ai.sum.failTitle')));
+    await drainQueue(); await wait(failed); await quiet(); expect(texts()).toEqual([FULL]);
+    if (where === 'idle') { expect(modalTitle()).toBe(t('ai.sum.failTitle')); return; }
+    expect(modalTitle() || '').toBe(where === 'dialog' ? 'Đang mở' : ''); expect(document.activeElement).toBe(el); expect(el.value).toBe('abc');
   });
   it('không bật tự tóm tắt: chép tiếp, không tóm tắt', async () => {
     state.settings.autoEnhance = false; await record(); await stop(); expect(onDisk(n.id).whisperQueue.then).toBeUndefined();
