@@ -3,7 +3,7 @@ import type { TranscriptLine } from '../data/types';
 import { speakerOf } from '../transcript/channels';
 import { type LiveResult, LiveSession } from '../transcript/live';
 import { type Segment, SEG_RATE, type Track } from '../transcript/segmenter';
-import { langCode, LangVote, type WhisperLang } from '../transcript/whisper-lang';
+import { heardLang, langCode, LangVote, type WhisperLang } from '../transcript/whisper-lang';
 import { usesBundled, usesWhisper, wavBlob, whisperLines, whisperSegment } from '../transcript/whisper';
 import { whisperModelMissingNow } from '../desktop/model-status';
 import { LiveModel } from './live-model';
@@ -27,23 +27,33 @@ export interface LiveSink {
 }
 /** Dừng ghi: chờ chép hết phần đã nhận. redo: có đoạn do model nhanh chép (#330), hay chép bằng ngôn ngữ khác ngôn ngữ nhận ra sau
     đó (#287), nên cần chép lại cả file. */
-export async function finishLive(tap: LiveTap): Promise<LiveResult> { const r = await tap.session.finish(); tap.langs.close(); return tap.model.used || tap.langs.wrong ? { ...r, redo: true } : r; }
+export async function finishLive(tap: LiveTap): Promise<LiveResult> {
+  const r = await tap.session.finish();
+  // Lỗi giữa chừng hay không ra dòng nào: lượt chép cả file sau đó nghe được nhiều hơn, để nó tự nhận
+  if (r.ok && r.lines) tap.langs.close((from, to) => tap.session.maybeEcho(from, to));
+  return tap.model.used || tap.langs.wrong ? { ...r, redo: true } : r;
+}
 
-/** Ngôn ngữ của từng track khi cuộc họp để Tự nhận diện (#287) */
+/** Ngôn ngữ của từng track khi cuộc họp để Tự nhận diện (#287), và của "Người khác" với cài đặt mặc định (#363) */
 export class LiveLangs {
-  /** Có đoạn đã chép bằng ngôn ngữ khác ngôn ngữ đã khoá */
+  /** Có đoạn đã chép bằng ngôn ngữ khác ngôn ngữ đã khoá, hay câu của "Bạn" là tiếng người khác lọt vào (close) */
   wrong = false;
   private votes = new Map<Track, LangVote>(); private sent = new Map<Track, Set<WhisperLang>>();
+  /** Các đoạn của "Bạn" nghe ra thứ tiếng khác thứ tiếng đã dùng để chép (giây) */
+  private odd: { from: number; to: number; heard: WhisperLang }[] = [];
   constructor(private sink: Pick<LiveSink, 'lang' | 'lock'>) {}
-  /** Chép một đoạn. Chưa biết ngôn ngữ thì gửi 'auto', rồi gửi lại nếu server chọn khác ngôn ngữ nghe được từ đầu tới giờ */
+  /** Chép một đoạn. Chưa biết ngôn ngữ thì nghe (LangVote.hear), rồi gửi lại nếu đoạn đó được chép bằng ngôn ngữ khác ngôn ngữ nghe được từ đầu tới giờ */
   async ask(s: Segment, send: (lang: string) => Promise<any>): Promise<any> {
     const lang = this.sink.lang(s.track, s.start); const track = s.track;
-    let data = await send(lang); if (lang !== 'auto' || !track) return data;
-    // Không có lời (tiếng gõ phím): xác suất trong phản hồi là của request trước, có thể của track kia
-    if (!data?.segments?.length) return data;
-    const v = this.votes.get(track) || new LangVote(); this.votes.set(track, v);
-    v.add(data, s.pcm.length / SEG_RATE - (s.overlap || 0));
-    const pick = v.pick; if (langCode(data?.language) !== pick) data = await send(pick);
+    if (lang !== 'auto' || !track) {
+      const data = await send(lang); const other = heardLang(data);
+      if (track === 'me' && other && other !== lang && data.segments?.length) this.odd.push({ from: s.start, to: s.start + s.pcm.length / SEG_RATE, heard: other });
+      return data;
+    }
+    const v = this.votes.get(track) || new LangVote(langCode(this.sink.lang())); this.votes.set(track, v);
+    const heard = await v.hear(send, () => s.pcm.length / SEG_RATE - (s.overlap || 0)); let data = heard.data;
+    if (heard.lang === null) return data;
+    const pick = v.pick; if (heard.lang !== pick) data = await send(pick);
     this.sent.set(track, (this.sent.get(track) || new Set()).add(pick));
     // Người dùng chọn ngôn ngữ trong lúc chờ server: lựa chọn đó thắng
     if (v.done && this.sink.lang(track, s.start) === 'auto') this.lock(track, pick);
@@ -53,8 +63,13 @@ export class LiveLangs {
     if ([...this.sent.get(track)!].some(x => x !== lang)) this.wrong = true;
     this.votes.delete(track); this.sink.lock?.(track, lang);
   }
-  /** Dừng ghi trước khi đủ 30 giây có tiếng: chốt theo phần đã nghe */
-  close() { for (const [track, v] of [...this.votes]) if (this.sink.lang(track, 0) === 'auto') this.lock(track, v.pick); }
+  /** Dừng ghi. Chưa đủ 30 giây có tiếng: chốt theo phần đã nghe.
+      Tiếng người khác lọt vào micro lúc chưa đo được mức lọt được chép bằng ngôn ngữ của "Bạn". Hai bên nói hai thứ tiếng thì chữ không trùng câu gốc nên
+      dropEcho không gỡ được (#363): báo chép lại cả file, lượt đó tắt tiếng lọt trên cả file (trackMutes). maybe: LiveSession.maybeEcho */
+  close(maybe: (from: number, to: number) => boolean = () => false) {
+    for (const [track, v] of [...this.votes]) if (this.sent.has(track) && this.sink.lang(track, 0) === 'auto') this.lock(track, v.pick);
+    if (this.odd.some(x => this.sink.lang('them', x.from) === x.heard && maybe(x.from, x.to))) this.wrong = true;
+  }
 }
 
 const toWav = (a: Float32Array) => wavBlob(a.length, LIVE_RATE, (i: number) => a[i]);

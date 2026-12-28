@@ -8,6 +8,7 @@
    $FAKE_WHISPER_SLOW=<tên file model>:<ms>: server chạy model đó mất chừng ấy mili giây cho mỗi request, và câu trả về kèm tên model (#330).
    $FAKE_WHISPER_TRACKS=1: mỗi request nghe một track (#287). Tiếng liền (sóng sin của fake-helper.mjs) là người khác: trả câu thứ hai; tiếng ngắt quãng
    (tiếng bíp của micro giả) là Bạn: trả câu đầu. File ghi lượt gọi có thêm track. Giá trị them: chỉ người khác nói, track của họ có cả hai câu, track của Bạn không có câu nào.
+   $FAKE_WHISPER_HEARS=me=en,them=vi: tiếng nói thật của từng track. Phản hồi kèm language_probabilities theo âm thanh, không theo ngôn ngữ được gửi, như whisper.cpp (#363).
    $FAKE_WHISPER_CRASH_FRESH=1: như whisper.cpp v1.7.6 với --vad (#192): request verbose_json đầu tiên của tiến trình mới (chưa có
    request nào tính mel) làm tiến trình chết (SIGKILL thay cho SIGSEGV). $FAKE_WHISPER_CRASH_WARM=1: request làm nóng
    (tawny-warmup.wav) làm tiến trình chết; $FAKE_WHISPER_CRASH_WARM_ONCE: chỉ lần đầu. */
@@ -69,7 +70,8 @@ const server = createServer(async (req, res) => {
     // $FAKE_WHISPER_TIMES: mỗi request xong ghi một dòng (giây âm thanh, lúc tới, lúc bắt đầu xử lý, lúc xong)
     if (process.env.FAKE_WHISPER_TIMES) appendFileSync(process.env.FAKE_WHISPER_TIMES, JSON.stringify(timing) + '\n');
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ language: lang || 'vi', text: said.map(s => s.text).join(' '), segments: said.map(s => ({ ...s, text: s.text + tag })) }));
+    const real = new RegExp(`${track}=(\\w+)`).exec(process.env.FAKE_WHISPER_HEARS || '')?.[1];
+    res.end(JSON.stringify({ ...(real ? { language_probabilities: { [real]: 0.95 } } : {}), language: real && lang === 'auto' ? real : lang || 'vi', text: said.map(s => s.text).join(' '), segments: said.map(s => ({ ...s, text: s.text + tag })) }));
     return;
   }
   res.writeHead(404); res.end();

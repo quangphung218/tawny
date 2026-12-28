@@ -57,6 +57,9 @@ export class LiveSession {
     return !l || !(l.sent || this.queue.some(s => s.track === track)) ? 0 : l.seg.openStart ?? this.seconds;
   }
 
+  /** Tiếng của micro trong khoảng này (giây) có thể là tiếng người khác lọt vào (Bleed.maybe) */
+  maybeEcho(from: number, to: number) { return this.echo.maybe(from, to); }
+
   /** Mẫu 16 kHz mới: micro và (nếu có) âm thanh máy. Tạm dừng, đã lỗi hay đang kết thúc thì bỏ qua (file ghi cũng không có phần này). */
   feed(mic: Float32Array, sys: Float32Array | null = null) {
     if (this.paused || this.closing || !this.ok) return;

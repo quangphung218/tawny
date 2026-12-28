@@ -3,13 +3,13 @@ import { hears, hiss, leak, mix, RATE, SLOT, voice, wordAt } from './helpers/voi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* #287: chép lại cả file (sau khi dừng ghi, hay nút Chép lại) cũng theo từng track. Server giả trả lời theo ngôn ngữ của giọng nó nghe được. */
-const h = vi.hoisted(() => ({ db: new Map<string, Blob>() }));
-vi.mock('../../src/config/platform', async orig => ({ ...(await orig<any>()), isDesktop: () => true }));
+const h = vi.hoisted(() => ({ db: new Map<string, Blob>(), desktop: true }));
+vi.mock('../../src/config/platform', async orig => ({ ...(await orig<any>()), isDesktop: () => h.desktop }));
 vi.mock('../../src/data/audio-db', () => ({ AudioDB: { put: async (id: string, b: Blob) => { h.db.set(id, b); }, get: async (id: string) => h.db.get(id), delPrefix: async () => {}, del: async (id: string) => { h.db.delete(id); } } }));
 
 import { aiCfg } from '../../src/config/ai';
 import { rec, replaceState, state, ui } from '../../src/core/state';
-import { setTrackLang, trackLang } from '../../src/data/meeting-lang';
+import { lockTrackLang, setTrackLang, trackLang, trackLangAuto } from '../../src/data/meeting-lang';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { TranscriptLine } from '../../src/data/types';
@@ -160,6 +160,59 @@ describe('chép cả file hai kênh', { timeout: 60_000 }, () => {
   });
 });
 
+describe('#363: cài đặt mặc định, chép cả file', { timeout: 60_000 }, () => {
+  const follows = (l: 'vi' | 'en') => { state.settings.languageFollowsUi = true; state.settings.language = l; n.recLang = l; };
+  const both = () => { expect(said('me')).toEqual([...words('v', 2, 12), ...words('v', 40, 50)]); expect(said(OTHER_SPEAKER)).toEqual([...words('e', 14, 34), ...words('e', 44, 60)]); };
+  const line = () => { location.hash = '#/note/' + n.id; render(); return document.querySelector('.t-lang span')?.textContent; };
+  const two = (me: 'vi' | 'en', them: 'vi' | 'en') => t('editor.lang.two', { me: t(`editor.lang.name.${me}`), them: t(`editor.lang.name.${them}`) });
+  it('app tiếng Việt, người khác nói tiếng Anh: khoá tiếng Anh cho họ, Bạn giữ tiếng Việt, dòng Ngôn ngữ ghi cả hai', async () => {
+    follows('vi'); await run(); both(); expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['vi', 'en']); expect(n.trackLang.me).toBeUndefined(); expect(n.whisper).toMatchObject({ lang: 'vi' }); expect(n.whisper.auto).toBeUndefined();
+    expect(sent.some(s => s.lang === 'auto')).toBe(false); expect(line()).toBe(two('vi', 'en'));
+    // Chỉ giữ lời thoại (file ghi âm đã xoá), hay đổi Cài đặt sau đó: dòng này vẫn nói đúng ngôn ngữ đã chép
+    delete state.settings.languageFollowsUi; expect(line()).toBe(two('vi', 'en')); delete n.audio; expect(line()).toBe(two('vi', 'en'));
+  });
+  it('app tiếng Anh, người khác nói tiếng Việt', async () => {
+    follows('en'); real = { v: 'en', e: 'vi' }; await run(); both(); expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['en', 'vi']); expect(line()).toBe(two('en', 'vi'));
+  });
+  it('hai bên cùng nói ngôn ngữ app: không gửi thêm request nào so với người dùng tự chọn ngôn ngữ đó', async () => {
+    real.e = 'vi'; await run(); const before = sent; sent = []; n.tsource = 'whisper-pending'; follows('vi'); await run(); expect(sent).toEqual(before); expect(trackLang(n, 'them')).toBe('vi'); expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') }));
+  });
+  const probs = (p: Record<string, number>) => { const ask = fetch; vi.stubGlobal('fetch', async (u: string, o: any) => { const d = await (await ask(u, o)).json(); return new Response(JSON.stringify({ ...d, language_probabilities: p }), { status: 200 }); }); };
+  it('người khác nói tiếng thứ ba: dùng ngôn ngữ cuộc họp', async () => {
+    for (const l of ['vi', 'en'] as const) { n.tsource = 'whisper-pending'; delete n.trackLang; sent = []; follows(l); probs({ ja: 0.9, en: 0.05, vi: 0.01 }); await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set([l])); expect(trackLangAuto(n, 'them')).toBe(true); expect(trackLang(n, 'them')).toBe(l); }
+  });
+  it('người khác chỉ nói một câu rất ngắn, hay không nói: ngôn ngữ cuộc họp, không ở trạng thái chưa biết', async () => {
+    follows('vi'); sys = voice(LEN, [[14, 15.5]], 2); voices[1].ref = sys; await run(); expect(trackLangAuto(n, 'them')).toBe(true); expect(trackLang(n, 'them')).toBe('vi'); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi']));
+    n.tsource = 'whisper-pending'; delete n.trackLang; sys = new Float32Array(LEN * RATE); voices[1].ref = sys; await run(); expect(trackLang(n, 'them')).toBe('vi'); expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') }));
+  });
+  it('người dùng đã chọn ngôn ngữ của người khác: từ đầu file thì không dò, từ giữa file thì chỉ dò phần trước; lựa chọn còn nguyên', async () => {
+    follows('vi'); setTrackLang(n, 'them', 'vi', 0); await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(n.trackLang).toEqual({ them: [{ from: 0, lang: 'vi' }] });
+    sent = []; n.tsource = 'whisper-pending'; n.trackLang = { them: [{ from: 40, lang: 'vi' }] }; await run(); expect([trackLang(n, 'them', 20), trackLang(n, 'them')]).toEqual(['en', 'vi']);
+  });
+  it('sau đó người dùng tự chọn ngôn ngữ trong Cài đặt rồi tạo lại lời thoại: cả hai track dùng ngôn ngữ đó, dòng Ngôn ngữ đổi theo', async () => {
+    follows('vi'); await run(); expect(line()).toBe(two('vi', 'en')); delete state.settings.languageFollowsUi; sent = []; await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') }));
+  });
+  it('ghi chú cũ hai kênh đã có lời thoại, chưa có trackLang: dòng Ngôn ngữ như trước, mở ra không tự chép lại', async () => {
+    follows('vi'); n.tsource = 'whisper-local'; n.whisper = { at: 1, lang: 'vi' }; n.transcript = [['me', 'Câu cũ.', 2, 3]]; expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') })); await settleTimers(); expect(sent).toEqual([]);
+  });
+  it('không đeo tai nghe, tiếng Anh của người khác lọt vào micro: không thành câu tiếng Việt sai của Bạn', async () => {
+    follows('vi'); const them = sys; const me = voice(LEN, [[62, 72]], 1); const echo = leak(them, 0.4); mic = hiss(mix(me, echo)); voices = [{ ref: me, prefix: 'v' }, { ref: echo, prefix: 'e' }, { ref: them, prefix: 'e' }];
+    await run(); expect(said('me')).toEqual(words('v', 62, 72)); expect(said(OTHER_SPEAKER)).toEqual([...words('e', 14, 34), ...words('e', 44, 60)]);
+  });
+  it('bản web gửi cả file một lần: dò bằng "auto", không chép cả file hai lần', async () => {
+    h.desktop = false; try { follows('vi'); await run(); } finally { h.desktop = true; }
+    expect(sent.map(s => s.lang)).toEqual(['auto', 'vi']); expect(trackLang(n, 'them')).toBe('en'); both();
+  });
+  it('ghi chú vi/en, bấm Chép lại bằng tiếng Việt: người dùng ép một thứ tiếng cho cả hai bên, lần sau vẫn nhớ', async () => {
+    follows('vi'); await run(); line(); expect(document.querySelector<HTMLElement>('.t-lang [data-action="whisper-run"]')!.dataset.lang).toBe('vi');
+    sent = []; await run({ lang: 'vi' }); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') })); expect(trackLangAuto(n, 'them')).toBe(false);
+  });
+  it('ghi chú một kênh: không dò', async () => {
+    follows('vi'); delete n.audio.channels; vi.stubGlobal('AudioContext', class { decodeAudioData() { return Promise.resolve({ sampleRate: RATE, numberOfChannels: 1, length: sys.length, duration: LEN, getChannelData: () => sys }); } close() { return Promise.resolve(); } });
+    await run(); expect(sent.length).toBeGreaterThan(0); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(n.trackLang).toBeUndefined();
+  });
+});
+
 describe('menu "+" trên thanh ghi: ngôn ngữ của từng track', () => {
   const start = (channels: string) => { Object.assign(rec, { active: true, noteId: n.id, mode: 'real', seconds: 90 }); media.channels = channels; location.hash = '#/note/' + n.id; render(); const b = document.querySelector<HTMLElement>('[data-action="rec-capture-menu"]')!; recCaptureMenu(n.id, b); return b; };
   const items = () => [...document.querySelectorAll<HTMLElement>('.menu [role^="menuitem"]')].map(x => x.textContent!.trim());
@@ -167,6 +220,10 @@ describe('menu "+" trên thanh ghi: ngôn ngữ của từng track', () => {
     const b = start('mic+system'); expect(items().slice(-2)).toEqual([t('editor.rec.langYou') + t('editor.rec.langName.vi'), t('editor.rec.langOthers') + t('editor.rec.langName.vi')]); expect(b.getAttribute('aria-label')).toBe(t('editor.rec.captureLang'));
     media.live = { session: { ok: true, turnStart: () => 71.5 } } as any; setRecLang(n, 'them', 'en');
     expect(n.trackLang).toEqual({ them: [{ from: 71.5, lang: 'en' }] }); expect(trackLang(n, 'them', 60)).toBe('vi'); expect(trackLang(n, 'me')).toBe('vi'); expect(toasts().join(' ')).toContain(t('editor.lang.name.en'));
+  });
+  it('#363 mặc định: "Người khác" ghi Tự nhận cho tới khi khoá, sau đó ghi tên ngôn ngữ đã nhận và có dấu chọn ở ngôn ngữ đó', () => {
+    state.settings.languageFollowsUi = true; start('mic+system'); const last = () => items().at(-1); expect(last()).toBe(t('editor.rec.langOthers') + t('editor.rec.langAuto')); expect(items().at(-2)).toBe(t('editor.rec.langYou') + t('editor.rec.langName.vi'));
+    lockTrackLang(n, 'them', 'en'); start('mic+system'); expect(last()).toBe(t('editor.rec.langOthers') + t('editor.rec.langFound', { lang: t('editor.rec.langName.en') }));
   });
   it('chỉ ghi micro: menu như trước', () => { const b = start(''); expect(items().some(x => x.startsWith(t('editor.rec.langYou')))).toBe(false); expect(b.getAttribute('aria-label')).toBe(t('editor.rec.capture')); });
 });
