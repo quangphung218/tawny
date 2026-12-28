@@ -2,6 +2,7 @@ import { $, $$, esc, icon, setText } from '../core/dom';
 import { foldVi } from '../core/fold';
 import { fmtTimer } from '../core/format';
 import { ui } from '../core/state';
+import { toast } from '../core/toast';
 import { setEditorPane } from '../core/pane';
 import { scrollPos } from '../core/scroll';
 import { callWords } from '../data/owner-names';
@@ -208,6 +209,8 @@ function put(box: HTMLElement, html: string) {
   if (key) ((box.querySelector(key) || box.querySelector('#strip-hit')) as HTMLElement | null)?.focus({ preventScroll: true });
   return true;
 }
+/** style của .editor-grid: chỗ bắt đầu của hai cột. HTML của màn mang sẵn giá trị này, để vẽ lại không làm hai cột đổi chiều cao rồi đổi về */
+export let gridTop = '';
 /** Dựng dải của ghi chú đang mở. Gọi sau mỗi lần vẽ màn, khi đổi bề rộng, khi mất file ghi âm. HTML không đổi thì không đụng trang. */
 export function drawStrip() {
   const el = $('#strip') as HTMLElement | null; const n = shownNote(); if (!el || !n) { unwatch(); return; }
@@ -215,16 +218,18 @@ export function drawStrip() {
   if (view.only && !n.transcript.some(l => l[0] === view.only)) view.only = '';
   const W = el.clientWidth || innerWidth; const a = put($('#strip-box'), boxHtml(n, W)); const b = put($('#strip-bar'), barHtml(n, W));
   // Chiều cao khung lời thoại: từ dưới dải tới đáy cửa sổ (screen-strip.css)
-  const grid = $('.is-meet > .editor-grid') as HTMLElement | null; if (grid) document.documentElement.style.setProperty('--mt-top', `${Math.round(grid.getBoundingClientRect().top + scrollPos())}px`);
+  const grid = $('.is-meet > .editor-grid') as HTMLElement | null; const top = grid ? Math.round(grid.getBoundingClientRect().top + scrollPos()) : 0;
+  if (grid) { gridTop = `--mt-top: ${top}px;`; if (grid.getAttribute('style') !== gridTop) grid.setAttribute('style', gridTop); }
   if (a || b) { stripTick(true); void fillMedia(); }
-  watch(el);
+  watch(el, W);
 }
 
 /* ---------- Theo dõi bề rộng và chỗ cuộn ---------- */
 let watched: HTMLElement | null = null; let ro: ResizeObserver | null = null; let io: IntersectionObserver | null = null; let lastW = 0;
 function unwatch() { ro?.disconnect(); io?.disconnect(); ro = io = null; watched = null; }
-function watch(el: HTMLElement) {
-  if (watched === el) return; unwatch(); watched = el; lastW = el.clientWidth;
+/** W: bề rộng drawStrip vừa đo. Đo lại ở đây là bắt trình duyệt tính bố cục thêm một lần */
+function watch(el: HTMLElement, W: number) {
+  if (watched === el) return; unwatch(); watched = el; lastW = W;
   if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(() => { if (el.clientWidth === lastW || !el.isConnected) return; lastW = el.clientWidth; drawStrip(); }); ro.observe(el); }
   if (typeof IntersectionObserver === 'function') {
     // Cuộn nhanh xuống rồi lên: một lần gọi có nhiều mục, chỉ mục cuối là chỗ đang đứng
@@ -296,14 +301,16 @@ export function seekTo(sec: number, play: boolean, reveal = false) {
   const n = shownNote(); if (!n) return; if (view.seconds) sec = Math.max(0, Math.min(view.seconds, sec));
   view.pos = sec; view.follow = true; followed = -1; const au = canPlay(n) ? audioEl() : null;
   if (au) {
-    const go = () => { au.currentTime = sec; if (play) au.play().catch(() => {}); stripTick(true); };
+    const go = () => { au.currentTime = sec; if (play) start(au); stripTick(true); };
     if (au.readyState >= 1) go(); else au.addEventListener('loadedmetadata', () => { if (view.pos === sec) go(); }, { once: true });
   }
   const line = showAt(n, sec, reveal || !au); stripTick(true); return line;
 }
+/** Phát; máy không phát được thì báo. AbortError là lần phát bị một lần dừng hay đổi file cắt ngang, không phải lỗi */
+function start(au: HTMLAudioElement) { au.play().catch(e => { if (e?.name !== 'AbortError') toast(t('editor.strip.playFailed'), 'error'); }); }
 export function togglePlay() {
   const n = shownNote(); const au = n && canPlay(n) ? audioEl() : null; if (!au) return;
-  if (au.paused) { view.follow = true; followed = -1; au.play().catch(() => {}); } else au.pause();
+  if (au.paused) { view.follow = true; followed = -1; start(au); } else au.pause();
 }
 /** Chỉ xem một người; bấm lại thì về đủ mọi người */
 export function toggleOnly(who: string) { view.only = view.only === who ? '' : who; drawStrip(); }

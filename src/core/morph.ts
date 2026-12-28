@@ -36,6 +36,14 @@ function keyItems(root: ParentNode, ids: Map<string, string>) {
     el.setAttribute('id', id); el.setAttribute('data-mk', '');
   });
 }
+/* Đang gõ chữ của một dòng: khoá theo nội dung đổi theo chữ đang gõ, dòng sẽ bị thay node và phím tiếp theo vào ô khác.
+   Dòng đó khớp theo vị trí của ô, miễn là danh sách vẫn đủ số dòng (thêm hay bớt dòng thì vị trí không còn chắc). */
+function keyTyped(root: Element, box: Element) {
+  const at = document.activeElement as HTMLElement | null; const enh = at?.dataset.enh; if (!at || !enh || !root.contains(at) || !isTyping(at)) return;
+  const next = box.querySelector(`[data-enh="${CSS.escape(enh)}"][data-index="${CSS.escape(at.dataset.index || '')}"][data-note="${CSS.escape(at.dataset.note || '')}"]`);
+  const a = at.closest(ITEMS); const b = next?.closest(ITEMS); if (!a || !b || a.parentElement!.childElementCount !== b.parentElement!.childElementCount) return;
+  for (const el of [a, b]) if (!el.id) { el.id = 'mk-typed'; el.setAttribute('data-mk', ''); }
+}
 function unkeyItems(root: ParentNode) { root.querySelectorAll('[data-mk]').forEach(el => { el.removeAttribute('id'); el.removeAttribute('data-mk'); }); }
 
 /* wireField (overlays/fields.ts) tự đặt id cho ô nhập, gợi ý và lỗi sau khi vẽ. HTML mới không có các id đó nên idiomorph
@@ -109,7 +117,7 @@ export function morph(root: Element, html: string, { animate = false, typed = tr
   selEnhance(box);
   nameDetachedBoxes(box);
   unwireFields(root);
-  const ids = new Map<string, string>(); keyItems(root, ids); keyItems(box, ids);
+  const ids = new Map<string, string>(); keyTyped(root, box); keyItems(root, ids); keyItems(box, ids);
   const drafts = typed ? typedFields(root) : new Map<Element, { key: string; base: string }>(); const kept = new Set<Element>();
   const motion = animate && !reducedMotion() && viewKey(root) === viewKey(box);
   Idiomorph.morph(root, Array.from(box.childNodes), {

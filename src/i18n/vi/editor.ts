@@ -69,6 +69,7 @@ const vi: AreaShape<'editor'> = {
   'strip.only': '{name} {time}: chỉ xem người này',
   'strip.play': 'Phát',
   'strip.pause': 'Tạm dừng',
+  'strip.playFailed': 'Không phát được file ghi âm.',
   'strip.owner': 'Người làm: {text}',
   'strip.due': 'Hạn: {text}',
   'notesArea.label': 'Ghi chú tay',

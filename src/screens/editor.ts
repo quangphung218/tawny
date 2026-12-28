@@ -10,7 +10,7 @@ import { CLI_DEFAULT_MODEL, CLI_PROVIDERS } from '../config/defaults';
 import { cliBridge, cliModels } from '../ai/cli';
 import { isDesktop } from '../config/platform';
 import { announce } from '../core/announce';
-import { $, $$, esc, icon, IS_MAC, MOD_LABEL } from '../core/dom';
+import { $, $$, esc, icon, IS_MAC, MOD_LABEL, setText } from '../core/dom';
 import { nowHM, todayISO } from '../core/clock';
 import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
 import { rec, state, ui } from '../core/state';
@@ -35,7 +35,7 @@ import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
 import { textState, waitHtml, waitState } from '../transcript/wait';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
-import { audioGone, canPlay, drawStrip, hasTimes, isMeeting, listenAudio, markAudioGone, numbered, stripHtml, voiceName, voices } from './note-strip';
+import { audioGone, canPlay, drawStrip, gridTop, hasTimes, isMeeting, listenAudio, markAudioGone, numbered, stripHtml, voiceName, voices } from './note-strip';
 import { ensureLine, markPlaying, tWindow, windowAttrs, windowLines } from '../transcript/window';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
 import { barCurLine, barMatches, editingLine, lineEdited, summaryStale } from '../transcript/edit';
@@ -132,7 +132,7 @@ function renderMeeting(n) {
         <textarea class="title-input" data-part="head" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
         ${metaRowHtml(n)}
         <div class="note-crumb">${restToolsHtml(n, canEnhance, otherRec)}</div></div>
-      ${stripHtml(n)}<div class="pane-switch"><div class="tabs" role="group" aria-label="${t('editor.pane.label')}">${one('enhanced', t('editor.tab.minutes'), !n.enhanced)}${one('side', ui.chatOpen ? t('editor.pane.chat') : t('editor.pane.transcript'))}${one('mine', t('editor.tab.mine'))}${n.doc ? one('doc', t('docs.tab')) : ''}</div></div><div class="editor-grid" data-pane="${esc(ui.editorPane)}">
+      ${stripHtml(n)}<div class="pane-switch"><div class="tabs" role="group" aria-label="${t('editor.pane.label')}">${one('enhanced', t('editor.tab.minutes'), !n.enhanced)}${one('side', ui.chatOpen ? t('editor.pane.chat') : t('editor.pane.transcript'))}${one('mine', t('editor.tab.mine'))}${n.doc ? one('doc', t('docs.tab')) : ''}</div></div><div class="editor-grid" data-pane="${esc(ui.editorPane)}" style="${esc(gridTop)}">
         <div class="pane pane-notes">
           <div class="pane-head pane-head-tabs"><div class="tabs" role="tablist">${tabBtn('enhanced', t('editor.tab.minutes'), n.enhanced ? '' : 'aria-disabled="true"')}${tabBtn('mine', t('editor.tab.mine'))}${n.doc ? tabBtn('doc', t('docs.tab')) : ''}</div></div>
           ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${h2}</h2>`}<div class="pane-body" ${tab === 'mine' ? '' : 'role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? keptAreaHtml(n) + enhancedHtml(n) + sendExtraHtml(n) : tab === 'doc' ? docHtml(n) : `${sumStateHtml(n)}<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" data-part="notes" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
@@ -165,7 +165,7 @@ function sumStateHtml(n) {
   return `<div class="sum-state" id="sum-state" data-note="${esc(n.id)}" data-state="${esc(st)}"${off(!!st)}><h2 aria-live="polite">${st ? t(busy ? 'editor.strip.writing' : 'editor.strip.failed') : ''}</h2>
     <span class="sum-time"${off(busy)} id="${busy ? 'proc-time' : 'sum-time'}">${busy ? fmtTimer(Math.round((Date.now() - proc.t0) / 1000)) : ''}</span><button type="button" class="sum-link" data-action="proc-cancel"${off(busy)}>${t('editor.strip.cancel')}</button>
     <span class="sum-dots" aria-hidden="true"${off(busy)}><i></i></span><span class="small sum-detail"${off(busy)} id="${busy ? 'proc-detail' : 'sum-detail'}">${busy ? esc(proc.detail) : ''}</span>
-    <span class="sum-acts"${off(st === 'fail')}><button type="button" class="btn btn-primary" data-action="sum-retry" data-note="${esc(n.id)}">${icon('refresh', 'icon icon-sm')}<span>${t('editor.strip.retry')}</span></button><button type="button" class="sum-link" data-action="sum-local" data-note="${esc(n.id)}"${off(canSummarizeLocally(n))}>${t('editor.strip.quick')}</button></span></div>`;
+    <span class="sum-acts"${off(st === 'fail')}><button type="button" class="btn btn-primary" data-action="sum-retry" data-note="${esc(n.id)}">${icon('refresh', 'icon icon-sm')}<span>${t('editor.strip.retry')}</span></button><button type="button" class="sum-link" data-action="sum-local" data-note="${esc(n.id)}"${off(st === 'fail' && canSummarizeLocally(n))}>${t('editor.strip.quick')}</button></span></div>`;
 }
 /** Bắt đầu, xong hay lỗi khi viết biên bản: vá khung báo tại chỗ, vì người dùng có thể đang gõ ghi chú ngay dưới (không gỡ node, #233) */
 export function patchSumState() {
@@ -374,12 +374,12 @@ export function enhancedHtml(n) {
   const sec = (key: string, title: string, inner: string, cls = '') => `<section class="enh-section ${esc(cls)}"${has.has(key as any) ? ' data-part="summary"' : ''}><h3>${title}</h3>${inner}</section>`;
   if (!e.times) attachTimes(n, e);
   const bullets = (key: string, title: string) => { const arr = e[key] || []; return arr.length ? sec(key, title, `<ul class="bullets">${arr.map((x, i) => `<li><span class="enh-item"><span contenteditable="${esc(ce)}" data-enh="${esc(key)}" data-index="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(x)}</span>${timeBtn(n, e, key, i)}</span></li>`).join('')}</ul>`) : ''; };
-  const list = numbered(n, e); const size = list.length > 5 ? 's' : list.length > 3 ? 'm' : 'l';
+  const list = numbered(n, e); const size = decidedSize(list.length);
   const summary = (cls: string) => sec('summary', t('exporter.page.summary'), `<p contenteditable="${esc(ce)}" data-enh="summary" data-note="${esc(n.id)}" spellcheck="false">${esc(e.summary)}</p>`, cls);
   // Số và giờ là nút phát từ câu đó; bấm vào chữ là sửa, như mọi mục khác của biên bản
   const decided = !list.length ? '' : sec('decisions', t('exporter.page.decided'), `<ol class="decided" data-size="${esc(size)}">${list.map(d => {
     const at = d.at === null ? lineOf(e, d.i) : d.at; const go = `data-action="strip-seek" data-t="${esc(at)}"`;
-    const label = d.at === null ? t('editor.strip.decisionPlain', { n: d.n, text: d.text }) : t('editor.strip.decision', { n: d.n, time: fmtTimer(d.at), text: d.text }); // chưa esc: esc ở chỗ ghi vào thuộc tính
+    const label = decisionLabel(d); // chưa esc: esc ở chỗ ghi vào thuộc tính
     return `<li>${at === null ? `<span class="dec-num is-open">${d.n}</span>` : `<button type="button" class="dec-num${d.at === null ? ' is-open' : ''}" ${go} aria-label="${esc(label)}">${d.n}</button>`}<span class="dec-text" contenteditable="${esc(ce)}" data-enh="decisions" data-index="${esc(d.i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(d.text)}</span>${d.at === null ? '' : `<button type="button" class="dec-time" tabindex="-1" aria-hidden="true" ${go}>${fmtTimer(d.at)}</button>`}</li>`;
   }).join('')}</ol>`, 'enh-decided');
   const task = (a, i: number) => `<li class="action-row ${a.done ? 'is-done' : ''}"><label class="check"><input type="checkbox" aria-label="${t('editor.enh.markDone', { text: esc(a.text) })}" data-action="toggle-action" data-note="${esc(n.id)}" data-index="${esc(i)}" ${a.done ? 'checked' : ''} ${old ? 'disabled' : ''}><span class="box">${icon('check')}</span></label><span class="check-text"><span class="check-text-main" contenteditable="${esc(ce)}" data-enh="actions" data-index="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(withoutDueTail(String(a.text || '')) || a.text)}</span><span class="task-acts">${timeBtn(n, e, 'actions', i)}${old ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${esc(n.id)}" data-index="${esc(i)}" aria-label="${t('editor.enh.removeAction', { text: esc(a.text) })}">${icon('trash', 'icon icon-sm')}</button>`}</span></span>${taskWhoHtml(n, a, i, !old && !trash)}</li>`;
@@ -394,6 +394,26 @@ export function enhancedHtml(n) {
     ${bullets('questions', t('exporter.page.open'))}
     ${old || trash || !showEnhHint(n) ? '' : `<p class="small muted enh-hint" role="note">${[t('editor.enh.hintEdit'), e.by ? '' : t('editor.enh.hintSample'), (e.times && TIME_KEYS.some(k => (e.times[k] || []).some(x => x !== null && x !== undefined))) ? (n.audio ? t('editor.enh.hintSeekPlay') : t('editor.enh.hintSeekView')) : ''].filter(Boolean).join(' ')}</p>`}
   </div>`;
+}
+const decidedSize = (k: number) => (k > 5 ? 's' : k > 3 ? 'm' : 'l');
+const decisionLabel = (d: { n: number; text: string; at: number | null }) => (d.at === null ? t('editor.strip.decisionPlain', { n: d.n, text: d.text }) : t('editor.strip.decision', { n: d.n, time: fmtTimer(d.at), text: d.text }));
+/* Hai hàm dưới chạy ngay trong focusout (events/forms.ts), lúc trình duyệt đang chuyển focus sang ô vừa bấm. Vẽ lại màn ở đó thì lần
+   chuyển focus bị bỏ và chữ gõ tiếp thành phím tắt, nên chỉ vá đúng dòng vừa sửa. */
+/** Vừa sửa chữ hay hạn của một việc: hạn và nhãn của dòng đó theo dữ liệu mới */
+export function patchTask(el: HTMLElement, n, a) {
+  const row = el.closest('.action-row'); const due = row?.querySelector<HTMLElement>('.task-due'); if (!row || !due) return;
+  const shown = taskDue(n, a); setText(due, shown); due.dataset.shown = shown;
+  row.querySelector('[data-action="toggle-action"]')?.setAttribute('aria-label', t('editor.enh.markDone', { text: a.text })); row.querySelector('[data-action="remove-action"]')?.setAttribute('aria-label', t('editor.enh.removeAction', { text: a.text }));
+}
+/** Xoá hết chữ của một quyết định là bỏ quyết định đó: gỡ dòng, đánh số lại. Đang giữ chuột thì chờ nhả, để dòng không chạy khỏi con trỏ giữa lúc bấm. */
+export function dropDecision(el: HTMLElement, n) {
+  if (document.querySelector('#view :active')) { document.addEventListener('pointerup', () => setTimeout(() => dropDecision(el, n)), { once: true }); return; }
+  const ol = el.closest<HTMLElement>('.decided'); if (!ol?.isConnected || el.textContent!.trim()) return;
+  el.closest('li')!.remove(); const list = numbered(n, viewedSummary(n)?.e);
+  if (!list.length) { ol.closest('section')!.remove(); if (!document.activeElement?.closest('.enhanced')) render(); }
+  ol.dataset.size = decidedSize(list.length);
+  for (const d of list) { const num = [...ol.querySelectorAll<HTMLElement>('.dec-text')].find(x => x.dataset.index === String(d.i))?.closest('li')?.querySelector('.dec-num'); if (num) { setText(num, String(d.n)); if (num.matches('button')) num.setAttribute('aria-label', decisionLabel(d)); } }
+  drawStrip();
 }
 /** Chỗ của quyết định trong lời thoại không có giờ: chỉ để cuộn tới câu, không hiện ra */
 const lineOf = (e, i: number): number | null => { const x = e.times?.decisions?.[i]; return typeof x === 'number' ? x : null; };

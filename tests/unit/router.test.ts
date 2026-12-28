@@ -5,7 +5,7 @@ import { rec, replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { onShortcutKey } from '../../src/events/keys';
 import { renderHome } from '../../src/screens/home';
-import { go, render, route } from '../../src/router';
+import { focusKey, go, render, route } from '../../src/router';
 
 /** Đặt hash như khi người dùng mở link, rồi vẽ màn (thay cho sự kiện hashchange). */
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
@@ -130,4 +130,9 @@ describe('router: render() chọn màn theo route', () => {
     press('n');
     expect(location.hash).toBe('#/notes');
   });
+});
+
+it('khoá focus phân biệt các ô của biên bản có cùng số thứ tự: chữ gõ tiếp không vào mục khác (#351)', () => {
+  const box = document.createElement('div'); view().append(box); box.innerHTML = ['decisions', 'actions', 'points'].map(k => `<span data-enh="${k}" data-index="1" data-note="n"></span>`).join('');
+  for (const el of box.children) expect([...box.querySelectorAll(focusKey(el)!)]).toEqual([el]); box.remove();
 });

@@ -108,8 +108,8 @@ function syncFind(r) {
 
 /* Giữ focus qua mỗi lần vẽ lại màn: control đang focus được nhận lại bằng id hoặc bộ data-attribute của nó.
    Không tìm thấy thì focus vào vùng nội dung, để phím Tab tiếp theo bắt đầu từ đầu màn chứ không nhảy về thanh bên. */
-const FOCUS_ATTRS = ['data-action', 'data-value', 'data-note', 'data-tag', 'data-index', 'data-dir', 'data-id', 'data-t', 'data-key', 'data-folder', 'data-slot', 'data-field', 'href', 'name'];
-function focusKey(el) {
+const FOCUS_ATTRS = ['data-action', 'data-value', 'data-note', 'data-tag', 'data-index', 'data-dir', 'data-id', 'data-t', 'data-key', 'data-enh', 'data-folder', 'data-slot', 'data-field', 'href', 'name'];
+export function focusKey(el) {
   if (!el || el === document.body || !el.closest('#view, #sidebar, #bottom-nav')) return null;
   if (el.id) return '#' + CSS.escape(el.id);
   const attrs = FOCUS_ATTRS.filter(a => el.hasAttribute(a));

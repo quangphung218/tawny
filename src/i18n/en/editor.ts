@@ -67,6 +67,7 @@ export default {
   'strip.only': '{name} {time}: show only this person',
   'strip.play': 'Play',
   'strip.pause': 'Pause',
+  'strip.playFailed': "Couldn't play the recording.",
   'strip.owner': 'Owner: {text}',
   'strip.due': 'Due: {text}',
   'notesArea.label': 'Your notes',

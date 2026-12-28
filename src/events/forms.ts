@@ -20,7 +20,7 @@ import { precheckSwitchMic } from '../recording/precheck';
 import { render, route } from '../router';
 import { saveAIForm } from '../screens/ai';
 import { sendAsk } from '../screens/ask';
-import { refreshRestTools, sendChat } from '../screens/editor';
+import { dropDecision, patchTask, refreshRestTools, sendChat } from '../screens/editor';
 import { homeTicked } from '../screens/home';
 import { clearInlineError, commitFolderEdit } from '../screens/folders';
 import { ob, setObLang } from '../screens/onboarding';
@@ -117,10 +117,10 @@ export function onFocusOut(e) {
   // Rời ô nhãn (hoặc rời menu gợi ý của nó): chữ hợp lệ thì vẫn thêm, rồi đóng ô (screens/tags.ts)
   if (el.dataset.tagEdit !== undefined) { tagEditFocusOut(el, e.relatedTarget); return; }
   if (el.dataset.action === 'tag-pick') { tagMenuFocusOut(e.relatedTarget); return; }
-  if (el.dataset.enh) { const n = noteById(el.dataset.note) as any; if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') { const a = n.enhanced.actions[+el.dataset.index]; const tail = rawDueTail(a.text); if (v !== withoutDueTail(a.text)) setActionText(n, a, dueTail(v) === null ? v + tail : v); }
-    else if (key === 'due') { if (v !== el.dataset.shown) { setDue(n, n.enhanced.actions[+el.dataset.index], v); save(); render(); return; } } else n.enhanced[key][+el.dataset.index] = v; save();
+  if (el.dataset.enh) { const n = noteById(el.dataset.note) as any; if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') { const a = n.enhanced.actions[+el.dataset.index]; const tail = rawDueTail(a.text); if (v !== withoutDueTail(a.text)) { setActionText(n, a, v && dueTail(v) === null ? v + tail : v); patchTask(el, n, a); } }
+    else if (key === 'due') { if (v !== el.dataset.shown) { const a = n.enhanced.actions[+el.dataset.index]; setDue(n, a, v); patchTask(el, n, a); } } else n.enhanced[key][+el.dataset.index] = v; save();
     // Quyết định vừa sửa: chữ trên cờ của dải đổi theo; xoá hết chữ là bỏ quyết định, các số sau dồn lại (#351)
-    if (key === 'decisions') { if (v) drawStrip(); else render(); } }
+    if (key === 'decisions') { if (v) drawStrip(); else dropDecision(el, n); } }
   // Focus rời sang chính nút gửi thì để onSubmit báo lỗi: dòng lỗi hiện sớm đẩy nút xuống, chuột nhả ngoài nút và lần bấm bị mất
   if (el.name === 'name' && el.form && el.form.dataset.form === 'account' && !(e.relatedTarget && e.relatedTarget.form === el.form && e.relatedTarget.type === 'submit')) el.form.querySelector('[data-field="name"]').classList.toggle('has-error', !el.value.trim());
   if (el.form && el.form.dataset.form === 'template') validateTemplateForm(el.form);

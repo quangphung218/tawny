@@ -80,7 +80,7 @@ function turnsOf(tr: Note['transcript']): Turn[] {
   return out;
 }
 
-function itemsOf(n: Pick<Note, 'raw' | 'transcript'>): Item[] {
+function itemsOf(n: Pick<Note, 'raw' | 'transcript'>, max = Infinity): Item[] {
   const out: Item[] = []; const seen = new Set<string>();
   const add = (text: string, speaker: string | null, line?: number) => {
     const key = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -88,9 +88,10 @@ function itemsOf(n: Pick<Note, 'raw' | 'transcript'>): Item[] {
     seen.add(key); out.push({ text, speaker, order: out.length, tokens: tokensOf(text), ...(line != null ? { line } : {}) });
   };
   sentences(n.raw || '').forEach(s => add(s, null));
-  for (const tn of turnsOf(n.transcript)) {
+  for (const tn of out.length >= max ? [] : turnsOf(n.transcript)) {
     let at = 0;
     for (const s of sentences(tn.text)) {
+      if (out.length >= max) return out;
       // Vị trí câu trong đoạn: câu trải qua ranh giới dòng thì giữ dòng nơi câu bắt đầu
       const from = Math.max(0, tn.text.indexOf(s, at)); const to = from + s.length; at = to;
       let k = 0; while (k + 1 < tn.starts.length && tn.starts[k + 1] <= from) k++;
@@ -113,7 +114,7 @@ function ownerOf(n: Note, it: Item): Pick<ActionItem, 'owner' | 'otherOwner'> {
 }
 
 /** Có đủ chữ để tóm tắt nhanh không (ít nhất một câu không phải câu đệm). */
-export function canSummarizeLocally(n: Pick<Note, 'raw' | 'transcript'>) { return itemsOf(n).length > 0; }
+export function canSummarizeLocally(n: Pick<Note, 'raw' | 'transcript'>) { return itemsOf(n, 1).length > 0; }
 
 /** Tóm tắt nhanh: chấm điểm câu theo tần suất từ khoá, kéo câu quyết định, câu việc cần làm và câu hỏi ra mục riêng. Hàm thuần. */
 export function localSummary(n: Note, now = Date.now()): Enhanced {

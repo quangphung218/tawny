@@ -1,3 +1,5 @@
+/* Không kế thừa: đổi giá trị này lúc mở ghi chú chỉ tính lại style của hai cột, không tính lại mọi dòng lời thoại */
+@property --mt-top { syntax: '<length>'; inherits: false; initial-value: 300px; }
 /* =====================================================================
    #351 — GHI CHÚ CUỘC HỌP ĐÃ XONG (screens/editor.ts renderMeeting, screens/note-strip.ts)
    · html.is-note-rail: thanh bên còn dải biểu tượng 72px như màn đang ghi (luật chung ở screen-recording-live.css).
@@ -54,7 +56,7 @@ html.is-note-rail .main .screen { width: 100%; max-width: none; margin: 0; paddi
 
 /* ---------- Dải cuộc họp ---------- */
 .strip { position: relative; z-index: 1; }
-.strip-in { position: relative; overflow: hidden; }
+.strip-in { position: relative; overflow: clip visible; }
 .strip-in > * { position: absolute; }
 .strip-wave { display: block; left: 0; top: 0; pointer-events: none; }
 .strip-area { fill: var(--v); }
@@ -64,13 +66,17 @@ html.is-note-rail .main .screen { width: 100%; max-width: none; margin: 0; paddi
 .strip-play .icon { width: 26px; height: 26px; fill: currentColor; }
 .strip-play .icon + .icon, .is-playing .strip-play .icon { display: none; }
 .is-playing .strip-play .icon + .icon { display: block; }
-.strip-play:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--outline); }
+@media (hover: hover) { .strip-play:hover { background: color-mix(in srgb, var(--brand) 88%, #fff); } .strip-play:not(.is-small):hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--outline); } }
+.strip-play:not(.is-small):active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--outline); }
 .strip-hit { top: 0; bottom: 0; cursor: pointer; border-radius: 8px; }
 .strip :is(.strip-play, .strip-hit, .strip-flag, .strip-star, .strip-slide, .strip-name):focus-visible { outline: var(--ring); outline-offset: -3px; }
 .strip-play:focus-visible { outline-offset: 2px; }
 .strip-flag { top: 0; height: 27px; padding: 0; border: 0; background: none; color: var(--surface); cursor: pointer; }
 .strip-flag i { position: absolute; left: 0; top: 0; width: 3px; height: calc(var(--mid) + 22px); border-radius: 2px; background: var(--ink); pointer-events: none; }
 .strip-flag span { position: absolute; inset: 0 0 0 1px; display: grid; place-items: center; padding-right: 5px; background: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%); font: 700 17px/27px var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Chỉ lá cờ và cán dời, vùng bấm đứng yên */
+@media (hover: hover) { .strip-flag:hover > * { transform: translateY(-4px); } }
+.strip-flag:active > * { transform: translateY(3px); }
 .strip-star { top: 3px; width: 22px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .strip-star svg { display: block; width: 100%; height: 100%; fill: var(--sun); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
 .strip-slide { top: 0; width: 44px; height: 27px; padding: 0; overflow: hidden; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 6px; background: var(--surface); cursor: pointer; }
@@ -98,7 +104,7 @@ button.strip-name[aria-pressed="true"] strong { text-decoration: underline; text
 .strip-bar.is-on { visibility: visible; transform: none; transition: transform 200ms var(--ease-out); }
 .strip-bar > * { position: absolute; }
 .strip-play.is-small { left: 37px; top: 11px; width: 40px; height: 40px; box-shadow: none; }
-.strip-play.is-small:active { transform: none; }
+.strip-play.is-small:active { background: var(--brand-press); }
 .strip-play.is-small .icon { width: 18px; height: 18px; }
 .strip-bar-hit { top: 0; bottom: 0; cursor: pointer; }
 .strip-num { top: 3px; min-width: 18px; height: 17px; padding: 0 5px; border: 0; border-radius: 5px; background: var(--ink); color: var(--surface); font: 700 12px/17px var(--font-display); transform: translateX(-50%); cursor: pointer; }
@@ -110,6 +116,7 @@ button.strip-name[aria-pressed="true"] strong { text-decoration: underline; text
 
 /* ---------- Hai cột ---------- */
 .is-meet > .editor-grid { grid-template-columns: minmax(0, 1.64fr) minmax(0, 1fr); gap: 0 var(--mt-gap); align-items: start; padding: 28px var(--mt-end) 0 var(--mt-pad); }
+.is-meet > .editor-grid > .pane { --mt-top: inherit; }
 .is-meet .pane { max-height: none; min-height: 0; overflow: visible; }
 :where([data-ds="calm"]) .is-meet .pane.pane-notes { min-height: calc(100dvh - var(--mt-top, 300px) - 60px); padding: 16px 28px 28px; box-sizing: border-box; border: 2px solid var(--outline); border-radius: 20px; background: var(--paper); box-shadow: var(--card); }
 :root:is([data-paper="dotted"], [data-paper="plain"]) .is-meet .pane-notes { --paper: var(--surface); }
@@ -160,7 +167,9 @@ button:is(.dec-num, .dec-time) { cursor: pointer; }
 .dec-num:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
 .dec-text { min-width: 0; font: 700 30px/37px var(--font-display); overflow-wrap: anywhere; }
 .dec-time { height: 37px; padding: 0; border: 0; background: none; color: var(--ink-2); font: 600 14px/37px var(--font-body); font-variant-numeric: tabular-nums; }
-@media (hover: hover) { .dec-time:hover { text-decoration: underline; } }
+.decided li { --row: transparent; border-radius: 4px; background: var(--row); box-shadow: -8px 0 0 var(--row), 8px 0 0 var(--row); }
+@media (hover: hover) { .decided li:has(> button:hover) { --row: var(--hover-bg); } .dec-time:hover { text-decoration: underline; } }
+.decided li:has(> button:active) { --row: color-mix(in srgb, var(--brand) 30%, var(--paper)); }
 .decided[data-size="m"] :is(.dec-text, .dec-time) { height: auto; line-height: 31px; } .decided[data-size="m"] .dec-text { font-size: 23px; } .decided[data-size="m"] .dec-num { height: 26px; min-width: 30px; margin-top: 2px; font-size: 15px; }
 .decided[data-size="s"] { gap: 6px; } .decided[data-size="s"] :is(.dec-text, .dec-time) { height: auto; line-height: 27px; } .decided[data-size="s"] .dec-text { font-size: 19px; } .decided[data-size="s"] .dec-num { height: 24px; min-width: 28px; margin-top: 1px; font-size: 14px; }
 /* Vở kẻ và Giấy chấm: chữ to không nằm trên dòng kẻ, nên khối đó có nền trơn; các mục sau vẫn trên lưới 28 px */
@@ -219,6 +228,12 @@ button:is(.dec-num, .dec-time) { cursor: pointer; }
   .strip-owl, .strip-total { right: 16px; }
   .strip-owl { top: calc(var(--mid) - 68px); height: 73px; }
   .is-meet .pane-notes { padding-inline: 22px; }
+}
+/* Tờ hẹp: người làm và hạn ở dòng dưới chữ của việc, tên dài không đẩy tờ rộng ra (ảnh 900 px của #351) */
+@media (min-width: 768px) and (max-width: 1179px) {
+  .is-meet .action-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0; }
+  .task-who { grid-area: 2 / 2 / 3 / 4; flex-wrap: wrap; max-width: 100%; }
+  .task-who .sel-box { flex: none; max-width: 100%; }
 }
 /* ---------- Dưới 768 px: một cột, ba tab trên một hàng ---------- */
 @media (max-width: 767px) {
