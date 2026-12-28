@@ -29,6 +29,10 @@ afterEach(() => { closeModal(true); delete (window as any).tawny; resetSecretsFo
 
 describe('desktop: Xoá toàn bộ dữ liệu', () => {
   beforeEach(() => { (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true }; });
+  it('API key vẫn còn trên đĩa: vẫn chạy bước xoá ở tiến trình chính, kết quả là chưa xoá hết', async () => {
+    const wipe = vi.fn(async () => true); let gone = false; Object.assign((window as any).tawny, { wipe, secrets: { available: () => true, has: () => ({ has: false, hint: '' }), set: () => true, delete: () => gone } }); resetSecretsForTest();
+    expect(await wipeAll()).toBe(false); expect(wipe).toHaveBeenCalledTimes(1); gone = true; expect(await wipeAll()).toBe(true);
+  });
 
   it('Cài đặt › Dữ liệu có nút Xoá toàn bộ, không còn Đặt lại dữ liệu demo', () => {
     open('#/settings');

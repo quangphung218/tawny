@@ -110,6 +110,7 @@ Biến môi trường cho tiến trình Electron khi chạy từ mã nguồn (`e
 | `TAWNY_LLAMA_BIN` | Đường dẫn `llama-server` khác cho phần dịch trực tiếp (#287). `off` thì app không có nút Dịch. |
 | `TAWNY_LLAMA_MODEL` | Đường dẫn file model dịch (.gguf), thay cho model tải trong app. |
 | `TAWNY_ICLOUD_DIR` | Thư mục thay cho iCloud Drive khi gợi ý thư mục nhập tự động (#157). Để rỗng thì app coi như máy không có iCloud Drive. |
+| `TAWNY_SEND_SERVER` | Máy chủ giả thay cho Slack và Notion (#155), ví dụ `http://127.0.0.1:4000`. E2e dùng `tests/fake-send.ts`. |
 | `TAWNY_USER_DATA` | Thư mục dữ liệu riêng thay cho thư mục mặc định (test dùng để không đụng dữ liệu thật). |
 | `TAWNY_HELPER` | Đường dẫn `tawny-helper` khác (test trỏ tới `tests/e2e/electron/fake-helper.mjs`). `off` để không dùng helper: không thu âm thanh của máy qua Core Audio, không đọc lịch, không phát hiện app họp, file nhập giải mã trong renderer như bản web (giới hạn 500 MB). |
 | `TAWNY_DIARIZE_DIR` | Thư mục model tách người nói khác thay cho `resources/diarize`. |

@@ -105,6 +105,11 @@ describe('platform/secrets: bản desktop (safeStorage)', () => {
     expect(hasKey(profiles, 'gemini')).toBe(false);
   });
 
+  it('key vẫn còn trên đĩa: deleteKey trả false', () => {
+    const { secrets } = mockBridge(); expect(deleteKey({}, 'openai')).toBe(true);
+    (secrets.delete as any).mockReturnValue(false); expect(deleteKey({}, 'openai')).toBe(false);
+  });
+
   it('không mã hoá được: giữ key trong hồ sơ để không mất', () => {
     mockBridge(true, false);
     const profiles: any = {};

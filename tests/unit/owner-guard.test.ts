@@ -15,6 +15,10 @@ const ALLOW: Record<string, [number, string]> = {
   'src/export/share-page.ts': [2, 'Gom id để đánh số Person N; hàm owner của names()'],
   'src/screens/editor.ts': [1, 'Ô chọn người làm: so id với danh sách, tên lấy từ ownerChoices và ownerName'],
   'src/reminders/link.ts': [3, 'So owner với "me" và với bản cũ để chọn việc gửi sang Lời nhắc, không hiện tên'],
+  'src/export/send-doc.ts': [1, 'Hàm owner của names(), không phải owner của việc'],
+  'electron/send-doc.ts': [2, 'Tên người làm renderer đã tính bằng ownerName (#155), không phải owner của việc'],
+  'electron/send-slack.ts': [2, 'Như electron/send-doc.ts'],
+  'electron/send-notion.ts': [2, 'Như electron/send-doc.ts'],
   'electron/updater.ts': [2, 'REPO.owner của GitHub, không phải việc'],
 };
 export function ownerReads(code: string, file = 'x.ts'): number {

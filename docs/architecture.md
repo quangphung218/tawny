@@ -54,6 +54,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Local AI HTTP | `tawny:http`, `tawny:http-abort`, `tawny:http-body` | `net.fetch` from main, `localhost`/`127.0.0.1` only, no redirects; the body streams back in pieces. Avoids CORS setup in Ollama and LM Studio. |
 | Cloud AI | `tawny:ai-connect`, `tawny:ai-chat`, `tawny:ai-chat-abort` | Main lists models and streams chat with the stored key; the renderer gets text, error kinds and a `••••1234` hint, never the key. |
 | Keys | `tawny:secret` (sync: `available`, `has`, `set`, `delete`) | No operation returns a key. |
+| Slack and Notion (#155) | `tawny:send`, `tawny:send-link`, `tawny:send-linked` | Main holds the webhooks and the token and makes all requests (`electron/send.ts`). Main waits until the Notion page link is on disk before it sends the next batch. |
 | Data | `tawny:flush-storage`, `tawny:wipe` | Flush localStorage to disk after a save; delete all app data. |
 | Share as PDF (#158) | `tawny:share-pdf` | The renderer sends one self-contained HTML page (`src/export/share-page.ts`). The minutes part of the page is in `src/export/minutes-page.ts`, and its fonts are in the page as data. Main prints the page with `printToPDF` in a hidden sandboxed window (`electron/share-pdf.ts`). The page footer comes from the `<title>` and `<meta name="footer">` of the page (`electron/share-pdf-footer.ts`). Print window: JavaScript off, in-memory session, all network requests cancelled, window destroyed on success and on error. |
 | Notes on disk (#160) | `tawny:notes-load` (sync), `tawny:notes-write`, `tawny:notes-write-sync`, `tawny:notes-import` (sync), `tawny:notes-premigrate-is`, `tawny:notes-drop-premigrate` | Read the note store at launch (each transcript arrives as the raw JSON text of its file, and the renderer parses it once, #290), write one batch of changed notes, move notes out of `tawny-v1` once. |
@@ -88,7 +89,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Unsaved typing (crash safety) | `localStorage` key `tawny-draft-v1` | `src/data/store.ts`, `src/data/save.ts` |
 | Audio recordings | IndexedDB database `tawny-audio` | `src/data/audio-db.ts` |
 | Recording in progress (crash safety, #303) | IndexedDB database `tawny-audio`: `pending-0`, `pending-1`… (5 seconds of audio each) and `pending-meta` (note, format, channels, seconds). Each part and `pending-meta` are written in one transaction. Data from 0.3.4 has no `pending-meta` | `src/recording/capture.ts`, `src/recording/recovery.ts` |
-| Encrypted API keys | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |
+| Encrypted API keys, Slack webhooks, Notion token | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |
 | whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
 | Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log` | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts` |
 | Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |

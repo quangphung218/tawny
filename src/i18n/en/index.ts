@@ -37,6 +37,7 @@ import agents from './agents';
 import ask from './ask';
 import reminders from './reminders';
 import person from './person';
+import send from './send';
 
 /* Từ điển nguồn: kiểu của mọi key lấy từ đây (src/i18n/types.ts). */
-export const en = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates, docs, media, agents, ask, reminders, person };
+export const en = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates, docs, media, agents, ask, reminders, person, send };

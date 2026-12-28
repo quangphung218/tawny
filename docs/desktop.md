@@ -671,6 +671,8 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
 | `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
 | `tawny:inbox-file` | chính → cửa sổ chính | trạng thái thư mục: `dir`, `status`, số file chờ nhập, file lỗi | `window.tawny.inbox.onChange` |
+| `tawny:send` | cửa sổ chính → chính | `state`, `slack-add`, `notion-connect`, `notion-search`, `notion-target`, `remove`, `test`, `send`, `reset` (#155). Không lệnh nào trả webhook hay token. | `window.tawny.send` |
+| `tawny:send-link`, `tawny:send-linked` | chính → cửa sổ chính → chính | link trang Notion của ghi chú, trước và sau mỗi lô. Tiến trình chính chờ link ghi xong xuống đĩa rồi mới gửi tiếp. Sau 10 giây không có trả lời thì dừng gửi. | `window.tawny.send.onLink` |
 | `tawny:share-pdf` | cửa sổ chính → chính | HTML tự chứa của trang chia sẻ (#158); trả byte của file PDF. Chân trang (tên, ngày, số trang) lấy từ `<title>` và `<meta name="footer">` của trang; thiếu thẻ meta thì không có chân trang. Trang nạp trong cửa sổ ẩn có sandbox, tắt JavaScript, session trong bộ nhớ chặn mọi request; cửa sổ đóng cả khi lỗi, hạn 120 giây | `window.tawny.sharePdf` |
 
 Tiến trình chính kiểm nơi gửi. `rec-state` và các tin popup của cửa sổ chính chỉ nhận từ trang `app://tawny` không phải popup. Tin của popup chỉ nhận từ đúng `webContents` của popup. Nội dung được kiểm kiểu và cắt độ dài (`parsePopupView`).
@@ -785,6 +787,16 @@ App ghi tóm tắt lỗi vào `pstatus` của nhà cung cấp, trừ lỗi nội
 - Nếu bỏ trống ô key rồi bấm Kết nối lại, tiến trình chính dùng key đã lưu.
 - Nếu máy không mã hoá được (`safeStorage` không dùng được), key được giữ trong cấu hình của app như bản web.
 - Kết quả và lỗi không chứa key hay nội dung trả về thô của nhà cung cấp.
+
+### Webhook Slack và token Notion (#155)
+
+- Webhook và token nằm trong `secrets.json` cùng API key, id bắt đầu bằng `send:`. Lệnh `tawny:secret` không nhận các id này.
+- Nếu máy không mã hoá được, app không cho nối Slack và Notion. Webhook và token không bao giờ nằm trong cấu hình của app.
+- Tiến trình chính gọi Slack và Notion (`electron/send*.ts`), chỉ khi người dùng bấm nút. Câu lỗi không chứa nội dung trả về của hai dịch vụ.
+- Link trang Notion và id các khối đã gửi nằm trong ghi chú (`links.notion`), có trong bản sao lưu.
+- Khi gửi lại, app chỉ xoá khối do app tạo và chưa bị sửa. App đọc lại từng khối ngay trước khi xoá. Khối khác trên trang được giữ.
+- Tên trang, cột ngày và cột người dự được cập nhật khi gửi lại, trừ khi người dùng đã sửa. Dấu tick chuyển sang việc mới khi chữ của việc gần như không đổi.
+- App chỉ báo đã ngắt kết nối hay đã xoá key khi `secrets.json` trên ổ đĩa đã đổi.
 
 ### Lỗi và cách xử lý
 
