@@ -5,7 +5,7 @@ Báo cáo này đo lời thoại trực tiếp sau hai thay đổi của #330: c
 ## Cách đo
 
 - Lệnh: `LIVE_RUNS=5 npm run test:live-latency` (`tests/wer/live-latency.test.ts`).
-- Máy: Apple M2, 16 GB. Load trung bình lúc đo dưới 8.
+- Máy: Apple M2, 16 GB. Load trung bình lúc đo dưới 8, trừ bản ghi 30 phút.
 - Model: `ggml-small-q5_1.bin`, whisper-server đóng gói, có VAD như app.
 - Âm thanh: 17 câu mỗi tiếng, giọng máy của macOS. Khoảng nghỉ cố định.
 - Code cũ là commit d5cbeab. Mỗi ca chạy 5 lượt trên mỗi bản.
@@ -35,7 +35,7 @@ Phần lớn thời gian là chờ cắt đoạn. Vì vậy thay đổi nằm �
 | Tiếng Anh, nghỉ 0,45 s | 3,5 | **1,3** | 4,8 | 1,7 | 0,0 | 0,3 |
 | Tiếng Anh, nghỉ 0,2 s | 4,1 | 4,0 | 5,6 | 5,5 | 0,0 | 0,0 |
 | Tiếng Anh, nghỉ 0 s | 3,9 | 4,0 | 6,5 | 6,5 | 2,4 | 2,4 |
-| Tiếng Việt, dừng 0,45 s giữa câu | 1,7 | 1,3 | 1,8 | 1,7 | 9,6 | 10,5 |
+| Tiếng Việt, dừng 0,45 s giữa câu | 1,7 | 1,3 | 1,7 | 1,7 | 9,6 | 9,9 |
 | Tiếng Anh, dừng 0,45 s giữa câu | 1,6 | 1,2 | 1,7 | 1,3 | 1,3 | 1,3 |
 | Hai track, nói lần lượt | 1,6 | 1,2 | 1,7 | 1,3 | 4,7 | 4,7 |
 | Hai track, cùng nói | 3,5 | 1,3 | 4,9 | 1,9 | 4,5 | 3,0 |
@@ -52,15 +52,25 @@ Khi tắt VAD, tiếng Việt nghỉ 0,45 giây có trung vị 1,3 giây và WER
 
 Một số ca không đổi vì không có khoảng nghỉ 400 ms: nghỉ 0,2 giây và không nghỉ. Tiếng Việt không nghỉ vẫn là 5,1 giây, hơn mục tiêu 5 giây như trước.
 
-## Khoảng nghỉ ở giữa câu
+## Khoảng nghỉ ở giữa câu và giữa con số
 
-Người nói có thể dừng 0,45 giây ở giữa câu. Nếu phần trước chỗ dừng đã dài 2 giây, app cắt ở đó. Whisper đặt dấu chấm ở cuối phần trước.
+Người nói có thể dừng 0,45 giây ở giữa câu hay giữa một con số. Nếu phần trước chỗ dừng đã dài 2 giây, app cắt ở đó. Whisper nghe riêng phần trước thì đặt dấu chấm ở cuối, và viết "100." khi người nói chưa đọc hết "120 triệu".
 
-- Tiếng Việt: 3 trong 17 câu có thêm dấu chấm ở giữa. Code cũ không có câu nào.
-- Tiếng Anh: 1 trong 17 câu có thêm dấu chấm ở giữa.
-- WER tiếng Việt tăng 0,9 điểm.
+Request của phần sau nghe liền cả hai phần. App dùng lần nghe đó để sửa cuối dòng trước. App không sửa dòng mà người dùng đã sửa hay đang dùng.
 
-Dấu chấm này còn trong lời thoại sau khi dừng, trừ khi app chép lại cả file bằng model đang chọn.
+Mỗi ca chạy 5 lượt trên code cũ và 5 lượt trên code mới. Cột "Số đúng" đếm con số đúng trong lời thoại sau khi dừng.
+
+| Lời nói | Trung vị cũ → mới (s) | WER cũ → mới (%) | Dấu kết câu cũ → mới | Số đúng cũ → mới |
+| --- | ---: | ---: | ---: | ---: |
+| Tiếng Việt, nghỉ giữa hai câu | 3,7 → 1,4 | 5,9 → 4,2 | 14,4 → 17,0 trong 17 | |
+| Tiếng Anh, nghỉ giữa hai câu | 3,5 → 1,3 | 0,0 → 0,3 | 17,0 → 17,0 trong 17 | |
+| Tiếng Việt, dừng giữa câu | 1,7 → 1,3 | 9,6 → 9,9 | 17,0 → 17,6 trong 17 | |
+| Tiếng Anh, dừng giữa câu | 1,6 → 1,2 | 1,3 → 1,3 | 17,0 → 17,0 trong 17 | |
+| Tiếng Việt, nghỉ giữa con số | 1,7 → 1,3 | 1,1 → 1,1 | 5,0 → 5,0 trong 5 | 21/25 → 21/25 |
+| Tiếng Anh, nghỉ giữa con số | 1,6 → 1,2 | 2,4 → 2,4 | 5,0 → 5,0 trong 5 | 17/25 → 17/25 |
+
+- **Dấu phẩy.** Khi nghe liền, whisper hay đặt dấu phẩy giữa hai câu tiếng Việt đã hết. Bỏ dấu chấm theo dấu phẩy thì ca nghỉ giữa hai câu chỉ còn 5,6 trong 17 dấu kết câu. Vì vậy app chỉ bỏ dấu chấm khi lần nghe liền không có dấu câu ở chỗ cắt. Ngoại lệ là dấu phẩy giữa con số và đơn vị.
+- **Còn sót.** Một câu tiếng Việt vẫn có thể thừa dấu chấm ("… nhưng không. lùi ngày …"), vì lần nghe liền có dấu phẩy ở đó. Trung bình 0,6 dấu mỗi lượt 17 câu.
 
 ## Model lớn thật
 
@@ -95,6 +105,8 @@ Lệnh: `LIVE_MINUTES=30 LIVE_ONLY=vi npm run test:live-latency`. Bản ghi ti�
 | Mức 95 % | 5,6 s |
 | Chậm nhất | 6,7 s |
 | WER | 5,5 % |
+
+Load 1 phút lúc đo xong là 24,6, load 15 phút là 6,7. Không rõ tiến trình nào gây ra.
 
 ## CPU của màn đang ghi (#329)
 

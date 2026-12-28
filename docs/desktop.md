@@ -260,7 +260,10 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
 
   1. App chỉ gửi kèm khi đoạn mới nối liền lời đang nói và hàng đợi trống. Các đoạn phải cùng track và cùng ngôn ngữ. Request dài tối đa 8 giây (`CONTEXT_S`).
   2. `dropKnown` (`whisper-lines.ts`) so chữ nghe lại với chữ đã có. Hàm tìm chỗ bắt đầu của đoạn mới và bỏ phần chữ trước chỗ đó.
-  3. Nếu chữ nghe lại khác quá 35 %, app gửi lại riêng đoạn mới. App cũng làm vậy khi không còn chữ nào cho đoạn mới. Nhờ vậy lời thoại không mất chữ và không lặp chữ.
+  3. Con số có thể nằm hai bên chỗ cắt ("một trăm | hai mươi triệu"). Khi đó app lấy con số của lần nghe liền cả hai đoạn ("120 triệu"). Dòng trước bỏ con số cũ.
+  4. Nếu lần nghe liền không có dấu câu ở chỗ cắt, câu của dòng trước chưa hết. App bỏ dấu chấm ở cuối dòng đó. Dấu phẩy không tính, trừ khi nó ở giữa con số và đơn vị. Lý do: whisper hay đặt dấu phẩy giữa hai câu tiếng Việt đã hết. Nếu phần gửi kèm chỉ là dòng đó, dòng lấy luôn chữ nghe lại.
+  5. App không đổi dòng mà người dùng đã sửa, đang sửa, đang focus hay đang chọn chữ (`fixLine` trong `recording/live.ts`).
+  6. Nếu chữ nghe lại khác quá 35 %, app gửi lại riêng đoạn mới. App cũng làm vậy khi không còn chữ nào cho đoạn mới, hay khi con số cần sửa nằm ở dòng không đổi được.
 - Bản ghi 2 kênh có hai track, "Bạn" và "Người khác" (#287). Mỗi track có bộ chia đoạn, dòng cuối và chữ chờ riêng. Hai track dùng chung hàng đợi:
 
   - Đoạn đóng trước được gửi trước. Đoạn của "Bạn" chờ các đoạn của "Người khác" bắt đầu trước khi nó hết.
