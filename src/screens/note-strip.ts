@@ -212,15 +212,18 @@ function put(box: HTMLElement, html: string) {
 }
 /** style của .editor-grid: chỗ bắt đầu của hai cột. HTML của màn mang sẵn giá trị này, để vẽ lại không làm hai cột đổi chiều cao rồi đổi về */
 export let gridTop = '';
+/** Chiều cao khung lời thoại: từ dưới dải tới đáy cửa sổ (screen-strip.css) */
+function placeGrid() {
+  const grid = $('.is-meet > .editor-grid') as HTMLElement | null; const top = grid ? Math.round(grid.getBoundingClientRect().top + scrollPos()) : 0;
+  if (grid) { gridTop = `--mt-top: ${top}px;`; if (grid.getAttribute('style') !== gridTop) grid.setAttribute('style', gridTop); }
+}
 /** Dựng dải của ghi chú đang mở. Gọi sau mỗi lần vẽ màn, khi đổi bề rộng, khi mất file ghi âm. HTML không đổi thì không đụng trang. */
 export function drawStrip() {
   const el = $('#strip') as HTMLElement | null; const n = shownNote(); if (!el || !n) { unwatch(); return; }
   if (view.id !== n.id) Object.assign(view, { id: n.id, pos: -1, only: '', follow: false });
   if (view.only && !n.transcript.some(l => l[0] === view.only)) view.only = '';
   const W = el.clientWidth || innerWidth; const a = put($('#strip-box'), boxHtml(n, W)); const b = put($('#strip-bar'), barHtml(n, W));
-  // Chiều cao khung lời thoại: từ dưới dải tới đáy cửa sổ (screen-strip.css)
-  const grid = $('.is-meet > .editor-grid') as HTMLElement | null; const top = grid ? Math.round(grid.getBoundingClientRect().top + scrollPos()) : 0;
-  if (grid) { gridTop = `--mt-top: ${top}px;`; if (grid.getAttribute('style') !== gridTop) grid.setAttribute('style', gridTop); }
+  placeGrid();
   if (a) landStrip();
   if (a || b) { stripTick(true); void fillMedia(); }
   watch(el, W);
@@ -232,7 +235,7 @@ function unwatch() { ro?.disconnect(); io?.disconnect(); ro = io = null; watched
 /** W: bề rộng drawStrip vừa đo. Đo lại ở đây là bắt trình duyệt tính bố cục thêm một lần */
 function watch(el: HTMLElement, W: number) {
   if (watched === el) return; unwatch(); watched = el; lastW = W;
-  if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(() => { if (el.clientWidth === lastW || !el.isConnected) return; lastW = el.clientWidth; drawStrip(); }); ro.observe(el); }
+  if (typeof ResizeObserver === 'function') { ro = new ResizeObserver(() => { if (!el.isConnected) return; if (el.clientWidth === lastW) { placeGrid(); return; } lastW = el.clientWidth; drawStrip(); }); ro.observe(el); const head = $('.is-meet > .editor-head'); if (head) ro.observe(head); } // tên dài thêm dòng thì dải dời xuống
   if (typeof IntersectionObserver === 'function') {
     // Cuộn nhanh xuống rồi lên: một lần gọi có nhiều mục, chỉ mục cuối là chỗ đang đứng
     io = new IntersectionObserver(es => { const e = es[es.length - 1]; const bar = $('#strip-bar') as HTMLElement | null; const thin = !e!.isIntersecting && e!.boundingClientRect.bottom < 80; bar?.classList.toggle('is-on', thin); bar?.toggleAttribute('inert', !thin); }, { rootMargin: '-64px 0px 0px 0px' });

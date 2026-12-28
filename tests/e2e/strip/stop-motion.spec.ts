@@ -75,6 +75,19 @@ test('bấm đúp vào ô ghi chú đang dời: con trỏ ở lại ô đó, l�
   await page.mouse.dblclick(...at); await settled(page); expect(await under()).toBe(false); await expect(area).toBeFocused(); expect(await page.evaluate(() => (window as any).__hits)).toEqual(['notes-area']);
   await page.keyboard.type('Nam ra soat'); await expect(area).toHaveValue(/Nam ra soat/); await page.locator('[data-action="t-find-open"]').click(); await expect(page.locator('#t-find-q')).toBeFocused();
 });
+test('bấm vào ô ghi chú đang dời rồi bấm phần tử khác: chỗ khác ngay sau đó, hay cùng chỗ sau một giây, đều có tác dụng', async ({ page }) => {
+  await talking(page, { settings: { autoEnhance: true } }); await watchRuns(page, 100);
+  for (const late of [false, true]) {
+    if (late) await recordAgain(page); await stop(page); await expect(landing(page)).toHaveCount(1); const b = (await page.locator('#notes-area').boundingBox())!; await page.mouse.click(b.x + 90, b.y + 40); await settled(page); await expect(page.locator('#notes-area')).toBeFocused();
+    if (late) { await page.waitForTimeout(1000); await page.mouse.click(b.x + 90, b.y + 40); await expect(page.locator('#notes-area')).not.toBeFocused(); }
+    else { await page.locator('[data-action="t-find-open"]').click(); await expect(page.locator('#t-find-q')).toBeFocused(); await page.locator('[data-action="t-find-close"]').click(); }
+  }
+});
+test('bấm đúp vào một từ khi ô ghi chú đã gần tới chỗ cuối: từ đó được chọn như thường', async ({ page }) => {
+  await talking(page); await page.evaluate(() => { const a = document.querySelector('#notes-area') as HTMLTextAreaElement; a.focus(); a.value = 'phathanh '.repeat(80); a.dispatchEvent(new Event('input', { bubbles: true })); a.blur(); });
+  await watchRuns(page, 790); await stop(page); await expect(landing(page)).toHaveCount(1); const area = page.locator('#notes-area'); const b = (await area.boundingBox())!; await page.mouse.dblclick(b.x + 60, b.y + 70); await settled(page); await expect(area).toBeFocused();
+  expect((await area.evaluate((e: HTMLTextAreaElement) => e.value.slice(e.selectionStart, e.selectionEnd))).trim()).toBe('phathanh');
+});
 
 test('nhấn chuột mà không có lần nhả (menu chuột phải của macOS, sang app khác): không đứng giữa chừng', async ({ page }) => {
   for (const [k, type] of ['contextmenu', 'blur'].entries()) {

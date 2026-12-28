@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { caretEnd, DECISIONS, meeting, openNote, stored } from './meeting';
+import { caretEnd, DECISIONS, meeting, openNote, soundReady, stored } from './meeting';
 
 /* Các lỗi nhỏ của ghi chú đã xong trước bản 0.4.1 (#351): chỗ nào chỉ là CSS thì đo màu và kích thước thật */
 test.use({ viewport: { width: 1280, height: 820 } });
@@ -14,6 +14,10 @@ for (const theme of ['light', 'dark'] as const) test(`Tìm trong Lời thoại, 
   await openNote(page, meeting(), { theme, settings: { theme } }); await page.keyboard.press('ControlOrMeta+f'); await page.locator('#t-find-q').fill('biên bản'); const cur = page.locator('#transcript-list .is-find-cur'); await expect(cur).toHaveCount(1);
   const bg = (sel: string) => page.locator(sel).first().evaluate(e => getComputedStyle(e).backgroundColor); const sun = await page.evaluate(() => { const x = document.createElement('i'); x.style.background = 'var(--sun-soft)'; document.body.append(x); const c = getComputedStyle(x).backgroundColor; x.remove(); return c; });
   await expect.poll(() => bg('#transcript-list .is-find-cur')).toBe(sun); expect(await bg('#transcript-list .is-find-cur > .od-field')).toBe(sun); expect(await bg('#transcript-list .t-line:not(.is-find-cur) > .od-field')).not.toBe(sun);
+  // Đang phát tới đúng dòng đó: dòng có màu của người nói, phần chữ vẫn tô
+  await soundReady(page); await page.evaluate(() => { (document.querySelector('#note-audio') as HTMLAudioElement).currentTime = 16; }); await page.locator('#strip-box .strip-play').click(); await expect(cur).toHaveClass(/is-playing/); // câu này dài 7 giây, đo trong lúc còn phát
+  await cur.evaluate(e => Promise.all(e.getAnimations({ subtree: true }).map(a => a.finished.catch(() => null)))); // nền đổi dần: đo sau khi đổi xong
+  expect(await bg('#transcript-list .is-find-cur.is-playing > .od-field')).toBe(sun);
 });
 
 test('ngôi sao trên dải: vùng bấm từ 24×24 px, hình giữ cỡ', async ({ page }) => {
@@ -29,6 +33,11 @@ test('tên ghi chú dài: hiện đủ ở mọi bề rộng, cả khi đang gõ
   const hidden = () => title.evaluate(e => e.scrollHeight - e.clientHeight);
   for (const width of [360, 900, 1280]) { await page.setViewportSize({ width, height: 820 }); await expect.poll(hidden, `${width} px`).toBeLessThan(10); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); }
   await title.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Tên dài thêm từng chữ một '.repeat(9)); expect(await hidden()).toBeLessThan(10);
+});
+test('gõ tên từ một dòng thành ba dòng: khung Lời thoại vẫn vừa cửa sổ, chưa cần vẽ lại màn', async ({ page }) => {
+  await openNote(page, meeting({ title: 'Họp' })); const title = page.locator('#note-title-input'); const one = await title.evaluate(e => e.clientHeight); const over = () => page.evaluate(() => Math.round(document.querySelector('.pane-side')!.getBoundingClientRect().bottom - innerHeight)); const was = await over(); expect(was).toBeLessThanOrEqual(0);
+  await title.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Tên dài thêm từng chữ một '.repeat(9)); expect(await title.evaluate(e => e.clientHeight)).toBeGreaterThan(one * 2); await expect.poll(over).toBe(was);
+  await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Họp'); await expect.poll(over).toBe(was);
 });
 
 test('tên người làm dài ở cửa sổ hẹp: hiện đủ, dấu phẩy đứng ngay sau tên, bấm được', async ({ page }) => {
@@ -51,6 +60,15 @@ test('xoá hết chữ của một quyết định: có Hoàn tác, chữ về �
 test('xoá hết chữ rồi Enter và ⌘Z: quyết định trở lại', async ({ page }) => {
   await openNote(page); await decision(page, 0).click(); await clear(page); await page.keyboard.press('Enter'); await expect(undo(page)).toBeVisible(); await page.keyboard.press('ControlOrMeta+z'); await expect(page.locator('.dec-text')).toHaveText(DECISIONS); expect(await decisions(page)).toEqual(DECISIONS);
 });
+test('xoá hai quyết định rồi Hoàn tác từng cái: đúng chữ, đúng thứ tự', async ({ page }) => {
+  await openNote(page); for (const _ of [0, 1]) { await decision(page, 0).click(); await clear(page); await summary(page).click(); } await expect(page.locator('.dec-text')).toHaveText([DECISIONS[2]!]); await expect(undo(page)).toHaveCount(2);
+  await undo(page).first().click(); await expect(page.locator('.dec-text')).toHaveText([DECISIONS[0]!, DECISIONS[2]!]); await undo(page).first().click(); await expect(page.locator('.dec-text')).toHaveText(DECISIONS); expect(await decisions(page)).toEqual(DECISIONS);
+});
+test('có biên bản khác trong lúc thông báo còn hiện: thông báo mất, không còn Hoàn tác cho bản cũ', async ({ page }) => {
+  const e = meeting().enhanced; await openNote(page, meeting({ versions: [{ id: 'v1', at: 1, provider: null, model: '', data: null }, { id: 'v2', at: 2, provider: null, model: '', data: { ...e, decisions: ['Bản hai'] } }], vActive: 'v1' }));
+  await decision(page, 0).click(); await clear(page); await summary(page).click(); await expect(undo(page)).toBeVisible(); await page.evaluate(() => { const b = document.createElement('button'); Object.assign(b.dataset, { action: 'ver-use', note: 'n-strip', id: 'v2' }); document.querySelector('#view')!.append(b); b.click(); });
+  await expect(page.locator('.dec-text')).toHaveText(['Bản hai']); await expect(undo(page)).toHaveCount(0);
+});
 test('xoá quyết định duy nhất rồi Hoàn tác: mục quyết định trở lại', async ({ page }) => {
   await openNote(page, meeting({ enhanced: { ...meeting().enhanced, decisions: ['Chỉ một'], times: null } })); await decision(page, 0).click(); await clear(page); await summary(page).click(); await expect(page.locator('.enh-decided')).toHaveCount(0);
   await undo(page).click(); await expect(page.locator('.enh-decided .dec-text')).toHaveText(['Chỉ một']); await expect(page.locator('.enh-lead')).toHaveCount(0);
@@ -63,5 +81,8 @@ test('bỏ trống, quay lại ô đó rồi rời lần nữa: một thông bá
   // Rời ô rồi quay lại trước khi dòng được gỡ
   await page.evaluate(() => { const el = document.activeElement as HTMLElement; el.blur(); el.focus(); }); await page.waitForTimeout(80); await expect(page.locator('.toast')).toHaveCount(0); await expect(page.locator('.dec-num')).toHaveCount(3);
   await summary(page).click(); await expect(page.locator('.toast')).toHaveCount(1); await undo(page).click(); expect(await decisions(page)).toEqual(DECISIONS);
+  // Rời, quay lại, rời trong cùng một nhịp: vẫn một thông báo; lần sau có gõ chữ mới thì không thông báo gì
+  const twice = (text: string) => decision(page, 0).evaluate((el, text) => { (el as HTMLElement).focus(); el.textContent = ''; (el as HTMLElement).blur(); (el as HTMLElement).focus(); el.textContent = text; (el as HTMLElement).blur(); }, text);
+  await expect(undo(page)).toHaveCount(0); await twice('Câu mới'); await page.waitForTimeout(80); await expect(undo(page)).toHaveCount(0); expect((await decisions(page))[0]).toBe('Câu mới'); await twice(''); await expect(page.locator('.dec-num')).toHaveCount(2); await expect(undo(page)).toHaveCount(1); await undo(page).click(); expect((await decisions(page))[0]).toBe('Câu mới');
   await decision(page, 1).click(); await caretEnd(page); await page.keyboard.type(' nhé'); await summary(page).click(); await expect(undo(page)).toHaveCount(0); expect((await decisions(page))[1]).toBe(DECISIONS[1] + ' nhé');
 });
