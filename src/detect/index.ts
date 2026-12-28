@@ -20,7 +20,7 @@ import { startRemindersSync } from '../reminders/sync';
 import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupAction } from '../platform/bridge';
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
-import { recStart, recStop, stopSettled } from '../recording/capture';
+import { media, micBack, recStart, recStop, stopSettled } from '../recording/capture';
 import { addMark } from '../recording/live';
 import { currentPath, markDraft } from '../recording/draft';
 import { comp, companionAction, initCompanion, syncCompanion } from './companion';
@@ -30,13 +30,15 @@ import { comp, companionAction, initCompanion, syncCompanion } from './companion
 export async function onDeviceChange() {
   const before = perm.known || new Set(perm.devices.map(d => d.deviceId));
   await listMics(); perm.known = new Set(perm.devices.map(d => d.deviceId)); refreshMicSelects();
+  // Đang ghi mà mất micro (#361): đúng micro đó cắm lại thì ghi tiếp vào bản ghi này, không phải micro mới cho lần ghi sau
+  const lost = rec.active && rec.micGone ? media.micDev?.deviceId : ''; void micBack();
   const mics = realMics(); if (!mics.length || !mics[0].label) return;
   const c = recCfg();
   if (c.micId !== 'default' && !mics.some(d => d.deviceId === c.micId)) {
-    if (rec.active || pre.stream) return; // đang ghi: micLost() dừng và lưu; đang kiểm tra: người dùng tự chọn trong hộp
+    if (rec.active || pre.stream) return; // đang ghi: micLost() lo; đang kiểm tra: người dùng tự chọn trong hộp
     c.micId = 'default'; save(); refreshMicSelects(); toast(t('detect.mic.unplugged'), 'info', 4000); return;
   }
-  const added = mics.filter(d => !before.has(d.deviceId));
+  const added = mics.filter(d => !before.has(d.deviceId) && d.deviceId !== lost);
   if (!added.length || !detectCfg().micSwitch || pre.stream) return;
   const dev = added[added.length - 1]; const prev = c.micId;
   c.micId = dev.deviceId; save(); refreshMicSelects();

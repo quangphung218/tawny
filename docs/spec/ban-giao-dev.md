@@ -515,7 +515,7 @@ Cột "Ưu tiên" để chọn ca chạy trước:
 | GA-17 | P1 | Đếm ngược → hết giờ | Đếm ngược đang bật | Bấm Ghi âm, chờ hết 3 giây | Bắt đầu ghi, đồng hồ chạy, thanh mức âm nhảy | |
 | GA-18 | P3 | Không đếm ngược | Tắt Đếm ngược trong Cài đặt › Nâng cao | Bấm Ghi âm | Bắt đầu ghi ngay | |
 | GA-19 | P3 | Phím tắt khi đang đếm ngược | Đếm ngược đang chạy | Bấm R, N, ? | Không có gì xảy ra ngoài việc đếm ngược | |
-| GA-20 | P1 | Rút micro khi đang ghi | Đang ghi bằng tai nghe USB | Rút tai nghe | Ghi dừng, hộp "Micro vừa bị ngắt" hiện ra kèm thời lượng đã ghi, file được lưu | |
+| GA-20 | P1 | Rút micro khi đang ghi | Đang ghi bằng tai nghe USB | Rút tai nghe | Đang thu cả âm thanh của người khác: ghi tiếp họ, thông báo "Micro vừa bị ngắt" ở lại tới khi đóng hoặc đúng micro đó cắm lại. Chỉ ghi micro: ghi dừng, hộp "Micro vừa bị ngắt" hiện ra kèm thời lượng đã ghi, file được lưu | |
 | GA-21 | P2 | Im lặng lâu | Tự dừng khi im lặng đặt 5 phút | Ghi rồi im lặng hơn 5 phút | App không hỏi, tự dừng và lưu kèm thông báo đã im lặng 5 phút | |
 | GA-22 | P3 | Đủ giới hạn thời lượng | Giới hạn mỗi lần ghi đặt 1 giờ | Ghi liên tục quá 1 giờ | Tự dừng và lưu ở mốc 1 giờ | |
 | GA-23 | P1 | Trình duyệt bị tắt đột ngột | Đang ghi khoảng 30 giây | Tắt hẳn Chrome (Force Quit), mở lại app | App hỏi có khôi phục bản ghi dở không. Khôi phục xong có file khoảng 25 đến 30 giây | |

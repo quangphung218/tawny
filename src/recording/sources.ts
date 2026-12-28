@@ -21,13 +21,16 @@ function turnOnHtml() {
   if (!act) return '';
   return `<button type="button" class="btn btn-sm" data-action="${esc(act)}" aria-label="${t(act === 'sys-use-both' ? 'recording.other.useBothLabel' : 'recording.other.turnOnLabel')}">${t('recording.other.turnOn')}</button>`;
 }
-/** Màn đang ghi (#329): dưới tên ghi chú, chỉ khi bản ghi thiếu giọng người khác. Có đủ hai kênh thì nhãn trên hàng chấm nói ai đang nói */
+/** Mất micro giữa chừng (#361) và người dùng đã đóng thông báo: nhãn này còn tới khi micro ghi lại được */
+const onlyOthers = () => rec.micGone === 'closed';
+/** Màn đang ghi (#329): dưới tên ghi chú, chỉ khi bản ghi thiếu giọng của một bên. Có đủ hai kênh thì nhãn trên hàng chấm nói ai đang nói */
 export function onlyYouLiveHtml() {
+  if (onlyOthers()) return `<div class="rl-solo"><span class="badge badge-soon" role="status" data-only-others>${t('recording.other.onlyOthers')}</span></div>`;
   return onlyYou() ? `<div class="rl-solo"><span class="badge badge-soon" role="status" data-only-you>${t('recording.other.onlyYou')}</span>${turnOnHtml()}</div>` : '';
 }
-/** Thanh nổi ở màn khác: hai thanh mức âm không nhãn, chữ "Chỉ ghi giọng bạn" cạnh đồng hồ */
-export function recbarLevelsHtml() { return lvl('mic') + (others() ? lvl('sys') : ''); }
-export function recbarSoloHtml() { return onlyYou() ? ` <span class="rb-solo" data-only-you>${t('recording.other.onlyYou')}</span>` : ''; }
+/** Thanh nổi ở màn khác: thanh mức âm của từng kênh đang thu, không nhãn; chữ "Chỉ ghi giọng bạn" hay "Chỉ ghi giọng người khác" cạnh đồng hồ */
+export function recbarLevelsHtml() { return (rec.micGone ? '' : lvl('mic')) + (others() ? lvl('sys') : ''); }
+export function recbarSoloHtml() { return onlyOthers() ? ` <span class="rb-solo" data-only-others>${t('recording.other.onlyOthers')}</span>` : onlyYou() ? ` <span class="rb-solo" data-only-you>${t('recording.other.onlyYou')}</span>` : ''; }
 
 /** Dòng nhắc kênh người khác im lặng. pane: dưới tên ghi chú ở màn đang ghi; bar: nổi trên thanh ở màn khác */
 export function otherWarnHtml(where: 'pane' | 'bar') {

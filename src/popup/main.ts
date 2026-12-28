@@ -54,7 +54,7 @@ const stop = () => iconBtn('stop', t('popup.stop'), 'stop', 'btn-danger s-stop')
 const sheet = (cls: string, label: string, body: string) => `<aside class="sheet ${esc(cls)}" role="region" ${label}>${body}</aside>`;
 const LABELLED = 'aria-labelledby="popup-title"';
 const box = (cls: string, title: string, sub: string, mid: string, actions: string) => sheet(`is-box ${cls}`, LABELLED,
-  `<div class="s-text"${cls === 'is-end' ? ' role="alert"' : ''}><strong id="popup-title">${title}</strong>${sub ? `<span class="s-sub">${sub}</span>` : ''}</div>${mid}${actions ? `<div class="s-actions">${actions}</div>` : ''}`);
+  `<div class="s-text"${/is-(end|lost)/.test(cls) ? ' role="alert"' : ''}><strong id="popup-title">${title}</strong>${sub ? `<span class="s-sub">${sub}</span>` : ''}</div>${mid}${actions ? `<div class="s-actions">${actions}</div>` : ''}`);
 
 function askHtml(c: Ask) {
   return box('is-ask', t('popup.ask.title'), esc([c.app, c.title].filter(Boolean).join(' · ')), '<div class="s-count" aria-hidden="true"><i></i></div>',
@@ -71,16 +71,22 @@ function afterHtml(c: After, size: Size) {
     case 'busy': return box('is-after', t('popup.after.busy'), esc(c.title), steps, '');
     case 'notes': return box('is-after', t('popup.after.notes'), esc(c.line || c.title), steps, open(true) + later);
     case 'transcript': return box('is-after', t('popup.after.transcript'), esc(c.title), steps, open(true) + later);
+    case 'lost-mic': case 'lost-both': return box('is-after is-lost', t(c.state === 'lost-mic' ? 'popup.after.lostMic' : 'popup.after.lostBoth'), kept || esc(c.title), '', open(true) + later);
     case 'saved': return box('is-after', esc(c.title), esc(c.line) || kept, '', open(true) + later);
     default: return box('is-after is-failed', t('popup.after.failed'), kept || esc(c.title), steps, btn('retry', t('popup.after.retry'), 'btn-primary', 'refresh') + open(false));
   }
 }
 const time = () => `<span class="s-dot" aria-hidden="true"></span><span class="s-timer" data-timer>00:00</span>`;
-/** Dòng nhỏ trên sóng, chỉ một việc một lúc: micro im lặng, nhắc báo mọi người, chỉ thu được giọng bạn, tên cuộc họp trước câu đầu */
+const quietHtml = () => `<p class="s-note is-warn" role="status">${icon('alert', 'icon icon-sm')}<span>${t('recording.other.silent')}</span></p>`;
+/** Dòng nhỏ trên sóng, chỉ một việc một lúc: micro bị ngắt, micro im lặng, người khác im lặng, nhắc báo mọi người, chỉ thu được một bên, tên cuộc họp trước câu đầu.
+    Micro bị ngắt mà người khác cũng im lặng thì không còn ghi được gì: hiện cả hai dòng */
 function subHtml(c: Bar, first: boolean) {
+  if (c.warn === 'lost') return `<p class="s-note is-warn has-close" role="alert">${icon('alert', 'icon icon-sm')}<span>${t('popup.live.micGone')}</span>${iconBtn('warn-close', t('common.close'), 'x', 'btn-ghost')}</p>${c.quiet ? quietHtml() : ''}`;
   if (c.warn) return `<p class="s-note is-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.warn === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</span></p>`;
+  if (c.quiet) return quietHtml();
   if (c.remind) return `<p class="s-note">${icon('info', 'icon icon-sm')}<span>${t('recording.started.remind')}</span></p>`;
   if (c.other === 'off' || c.other === 'wait' || c.other === 'ended') return `<p class="s-note"><span>${t('popup.live.onlyYou')}</span></p>`;
+  if (c.other === 'them') return `<p class="s-note"><span>${t('popup.live.onlyOthers')}</span></p>`;
   return first && c.title ? `<p class="s-note"><span>${esc(c.title)}</span></p>` : '';
 }
 function liveHtml(c: Bar, size: Size, first: boolean) {
@@ -116,7 +122,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
 
   const report = () => { const s = el(); if (s && !s.classList.contains('is-leaving')) api.resize({ x: s.offsetLeft, y: s.offsetTop, width: s.offsetWidth, height: s.offsetHeight }); };
   // Nội dung cần đọc hay cần bấm thì không ở trong viên hay tấm cao
-  const shownSize = (): Size => (view?.kind === 'bar' ? (view.end || view.warn ? 'card' : size) : view?.kind === 'after' && view.state === 'busy' ? size : 'card');
+  const shownSize = (): Size => (view?.kind === 'bar' ? (view.end || view.warn || view.quiet ? 'card' : size) : view?.kind === 'after' && view.state === 'busy' ? size : 'card');
 
   /** Vẽ lại khi cấu trúc đổi; đồng hồ, tên, sóng và câu được cập nhật tại chỗ */
   function draw(enter = false) {
@@ -200,7 +206,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     const left = active + limit() - Date.now();
     // Con trỏ đang ở trên, đang chờ chữ, hay đang hỏi thì chưa thu
     if (left > 0) { arm(left); return; }
-    if (over || (view.kind === 'bar' && (view.end || view.warn || live?.writing))) { arm(1000); return; }
+    if (over || (view.kind === 'bar' && (view.end || view.warn || view.quiet || live?.writing))) { arm(1000); return; }
     size = 'pill'; draw();
   }
   function pick(next: Size) { size = next; chosen = next !== 'card'; active = Date.now(); arm(limit()); draw(); }
@@ -292,7 +298,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     if (b.matches('[data-grip]')) { pick(size === 'panel' ? 'card' : 'panel'); return; }
     const act = b.dataset.act as PopupAction; if (!act) return;
     // Bước sau mất một lúc mới đổi nội dung: khoá nút để bấm đúp không gửi hai lần
-    if (act !== 'mark' && act !== 'hide') root.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    if (act !== 'mark' && act !== 'hide' && act !== 'warn-close') root.querySelectorAll('button').forEach(x => { x.disabled = true; });
     if (act === 'mark') { b.classList.add('is-on'); setTimeout(() => b.classList.remove('is-on'), STAY_MS); }
     api.act(act);
   });
