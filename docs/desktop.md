@@ -333,7 +333,7 @@ Các luật của hàng đợi:
 1. Ghi chú có `n.tr.on` và còn dòng chưa có bản dịch đúng với chữ hiện tại thì được dịch.
 2. App chờ khi đang ghi, chép lời, tách người nói hay tóm tắt, và khi hộp Xem lại đang mở.
 3. Tiếng Việt được dịch sang tiếng Anh. Thứ tiếng khác được dịch sang tiếng Việt (`targetOf`).
-4. Bản dịch nằm ở phần tử thứ 6 của dòng: `{ s: câu gốc, t: bản dịch, c?: 1 }`. `c` là dấu khác phụ đề. App lưu mỗi 5 giây.
+4. Bản dịch nằm ở phần tử thứ 6 của dòng: `{ s: câu gốc, t: bản dịch, c?: 1, old?: 1 }`. `c` là dấu khác phụ đề. `old` là dòng chờ dịch lại vì danh sách tên vừa đổi: bản cũ vẫn hiện tới khi có bản mới. App lưu mỗi 5 giây.
 5. `s` khác chữ hiện tại thì bản dịch không hiện, và dòng đó được dịch lại.
 
 Các luật khác:

@@ -17,9 +17,11 @@ import { onContentClick } from '../../src/events/content';
 import { noteMarkdown } from '../../src/export';
 import { sendDoc } from '../../src/export/send-doc';
 import { sharePage } from '../../src/export/share-page';
+import { setLocale } from '../../src/i18n';
 import { proc } from '../../src/processing';
 import { render } from '../../src/router';
 import { transcriptPaneHtml, transcriptSrt, transcriptTxt } from '../../src/screens/editor';
+import { submitTerm } from '../../src/screens/transcript-tr';
 import { readOnly } from '../../src/screens/trash';
 import { assignSpeakers } from '../../src/transcript/diarize';
 import { closeFindBar, commitEdit, findInput, findStep, openFindBar, replaceAll, replaceOne, startEdit } from '../../src/transcript/edit';
@@ -52,7 +54,7 @@ beforeEach(() => {
   n = blankNote('Weekly'); Object.assign(n, { tsource: 'whisper-local', attendees: ['me', 'Lan'], whisper: { at: 0, model: '', seconds: 1, lang: 'en' }, transcript: EN.map((x, i) => L('spk2', x, i * 5)) }); state.notes.push(n);
   history.replaceState(null, '', '#/note/' + n.id); setList(list()); if (!hooked) { hooked = true; initNoteTranslate(); } render();
 });
-afterEach(async () => { auto = () => null; state.notes = []; rec.active = false; proc.noteId = null; asks.forEach(x => x.done(null)); await tick(20_000); models.list = null; delete (window as any).tawny; vi.useRealTimers(); });
+afterEach(async () => { setLocale('en'); auto = () => null; state.notes = []; rec.active = false; proc.noteId = null; asks.forEach(x => x.done(null)); await tick(20_000); models.list = null; delete (window as any).tawny; vi.useRealTimers(); });
 const run = async (ms = 5000) => { n.tr = { ...n.tr, on: true }; save(); await tick(ms); };
 
 describe('việc dịch', () => {
@@ -101,6 +103,40 @@ describe('việc dịch', () => {
     row.state = 'none'; row.have = 0; setList(list()); translateNote(n); expect($('#modal-title')!.textContent).toBe('Download the translation model?'); expect(calls).toEqual([]);
     $('[data-action="confirm-ok"]')!.click(); await tick(); expect(calls).toEqual(['download']); expect(recCfg().translate).toBeFalsy(); expect(trState(n).state).toBe('loading');
     row = { ...row, state: 'ready' }; setList(list()); await tick(5000); expect(n.tr.done).toBe(true);
+  });
+  it.each(['network', 'stalled'])('mất mạng khi tải model (%s): dải báo mất mạng, không quay về phần trăm; có mạng lại thì tải tiếp rồi dịch', async error => {
+    n.tr = { on: true }; row = { ...row, state: 'downloading', have: 10, total: 100 }; setList(list()); render(); const text = () => $('#t-tr [data-tr-status]')!; expect(text().textContent).toBe('Downloading the translation model 10%');
+    row = { ...row, state: 'partial', error }; setList(list()); expect(text().textContent).toBe('Offline'); expect(text().title).toMatch(/The download continues when/); const stop = $('[data-action="t-tr-stop"]')!; stop.focus();
+    setList(list()); expect(text().textContent).toBe('Offline'); expect(document.activeElement).toBe(stop); render(); expect(text().textContent).toBe('Offline');
+    row = { ...row, state: 'downloading', error: undefined, have: 40 }; setList(list()); expect(text().textContent).toBe('Downloading the translation model 40%'); expect(text().title).toBe(''); row = { ...row, have: 60 }; setList(list()); expect(text().textContent).toBe('Downloading the translation model 60%');
+    row = { ...row, state: 'ready' }; setList(list()); await tick(5000); expect(n.tr.done).toBe(true);
+  });
+  it.each<[string, () => void]>([
+    ['bỏ tên', () => click($('[data-action="term-remove"][data-value="Lan"]'))],
+    ['thêm tên', () => { const i = $<HTMLInputElement>('#term-new')!; i.value = 'Friday'; submitTerm(i.form!, n); }],
+  ])('%s khi model đã bị xoá: bản dịch cũ còn hiện; có model lại thì dịch lại', async (_name, act) => {
+    n.transcript = [L('spk2', 'Lan is off on Friday.', 0), L('spk2', 'Good job.', 5)]; auto = () => 'VI cũ'; await run(); n.tr.view = 'tr'; const from = asks.length; row = { ...row, state: 'none', have: 0 }; setList(list()); render();
+    click($('[data-action="t-menu"]')); click($('[data-action="terms-open"]')); act(); await tick(5000); expect(asks).toHaveLength(from); expect(trs()).toEqual(['VI cũ', 'VI cũ']); expect($('.t-line .t-text')!.textContent).toBe('VI cũ'); expect(notesOk(JSON.parse(mem.get('tawny-v1')!).notes)).toBe(true);
+    auto = () => 'VI mới'; row = { ...row, state: 'ready' }; setList(list()); await tick(5000); expect(asks.slice(from).map(x => x.a.text)).toEqual(['Lan is off on Friday.']); expect(trs()).toEqual(['VI mới', 'VI cũ']); await tick(10_000); expect(asks).toHaveLength(from + 1);
+  });
+  it('bỏ tên có trong mọi dòng khi đang xem Bản dịch: công tắc và bản dịch cũ ở lại trong lúc dịch lại', async () => {
+    n.transcript = [L('spk2', 'Lan one.', 0), L('spk2', 'Lan two.', 5), L('spk2', 'Lan three.', 10)]; await run(); n.tr.view = 'tr'; render(); auto = null; const from = asks.length;
+    click($('[data-action="t-menu"]')); click($('[data-action="terms-open"]')); click($('[data-action="term-remove"][data-value="Lan"]')); await tick(1300); const text = () => [...document.querySelectorAll('.t-line .t-text')].map(x => x.textContent);
+    expect($('#t-tr')!.textContent).toContain('Translating 0/3'); expect($('[data-action="t-tr-view"][data-value="tr"]')!.getAttribute('aria-pressed')).toBe('true'); expect(text()).toEqual(['VI Lan one.', 'VI Lan two.', 'VI Lan three.']);
+    asks[from]!.done('Làn một.'); await tick(); expect(text()).toEqual(['Làn một.', 'VI Lan two.', 'VI Lan three.']); auto = vi1; asks[from + 1]!.done('Làn hai.'); await tick(5000); expect(n.tr.done).toBe(true); expect(trState(n).state).toBe('none');
+  });
+  it('bấm Dừng dịch lúc mất mạng: lượt tải cũng dừng, không tự tải tiếp khi có mạng', async () => {
+    row.state = 'none'; row.have = 0; setList(list()); translateNote(n); $('[data-action="confirm-ok"]')!.click(); await tick(); row = { ...row, state: 'partial', error: 'network' }; setList(list()); stopNoteTranslate(n); await tick(); expect(calls).toEqual(['download', 'pause']);
+  });
+  it.each<[string, () => void, (string | null)[]]>([
+    // [bỏ tên nào, chuẩn bị, các dòng được dịch lại]
+    ['Lan', () => {}, ['Lan will test it.']],
+    ['Trần Quốc Dũng', () => { n.attendees.push('Trần Quốc Dũng'); n.transcript = [L('spk2', 'Dũng will call.', 0), L('spk2', 'Lan is here.', 5), L('spk2', 'Trần Quốc Dũng is late.', 10)]; }, ['Dũng will call.', 'Trần Quốc Dũng is late.']],
+    ['Lan', () => { n.transcript = [L('spk2', 'ランさんに送ります。', 0), L('spk2', 'Landing page is done.', 5)]; }, ['ランさんに送ります。']],
+    ['Weekly', () => { n.title = 'Contour Weekly'; n.terms = { add: ['Weekly'], del: [] }; }, []],
+  ])('bỏ tên %s khỏi danh sách: chỉ các dòng có tên đó được dịch lại', async (word, set, want) => {
+    set(); await run(); expect(n.tr.done).toBe(true); const from = asks.length; render(); click($('[data-action="t-menu"]')); click($('[data-action="terms-open"]')); click($(`[data-action="term-remove"][data-value="${word}"]`)); await tick(5000);
+    expect(asks.slice(from).map(x => x.a.text)).toEqual(want); expect(trs()).not.toContain(null); for (const x of asks.slice(from)) expect(x.a.names).not.toContain(word);
   });
   it.each<[string, number, () => void, (string | null)[]]>([
     // model trả câu không dùng được hai lần (có và không có câu trước): ghi lại, hiện câu gốc, không hỏi lại mãi
@@ -211,8 +247,9 @@ describe('cách xem, dấu khác phụ đề, sao chép và xuất', () => {
     view('both'); expect(text()).toEqual([[EN[0], 'VI ' + EN[0]], [EN[1], 'VI ' + EN[1]], [EN[2]]]); expect($('.t-pair')).not.toBeNull(); expect($('[data-value="both"]')!.getAttribute('aria-pressed')).toBe('true'); view('orig'); expect(text()).toEqual(EN.map(x => [x])); expect(n.tr.view).toBeUndefined();
   });
   it('dòng khác phụ đề có dấu, đầu lời thoại đếm số dòng; phụ đề được bỏ khi đã so xong', () => {
-    expect($('.t-tr-count')!.textContent).toBe('1 line changed'); expect($('.t-tr-changed')).toBeNull(); view('tr'); expect([...document.querySelectorAll('.t-tr-changed')].map(x => [x.closest<HTMLElement>('.t-line')!.dataset.i, x.textContent])).toEqual([['1', 'Changed from the live caption']]); expect(n.captions).toBeUndefined();
+    expect($('.t-tr-count')).toBeNull(); expect($('.t-tr-changed')).toBeNull(); view('both'); expect($('.t-tr-count')!.textContent).toBe('1 line differs from the captions'); view('tr'); expect($('.t-tr-count')!.textContent).toBe('1 line differs from the captions'); expect([...document.querySelectorAll('.t-tr-changed')].map(x => [x.closest<HTMLElement>('.t-line')!.dataset.i, x.textContent])).toEqual([['1', 'Changed from the live caption']]); expect(n.captions).toBeUndefined();
   });
+  it('số dòng khác phụ đề: tiếng Việt, và về Bản gốc thì mất', () => { state.settings.uiLang = 'vi'; setLocale('vi'); view('tr'); expect($('.t-tr-count')!.textContent).toBe('1 dòng khác phụ đề'); view('orig'); expect($('.t-tr-count')).toBeNull(); });
   it('sao chép và xuất theo cách xem; chữ gửi agent và bản tự đồng bộ Markdown luôn là bản gốc', async () => {
     const has = (o: Record<string, string>, s: string) => Object.entries(o).filter(([, v]) => v.includes(s)).map(([k]) => k); const all = ['txt', 'srt', 'md', 'web', 'send'];
     expect(has(out(), 'VI We')).toEqual([]); view('tr'); expect(has(out(), 'VI We ship')).toEqual(all); expect(out().txt).not.toMatch(/: We ship/); expect(has(out(), EN[2]!)).toEqual(all);

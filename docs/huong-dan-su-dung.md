@@ -461,7 +461,8 @@ Tawny dịch được cả lời thoại của ghi chú sau cuộc họp. Tiến
 
 Khi dịch xong, chọn cách xem ở phía trên lời thoại: **Bản gốc**, **Bản dịch** hoặc **Song song**. Sao chép và xuất file theo cách xem đang chọn. Khi xem **Bản dịch** hoặc **Song song**, **Tìm và thay trong lời thoại** tìm cả chữ của bản dịch. **Thay** chỉ đổi chữ của bản gốc.
 
-- Dòng có ghi **Đã sửa so với phụ đề** là dòng có bản dịch khác với phụ đề bạn đã thấy trong cuộc họp.
+- Dòng có ghi **Đã sửa so với phụ đề** là dòng có bản dịch khác với phụ đề bạn đã thấy trong cuộc họp. Khi xem **Bản dịch** hoặc **Song song**, app hiện số dòng này.
+- Nếu mất mạng khi đang tải model dịch, khung Lời thoại hiện **Mất mạng**. Có mạng lại thì app tự tải tiếp.
 - Khi bạn sửa một dòng, app chỉ dịch lại dòng đó.
 - Dòng nào không dịch được thì hiện câu gốc.
 - App không dịch trong lúc đang ghi. Nếu bạn thoát app, lần mở sau app dịch tiếp.
@@ -473,6 +474,8 @@ Tawny giữ nguyên các từ trong danh sách này khi dịch. App lấy tên t
 
 1. Trong lúc ghi, bấm **+** rồi chọn **Tên và thuật ngữ**. Sau cuộc họp, mở menu **⋯** của khung Lời thoại.
 2. Để thêm một từ, gõ từ đó rồi bấm **Thêm**. Để bỏ một từ, bấm **×**.
+
+Nếu bạn đổi danh sách sau cuộc họp, app dịch lại các dòng có từ đó.
 
 Danh sách dùng được cả với tên viết bằng chữ Nhật. Nếu danh sách có "Lan", bản dịch của "ランさん" ghi "Lan".
 
@@ -650,6 +653,7 @@ Trong lúc model viết, ghi chú hiện **Đang viết biên bản…** và nú
 
 - Bấm vào chữ để sửa.
 - Bấm số của quyết định để nghe đoạn chốt quyết định đó. Số có viền là quyết định chưa có mốc thời gian.
+- Để bỏ một quyết định, xoá hết chữ của nó. Bấm **Hoàn tác** trong thông báo để lấy lại.
 - Bấm mốc thời gian cạnh một ý để nghe lại hoặc xem đoạn lời thoại gốc.
 - Bấm tên dưới một việc để đổi người làm, hoặc chọn **Chưa giao**. Bấm hạn cạnh tên để sửa hạn. Xoá hết chữ thì việc không có hạn.
 - Bản tóm tắt ghi "Kết quả mẫu, chưa dùng model thật." là bản có sẵn trong dữ liệu mẫu. Model của bạn không viết bản này. Bấm **Tóm tắt cuộc họp** để model đang chọn viết bản thật.

@@ -72,7 +72,9 @@ test('tên người làm dài: nội dung không vượt mép tờ, từ 768 t�
     await page.setViewportSize({ width, height: 820 }); await page.waitForTimeout(120);
     const over = await page.evaluate(() => { const right = (e: Element) => e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight); const p = document.querySelector('.pane-notes')!; const edge = p.getBoundingClientRect().right - parseFloat(getComputedStyle(p).paddingRight); return [...p.querySelectorAll('.enhanced *')].filter(e => !e.closest('.task-acts, .sr-only') && e.getClientRects().length && right(e) > edge + 1).map(e => `${e.tagName}.${e.className} ${Math.round(right(e) - edge)}`); });
     expect(over, `${width} px`).toEqual([]);
-    const cut = await page.locator('.task-who .sel-val').evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)); if (width >= 768) expect(cut, `${width} px: tên 24 ký tự phải hiện đủ`).not.toContain(names[1]);
+    // Đo chữ thật bằng Range: dưới 1180 px tên là chữ inline, clientWidth luôn bằng 0
+    const cut = await page.locator('.task-who .sel-val').evaluateAll(l => l.filter(e => { const r = document.createRange(); r.selectNodeContents(e); const inline = getComputedStyle(e).display === 'inline'; const edge = (inline ? e.closest('.action-row')! : e).getBoundingClientRect().right; return Math.max(...[...r.getClientRects()].map(x => x.right)) > edge + 1; }).map(e => e.textContent));
+    if (width < 1180) expect(cut, `${width} px`).toEqual([]); else expect(cut, `${width} px: tên 24 ký tự phải hiện đủ`).not.toContain(names[1]);
   }
 });
 test('tên và giờ trên dải: chương bắt đầu lúc người đó nói liền (02:42 và 13:30)', async ({ page }) => {
