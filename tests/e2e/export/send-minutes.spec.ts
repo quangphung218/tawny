@@ -151,7 +151,9 @@ test('giảm chuyển động: không có hiệu ứng khi mờ đi', async ({ p
   await seed(page); const running = () => page.evaluate(() => document.getAnimations().filter(a => (a as CSSAnimation).animationName === 'send-dim').length);
   await send(page).click(); expect(await running()).toBeGreaterThan(0); await page.keyboard.press('Escape'); await expect(menu(page)).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await send(page).click(); expect(await running()).toBe(0); expect((await seen(page)).dim).toContain('Lời thoại một');
+  // Menu ở đúng chỗ ngay khung hình đầu
+  const [x, left] = await page.evaluate(() => { document.querySelector<HTMLElement>('.toolbar [data-action="open-share"]')!.click(); const m = document.querySelector<HTMLElement>('.menu')!; return [getComputedStyle(m).left, m.style.left]; });
+  expect(x).toBe(left); expect(await running()).toBe(0); expect((await seen(page)).dim).toContain('Lời thoại một');
 });
 
 test('cuộc họp hai giờ: menu mở dưới 100 ms, kể từ tab Ghi chú của tôi', async ({ page }) => {
