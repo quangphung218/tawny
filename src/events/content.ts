@@ -16,6 +16,7 @@ import { confirmModal } from '../overlays/modal';
 import { render } from '../router';
 import { recCaptureMenu } from '../screens/editor';
 import { setRecLang } from '../recording/capture';
+import { toggleTranslate } from '../recording/live-translate';
 
 /* ---------- Sự kiện của Viết tài liệu (#57) và ảnh, sơ đồ trong ghi chú (#58) ----------
    Bộ lắng nghe riêng, đăng ký sau bộ chung (events/index.ts): nút dùng data-action như mọi nút khác; click.ts không biết
@@ -35,6 +36,7 @@ export function onContentClick(e: MouseEvent) {
     case 'doc-remove': if (n && n.doc) confirmModal({ title: t('docs.remove'), text: esc(n.doc.name), okLabel: t('docs.remove'), danger: true, onOk() { removeDoc(n); } }); break;
     case 'media-insert': if (n) pickImages(n.id); break;
     case 'rec-capture-menu': if (n) recCaptureMenu(n.id, btn); break;
+    case 'rec-translate': toggleTranslate(); break;
     case 'rec-lang': if (n) setRecLang(n, btn.dataset.track as 'me' | 'them', btn.dataset.lang as 'vi' | 'en'); break;
     case 'media-shot': if (n) void captureScreen(n.id); break;
     case 'media-clip': if (n) void toggleClip(n.id); break;

@@ -14,6 +14,8 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | whisper.cpp / ggml (`whisper-server`) | v1.7.6 | MIT | Contents/Resources/whisper/bin/whisper-server |
 | Whisper speech recognition models, ggml format | ggml conversion on huggingface.co/ggerganov/whisper.cpp | MIT | not in the installer: downloaded in the app into <app data>/models/whisper/ |
 | Silero VAD, ggml format | v5.1.2 | MIT | Contents/Resources/whisper/vad/ggml-silero-v5.1.2.bin |
+| llama.cpp / ggml (`llama-server`) | v1.2.0 | MIT | Contents/Resources/llama/bin/llama-server |
+| Hy-MT3 1.8B translation model, GGUF format | commit 0296962 | Apache-2.0 | not in the installer: downloaded in the app into <app data>/models/translate/ |
 | sherpa-onnx (`sherpa-onnx-offline-speaker-diarization` and its libraries) | 1.13.8 | Apache-2.0 | Contents/Resources/diarize/bin/ |
 | ONNX Runtime (`libonnxruntime.dylib`, shipped inside the sherpa-onnx release) | as bundled with sherpa-onnx 1.13.8 | MIT | Contents/Resources/diarize/bin/libonnxruntime.dylib |
 | pyannote segmentation-3.0 (sherpa-onnx export) | commit 9403a69 | MIT | not in the installer: downloaded in the app into <app data>/models/diarize/pyannote-segmentation-3-0.onnx |
@@ -201,6 +203,29 @@ Release builds ship no speech model. The user picks one under AI models › Spee
 - File: `ggml-silero-v5.1.2.bin`
 - Licence checked at: https://huggingface.co/ggml-org/whisper-vad (license: mit), https://github.com/snakers4/silero-vad/blob/master/LICENSE
 - Copyright (c) 2020-present Silero Team
+
+### llama.cpp / ggml (`llama-server`)
+
+- Version: v1.2.0
+- Licence: MIT
+- Source: https://github.com/ggml-org/llama.cpp
+- Downloaded from: https://github.com/ggml-org/llama.cpp
+- Licence checked at: https://github.com/ggml-org/llama.cpp/blob/v1.2.0/LICENSE
+- Copyright (c) 2023-2026 The ggml authors
+
+`llama-server` is built from source and statically links code that llama.cpp vendors: cpp-httplib (MIT, Copyright (c) 2017 yhirose), JSON for Modern C++ (MIT, Copyright (c) 2013-2025 Niels Lohmann), Wuffs (MIT or Apache-2.0, Copyright 2023 The Wuffs Authors), rotate-bits (MIT, Copyright (c) 2021 William Casarin), miniaudio (public domain or MIT-0, David Reid), and public domain SHA-1 (Steve Reid) and SHA-256 (Igor Pavlov) code. The MIT notices of these libraries are the MIT text below with the copyright lines given here.
+
+### Hy-MT3 1.8B translation model, GGUF format
+
+- Version: commit 0296962
+- Licence: Apache-2.0
+- Source: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF
+- Downloaded from: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/
+- File: `Hy-MT3-1.8B-Q4_K_M.gguf`
+- Licence checked at: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF (license: apache-2.0)
+- Copyright (C) Tencent
+
+Used unmodified. The user downloads it when they turn on live translation, checked against a SHA-256 list.
 
 ### sherpa-onnx (`sherpa-onnx-offline-speaker-diarization` and its libraries)
 
@@ -4741,6 +4766,7 @@ Applies to the components above marked MIT, each with its own copyright lines as
 - whisper.cpp / ggml (`whisper-server`): Copyright (c) 2023-2024 The ggml authors
 - Whisper speech recognition models, ggml format: Copyright (c) 2022 OpenAI
 - Silero VAD, ggml format: Copyright (c) 2020-present Silero Team
+- llama.cpp / ggml (`llama-server`): Copyright (c) 2023-2026 The ggml authors
 - ONNX Runtime (`libonnxruntime.dylib`, shipped inside the sherpa-onnx release): Copyright (c) Microsoft Corporation
 - pyannote segmentation-3.0 (sherpa-onnx export): Copyright (c) 2022 CNRS
 
@@ -4768,6 +4794,7 @@ SOFTWARE.
 
 Applies to the components above marked Apache-2.0:
 
+- Hy-MT3 1.8B translation model, GGUF format: Copyright (C) Tencent
 - sherpa-onnx (`sherpa-onnx-offline-speaker-diarization` and its libraries): Copyright the sherpa-onnx authors (k2-fsa)
 - 3D-Speaker CAM++ speaker embedding (speech_campplus_sv_en_voxceleb_16k, sherpa-onnx export): Copyright the 3D-Speaker authors (modelscope/3D-Speaker)
 

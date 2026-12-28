@@ -205,4 +205,11 @@ export default {
   'live.markLine': 'Mark this sentence',
   'live.copyLine': 'Copy this sentence',
   'live.notesWidth': 'Width of the notes',
+  'translate.button': 'Translate',
+  'translate.label': 'Translate to Vietnamese',
+  'translate.loading': 'Translate to Vietnamese, downloading the model {pct}%',
+  'translate.wait': 'Translating…',
+  'translate.getTitle': 'Download the translation model?',
+  'translate.getText': 'English sentences from other people get a Vietnamese translation. This needs one download of {size}.',
+  'translate.getOk': 'Download and turn on',
 } satisfies Record<string, string>;

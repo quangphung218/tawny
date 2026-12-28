@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { APP_WHISPER, appWhisperDir, parseLddMissing, checkMinos, checkWhisperDir, fetchCmd, findSources, modelsIn, parseOtoolL, parseRpaths, resolveDep } from '../../scripts/whisper-bundle.mjs';
+import { APP_WHISPER, appWhisperDir, checkLlamaDir, findLlama, LLAMA_CMD, parseLddMissing, checkMinos, checkWhisperDir, fetchCmd, findSources, modelsIn, parseOtoolL, parseRpaths, resolveDep } from '../../scripts/whisper-bundle.mjs';
 import { MIN_MACOS } from '../../scripts/macho.mjs';
 import { VAD_MODEL } from '../../scripts/whisper-dev-env.mjs';
 
@@ -154,10 +154,10 @@ describe('whisper-bundle: kiểm thư mục whisper như app đọc', () => {
     const root = mk();
     const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/whisper-bundle.mjs')], { encoding: 'utf8', env: { ...process.env, WHISPER_BUNDLE_SRC: root } });
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('✗ Chưa đóng gói được: thiếu whisper.cpp cho bản desktop.');
+    expect(r.stderr).toContain('✗ Chưa đóng gói được: thiếu whisper.cpp hay llama.cpp cho bản desktop.');
     expect(r.stderr).toContain(`- whisper-server (không có ở `);
     expect(r.stderr).not.toContain('- model ggml');
-    expect(r.stderr).toContain('Cách sửa:\n    WHISPER_MODEL=none bash scripts/fetch-whisper.sh');
+    expect(r.stderr).toContain('Cách sửa:\n    WHISPER_MODEL=none bash scripts/fetch-whisper.sh\n    bash scripts/fetch-llama.sh'); expect(r.stderr).toContain('- llama-server (không có ở ');
     expect(r.stdout).not.toContain('sẵn sàng');
   });
 
@@ -188,6 +188,31 @@ describe('phiên bản macOS thấp nhất của whisper-server', () => {
   it('hai script build dùng cùng một phiên bản', () => {
     expect(read('scripts/fetch-whisper.sh')).toContain(`-DCMAKE_OSX_DEPLOYMENT_TARGET=${MIN_MACOS})`);
     expect(read('scripts/whisper-dev.mjs')).toContain('-DCMAKE_OSX_DEPLOYMENT_TARGET=${MIN_MACOS}');
+  });
+});
+
+describe('llama-server của phần dịch trực tiếp (#287)', () => {
+  const llamaDir = (name = 'llama-server') => { const dir = path.join(mk(), 'llama'); put(path.join(dir, 'bin', name), 'bin', true); return dir; };
+  it('đủ: đạt; thiếu file, thiếu thư viện, minos cao hay có model .gguf: báo lỗi', () => {
+    expect(checkLlamaDir(llamaDir(), { platform: 'darwin', depsOf: () => SYS })).toEqual([]);
+    expect(checkLlamaDir(tmp, { platform: 'darwin' })).toEqual([expect.stringContaining('thiếu ')]);
+    expect(checkLlamaDir(llamaDir(), { platform: 'darwin', depsOf: () => ['/opt/homebrew/lib/libssl.3.dylib'] })).toEqual([expect.stringContaining('llama-server cần /opt/homebrew')]);
+    expect(checkLlamaDir(llamaDir(), { platform: 'linux', lddOf: () => ['libgomp.so.1'] })).toEqual(['llama-server cần libgomp.so.1, máy này không có']);
+    expect(checkLlamaDir(llamaDir('llama-server.exe'), { platform: 'win32' })).toEqual([]);
+    const dir = llamaDir(); expect(checkMinos(dir, { platform: 'darwin', minosOf: () => '15.0' })).toEqual(['llama-server có minos 15.0, macOS 13.0 không chạy được: build lại llama-server']);
+    put(path.join(dir, 'models', 'x.gguf')); expect(checkLlamaDir(dir, { platform: 'darwin', depsOf: () => SYS })).toEqual([expect.stringContaining('x.gguf')]);
+  });
+  it('tìm ở resources/llama; app, electron-builder, .gitignore và release.yml dùng cùng đường dẫn', () => {
+    const root = mk(); expect(findLlama({ root, platform: 'darwin' })).toBe(''); put(path.join(root, 'resources/llama/bin/llama-server'), 'x', true); expect(findLlama({ root, platform: 'darwin' })).toBe(path.join(root, 'resources/llama/bin/llama-server'));
+    expect(read('electron/translate.ts')).toContain("path.join(process.resourcesPath, 'llama')");
+    expect(read('electron-builder.yml')).toMatch(/- from: resources\/llama-bundle\n {4}to: llama\n {4}filter:\n {6}- bin\/\*\*\/\*\n/);
+    for (const d of ['resources/llama', 'resources/llama-bundle']) expect(read('.gitignore').split('\n')).toContain(d);
+    const yml = read('.github/workflows/release.yml'); expect(yml.indexOf(LLAMA_CMD)).toBeGreaterThan(0); expect(yml.indexOf(LLAMA_CMD)).toBeLessThan(yml.indexOf('node scripts/whisper-bundle.mjs'));
+  });
+  it('fetch-llama.sh: tag và commit cố định, link tĩnh, không theo CPU máy build, macOS 13', () => {
+    const sh = read('scripts/fetch-llama.sh'); expect(sh).toContain('LLAMA_TAG="${LLAMA_TAG:-v1.2.0}"'); expect(sh).toMatch(/LLAMA_COMMIT="\$\{LLAMA_COMMIT-[0-9a-f]{40}\}"/);
+    for (const f of ['-DBUILD_SHARED_LIBS=OFF', '-DLLAMA_OPENSSL=OFF', '-DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod', '-DGGML_NATIVE=OFF -DGGML_OPENMP=OFF', '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded', `-DCMAKE_OSX_DEPLOYMENT_TARGET=${MIN_MACOS}`]) expect(sh, f).toContain(f);
+    expect(sh).not.toMatch(/GGML_NATIVE=ON|-march=native"/);
   });
 });
 

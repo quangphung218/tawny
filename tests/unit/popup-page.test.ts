@@ -193,3 +193,19 @@ describe('màu và tên của người nói (#328)', () => {
     expect([...t.root.querySelectorAll('.s-line')].map(x => x.lastElementChild!.textContent)).toEqual(['một', 'hai']); t.send(L(3, 'ba', 'them', 'Sakura', 9)); expect(t.now()[1]).toBe('Sakura 00:09');
   });
 });
+
+describe('có dịch (#287, #328 mảnh 6)', () => {
+  const tr = (id: number, text: string, more: Partial<PopupLine> = {}): PopupLine => ({ ...line(id, text), voice: 'them', who: 'Others', ...more });
+  const orig = (t: ReturnType<typeof setup>) => t.q('[data-orig]')!.textContent;
+  it('câu gốc hiện trước cùng "Translating…", bản dịch thay chỗ khi tới, câu gốc lên trên; bản dịch đứng đủ STAY_MS; lỗi thì câu gốc ở lại', () => {
+    const t = setup(); t.show({ ...BAR, tr: true }); expect(t.q('.is-card.is-tr')).toBeTruthy(); t.sendRaw([tr(1, 'Hello.', { wait: true })]); expect([t.say(), orig(t)]).toEqual(['Hello.', 'Translating…']);
+    vi.advanceTimersByTime(STAY_MS); t.sendRaw([tr(1, 'Hello.', { tr: 'Xin chào.' })]); expect([t.say(), orig(t)]).toEqual(['Xin chào.', 'Hello.']);
+    const two = [tr(1, 'Hello.', { tr: 'Xin chào.' }), tr(2, 'Bye.', { wait: true })]; t.sendRaw(two); expect(t.say()).toBe('Xin chào.'); vi.advanceTimersByTime(STAY_MS); expect([t.say(), orig(t)]).toEqual(['Bye.', 'Translating…']);
+    t.sendRaw([two[0]!, tr(2, 'Bye.')]); expect([t.say(), orig(t)]).toEqual(['Bye.', '']);
+  });
+  it('tấm cao: các câu trước có câu gốc cỡ nhỏ trên bản dịch; escape cả hai; không bật dịch thì không có dòng câu gốc', () => {
+    const X = '<img src=x>'; const t = setup(); t.show({ ...BAR, tr: true }); t.sendRaw([tr(1, 'One.' + X, { tr: 'Một.' + X }), tr(2, 'Two.')]); t.q('[data-grip]')!.click(); const row = t.q('.s-line')!;
+    expect(row.querySelector('.s-src')!.textContent).toBe('One.' + X); expect(row.querySelector(':scope > :last-child')!.textContent).toBe('Một.' + X); expect(t.root.querySelector('img')).toBeNull();
+    const u = setup(); u.show(BAR); u.lines('Hi.'); expect(u.q('[data-orig]')).toBeNull(); expect(u.q('.is-tr')).toBeNull();
+  });
+});

@@ -65,6 +65,8 @@ describe('parsePopupView', () => {
   it('lời thoại: 200 dòng cuối, bỏ dòng trống hay sai kiểu, có chỗ cho người nói và bản dịch', () => {
     const l = parsePopupLines([null, { text: ' ' }, ...Array.from({ length: 250 }, (_, i) => ({ id: i, text: 'c' + i, t: 1.5 }))]);
     expect(l).toHaveLength(200); expect(l.at(-1)).toEqual({ id: 249, text: 'c249', t: 1, voice: '', who: '', tr: '' }); expect(parsePopupLines('x')).toEqual([]);
+    // Bản dịch và trạng thái chờ dịch (#287)
+    expect(parsePopupLines([{ text: 'a', tr: ' b ', wait: 1 }, { text: 'a', tr: 7, wait: true }]).map(x => [x.tr, x.wait])).toEqual([['b', undefined], ['', true]]); expect([true, 1, undefined].map(tr => (parsePopupView({ kind: 'bar', tr }) as any).tr)).toEqual([true, undefined, undefined]);
     expect(parsePopupLines(['me', 'them', 'both', 7].map(voice => ({ text: 'a', voice, who: 'x'.repeat(90) }))).map(x => [x.voice, x.who.length])).toEqual([['me', 80], ['them', 80], ['', 80], ['', 80]]);
   });
 

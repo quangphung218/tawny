@@ -18,6 +18,8 @@ export const DEV_ENV = [
   'TAWNY_WHISPER_VAD',
   'TAWNY_WHISPER_CATALOG',
   'TAWNY_WHISPER_IDLE_MS',
+  'TAWNY_LLAMA_BIN',
+  'TAWNY_LLAMA_MODEL',
   'TAWNY_DIARIZE_DIR',
   'TAWNY_DIARIZE_CATALOG',
   'TAWNY_AGENT_PATH',
@@ -32,6 +34,9 @@ export type DevEnvName = (typeof DEV_ENV)[number];
 export function devEnv(name: DevEnvName, { packaged = app.isPackaged, env = process.env }: { packaged?: boolean; env?: NodeJS.ProcessEnv } = {}): string | undefined {
   return packaged ? undefined : env[name];
 }
+
+/** Biến môi trường cho tiến trình con: của app, thêm more */
+export const childEnv = (more: Record<string, string>): NodeJS.ProcessEnv => ({ ...process.env, ...more });
 
 /** Linux: đang chạy từ file .AppImage (runtime của AppImage đặt APPIMAGE = đường dẫn file). Chỉ dùng để chọn cách cập nhật
     (electron/update-policy.ts updateMode): đặt giả biến này chỉ đổi từ "báo bản mới" sang "tải nền rồi hỏi khởi động lại",

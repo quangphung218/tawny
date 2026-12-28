@@ -1,0 +1,101 @@
+import { recCfg } from '../config/recording';
+import { $, esc, icon, setText } from '../core/dom';
+import { rec } from '../core/state';
+import { toast } from '../core/toast';
+import { noteById, whoName } from '../data/query';
+import { save } from '../data/save';
+import type { Note, TranscriptLine } from '../data/types';
+import { models, onModels, pct, refreshModels, rowTotal, setList } from '../desktop/model-status';
+import { modelErrText, sizeText } from '../desktop/model-text';
+import { syncCompanion } from '../detect/companion';
+import { t } from '../i18n';
+import { confirmModal } from '../overlays/modal';
+import { bridge, type WModelRow } from '../platform/bridge';
+import { render } from '../router';
+import type { Track } from '../transcript/segmenter';
+import { linesBefore, namesIn, Translator } from '../transcript/translate';
+import { media, recHasTracks } from './capture';
+import { stageTranslated } from './live-stage';
+import { lineVoice } from './line-voice';
+
+/* =====================================================================
+   NÚT DỊCH VÀ PHẦN NỐI DỊCH VỚI BẢN ĐANG GHI (#287, #328, #329): câu tiếng Anh của "Người khác" → tiếng Việt.
+   Mặc định tắt. Bật lần đầu thì hỏi rồi tải model (dùng trình tải model sẵn có); tải xong lúc còn đang ghi thì dịch từ câu sau.
+   llama-server chỉ chạy từ lúc bắt đầu ghi (hay lúc bật) tới lúc dừng ghi (hay lúc tắt).
+   ===================================================================== */
+const row = (): WModelRow | null => models.list?.translate || null;
+const retrying = (r: WModelRow) => r.error === 'network' || r.error === 'stalled';
+/** Có nút dịch: bản desktop có llama-server, đang ghi hai kênh có lời thoại trực tiếp. Còn lại (chỉ micro, chưa có model chép lời, trình duyệt
+    chép, bản mẫu, bản web) thì không có câu nào của "Người khác" để dịch: ẩn nút, không khoá */
+export const canTranslate = (n: Note) => !!row() && !!bridge()?.translate && recHasTracks(n) && !!media.live?.session.ok;
+/** off: tắt, hay đã bật mà model bị xoá. loading: đang tải model */
+export function translateState(): 'off' | 'loading' | 'on' {
+  const r = row(); if (!r || !recCfg().translate) return 'off';
+  return r.state === 'ready' ? 'on' : r.state === 'downloading' || retrying(r) ? 'loading' : 'off';
+}
+/** Đang dịch cho bản đang ghi: cửa sổ nổi và màn đang ghi chừa chỗ cho câu gốc cỡ nhỏ */
+export const translating = () => !!now;
+
+let now: { t: Translator; noteId: string } | null = null;
+/** Bật hay dừng cho khớp với bản ghi, cài đặt và model. Gọi khi một trong ba thứ đổi. */
+export function syncTranslate() {
+  const n = rec.active ? noteById(rec.noteId) as Note | null : null; const api = bridge()?.translate;
+  const want = !!n && !!api && canTranslate(n) && translateState() === 'on';
+  if (now && (!want || now.noteId !== n!.id)) { const { t: old } = now; now = null; old.stop(); api?.stop(); }
+  if (!want || now) return;
+  now = { noteId: n!.id, t: new Translator({ send: a => api!.line(a), abort: id => api!.abort(id), onChange: shown }) };
+  void api!.start();
+}
+const shown = (l: TranscriptLine) => { stageTranslated(l); syncCompanion(); };
+/** Câu vừa hiện. lang: ngôn ngữ đã dùng để chép câu này */
+export function translateNew(n: Note, line: TranscriptLine, track?: Track, lang?: string) {
+  if (now?.noteId !== n.id || track !== 'them' || lang !== 'en') return;
+  const names = [...n.attendees.filter(id => id !== 'me').map(id => whoName(n, id)), ...recCfg().vocab.split('\n')];
+  // Lời mời lịch ghi họ tên đầy đủ, người họp gọi nhau bằng một phần của tên
+  const parts = names.flatMap(x => [x, ...x.split(/\s+/).filter(w => /^\p{Lu}/u.test(w))]);
+  now.t.add(line, linesBefore(n.transcript, line, l => lineVoice(l) === 'them'), namesIn(line[1], parts)); shown(line);
+}
+/** Whisper bắt đầu hay xong một đoạn: nhường GPU */
+export function holdTranslate(busy: boolean) { now?.t.hold(busy); }
+
+/* ---------- Nút ---------- */
+function face() {
+  const s = translateState(); const r = row();
+  const p = s === 'loading' && r ? pct(r.have, rowTotal(r)) : 0; const label = s === 'loading' ? t('recording.translate.loading', { pct: p }) : t('recording.translate.label');
+  return { on: s !== 'off', text: s === 'loading' ? `${p}%` : t('recording.translate.button'), label };
+}
+export function translateButtonHtml(n: Note) {
+  if (!canTranslate(n)) return '';
+  const f = face();
+  return `<button class="btn btn-sm btn-ghost rec-translate" id="rec-translate" data-action="rec-translate" aria-pressed="${esc(f.on)}" aria-label="${esc(f.label)}" title="${esc(f.label)}">${icon('globe', 'icon icon-sm')}<span class="rec-translate-text">${esc(f.text)}</span></button>`;
+}
+/** Mục trong menu "+" khi cửa sổ hẹp không có chỗ cho nút */
+export const translateMenuItem = () => { const f = face(); return { label: f.label, checked: f.on, action: 'rec-translate' }; };
+function paintButton() {
+  const b = $('#rec-translate') as HTMLElement | null; if (!b) return;
+  const f = face(); setText($('.rec-translate-text', b), f.text);
+  for (const [k, v] of [['aria-pressed', String(f.on)], ['aria-label', f.label], ['title', f.label]] as const) if (b.getAttribute(k) !== v) b.setAttribute(k, v);
+}
+function set(on: boolean) { recCfg().translate = on; save(); syncTranslate(); render(); syncCompanion(); }
+async function get(r: WModelRow) { const api = bridge()!.whisperModels!; recCfg().translate = true; save(); setList(await api.download(r.id)); render(); }
+
+/** Bấm nút. Tắt lúc đang tải là tạm dừng tải: phần đã tải còn nguyên, bật lại thì tải tiếp. */
+export function toggleTranslate() {
+  const r = row(); const api = bridge()?.whisperModels; if (!r || !api) return;
+  const s = translateState();
+  if (s === 'loading') void api.pause(r.id).then(setList);
+  if (s !== 'off') { set(false); return; }
+  if (r.state === 'ready') { set(true); return; }
+  if (r.state !== 'none') { void get(r); return; }
+  confirmModal({ title: t('recording.translate.getTitle'), text: t('recording.translate.getText', { size: sizeText(r.sizeMB * 1e6) }), okLabel: t('recording.translate.getOk'), onOk() { void get(r); } });
+}
+let was = '';
+onModels(() => {
+  const r = row(); const s = translateState();
+  // Tải hỏng mà không tự thử lại (sai file, hết chỗ, máy chủ từ chối): nút về tắt và nói lý do một lần
+  if (r?.error && was === 'loading' && s === 'off' && recCfg().translate) { recCfg().translate = false; save(); toast(modelErrText(r.error), 'error', 6000); }
+  if (s !== was) { was = s; syncTranslate(); }
+  paintButton();
+});
+/** Bắt đầu ghi: danh sách model có thể chưa đọc */
+export function startTranslateRec() { syncTranslate(); if (!models.list) void refreshModels().then(l => { if (l?.translate && rec.active) { syncTranslate(); render(); } }); }

@@ -234,6 +234,7 @@ To control the recording:
 - To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
 - When Tawny records both sides, it detects the language of the other people from their first 30 seconds of speech. Your voice uses the meeting language. If you selected a meeting language yourself, Tawny uses it for both sides.
 - To change a language during the recording, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
+- To translate the other people, click **Translate**. See [Live translation](#live-translation).
 - **Ask**, **Send minutes** (or **Export**), **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
 - If the other side has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
@@ -377,6 +378,22 @@ While the card shows, you can also use the keyboard:
 The card closes after 10 seconds, unless the pointer is on it.
 
 The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, and browsers. Tawny does not know which browser tab uses the microphone. Thus, the card shows "Google Meet" only if the calendar meeting has a Google Meet link. If not, the card shows the browser name and has no **Always record** button.
+
+### Live translation
+
+Tawny can translate the English sentences of the other people to Vietnamese during a recording. The translation runs on your computer. Tawny does not send the text to a server.
+
+1. Start a recording that has your microphone and the other people.
+2. Click **Translate** (*Dịch*) in the recording bar. In a narrow window, click **+**, then **Translate to Vietnamese**.
+3. The first time, Tawny asks to download the translation model (about 1.3 GB). Click **Download and turn on**. The button shows the progress.
+
+The English sentence shows first. When the translation is ready, it replaces the sentence, and the English text moves above it in small letters. If a translation takes more than 8 seconds, Tawny keeps only the English sentence.
+
+- To stop the translation, click **Translate** again. If you click it during the download, the download pauses. Click it again to continue.
+- Tawny translates only the sentences that come after you turn it on.
+- The note keeps the English transcript. Tawny does not save the translation.
+- To cancel the download or to delete the model, open **Settings** › **AI models** › **Live translation**.
+- The button does not show if Tawny records only your microphone, or if there is no speech model.
 
 ### Live transcript window
 

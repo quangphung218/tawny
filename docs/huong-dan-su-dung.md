@@ -261,6 +261,7 @@ Màn đang ghi có các phần sau:
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
 - Khi ghi cả hai bên, app tự nhận ngôn ngữ của người khác trong 30 giây có lời đầu tiên của họ. Giọng bạn theo ngôn ngữ cuộc họp. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app dùng ngôn ngữ đó cho cả hai bên.
 - Để đổi ngôn ngữ trong lúc ghi, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt** hoặc **Tiếng Anh**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
+- Để dịch lời người khác, bấm **Dịch**. Xem [Dịch trực tiếp](#dịch-trực-tiếp).
 - Nếu bên kia không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
 - **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm nút đó. App đổi nguồn thu và mở mục quyền nếu cần. Thay đổi có tác dụng từ bản ghi sau.
 - Nếu âm thanh máy bị ngắt giữa chừng, app vẫn ghi tiếp từ micro.
@@ -413,6 +414,22 @@ Khi thẻ đang hiện, bạn cũng dùng được bàn phím:
 Thẻ tự ẩn sau 10 giây. Nếu rê chuột vào thẻ, thẻ ở lại.
 
 App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trình duyệt. Tawny không biết tab nào của trình duyệt đang dùng micro. Vì vậy, thẻ chỉ ghi "Google Meet" khi cuộc họp trong lịch có link Google Meet. Nếu không, thẻ ghi tên trình duyệt và không có nút **Luôn ghi**.
+
+### Dịch trực tiếp
+
+Tawny dịch được câu tiếng Anh của người khác sang tiếng Việt trong lúc ghi. Phần dịch chạy ngay trên máy của bạn. Tawny không gửi lời thoại ra ngoài.
+
+1. Bắt đầu ghi cả micro và giọng người khác.
+2. Bấm **Dịch** trên thanh ghi âm. Khi cửa sổ hẹp, bấm **+** rồi chọn **Dịch sang tiếng Việt**.
+3. Lần đầu, app hỏi tải model dịch (khoảng 1,3 GB). Bấm **Tải và bật dịch**. Nút hiện phần trăm đã tải.
+
+Câu tiếng Anh hiện trước. Khi có bản dịch, bản dịch vào chỗ câu đó, còn câu tiếng Anh lên trên với cỡ chữ nhỏ. Nếu bản dịch tới muộn hơn 8 giây, app chỉ giữ câu tiếng Anh.
+
+- Để tắt, bấm **Dịch** lần nữa. Nếu bấm lúc đang tải, app tạm dừng tải. Bấm lại để tải tiếp.
+- App chỉ dịch các câu tới sau khi bật.
+- Ghi chú giữ lời thoại tiếng Anh. App không lưu bản dịch.
+- Để huỷ tải hoặc xoá model, vào **Cài đặt** › **Model AI** › **Dịch trực tiếp**.
+- Nút không hiện khi app chỉ ghi micro, hoặc khi chưa có model chép lời.
 
 ### Cửa sổ lời thoại trực tiếp
 

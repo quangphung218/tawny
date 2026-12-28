@@ -178,3 +178,11 @@ describe('lọc câu lặp qua hai đoạn và gộp dòng', () => {
     markLiveTail('n1', false); expect(liveTailBusy('n1')).toBe(false);
   });
 });
+
+it('onBusy (#287): báo bận khi bắt đầu chép, báo rảnh khi hết hàng đợi, sau khi câu đã hiện; chép lỗi hẳn cũng báo rảnh', async () => {
+  const run = async (fail: boolean) => {
+    const log: string[] = []; const s = new LiveSession({ transcribe: async g => { if (fail) throw new Error('x'); return [['me', `câu ${g.start}`, 0, 1]]; }, onLine: () => { log.push('line'); }, onBusy: on => { log.push(on ? 'busy' : 'free'); } });
+    const all = [quiet(0.5), tone(1.5), quiet(1.5), tone(1.5), quiet(1.5)]; for (const a of all) for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); await Promise.resolve(); } await s.finish(5000); return log;
+  };
+  const ok = await run(false); expect(ok[0]).toBe('busy'); expect(ok.filter(x => x === 'line').length).toBeGreaterThan(0); expect(ok.at(-1)).toBe('free'); const bad = await run(true); expect([bad[0], bad.at(-1)]).toEqual(['busy', 'free']);
+});

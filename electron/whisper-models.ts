@@ -24,6 +24,8 @@ export interface WhisperModel {
   recommended?: boolean;
   sha256: string;
   url: string;
+  /** Model dịch (#287): không phải model whisper, nằm ở thư mục riêng */
+  kind?: 'translate';
 }
 
 const m = (id: string, file: string, sizeMB: number, quality: number, speed: number, sha256: string, recommended = false): WhisperModel =>
@@ -38,13 +40,21 @@ export const CATALOG: WhisperModel[] = [
   m('large-v3-turbo', 'ggml-large-v3-turbo.bin', 1600, 5, 2, '1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69'),
 ];
 
+/** Model dịch trực tiếp Anh → Việt (#287), llama.cpp chạy (electron/translate.ts). Ghim theo commit của repo: file trên nhánh main có thể đổi. */
+export const TRANSLATE_MODEL: WhisperModel = {
+  id: 'hy-mt3-1.8b', file: 'Hy-MT3-1.8B-Q4_K_M.gguf', sizeMB: 1348, quality: 0, speed: 0, kind: 'translate',
+  sha256: 'bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942',
+  url: 'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf',
+};
+
 const FILE_RE = /^ggml-[A-Za-z0-9._-]+\.bin$/;
+const GGUF_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.gguf$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 /** Danh mục thay thế cho dev và e2e (TAWNY_WHISPER_CATALOG, bản đóng gói bỏ qua): bỏ mục sai dạng. */
 export function parseCatalog(raw: unknown): WhisperModel[] {
   if (!Array.isArray(raw)) return [];
-  return raw.filter((x: any) => x && typeof x.id === 'string' && /^[\w.-]{1,40}$/.test(x.id) && FILE_RE.test(x.file) && SHA_RE.test(x.sha256) && /^https?:\/\//.test(x.url))
-    .map((x: any) => ({ id: x.id, file: x.file, sizeMB: Number(x.sizeMB) || 0, quality: Number(x.quality) || 1, speed: Number(x.speed) || 1, sha256: x.sha256, url: x.url, ...(x.recommended ? { recommended: true } : {}) }));
+  return raw.filter((x: any) => x && typeof x.id === 'string' && /^[\w.-]{1,40}$/.test(x.id) && (x.kind === 'translate' ? GGUF_RE : FILE_RE).test(x.file) && SHA_RE.test(x.sha256) && /^https?:\/\//.test(x.url))
+    .map((x: any) => ({ id: x.id, file: x.file, sizeMB: Number(x.sizeMB) || 0, quality: Number(x.quality) || 1, speed: Number(x.speed) || 1, sha256: x.sha256, url: x.url, ...(x.recommended ? { recommended: true } : {}), ...(x.kind === 'translate' ? { kind: 'translate' as const } : {}) }));
 }
 export const isModelFile = (f: string) => FILE_RE.test(f);
 

@@ -38,7 +38,8 @@ import { folderSuggestHtml } from './folder-suggest';
 import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { langCode } from '../transcript/whisper-lang';
-import { lineToolsHtml, rowClass, rowName, stage, stageOn } from '../recording/live-stage';
+import { lineToolsHtml, rowClass, rowName, rowTr, stage, stageOn } from '../recording/live-stage';
+import { canTranslate, translateMenuItem } from '../recording/live-translate';
 import { recSpeakers, renderRecLive } from './rec-live';
 import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
@@ -232,6 +233,7 @@ export function recCaptureMenu(noteId, btn: HTMLElement) {
     // Màn đang ghi không có khung Lời thoại với hai nút này (#329)
     ...(n?.transcript.length ? [{ label: t('transcript.find.open'), icon: 'search', action: 't-find-open', data, sepBefore: true }, { label: t('editor.t.copy'), icon: 'copy', action: 'copy-transcript', data }] : []),
     ...(n ? recLangItems(n) : []),
+    ...(n && innerWidth < 768 && canTranslate(n) ? [translateMenuItem()] : []),
     // Cửa sổ hẹp: ô chọn người nói không có chỗ trên thanh
     ...(n && innerWidth < 768 ? recSpeakers(n).map((s, i) => ({ label: s.label, checked: s.on, action: 'rec-speaker-set', data: { id: s.id }, sepBefore: !i })) : []),
   ], { label: n ? recMenuLabel(n) : t('editor.rec.capture') });
@@ -370,8 +372,10 @@ export function tLine(line, i, n, tab = 0) {
   const body = editingLine(n, line)
     ? `<span class="t-text is-editing" contenteditable="plaintext-only" tabindex="-1" role="textbox" aria-multiline="false" aria-label="${t('transcript.edit.fieldLabel', { n: i + 1, name: esc(who0) })}" aria-describedby="t-edit-hint" data-tedit="${esc(i)}" spellcheck="false">${esc(text)}</span><span class="sr-only" id="t-edit-hint">${t('transcript.edit.hint')}</span>`
     : `<span class="t-text">${n && ui.tFind && ui.tFind.id === n.id ? highlight(text, ui.tFind.sq) : esc(text)}</span>`;
+  // Lúc đang ghi (#287): bản dịch ngay sau câu gốc, live-stage.ts điền khi tới
+  const tr = n ? rowTr(n, line) : null;
   const cur = n && barCurLine(n) === i ? ' is-find-cur' : '';
-  return `<div class="t-line${esc(cur)}${esc(n ? rowClass(n, i) : '')}" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${esc(tm)}" data-i="${esc(i)}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${esc(size)}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who">${whoHtml}${time}${edited}</span>${body}</div>${n ? lineToolsHtml(n, i) : ''}</div>`;
+  return `<div class="t-line${esc(cur)}${esc(n ? rowClass(n, i) : '')}" role="listitem" tabindex="${i === tab ? 0 : -1}" data-t="${esc(tm)}" data-i="${esc(i)}"${size ? ` aria-posinset="${i + 1}" aria-setsize="${esc(size)}"` : ''}>${avatar(who)}<div class="od-field"><span class="t-who">${whoHtml}${time}${edited}</span>${body}${tr === null ? '' : `<span class="t-tr" lang="vi">${esc(tr)}</span>`}</div>${n ? lineToolsHtml(n, i) : ''}</div>`;
 }
 /** Nguồn lời thoại của ghi chú: icon, chữ, nhãn và lớp của nhãn. null khi chưa có lời thoại và không đang ghi. */
 function tSourceInfo(n) {

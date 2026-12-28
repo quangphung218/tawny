@@ -19,6 +19,8 @@ export interface LiveDeps {
   onDrop?(line: TranscriptLine): void;
   /** Hai đoạn nối liền có cùng ngôn ngữ không; khác thì không ghép (#287). Thiếu: luôn cùng */
   sameLang?(a: Segment, b: Segment): boolean;
+  /** Whisper bắt đầu chép (true), hay đã chép hết hàng đợi (false): phần dịch nhường GPU (#287) */
+  onBusy?(busy: boolean): void;
 }
 
 /** Các đoạn cắt từ cùng một lời nói mà đang chờ thì ghép lại thành một request, dài tối đa chừng này giây. Một request tốn gần như
@@ -110,6 +112,8 @@ export class LiveSession {
   /** Huỷ mọi request, không thêm dòng nào nữa (xoá dữ liệu, ghi chú bị xoá) */
   abort() { this.aborted = true; this.queue = []; this.ctrl.abort(); this.wake(); }
 
+  private told = false;
+  private tell(on: boolean) { if (on === this.told) return; this.told = on; this.deps.onBusy?.(on); }
   private wake() { const w = this.idle; this.idle = []; w.forEach(f => f()); }
   /** Đoạn kế trong hàng, ghép với các đoạn nối liền nó (cùng track) đang chờ. Đoạn của "Bạn" nhường các đoạn của "Người khác" bắt đầu
       trước khi nó hết: phải có chữ của họ thì mới biết câu của "Bạn" có phải tiếng lọt vào không. */
@@ -124,9 +128,10 @@ export class LiveSession {
     }
   }
   private async pump() {
-    if (this.busy || !this.ok) { if (!this.ok) this.wake(); return; }
+    if (this.busy || !this.ok) { if (!this.ok) { this.wake(); this.tell(false); } return; }
     const s = this.take();
-    if (!s) { this.wake(); return; }
+    if (!s) { this.wake(); this.tell(false); return; }
+    this.tell(true);
     this.busy = true; this.sending = s;
     const l = this.lanes.find(x => x.track === s.track)!; l.sent = true;
     try {
