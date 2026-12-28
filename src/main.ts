@@ -59,6 +59,7 @@ import { initUpdates } from './desktop/updates';
 import { initKeyNotice } from './desktop/key-notice';
 import { initWindowShown } from './desktop/window-shown';
 import { initTranscriptQueue } from './transcript/queue';
+import { initNoteTranslate } from './transcript/translate-note';
 import { PEOPLE } from './data/sample';
 import { announceStoreIssue } from './data/save';
 import { scrubStorage } from './data/compact';
@@ -100,7 +101,7 @@ announceStoreIssue();
 // Lần viết lại Local Storage trước bị ngắt (#136): viết lại một lần để xoá file rescue sau khi kho đã ghi lại
 if (hadRescue()) void scrubStorage();
 // Icon menubar (bản desktop): trạng thái ghi, Bắt đầu/Dừng ghi
-if (isDesktop()) { initMenubar(); initDetect(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); initTranscriptQueue(); }
+if (isDesktop()) { initMenubar(); initDetect(); initShortcut(); initUpdates(); initKeyNotice(); initAppMenu(); initNotify(); initTranscriptQueue(); initNoteTranslate(); }
 // Kéo thả file ghi âm vào cửa sổ; bản desktop nhận thêm file mở từ Finder/Dock (#75)
 installDrop();
 // Thư mục nhập tự động (#157, bản desktop)

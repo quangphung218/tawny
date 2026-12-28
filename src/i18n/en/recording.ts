@@ -211,6 +211,6 @@ export default {
   'translate.offline': 'Offline',
   'translate.wait': 'Translating…',
   'translate.getTitle': 'Download the translation model?',
-  'translate.getText': 'English sentences from other people get a Vietnamese translation. This needs one download of {size}.',
+  'translate.getText': 'English and Japanese sentences from other people get a Vietnamese translation. After the recording, Tawny translates the full transcript again. This needs one download of {size}.',
   'translate.getOk': 'Download and turn on',
 } satisfies Record<string, string>;

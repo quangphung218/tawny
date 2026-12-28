@@ -7,7 +7,7 @@ import { devEnv } from './launch-guard.js';
 import { addIntent, clearIntents, dropIntent, keepIntent, readIntents } from './model-intent.js';
 import { bundledModel, restartWhisper, saveSelection, userModelDir, whisperModelPath } from './whisper.js';
 import { releaseLiveModel, startLiveWhisper } from './whisper-live.js';
-import { translateAvailable, translateUses } from './translate.js';
+import { stopTranslate, translateAvailable, translateUses } from './translate.js';
 import { CATALOG, downloadModel, errorKind, fileState, importModelFile, isModelFile, parseCatalog, TRANSLATE_MODEL, type ImportResult, type WhisperModel } from './whisper-models.js';
 
 /* =====================================================================
@@ -143,6 +143,8 @@ export async function cancelDownload(id: unknown) {
   await pauseDownload(m.id);
   rmSync(path.join(dirOf(m), m.file + '.part'), { force: true }); emit(m.id);
 }
+/** Bấm Xoá model dịch: việc dịch sau cuộc họp nhường, bản đang ghi thì không (removeModel trả 'active') */
+export async function freeModel(id: unknown) { if (byId(id)?.kind === 'translate') await stopTranslate('note'); }
 /** Xoá model đã tải. Không xoá model whisper-server đang dùng (Windows không xoá được file đang mở) hay đang tải. */
 export function removeModel(id: unknown): 'ok' | 'active' | 'busy' | 'missing' {
   const m = byId(id); if (!m) return 'missing';
@@ -236,7 +238,7 @@ export function setupWhisperModels(isAppUrl: (url: string) => boolean) {
   ipcMain.handle('tawny:wmodels-download', (e, id: unknown) => { ok(e); void startDownload(id); return listModels(); });
   ipcMain.handle('tawny:wmodels-pause', async (e, id: unknown) => { ok(e); await pauseDownload(id); return listModels(); });
   ipcMain.handle('tawny:wmodels-cancel', async (e, id: unknown) => { ok(e); await cancelDownload(id); return listModels(); });
-  ipcMain.handle('tawny:wmodels-remove', async (e, id: unknown) => { ok(e); const m = byId(id); if (m) await releaseLiveModel(path.join(dirOf(m), m.file)); return { result: removeModel(id), list: listModels() }; });
+  ipcMain.handle('tawny:wmodels-remove', async (e, id: unknown) => { ok(e); const m = byId(id); if (m) await releaseLiveModel(path.join(dirOf(m), m.file)); await freeModel(id); return { result: removeModel(id), list: listModels() }; });
   ipcMain.handle('tawny:wmodels-use', async (e, id: unknown) => { ok(e); return { result: await useModel(id), list: listModels() }; });
   // Lời thoại trực tiếp khi model đang chọn không theo kịp (#330): địa chỉ server model nhanh, '' khi không có
   ipcMain.handle('tawny:whisper-live', async e => { ok(e); return startLiveWhisper(await liveModel()); });

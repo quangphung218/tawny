@@ -23,10 +23,10 @@ test('nút Xuất file → Gửi biên bản; ghi chú chưa có biên bản gi�
   await openNote(page); await expect(page.locator('.toolbar > .btn:visible')).toHaveCount(2); await page.locator('.toolbar [data-action="open-share"]').click(); await expect(page.locator('.menu .menu-title, .menu-title')).toHaveText('Gửi phần đang sáng');
   await openNote(page, meeting({ enhanced: null })); await expect(page.locator('.toolbar [data-action="open-share"]')).toHaveText('Xuất file'); await expect(page.locator('.toolbar [data-action="enhance"]')).toBeVisible();
 });
-test('Mẫu, Tóm tắt lại, Ghi âm mới, Tạo lại lời thoại, chép lại bằng tiếng Anh: đều ở ⋯', async ({ page }) => {
+test('Mẫu, Tóm tắt lại, Ghi âm mới, Tạo lại lời thoại, chép lại bằng tiếng khác: đều ở ⋯', async ({ page }) => {
   await openNote(page); await more(page);
   for (const a of ['open-template-picker', 'enhance', 'rec-start']) await expect(item(page, `[data-action="${a}"]`), a).toHaveCount(1);
-  await expect(item(page, '[data-action="whisper-run"]')).toHaveText(['Tạo lại lời thoại', 'Chép lại bằng tiếng Anh']); await item(page, '[data-action="open-template-picker"]').click(); await expect(page.locator('#modal-root .modal')).toBeVisible();
+  await expect(item(page, '[data-action="whisper-run"]')).toHaveText(['Tạo lại lời thoại', 'Chép lại bằng tiếng Anh', 'Chép lại bằng tiếng Nhật']); await item(page, '[data-action="open-template-picker"]').click(); await expect(page.locator('#modal-root .modal')).toBeVisible();
 });
 test('phiên bản → ⋯ › Phiên bản tóm tắt: xem bản cũ thì cờ theo bản đó, dùng lại được, so sánh được', async ({ page }) => {
   await openNote(page, meeting(VERSIONS())); await expect(page.locator('.strip-flag')).toHaveCount(3);

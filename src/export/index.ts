@@ -4,6 +4,7 @@ import { ownerName, unassigned } from '../data/people';
 import { folderOf, whoName } from '../data/query';
 import type { ActionItem } from '../data/types';
 import { lineTime } from '../transcript/times';
+import { lineReader } from '../transcript/translated';
 import { t } from '../i18n';
 
 /* =====================================================================
@@ -48,15 +49,17 @@ function filedUnder(n): string {
 }
 
 /** Ghi chú đầy đủ dạng Markdown (#86: giữ đủ như trong app): thư mục và nhãn, bản tóm tắt (việc cần làm kèm người làm),
-    ghi chú tay và lời thoại kèm mốc [mm:ss]; tên người nói theo tên đã đặt. */
-export function noteMarkdown(n) {
+    ghi chú tay và lời thoại kèm mốc [mm:ss]; tên người nói theo tên đã đặt.
+    shown: nút Xuất dùng cách xem lời thoại đang chọn (#287). Thiếu thì bản gốc: chữ gửi cho agent và bản tự đồng bộ vào thư mục Markdown. */
+export function noteMarkdown(n, shown = false) {
   let md = `# ${n.title}\n\n${byline(n)}\n`;
   const filed = filedUnder(n);
   if (filed) md += `\n${filed}\n`;
   if (n.enhanced) md += summarySections(n);
   md += '\n';
   if (n.raw.trim()) md += `## ${t('exporter.myNotes')}\n${keepLines(n.raw)}\n\n`;
-  if (n.transcript.length) md += `## ${t('exporter.transcript')}\n${n.transcript.map((ln, i) => `[${fmtTimer(lineTime(ln, i))}] **${whoName(n, ln[0])}:** ${ln[1]}`).join('\n\n')}\n`;
+  const text = shown ? lineReader(n, '\n\n') : l => l[1];
+  if (n.transcript.length) md += `## ${t('exporter.transcript')}\n${n.transcript.map((ln, i) => `[${fmtTimer(lineTime(ln, i))}] **${whoName(n, ln[0])}:** ${text(ln)}`).join('\n\n')}\n`;
   return md;
 }
 

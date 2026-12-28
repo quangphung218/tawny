@@ -527,7 +527,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   const recording = trayRecording();
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi; không còn ghi chú nào đang mở (#177)
-  setTrayState({ active: false }); translateRec(false); syncShotShortcut(); menuNote = false; setupMenu();
+  setTrayState({ active: false }); translateRec(false); void stopTranslate(); syncShotShortcut(); menuNote = false; setupMenu();
   // Cửa sổ nổi không tự ẩn lúc đang ghi (#288): bản ghi của trang này đã dừng
   closeMeetingNotice(); hidePopup();
   notice.set({ recording });

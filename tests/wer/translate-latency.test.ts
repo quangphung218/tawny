@@ -9,7 +9,8 @@ import type { TranscriptLine } from '../../src/data/types';
 import { speakerOf } from '../../src/transcript/channels';
 import { LiveSession } from '../../src/transcript/live';
 import { SEG_RATE } from '../../src/transcript/segmenter';
-import { lineTr, linesBefore, namesIn, Translator } from '../../src/transcript/translate';
+import { namesIn } from '../../src/data/terms';
+import { lineTr, linesBefore, Translator } from '../../src/transcript/translate';
 import { inferenceFields } from '../../src/transcript/whisper-lang';
 import { whisperLines } from '../../src/transcript/whisper-lines';
 import { infer, killServers, startServer } from './server';
@@ -57,10 +58,10 @@ async function footprint(name: string) { try { const { stdout } = await sh('foot
 async function record(base: string, c: ReturnType<typeof clip>, translate: boolean) {
   const lines: TranscriptLine[] = []; const shown = new Map<TranscriptLine, number>(); const done = new Map<TranscriptLine, number>(); const seg: number[] = []; const use: number[] = []; let t0 = 0; const now = () => (performance.now() - t0) / 1000;
   const abort = new Map<number, AbortController>(); let aborts = 0;
-  const t = translate ? new Translator({ send: a => { const x = new AbortController(); abort.set(a.id, x); return Promise.race([tr.translateLine(a), new Promise<string>(r => x.signal.addEventListener('abort', () => { r(''); }))]); }, abort: id => { aborts++; abort.get(id)?.abort(); }, onChange: l => { done.set(l, now()); } }) : null;
+  const t = translate ? new Translator({ send: a => { const x = new AbortController(); abort.set(a.id, x); return Promise.race([tr.translateLine(a).then(x => x || ''), new Promise<string>(r => x.signal.addEventListener('abort', () => { r(''); }))]); }, abort: id => { aborts++; abort.get(id)?.abort(); }, onChange: l => { done.set(l, now()); } }) : null;
   const s = new LiveSession({
     async transcribe(x, prev) { const a = performance.now(); const data = await infer(base, x.pcm, inferenceFields('en')); seg.push(performance.now() - a); return whisperLines(data, speakerOf('them'), prev); },
-    onLine: l => { lines.push(l); shown.set(l, now()); t?.add(l, linesBefore(lines, l, () => true), namesIn(l[1], NAMES)); }, onBusy: on => t?.hold(on),
+    onLine: l => { lines.push(l); shown.set(l, now()); t?.add(l, linesBefore(lines, l, () => true), { names: namesIn(l[1], NAMES) }); }, onBusy: on => t?.hold(on),
   });
   t0 = performance.now(); const STEP = SEG_RATE / 10; let live = true; const watch = (async () => { while (live) { use.push(await gpu().catch(() => 0)); await wait(1000); } })();
   for (let i = 0; i < c.pcm.length; i += STEP) { await wait((i + STEP) / SEG_RATE * 1000 - (performance.now() - t0)); s.feed(new Float32Array(STEP), c.pcm.slice(i, i + STEP)); }
@@ -86,7 +87,7 @@ describe.skipIf(!ready)('độ trễ dịch trực tiếp (#287)', () => {
     }
     // Đề bài dài nhất app gửi được: phải vừa ngữ cảnh -c 2048
     expect(await tr.startTranslate()).toBe(true); const long = 'The testing team asked for three more days to run every scenario again. '; const words = Array.from({ length: 40 }, (_, i) => `Person${i}`);
-    const big = await tr.translateLine({ id: 1, text: (words.join(' ') + ' ' + long.repeat(20)).slice(0, 1200), before: Array(5).fill(long.repeat(6).slice(0, 400)), names: words }); text.push(`Đề bài dài nhất → ${big.length} chữ: ${big.slice(0, 120)}`); await tr.stopTranslate();
+    const big = (await tr.translateLine({ id: 1, text: (words.join(' ') + ' ' + long.repeat(20)).slice(0, 1200), before: Array(5).fill(long.repeat(6).slice(0, 400)), names: words })) || ''; text.push(`Đề bài dài nhất → ${big.length} chữ: ${big.slice(0, 120)}`); await tr.stopTranslate();
     srv.stop(); const log = readFileSync(path.join(tmp, 'logs', 'llama-server.log'), 'utf8'); expect(log.length).toBeGreaterThan(100); expect(log).not.toMatch(/testing team|scenario|Person\d/);
     const all = `${out.join('\n')}\n\n${text.join('\n')}\n`; console.log(all); if (process.env.LIVE_REPORT) writeFileSync(path.resolve(ROOT, process.env.LIVE_REPORT), all);
   });

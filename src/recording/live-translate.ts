@@ -2,8 +2,9 @@ import { recCfg } from '../config/recording';
 import { $, esc, icon, setText } from '../core/dom';
 import { rec } from '../core/state';
 import { toast } from '../core/toast';
-import { noteById, whoName } from '../data/query';
+import { noteById } from '../data/query';
 import { save } from '../data/save';
+import { keepWords, wordsFor } from '../data/terms';
 import type { Note, TranscriptLine } from '../data/types';
 import { models, onModels, pct, refreshModels, rowTotal, setList } from '../desktop/model-status';
 import { modelErrText, sizeText } from '../desktop/model-text';
@@ -13,13 +14,14 @@ import { confirmModal } from '../overlays/modal';
 import { bridge, type WModelRow } from '../platform/bridge';
 import { render } from '../router';
 import type { Track } from '../transcript/segmenter';
-import { linesBefore, namesIn, Translator } from '../transcript/translate';
+import { linesBefore, lineTr, Translator } from '../transcript/translate';
+import { yieldTranslate } from '../transcript/translate-note';
 import { media, recHasTracks } from './capture';
 import { stageTranslated } from './live-stage';
 import { lineVoice } from './line-voice';
 
 /* =====================================================================
-   NÚT DỊCH VÀ PHẦN NỐI DỊCH VỚI BẢN ĐANG GHI (#287, #328, #329): câu tiếng Anh của "Người khác" → tiếng Việt.
+   NÚT DỊCH VÀ PHẦN NỐI DỊCH VỚI BẢN ĐANG GHI (#287, #328, #329): câu tiếng Anh, tiếng Nhật của "Người khác" → tiếng Việt.
    Mặc định tắt. Bật lần đầu thì hỏi rồi tải model (dùng trình tải model sẵn có); tải xong lúc còn đang ghi thì dịch từ câu sau.
    llama-server chỉ chạy từ lúc bắt đầu ghi (hay lúc bật) tới lúc dừng ghi (hay lúc tắt).
    ===================================================================== */
@@ -40,20 +42,24 @@ let now: { t: Translator; noteId: string } | null = null;
 /** Bật hay dừng cho khớp với bản ghi, cài đặt và model. Gọi khi một trong ba thứ đổi. */
 export function syncTranslate() {
   const n = rec.active ? noteById(rec.noteId) as Note | null : null; const api = bridge()?.translate;
+  // Bật dịch trong lúc ghi thì sau cuộc họp app dịch cả lời thoại (transcript/translate-note.ts). Nhớ vào ghi chú ngay, vì app có thể tắt giữa chừng
+  if (n && api && canTranslate(n)) { const on = translateState() !== 'off'; if (on !== !!n.tr?.on) { if (on) n.tr = { on: true }; else delete n.tr; save(); } }
   const want = !!n && !!api && canTranslate(n) && translateState() === 'on';
   if (now && (!want || now.noteId !== n!.id)) { const { t: old } = now; now = null; old.stop(); api?.stop(); }
   if (!want || now) return;
-  now = { noteId: n!.id, t: new Translator({ send: a => api!.line(a), abort: id => api!.abort(id), onChange: shown }) };
+  now = { noteId: n!.id, t: new Translator({ send: async a => (await api!.line(a)) || '', abort: id => api!.abort(id), onChange: l => { keepCaption(l); shown(l); } }) };
   void api!.start();
 }
 const shown = (l: TranscriptLine) => { stageTranslated(l); syncCompanion(); };
+/** Nhớ phụ đề đã hiện: sau cuộc họp, bản dịch cuối đánh dấu các dòng khác với nó. Lưu cùng lần lưu của câu sau hay lúc dừng ghi */
+function keepCaption(l: TranscriptLine) {
+  const tr = lineTr(l)?.tr; const n = rec.active ? noteById(rec.noteId) as Note | null : null; if (!tr || !n || typeof l[2] !== 'number') return;
+  (n.captions ??= []).push([l[2], l[3] ?? l[2], tr]);
+}
 /** Câu vừa hiện. lang: ngôn ngữ đã dùng để chép câu này */
 export function translateNew(n: Note, line: TranscriptLine, track?: Track, lang?: string) {
-  if (now?.noteId !== n.id || track !== 'them' || lang !== 'en') return;
-  const names = [...n.attendees.filter(id => id !== 'me').map(id => whoName(n, id)), ...recCfg().vocab.split('\n')];
-  // Lời mời lịch ghi họ tên đầy đủ, người họp gọi nhau bằng một phần của tên
-  const parts = names.flatMap(x => [x, ...x.split(/\s+/).filter(w => /^\p{Lu}/u.test(w))]);
-  now.t.add(line, linesBefore(n.transcript, line, l => lineVoice(l) === 'them'), namesIn(line[1], parts)); shown(line);
+  if (now?.noteId !== n.id || track !== 'them' || (lang !== 'en' && lang !== 'ja')) return;
+  now.t.add(line, linesBefore(n.transcript, line, l => lineVoice(l) === 'them'), wordsFor(line[1], keepWords(n))); shown(line);
 }
 /** Whisper bắt đầu hay xong một đoạn: nhường GPU */
 export function holdTranslate(busy: boolean) {
@@ -107,4 +113,4 @@ onModels(() => {
   paintButton();
 });
 /** Bắt đầu ghi: danh sách model có thể chưa đọc */
-export function startTranslateRec() { syncTranslate(); if (!models.list) void refreshModels().then(l => { if (l?.translate && rec.active) { syncTranslate(); render(); } }); }
+export function startTranslateRec() { yieldTranslate(); syncTranslate(); if (!models.list) void refreshModels().then(l => { if (l?.translate && rec.active) { syncTranslate(); render(); } }); }

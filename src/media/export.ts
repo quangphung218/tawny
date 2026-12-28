@@ -18,8 +18,8 @@ export function noteMediaIds(n: Note): string[] {
   return [...new Set([...mediaRefs(n.raw).map(r => r.id), ...(n.shots || []).map(s => s.id)])];
 }
 /** Markdown của ghi chú với link ảnh tương đối. mimes: id → mime của ảnh có trong kho; ảnh thiếu thì giữ link media: cũ. */
-export function noteMarkdownWithAssets(n: Note, mimes: Record<string, string>): string {
-  let md = noteMarkdown(n).replace(/\]\(media:([A-Za-z0-9_-]+)\)/g, (all, id) => (mimes[id] ? `](${assetPath(id, mimes[id])})` : all));
+export function noteMarkdownWithAssets(n: Note, mimes: Record<string, string>, shown = false): string {
+  let md = noteMarkdown(n, shown).replace(/\]\(media:([A-Za-z0-9_-]+)\)/g, (all, id) => (mimes[id] ? `](${assetPath(id, mimes[id])})` : all));
   const shots = (n.shots || []).filter(s => mimes[s.id]);
   // Clip WebM là link thường (trình xem Markdown không hiện video bằng cú pháp ảnh)
   if (shots.length) md += `\n## ${t('media.shot.label')}\n${shots.map(s => s.kind === 'video'
@@ -31,7 +31,7 @@ export function noteMarkdownWithAssets(n: Note, mimes: Record<string, string>): 
 export async function noteZipEntries(n: Note, recs: MediaRecord[]): Promise<ZipEntry[]> {
   const enc = new TextEncoder();
   const mimes: Record<string, string> = {}; recs.forEach(r => { mimes[r.id] = r.mime; });
-  const files: ZipEntry[] = [{ name: 'note.md', data: enc.encode(noteMarkdownWithAssets(n, mimes)) }];
+  const files: ZipEntry[] = [{ name: 'note.md', data: enc.encode(noteMarkdownWithAssets(n, mimes, true)) }];
   for (const r of recs) files.push({ name: assetPath(r.id, r.mime), data: new Uint8Array(await r.blob.arrayBuffer()) });
   return files;
 }

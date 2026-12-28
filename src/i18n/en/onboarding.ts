@@ -12,7 +12,8 @@ export default {
   'lang.label': 'What language are your meetings in?',
   'lang.vi': 'Vietnamese',
   'lang.en': 'English',
-  'lang.auto': 'Both',
+  'lang.ja': 'Japanese',
+  'lang.auto': 'Several languages',
   statusLabel: 'Found',
   'stt.title': 'Transcript',
   'stt.ready': '{name}, ready.', // {name} = sttLabel() (#215, #222)

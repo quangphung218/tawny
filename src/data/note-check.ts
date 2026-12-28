@@ -9,9 +9,15 @@ export const isId = (x: unknown) => isStr(x) && ID_RE.test(x);
 const optId = (x: unknown) => x === undefined || x === null || x === '' || isId(x);
 export const strList = (x: unknown) => Array.isArray(x) && x.every(isStr);
 const optTime = (x: unknown) => x === undefined || x === null || typeof x === 'number';
+/** Bản dịch của một dòng (#287) */
+export const trOk = (x: any) => isObj(x) && isStr(x.s) && isStr(x.t) && (x.c === undefined || x.c === 1);
+/** Phụ đề đã hiện lúc họp, tên và thuật ngữ, trạng thái dịch của ghi chú (#287) */
+export const captionsOk = (x: unknown) => Array.isArray(x) && x.every(c => Array.isArray(c) && c.length === 3 && Number.isFinite(c[0]) && Number.isFinite(c[1]) && isStr(c[2]));
+export const termsOk = (x: any) => isObj(x) && (x.add === undefined || strList(x.add)) && (x.del === undefined || strList(x.del));
+export const noteTrOk = (x: any) => isObj(x) && ['on', 'stopped', 'done', 'open'].every(k => x[k] === undefined || x[k] === true) && (x.view === undefined || x.view === 'tr' || x.view === 'both');
 /** Dòng lời thoại [người nói, câu, giây bắt đầu?, giây kết thúc?, cờ sửa?]: lời thoại mẫu chỉ có 2 phần tử, whisper có 4,
-    dòng đã sửa tay có 5 (#153); mốc có thể là null (NaN của whisper-lines qua JSON, hay dòng mẫu được sửa) */
-const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 5 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]) && optTime(l[4]);
+    dòng đã sửa tay có 5 (#153), dòng đã dịch có 6 (#287); mốc có thể là null (NaN của whisper-lines qua JSON, hay dòng mẫu được sửa) */
+const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 6 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]) && optTime(l[4]) && (l[5] == null || trOk(l[5]));
 /** Ảnh chụp và clip của ghi chú: id trong kho ảnh, mốc giây, chữ đọc được (#265) */
 const shotOk = (s: unknown) => isObj(s) && isId((s as any).id) && typeof (s as any).t === 'number' && ((s as any).text === undefined || isStr((s as any).text)) && ((s as any).auto === undefined || (s as any).auto === true) && ((s as any).slide === undefined || isId((s as any).slide));
 /** Ghi chú đủ các trường màn hình đọc thẳng (n.raw.trim(), n.transcript.length…), đúng dạng */
@@ -22,6 +28,7 @@ function noteOk(n: any): boolean {
   if (n.tags !== undefined && !strList(n.tags)) return false;
   if (!optId(n.folder) || !optId(n.template) || (isObj(n.folderSuggest) && !optId(n.folderSuggest.folderId))) return false;
   if (n.enhanced != null && !isObj(n.enhanced)) return false;
+  if ((n.tr !== undefined && !noteTrOk(n.tr)) || (n.captions !== undefined && !captionsOk(n.captions)) || (n.terms !== undefined && !termsOk(n.terms))) return false;
   return !(n.shots != null && !(Array.isArray(n.shots) && n.shots.every(shotOk)));
 }
 /** Ghi chú trong thùng rác (#316): như ghi chú, thêm lúc xoá (ms) */

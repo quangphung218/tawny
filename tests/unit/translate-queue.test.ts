@@ -1,13 +1,15 @@
+import './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TranscriptLine } from '../../src/data/types';
-import { type Ask, BEFORE, HOLD_MS, LATE_MS, lineTr, linesBefore, namesIn, Translator } from '../../src/transcript/translate';
+import { namesIn } from '../../src/data/terms';
+import { type Ask, BEFORE, HOLD_MS, LATE_MS, lineTr, linesBefore, Translator } from '../../src/transcript/translate';
 
 /* #287: hàng đợi dịch trực tiếp, không mạng, không DOM */
 const line = (text: string, at = 0): TranscriptLine => ['spk2', text, at, at + 1];
 function setup() {
   const sent: { a: Ask; done: (tr: string) => void; fail: () => void }[] = []; const aborted: number[] = []; const changed: string[] = [];
   const t = new Translator({ send: a => new Promise((done, no) => { sent.push({ a, done, fail: () => no(new Error('x')) }); }), abort: id => { aborted.push(id); }, onChange: l => { changed.push(l[1]); } });
-  return { t, sent, aborted, changed, texts: () => sent.map(s => s.a.text), add: (l: TranscriptLine) => t.add(l, [], []) };
+  return { t, sent, aborted, changed, texts: () => sent.map(s => s.a.text), add: (l: TranscriptLine) => t.add(l, [], { names: [] }) };
 }
 const tick = () => vi.advanceTimersByTimeAsync(0);
 beforeEach(() => { vi.useFakeTimers(); });

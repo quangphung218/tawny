@@ -197,7 +197,7 @@ export interface TawnyBridge {
     onProgress(cb: (row: WModelRow) => void): void;
   };
   /** Dịch trực tiếp (#287, electron/translate.ts). line trả '' khi không dịch được */
-  translate?: { start(): Promise<boolean>; line(a: { id: number; text: string; before: string[]; names: string[] }): Promise<string>; abort(id: number): void; stop(): void };
+  translate?: { start(who?: 'live' | 'note'): Promise<boolean>; line(a: { id: number; text: string; before: string[]; names: string[]; alias?: [from: string, name: string, read: string][]; to?: 'vi' | 'en'; note?: true }): Promise<string | null>; abort(id: number): void; stop(who?: 'live' | 'note'): void };
   /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
   openMicSettings?(): Promise<boolean>;
   /** Mở mục Âm thanh của hệ điều hành (macOS, Windows) khi micro gửi im lặng lúc ghi (#67) */

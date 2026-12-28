@@ -8,6 +8,7 @@ export default {
   'model.text': 'Transcripts need a speech model. Download the recommended one (~{size} MB) once.',
   'model.partVi': 'the Vietnamese speech model',
   'model.partEn': 'the English speech model',
+  'model.partJa': 'the Japanese speech model',
   'model.partAuto': 'the speech model',
   'model.get': 'Download',
   'model.resume': 'Resume',

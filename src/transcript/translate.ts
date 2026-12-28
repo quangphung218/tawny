@@ -1,3 +1,4 @@
+import type { AskWords } from '../data/terms';
 import type { TranscriptLine } from '../data/types';
 
 /* =====================================================================
@@ -14,7 +15,7 @@ export const HOLD_MS = 2500;
 /** Số câu trước gửi kèm làm bối cảnh */
 export const BEFORE = 4;
 
-export interface Ask { id: number; text: string; before: string[]; names: string[] }
+export interface Ask extends AskWords { id: number; text: string; before: string[] }
 export interface TranslatorDeps {
   /** Bản dịch, '' khi không dịch được */
   send(a: Ask): Promise<string>;
@@ -29,17 +30,19 @@ const kept = new WeakMap<object, LineTr & { text: string }>();
 /** Bản dịch của dòng; null khi dòng này không đi qua phần dịch */
 export function lineTr(line: TranscriptLine | null | undefined): LineTr | null { const k = line && kept.get(line); return k && k.text === line[1] ? k : null; }
 
-interface Item { n: number; line: TranscriptLine; text: string; before: string[]; names: string[]; at: number; timer: ReturnType<typeof setTimeout>; gave: boolean }
+interface Item { n: number; line: TranscriptLine; text: string; before: string[]; words: AskWords; at: number; timer: ReturnType<typeof setTimeout>; gave: boolean }
 let seq = 0;
+/** Số của một request dịch, không trùng giữa dịch trực tiếp và dịch sau cuộc họp: tiến trình chính huỷ theo số này */
+export const newAskId = () => ++seq;
 
 export class Translator {
   private waiting: Item[] = []; private now: { id: number; it: Item } | null = null;
   private held: ReturnType<typeof setTimeout> | null = null; private off = false;
   constructor(private deps: TranslatorDeps) {}
 
-  add(line: TranscriptLine, before: string[], names: string[]) {
+  add(line: TranscriptLine, before: string[], words: AskWords) {
     const text = line[1]; if (this.off || !text.trim()) return;
-    const it: Item = { n: ++seq, line, text, before, names, gave: false, at: performance.now(), timer: setTimeout(() => this.late(it), LATE_MS) };
+    const it: Item = { n: ++seq, line, text, before, words, gave: false, at: performance.now(), timer: setTimeout(() => this.late(it), LATE_MS) };
     kept.set(line, { text, tr: '', wait: true }); this.waiting.push(it); this.next();
   }
   /** Whisper bắt đầu hay xong một đoạn */
@@ -68,7 +71,7 @@ export class Translator {
   }
   private send(it: Item) {
     const id = ++seq; this.now = { id, it };
-    void this.deps.send({ id, text: it.text, before: it.before, names: it.names }).catch(() => '').then(tr => {
+    void this.deps.send({ id, text: it.text, before: it.before, ...it.words }).catch(() => '').then(tr => {
       if (this.now?.id !== id) return;
       this.now = null;
       // Hẹn giờ của cửa sổ ẩn có thể chạy muộn
@@ -81,10 +84,4 @@ export class Translator {
 export function linesBefore(lines: TranscriptLine[], line: TranscriptLine, same: (l: TranscriptLine) => boolean): string[] {
   const out: string[] = []; for (let i = lines.lastIndexOf(line) - 1; i >= 0 && out.length < BEFORE; i--) if (same(lines[i]!)) out.unshift(lines[i]![1]);
   return out;
-}
-/** Tên và từ riêng có mặt trong câu: phải giữ nguyên khi dịch */
-export function namesIn(text: string, all: string[]): string[] {
-  const word = /[\p{L}\p{N}]/u;
-  const has = (x: string) => { for (let i = text.indexOf(x); i >= 0; i = text.indexOf(x, i + 1)) if (!word.test(text[i - 1] || '') && !word.test(text[i + x.length] || '')) return true; return false; };
-  return [...new Set(all.map(x => x.trim()).filter(x => x.length > 1))].filter(has);
 }

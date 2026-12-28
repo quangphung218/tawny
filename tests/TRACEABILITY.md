@@ -90,6 +90,10 @@ Chạy: `npm run test:e2e -- tests/e2e/electron/menubar-popup.spec.ts tests/e2e/
 | (#328, check 11) | Câu dài hiện đủ, nút và chữ nằm trong khung ở mọi trạng thái, sáng và tối | `e2e/electron/companion.spec.ts` | |
 | (#328, check 12, 13) | Giảm chuyển động: sóng không vẽ; lời thoại không nằm trong live region | `unit/popup-page.test.ts` | VoiceOver khi ghi 2 phút |
 | (#328) | Mọi nút của cửa sổ có trong menu icon menubar | `unit/tray-model.test.ts`, `e2e/electron/menubar-popup.spec.ts` | |
+| (#287, mục 3) | Sau cuộc họp: dịch cả lời thoại, ba cách xem, dấu khác phụ đề, sao chép và xuất theo cách xem | `unit/translate-note.test.ts`, `e2e/electron/translate.spec.ts`, `e2e/translate-view.spec.ts` | Cuộc họp thật, giọng người thật |
+| (#287, mục 3) | Sửa, gộp, chép lại, tách người nói, thoát app, ghi bản mới, xoá ghi chú, xoá dữ liệu, khôi phục bản sao lưu trong lúc dịch | `unit/translate-note.test.ts`, `unit/translate-server.test.ts`, `e2e/electron/translate.spec.ts` | |
+| (#287, mục 4) | Tên và thuật ngữ: lấy từ lịch, tiêu đề, ghi chú; "ランさん" thành "Lan"; mọi tên còn nguyên trong bản dịch | `unit/translate-terms.test.ts`, `unit/translate-ui.test.ts`, `wer/translate-note.test.ts` | |
+| (#287, tiếng Nhật) | Tự nhận tiếng Nhật của "Người khác", mỗi track một ngôn ngữ; dòng tiếng Nhật không bị dồn làm một | `unit/others-lang.test.ts`, `unit/track-file.test.ts`, `unit/whisper-lang.test.ts`, `unit/whisper-lines-ja.test.ts` | Người Nhật nói thật |
 | (P13) | Zoom nhả rồi bật lại micro trong 1 giây: vẫn ghi | `e2e/electron/menubar-popup.spec.ts`, `unit/meeting-end.test.ts` | |
 | (P13) | Slack, Webex, FaceTime, Firefox, Brave được coi là app họp | `unit/meeting-detect.test.ts` | Slack huddle, Webex, FaceTime thật |
 | (P13) | Icon menubar: icon, đồng hồ, menu theo trạng thái; Bắt đầu ghi, Dừng ghi | `unit/tray-model.test.ts`, `unit/menubar.test.ts` | Toàn bộ trên menubar macOS thật: Playwright không chụp hay bấm được Tray |

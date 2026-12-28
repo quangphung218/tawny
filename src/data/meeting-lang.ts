@@ -1,5 +1,6 @@
 import { state } from '../core/state';
-import type { LangSpan, Note } from './types';
+import { langCode } from '../transcript/whisper-lang';
+import type { LangSpan, MeetLang, Note } from './types';
 
 /* Ngôn ngữ cuộc họp của từng ghi chú (#318). Đổi ngôn ngữ giao diện làm settings.language đổi theo, còn bản đang ghi, đang chờ
    model hay chờ chép lại vẫn là cuộc họp nói thứ tiếng lúc nó được ghi. */
@@ -29,10 +30,10 @@ const spanAt = (n: Tracked | null | undefined, track: Track, at: number) => (n?.
 /** App tự nhận ngôn ngữ của track này */
 export const detects = (n: Tracked | null | undefined, track: Track) => noteLang(n) === 'auto' || (track === 'them' && !!state.settings.languageFollowsUi);
 /** Ngôn ngữ để chép track tại giây `at`: người dùng chọn cho track → app tự nhận (chưa biết thì 'auto') → ngôn ngữ cuộc họp */
-export function trackLang(n: Tracked | null | undefined, track: Track, at = Infinity): 'vi' | 'en' | 'auto' {
+export function trackLang(n: Tracked | null | undefined, track: Track, at = Infinity): MeetLang | 'auto' {
   const s = spanAt(n, track, at); const auto = detects(n, track);
   if (s && (!s.auto || auto)) return s.lang;
-  return auto ? 'auto' : noteLang(n) === 'en' ? 'en' : 'vi';
+  return auto ? 'auto' : langCode(noteLang(n)) || 'vi';
 }
 /** Ngôn ngữ đang dùng của track là do app tự nhận */
 export const trackLangAuto = (n: Tracked, track: Track) => !!spanAt(n, track, Infinity)?.auto && detects(n, track);

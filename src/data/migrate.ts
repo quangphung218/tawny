@@ -4,13 +4,14 @@ import { completeShortcut, DEFAULT_SHORTCUT, OLD_DEFAULT_SHORTCUT } from '../con
 import { todayISO } from '../core/clock';
 import { deleteKey, hasKey, keysInKeychain, setKey } from '../platform/secrets';
 import { SAMPLE_FOLDERS } from './sample';
+import { captionsOk, noteTrOk, termsOk, trOk } from './note-check';
 import { normalizeTag } from './tag-name';
 import type { AppState } from './types';
 
 /* ---------- Phiên bản dữ liệu lưu ở localStorage ----------
    Mỗi migration nâng từ phiên bản `to - 1` lên `to`, chạy tuần tự. Dữ liệu không có schemaVersion là v0
    (prototype). Thêm phiên bản mới: tăng DATA_VERSION và thêm một mục vào cuối MIGRATIONS. */
-export const DATA_VERSION = 14;
+export const DATA_VERSION = 15;
 
 interface Migration { to: number; up(s: any): void }
 
@@ -189,6 +190,20 @@ export const MIGRATIONS: Migration[] = [
       if (typeof d.on !== 'boolean') d.on = d.apps !== false;
       d.choices = choices;
       delete d.muted; delete d.calendar; delete d.apps;
+    },
+  },
+  {
+    // v14 → v15 (#287): bản dịch của lời thoại nằm ở phần tử thứ 6 của dòng, cùng n.tr, n.captions, n.terms. Dữ liệu cũ không có gì để đổi;
+    // tăng phiên bản để app cũ báo file sao lưu mới hơn, thay vì coi dòng 6 phần tử là file hỏng. Trường sai dạng thì bỏ, chữ gốc giữ nguyên.
+    to: 15,
+    up(s) {
+      for (const n of Array.isArray(s.notes) ? s.notes : []) {
+        if (!n || typeof n !== 'object') continue;
+        for (const l of Array.isArray(n.transcript) ? n.transcript : []) if (Array.isArray(l) && l.length > 5 && !trOk(l[5])) l.length = 5;
+        if (n.tr !== undefined && !noteTrOk(n.tr)) delete n.tr;
+        if (n.captions !== undefined && !captionsOk(n.captions)) delete n.captions;
+        if (n.terms !== undefined && !termsOk(n.terms)) delete n.terms;
+      }
     },
   },
 ];

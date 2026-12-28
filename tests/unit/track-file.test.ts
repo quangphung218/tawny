@@ -183,7 +183,10 @@ describe('#363: cài đặt mặc định, chép cả file', { timeout: 60_000 }
   });
   const probs = (p: Record<string, number>) => { const ask = fetch; vi.stubGlobal('fetch', async (u: string, o: any) => { const d = await (await ask(u, o)).json(); return new Response(JSON.stringify({ ...d, language_probabilities: p }), { status: 200 }); }); };
   it('người khác nói tiếng thứ ba: dùng ngôn ngữ cuộc họp', async () => {
-    for (const l of ['vi', 'en'] as const) { n.tsource = 'whisper-pending'; delete n.trackLang; sent = []; follows(l); probs({ ja: 0.9, en: 0.05, vi: 0.01 }); await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set([l])); expect(trackLangAuto(n, 'them')).toBe(true); expect(trackLang(n, 'them')).toBe(l); }
+    for (const l of ['vi', 'en'] as const) { n.tsource = 'whisper-pending'; delete n.trackLang; sent = []; follows(l); probs({ zh: 0.9, en: 0.05, vi: 0.01 }); await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set([l])); expect(trackLangAuto(n, 'them')).toBe(true); expect(trackLang(n, 'them')).toBe(l); }
+  });
+  it('người khác nói tiếng Nhật (#287): tự nhận, chép track đó bằng ja, "Bạn" giữ ngôn ngữ cuộc họp', async () => {
+    follows('vi'); probs({ ja: 0.9, en: 0.05, vi: 0.01 }); await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi', 'ja'])); expect(trackLang(n, 'them')).toBe('ja'); expect(trackLangAuto(n, 'them')).toBe(true); expect(trackLang(n, 'me')).toBe('vi');
   });
   it('người khác chỉ nói một câu rất ngắn, hay không nói: ngôn ngữ cuộc họp, không ở trạng thái chưa biết', async () => {
     follows('vi'); sys = voice(LEN, [[14, 15.5]], 2); voices[1].ref = sys; await run(); expect(trackLangAuto(n, 'them')).toBe(true); expect(trackLang(n, 'them')).toBe('vi'); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi']));

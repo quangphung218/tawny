@@ -61,25 +61,29 @@ describe.runIf(process.platform !== 'win32')('dịch ở tiến trình chính', 
     expect((await fetch(`http://127.0.0.1:${v('--port')}/v1/chat/completions`, { method: 'POST', body: '{}' })).status).toBe(401);
     expect(await ask(1, 'Hello Lan.')).toBe('VI: Hello Lan.');
     // Câu dịch bị cắt vì hết token, và trang lạ hỏi lúc server đang chạy
-    expect(await ask(2, 'Too long.')).toBe(''); expect(await ipc.get('tawny:translate-line')!({ ...from, senderFrame: { url: 'https://x' } }, { id: 3, text: 'x' })).toBe('');
+    expect(await ask(2, 'Too long.')).toBe(''); expect(await ipc.get('tawny:translate-line')!({ ...from, senderFrame: { url: 'https://x' } }, { id: 3, text: 'x' })).toBeNull();
     expect((await call('tawny:wmodels-remove', 'tr')).result).toBe('active'); expect(existsSync(file)).toBe(true);
   });
+  it('xoá model trong lúc dịch ghi chú: server dừng trước, rồi file mới bị xoá', async () => {
+    await call('tawny:translate-start', 'note'); expect((await call('tawny:wmodels-remove', 'tr')).result).toBe('ok'); expect(existsSync(file)).toBe(false); await vi.waitFor(() => expect(pids().filter(alive)).toEqual([]));
+    call('tawny:wmodels-download', 'tr'); await vi.waitFor(() => expect(existsSync(file)).toBe(true));
+  });
   it('chưa bật, trang lạ hay dữ liệu sai: không dịch, không chạy server', async () => {
-    expect(await ask(1)).toBe(''); const other = { ...from, senderFrame: { url: 'https://x' } };
-    expect(await ipc.get('tawny:translate-start')!(other)).toBe(false); expect(await ipc.get('tawny:translate-line')!(other, { id: 1, text: 'x' })).toBe(''); expect(pids()).toEqual([]);
+    expect(await ask(1)).toBeNull(); const other = { ...from, senderFrame: { url: 'https://x' } };
+    expect(await ipc.get('tawny:translate-start')!(other)).toBe(false); expect(await ipc.get('tawny:translate-line')!(other, { id: 1, text: 'x' })).toBeNull(); expect(pids()).toEqual([]);
     await call('tawny:translate-start'); expect(await call('tawny:translate-line', { id: 'x', text: 'a' })).toBe(''); expect(await call('tawny:translate-line', null)).toBe('');
   });
   it('huỷ một câu: request bị cắt, server còn chạy và dịch câu sau', async () => {
-    await call('tawny:translate-start'); writeFileSync(HOLD, ''); const p = ask(1); await vi.waitFor(() => expect(log().some(x => x.ev === 'ask')).toBe(true)); call('tawny:translate-abort', 1); expect(await p).toBe('');
+    await call('tawny:translate-start'); writeFileSync(HOLD, ''); const p = ask(1); await vi.waitFor(() => expect(log().some(x => x.ev === 'ask')).toBe(true)); call('tawny:translate-abort', 1); expect(await p).toBeNull();
     await vi.waitFor(() => expect(log().some(x => x.ev === 'abort')).toBe(true)); rmSync(HOLD); expect(await ask(2)).toBe('VI: Line 2.'); expect(pids()).toHaveLength(1);
   });
   it('server thoát giữa chừng: câu đó rỗng, câu sau chạy lại server; quá 3 lần thì thôi cho tới lượt ghi sau', async () => {
     await call('tawny:translate-start');
-    for (let i = 1; i <= 3; i++) { writeFileSync(DIE, ''); expect(await ask(i)).toBe(''); await vi.waitFor(() => expect(tr.translateRunning()).toBe(false)); if (i < 3) expect(await ask(10 + i)).toBe(`VI: Line ${10 + i}.`); }
-    expect(await ask(20)).toBe(''); expect(pids()).toHaveLength(3); await tr.stopTranslate(); expect(await call('tawny:translate-start')).toBe(true);
+    for (let i = 1; i <= 3; i++) { writeFileSync(DIE, ''); expect(await ask(i)).toBeNull(); await vi.waitFor(() => expect(tr.translateRunning()).toBe(false)); if (i < 3) expect(await ask(10 + i)).toBe(`VI: Line ${10 + i}.`); }
+    expect(await ask(20)).toBeNull(); expect(pids()).toHaveLength(3); await tr.stopTranslate(); expect(await call('tawny:translate-start')).toBe(true);
   }, 20_000);
   it('dừng: huỷ câu đang dịch, tiến trình thoát; dừng ngay lúc đang nạp model cũng vậy; bật lại liền sau đó thì chạy được', async () => {
-    await call('tawny:translate-start'); writeFileSync(HOLD, ''); const p = ask(1); await vi.waitFor(() => expect(log().some(x => x.ev === 'ask')).toBe(true)); await tr.stopTranslate(); expect(await p).toBe(''); expect(pids().filter(alive)).toEqual([]); rmSync(HOLD);
+    await call('tawny:translate-start'); writeFileSync(HOLD, ''); const p = ask(1); await vi.waitFor(() => expect(log().some(x => x.ev === 'ask')).toBe(true)); await tr.stopTranslate(); expect(await p).toBeNull(); expect(pids().filter(alive)).toEqual([]); rmSync(HOLD);
     vi.stubEnv('FAKE_LLAMA_LOAD_MS', '1500'); const s = call('tawny:translate-start'); await vi.waitFor(() => expect(pids()).toHaveLength(2)); call('tawny:translate-stop'); vi.stubEnv('FAKE_LLAMA_LOAD_MS', '0');
     const again = call('tawny:translate-start'); expect(await s).toBe(false); expect(await again).toBe(true); expect(pids().filter(alive)).toHaveLength(1);
   }, 20_000);
@@ -88,6 +92,23 @@ describe.runIf(process.platform !== 'win32')('dịch ở tiến trình chính', 
   });
   it('trạng thái ghi về không ghi: dừng server dù renderer không báo', async () => {
     await call('tawny:translate-start'); tr.translateRec(true); tr.translateRec(true); expect(tr.translateRunning()).toBe(true); tr.translateRec(false); await vi.waitFor(() => expect(pids().filter(alive)).toEqual([]));
+  });
+  it('dịch ghi chú và dịch lúc ghi dùng chung một server: hết ghi thì server còn cho ghi chú, xong ghi chú thì server dừng', async () => {
+    await call('tawny:translate-start', 'note'); await call('tawny:translate-start', 'live'); expect(pids()).toHaveLength(1); tr.translateRec(true); tr.translateRec(false); expect(await ask(1)).toBe('VI: Line 1.');
+    call('tawny:translate-stop', 'live'); expect(tr.translateRunning()).toBe(true); call('tawny:translate-stop', 'note'); await vi.waitFor(() => expect(pids().filter(alive)).toEqual([])); expect(spawned.n).toBeGreaterThan(0);
+  });
+  it('trang giữ server để dịch ghi chú rồi không gửi câu nào nữa: server tự dừng; đang ghi có bật dịch thì không', async () => {
+    // Đồng hồ giả tự chạy theo giờ thật (shouldAdvanceTime): server khởi động chậm tới đâu thì hẹn giờ 60 giây cũng không hết trước. Chừa 10 giây cho mỗi câu
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      expect(await call('tawny:translate-start', 'note')).toBe(true);
+      await ask(0); await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS - 10_000); await ask(1); await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS - 10_000); expect(tr.translateRunning()).toBe(true); await call('tawny:translate-start', 'live');
+      await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS * 2); expect(tr.translateRunning()).toBe(true); call('tawny:translate-stop', 'live');
+    } finally { vi.useRealTimers(); }
+    await vi.waitFor(() => expect(pids().filter(alive)).toEqual([]));
+  }, 20_000);
+  it('câu của việc dịch ghi chú được chờ lâu hơn câu lúc ghi', async () => {
+    const wait = vi.spyOn(AbortSignal, 'timeout'); await call('tawny:translate-start'); wait.mockClear(); await ask(1); await tr.translateLine({ id: 2, text: 'Line 2.', note: true }); expect(wait.mock.calls.map(x => x[0])).toEqual([10_000, 30_000]); wait.mockRestore();
   });
   it('thoát app: dừng hẳn, không chạy lại', async () => { await call('tawny:translate-start'); await tr.quitTranslate(); expect(pids().filter(alive)).toEqual([]); expect(await call('tawny:translate-start')).toBe(false); });
 });
@@ -99,7 +120,11 @@ describe('chữ gửi và nhận', () => {
     const a = parseAsk({ id: 1, text: ' a\n b ', before: Array(9).fill('x'), names: Array(99).fill('b') })!; expect([a.text, a.before.length, a.names.length]).toEqual(['a b', 5, MAX_NAMES]); expect(parseAsk({ id: 1, text: '  ' })).toBeNull();
   });
   it.each([['An', 'And then we ship it.', 'Rồi mình phát hành.'], ['My', 'My team is done.', 'Nhóm tôi xong rồi.'], ['Will', 'Will you join?', 'Bạn có tham gia không?']])('tên %s trùng một phần hay cả một từ tiếng Anh: "%s" vẫn có bản dịch', (name, text, vi) => {
-    const a = parseAsk({ id: 1, text, names: [name] })!; expect(a.names).toEqual([]); expect(cleanAnswer(vi, a)).toBe(vi); expect(cleanAnswer(vi, { text, names: name === 'An' ? ['An'] : [] })).toBe(vi);
+    const a = parseAsk({ id: 1, text, names: [name] })!; expect(a.names).toEqual(name === 'An' ? [] : [name]); expect(cleanAnswer(vi, a)).toBe(vi); expect(cleanAnswer(vi, { text, names: name === 'An' ? ['An'] : [] })).toBe(vi);
+  });
+  // #287 mục 4: tên trùng từ thông thường vẫn vào đề bài. Đứng giữa câu và viết hoa thì chắc chắn là tên, bản dịch thiếu tên bị bỏ
+  it.each([['Hope', 'Hope will join the call.', 'Hy vọng sẽ tham gia.', false], ['Hope', 'I asked Hope about it.', 'Tôi đã hỏi hy vọng.', true], ['Will', 'Please ask Will.', 'Hãy hỏi đi.', true], ['Long', 'Anh Long gửi báo cáo.', 'He sent the report.', true], ['May', 'We ship in May.', 'Ta phát hành vào tháng Năm.', false], ['Will', 'Done. Will you join?', 'Xong. Bạn tham gia chứ?', false], ['long', 'It is long.', 'Nó dài.', false]])('tên %s trong "%s": gửi cho model; "%s" bị bỏ = %s', (name, text, answer, drop) => {
+    const a = parseAsk({ id: 1, text, names: [name], to: name === 'Long' ? 'en' : 'vi' })!; expect(promptOf(a)).toContain(`${name} translates to ${name}`); expect(cleanAnswer(answer, a)).toBe(drop ? '' : answer);
   });
   it.each([['The', 'Bản gốc: The', ''], ['The', 'Translation: Cái', ''], ['OK.', 'ok.', ''], ['Source: the finance team.', 'Nguồn: đội tài chính.', 'Nguồn: đội tài chính.'], ['The source is clear.', 'Nguồn đã rõ.', 'Nguồn đã rõ.']])('mẩu câu %j, trả về %j → %j', (text, raw, want) => { expect(cleanAnswer(raw, { text, names: [] })).toBe(want); });
   it.each([['', ''], ['  Xin chào Lan. ', 'Xin chào Lan.'], ['"Xin chào Lan."', 'Xin chào Lan.'], ['Xin chào chị Hoa lan.', ''], ['[Source Text] Lan', ''], ['Lan '.repeat(60), '']])('câu trả về %j → %j', (raw, want) => { expect(cleanAnswer(raw, { text: 'Hello Lan.', names: ['Lan'] })).toBe(want); });

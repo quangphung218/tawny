@@ -17,7 +17,7 @@
 /* Ngôn ngữ cuộc họp (#321): ba thẻ chọn một */
 .ob-lang { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ob-lang legend { margin-bottom: 8px; padding: 0; font-size: var(--t-ui, 15px); font-weight: 700; }
-.ob-langs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ob-langs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ob-langs .option-card { min-width: 0; padding: 10px 12px; overflow-wrap: anywhere; }
 
 /* Hai thẻ trạng thái tự dò */

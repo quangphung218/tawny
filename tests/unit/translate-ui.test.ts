@@ -10,6 +10,7 @@ import { comp, setFront } from '../../src/detect/companion';
 import { STAY_MS } from '../../src/detect/voices';
 import { onClick } from '../../src/events/click';
 import { onContentClick } from '../../src/events/content';
+import { onSubmit } from '../../src/events/forms';
 import { media } from '../../src/recording/capture';
 import { appendLine, dropLine, newLines } from '../../src/recording/live';
 import { enterReading, stageStart } from '../../src/recording/live-stage';
@@ -108,6 +109,16 @@ describe('màn đang ghi (#329)', () => {
   it('chỉ câu tiếng Anh của người khác; whisper bận thì chờ; gửi kèm các câu trước và tên có trong câu', async () => {
     say('Tôi nói.', 1, 'me'); say('Nói tiếng Việt.', 2, 'them', 'vi'); expect(asks).toEqual([]); expect(orig()).toBe('');
     holdTranslate(true); say('Ask Lan about Contour.', 4); expect(asks).toEqual([]); holdTranslate(false); expect(asks[0]!.a).toMatchObject({ text: 'Ask Lan about Contour.', before: ['Nói tiếng Việt.'], names: ['Lan', 'Contour'] });
+  });
+  it('câu tiếng Nhật của người khác cũng được dịch, tên viết katakana có trong danh sách thì gửi kèm (#287)', () => {
+    say('来週、ランさんに送ります。', 1, 'them', 'ja'); expect(asks[0]!.a).toMatchObject({ text: '来週、ランさんに送ります。', alias: [['ラン', 'Lan', expect.any(String)]] }); say('私です。', 3, 'me', 'ja'); expect(asks).toHaveLength(1);
+  });
+  it('bật dịch lúc ghi: ghi chú nhớ để dịch sau cuộc họp, kèm phụ đề đã hiện; tắt giữa chừng thì thôi', async () => {
+    expect(n.tr).toEqual({ on: true }); say('One.', 1); asks[0]!.done('Một.'); await tick(); say('Two.', 3); asks[1]!.done(''); await tick(); expect(n.captions).toEqual([[1, 2, 'Một.']]); click(button()); expect(n.tr).toBeUndefined();
+  });
+  it('hộp Tên và thuật ngữ mở được từ menu "+" của thanh ghi; tên vừa thêm dùng cho câu sau; danh sách không hiện ở màn đang ghi', () => {
+    recCaptureMenu(n.id, $('.rl [data-action="rec-stop"]')!); const item = [...document.querySelectorAll('.menu [data-action="terms-open"]')].at(-1)!; expect(item.textContent).toContain('Names and terms'); click(item); const i = $<HTMLInputElement>('#term-new')!; i.value = 'Kubernetes';
+    onSubmit({ target: i.form!, preventDefault() {} } as any); expect(document.querySelector('.rl')!.textContent).not.toContain('Kubernetes'); say('We use Kubernetes.', 9); expect(asks.at(-1)!.a.names).toEqual(['Kubernetes']);
   });
   it('dừng ghi giữa lúc dịch: câu đang dịch bị huỷ, server dừng, lời thoại chỉ có câu gốc', async () => {
     say('Half way.', 1); rec.active = false; syncTranslate(); expect(calls.slice(-2)).toEqual(['abort ' + asks[0]!.a.id, 'stop']); asks[0]!.done('Giữa chừng.'); await tick(); render(); expect($('.t-tr')).toBeNull(); expect(n.transcript).toEqual([['spk2', 'Half way.', 1, 2]]);

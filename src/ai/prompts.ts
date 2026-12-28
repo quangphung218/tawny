@@ -1,6 +1,7 @@
 import { state } from '../core/state';
 import { allLocales, getLocale, isLocale, tIn, type Key, type Locale, type Params } from '../i18n';
 import { noteLang } from '../data/meeting-lang';
+import { langCode } from '../transcript/whisper-lang';
 import type { Note } from '../data/types';
 
 /* ---------- Prompt gửi model theo ngôn ngữ của cuộc họp ----------
@@ -27,6 +28,8 @@ export function meetingLang(n: Pick<Note, 'transcript' | 'raw'> & { whisper?: an
   const raw = String((n.whisper && n.whisper.lang) || '').toLowerCase();
   const w = ({ vietnamese: 'vi', english: 'en' } as Record<string, string>)[raw] || raw;
   if (isLocale(w)) return w;
+  // Họp bằng tiếng Nhật (#287): app không có prompt tiếng Nhật, viết biên bản bằng ngôn ngữ giao diện
+  if (langCode(w) === 'ja') return getLocale();
   const text = (n.transcript || []).map(l => l[1]).join(' ') + ' ' + (n.raw || '');
   const g = guessLang(text);
   if (g) return g;

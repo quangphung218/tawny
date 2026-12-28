@@ -86,6 +86,7 @@ import { scrubStorage, staleScrub } from '../data/compact';
 import type { Note } from '../data/types';
 import { relink, sendOne, unlink } from '../reminders/link';
 import { allNotes, anyNote } from '../data/trash';
+import { dropTranslation, lineReader } from '../transcript/translated';
 import { deleteNote, onTrashClick } from './trash';
 import { showTrashChip } from '../screens/trash';
 import { askRemoveHtml, keyOf, keysOf, queueRemove, rem, removeChecked, removeNow } from '../reminders/sync';
@@ -400,13 +401,13 @@ export function onClick(e) {
       if (prev !== tp.id && isRecurring(n) && (state.settings.tplRecurring || {})[titleKey(n.title)] !== tp.id) askRecurringTemplate(n, tp);
       break; }
     case 'copy-link': copyText(btn.dataset.link, t('events.copy.link')); break;
-    case 'copy-transcript': { const c = anyNote(noteId); if (c) copyText(c.transcript.map(x => `${whoName(c, x[0])}: ${x[1]}`).join('\n'), t('events.copy.transcript')); break; }
+    case 'copy-transcript': { const c = anyNote(noteId); const text = c && lineReader(c); if (c && text) copyText(c.transcript.map(x => `${whoName(c, x[0])}: ${text(x)}`).join('\n'), t('events.copy.transcript')); break; }
     case 'copy-minutes': copyRich(summaryHtml(n), summaryMarkdown(n), t('events.copy.minutes')); break;
     case 'share-page': case 'share-pdf': void shareNow(noteId, btn.dataset.action === 'share-pdf' ? 'pdf' : 'html'); break;
     case 'share-parts': void openParts(noteId); break;
     case 'export-summary-md': download(summaryFileName(slug(n.title)), summaryMarkdown(n)); toast(t('events.export.summaryDownloading')); break;
-    case 'export-md': download(slug(n.title) + '.md', noteMarkdown(n)); toast(t('events.export.mdDownloading')); break;
-    case 'export-all': download(allNotesFileName(), sortedNotes().map(noteMarkdown).join('\n\n---\n\n')); toast(t('events.export.allDownloading', { count: state.notes.length })); break;
+    case 'export-md': download(slug(n.title) + '.md', noteMarkdown(n, true)); toast(t('events.export.mdDownloading')); break;
+    case 'export-all': download(allNotesFileName(), sortedNotes().map(x => noteMarkdown(x, true)).join('\n\n---\n\n')); toast(t('events.export.allDownloading', { count: state.notes.length })); break;
     case 'backup': { const name = backupName(); toast(t('events.export.backupDownloading', { count: state.notes.length })); void makeBackupFull().then(text => download(name, text, 'application/json')); break; }
     case 'restore': pickBackupFile(); break;
     case 'md-folder-pick': void pickMdFolder().then(ok => { if (ok) render(); }); break;
@@ -416,7 +417,7 @@ export function onClick(e) {
     case 'inbox-off': void turnOffInbox(); break;
     case 'dest-slack': case 'dest-notion': case 'dest-pick': case 'dest-test': case 'dest-remove': void onDestClick(btn); break; // Slack, Notion (#155)
     case 'duplicate-note': { const c = JSON.parse(JSON.stringify(n)); c.id = uid('n'); c.title = t('events.duplicate.title', { title: n.title }); c.calendar = false; delete c.chat; delete c.audio; delete c.folderSuggest; delete c.links; [c.enhanced, ...(c.versions || []).map(v => v.data)].forEach(e => (e?.actions || []).forEach(unlink)); state.notes.unshift(c); save(); closeModal(); go('note/' + c.id); toast(t('events.duplicate.done')); break; }
-    case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { replaceContent(n, { lines: [] }); save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
+    case 'clear-transcript': confirmModal({ title: t('events.clearTranscript.title'), text: t('events.clearTranscript.text', { count: n.transcript.length, title: esc(n.title) }), okLabel: t('events.clearTranscript.ok'), danger: true, onOk() { replaceContent(n, { lines: [] }); dropTranslation(n!); save(); void scrubStorage(); render(); toast(t('events.clearTranscript.done')); } }); break;
     case 'delete-note': deleteNote(n!); break;
     case 'trash-back': case 'trash-restore': case 'trash-delete': case 'trash-empty': onTrashClick(btn); break; // thùng rác (#316)
     case 'add-tag': startTagEdit(n.id); break; // chip đổi thành ô nhập tại chỗ (screens/tags.ts)

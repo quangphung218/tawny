@@ -5,10 +5,11 @@ import { isCompound, knownCalls, nameReplacer, nameWord, ownerNames, soleName, s
 import { outsideOwner, ownerName, personKeys } from '../data/people';
 import { folderOf, personName, whoName } from '../data/query';
 import { isSpeakerId } from '../data/speaker-names';
-import type { ActionItem, Note } from '../data/types';
+import type { ActionItem, Note, TranscriptLine } from '../data/types';
 import { allLocales, APP_NAME, t } from '../i18n';
 import { baseMime, IMAGE_TYPES, MEDIA_RE, mediaRefs } from '../media/store';
 import { lineTime } from '../transcript/times';
+import { shownLine, trView } from '../transcript/translated';
 import { minutesHtml } from './minutes-page';
 import { STYLE } from './page-style';
 import { meetingTime, pageLang, pageText, type PageText, shortDate } from './page-text';
@@ -231,9 +232,11 @@ ${minutes.band}
     add('</div></div></section>\n');
   }
   if (o.transcript && n.transcript.length) {
+    // Theo cách xem đang chọn (#287). Song song: bản dịch ở dòng dưới
+    const view = trView(n); const lineOf = (l: TranscriptLine) => { const x = shownLine(l, view); return esc(text(x.text)) + (x.tr ? `<br>${esc(text(x.tr))}` : ''); };
     const find = kind === 'html' ? `<div class="find" id="find" hidden><input type="search" id="q" autocomplete="off" aria-label="${esc(page('exporter.share.search'))}" placeholder="${esc(page('exporter.share.search'))}"><output id="hits" for="q"></output></div>` : '';
     add(`${section(page('exporter.transcript'), 'sec full')}${find}<ol class="lines" id="lines">
-${n.transcript.map((l, i) => `<li>${stamp(lineTime(l, i))}<b>${esc(who(l[0]))}:</b> ${esc(text(l[1]))}</li>`).join('\n')}
+${n.transcript.map((l, i) => `<li>${stamp(lineTime(l, i))}<b>${esc(who(l[0]))}:</b> ${lineOf(l)}</li>`).join('\n')}
 </ol></div></section>
 `);
   }

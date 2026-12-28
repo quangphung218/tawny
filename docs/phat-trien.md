@@ -201,6 +201,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | `tests/wer/wer.test.ts` (`npm run test:wer`) | Đã chạy `npm run whisper:dev` và có `ggml-large-v3-turbo-q5_0.bin` (thêm `ggml-large-v3-q5_0.bin` nếu muốn so) trong `resources/whisper-dev/models` hoặc `WER_MODELS_DIR` |
 | `tests/wer/live-latency.test.ts` (`npm run test:live-latency`) | macOS, đã chạy `npm run whisper:dev`, có giọng "Linh" và "Samantha" cho lệnh `say` |
 | `tests/wer/translate-latency.test.ts` (`npm run test:translate-latency`) | macOS, đã chạy `npm run whisper:dev` và `bash scripts/fetch-llama.sh`, `TRANSLATE_MODEL` trỏ tới file model dịch |
+| `tests/wer/translate-note.test.ts` (`npm run test:translate-note`) | Như trên, thêm giọng "Linh" và "Kyoko" cho lệnh `say` |
 
 Ví dụ kiểm lời thoại thật với whisper của `whisper:dev`:
 

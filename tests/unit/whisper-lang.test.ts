@@ -84,7 +84,7 @@ describe('isHallucination: câu kết video, nhãn âm thanh, chỉ dấu câu',
 
 describe('chọn ngôn ngữ (#63)', () => {
   it('langCode đọc mã và tên đầy đủ whisper trả', () => {
-    expect([langCode('vi'), langCode('Vietnamese'), langCode('en'), langCode('english'), langCode('chinese'), langCode('auto'), langCode(undefined)]).toEqual(['vi', 'vi', 'en', 'en', '', '', '']);
+    expect([langCode('vi'), langCode('Vietnamese'), langCode('en'), langCode('english'), langCode('ja'), langCode('Japanese'), langCode('chinese'), langCode('auto'), langCode(undefined)]).toEqual(['vi', 'vi', 'en', 'en', 'ja', 'ja', '', '', '']);
   });
 
   it('pickLang: en chỉ thắng khi gấp đôi vi; khoá thiếu là 0; không có xác suất thì theo tên; lạ thì vi', () => {
@@ -92,9 +92,13 @@ describe('chọn ngôn ngữ (#63)', () => {
     expect(pickLang({ language_probabilities: { vi: 0.31, en: 0.6 } })).toBe('vi');
     expect(pickLang({ language_probabilities: { en: 0.9 } })).toBe('en');
     expect(pickLang({ language_probabilities: { vi: 0.2 } })).toBe('vi');
-    // Chỉ ngôn ngữ khác (ja) trong bảng xác suất: không có vi/en thì xét tên, tên lạ thì vi
-    expect(pickLang({ language_probabilities: { ja: 0.9 }, detected_language: 'japanese' })).toBe('vi');
-    expect(pickLang({ language_probabilities: { ja: 0.9 }, detected_language: 'english' })).toBe('en');
+    // Tiếng Nhật (#287) cùng luật với tiếng Anh; vi, en, ja không có trong bảng xác suất thì xét tên, tên lạ thì vi
+    expect(pickLang({ language_probabilities: { ja: 0.9, en: 0.04, vi: 0.005 } })).toBe('ja');
+    expect(pickLang({ language_probabilities: { ja: 0.3, en: 0.35, vi: 0.1 } })).toBe('en');
+    expect(pickLang({ language_probabilities: { ja: 0.59, vi: 0.3 } })).toBe('vi');
+    expect(pickLang({ detected_language: 'japanese' })).toBe('ja');
+    expect(pickLang({ language_probabilities: { zh: 0.9 }, detected_language: 'chinese' })).toBe('vi');
+    expect(pickLang({ language_probabilities: { zh: 0.9 }, detected_language: 'english' })).toBe('en');
     expect(pickLang({ detected_language: 'english' })).toBe('en');
     expect(pickLang({ language: 'vietnamese' })).toBe('vi');
     expect(pickLang({ language_probabilities: { vi: 'x', en: NaN } })).toBe('vi');
@@ -102,12 +106,13 @@ describe('chọn ngôn ngữ (#63)', () => {
   });
 
   // Cài đặt × ghi chú đã có (n.whisper) × ép ngôn ngữ (nút Chép lại bằng …)
-  const NOTE = { none: undefined, lockVi: { lang: 'vi', auto: true }, lockEn: { lang: 'en', auto: true }, oldName: { lang: 'english' }, oldAuto: { lang: 'auto' }, fixedEn: { lang: 'en' } };
+  const NOTE = { none: undefined, lockVi: { lang: 'vi', auto: true }, lockEn: { lang: 'en', auto: true }, lockJa: { lang: 'ja', auto: true }, oldName: { lang: 'english' }, oldAuto: { lang: 'auto' }, fixedEn: { lang: 'en' } };
   it.each([
     ['vi', 'none', undefined, 'vi'], ['en', 'none', undefined, 'en'], ['vi', 'lockEn', undefined, 'vi'], ['en', 'lockVi', undefined, 'en'],
     ['auto', 'none', undefined, 'detect'], ['auto', 'lockVi', undefined, 'vi'], ['auto', 'lockEn', undefined, 'en'],
     // Ghi chú cũ: lang là tên đầy đủ hay 'auto', không có cờ auto → dò lại, không khoá theo dữ liệu cũ
     ['auto', 'oldName', undefined, 'detect'], ['auto', 'oldAuto', undefined, 'detect'], ['auto', 'fixedEn', undefined, 'detect'],
+    ['ja', 'none', undefined, 'ja'], ['ja', 'lockVi', undefined, 'ja'], ['auto', 'lockJa', undefined, 'ja'], ['auto', 'lockVi', 'ja', 'ja'],
     ['auto', 'lockVi', 'en', 'en'], ['vi', 'none', 'en', 'en'], ['en', 'lockEn', 'vi', 'vi'], ['auto', 'none', 'xx', 'detect'],
   ])('cài đặt %s, ghi chú %s, ép %s → %s', (setting, note, force, want) => {
     expect(planLang(setting, NOTE[note as keyof typeof NOTE], force)).toBe(want);

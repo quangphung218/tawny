@@ -17,8 +17,14 @@ export interface NoteDoc { tpl: string; name: string; sections: DocSection[]; by
 
 /** Một dòng lời thoại: [người_nói, câu, giây_bắt_đầu, giây_kết_thúc]. Mốc giữ tới 0,01 giây; end chỉ có với lời thoại của whisper
     (#86), dòng cũ và lời thoại mẫu chỉ có 3 phần tử */
-/** edit: cờ sửa tay (#153, transcript/edit.ts): 1 chữ đã sửa, 2 người nói đã đổi */
-export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number, edit?: number];
+/** edit: cờ sửa tay (#153, transcript/edit.ts): 1 chữ đã sửa, 2 người nói đã đổi. tr: bản dịch của dòng (#287) */
+export type TranscriptLine = [speaker: string, text: string, t?: number, end?: number, edit?: number, tr?: LineTranslation];
+/** Bản dịch sau cuộc họp của một dòng (#287, transcript/translated.ts). s: chữ của dòng lúc dịch, khác chữ hiện tại thì bản dịch không còn dùng.
+    t: bản dịch, rỗng khi model không dịch được. c: khác phụ đề đã hiện lúc họp. Không sửa object này tại chỗ: kho file so bằng tham chiếu. */
+export interface LineTranslation { s: string; t: string; c?: 1 }
+/** Dịch lời thoại của ghi chú (#287, transcript/translate-note.ts). on: người dùng muốn có bản dịch. stopped: người dùng đã dừng giữa chừng.
+    done: đã dịch hết ít nhất một lần. view: cách xem đang chọn, thiếu là bản gốc */
+export interface NoteTranslation { on?: true; stopped?: true; done?: true; /** người dùng đã dừng rồi dịch tiếp: công tắc cách xem ở lại */ open?: true; view?: 'tr' | 'both' }
 /** import: file ghi âm tải lên ở bản web (lời thoại mẫu); file: lời thoại nhập từ file .vtt/.srt/.txt (#164, note.transcriptFile) */
 export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample' | 'import' | 'file';
 
@@ -49,7 +55,9 @@ export interface Enhanced { summary: string; points: string[]; decisions: string
 export interface FolderSuggest { folderId?: string; name: string; by?: { provider: string; model: string }; at: number }
 
 /** Ngôn ngữ của một track từ giây `from` của file ghi. auto: app tự nhận, không phải người dùng chọn */
-export interface LangSpan { from: number; lang: 'vi' | 'en'; auto?: true }
+export interface LangSpan { from: number; lang: MeetLang; auto?: true }
+/** Ngôn ngữ chép lời. Giao diện chỉ có vi và en */
+export type MeetLang = 'vi' | 'en' | 'ja';
 
 export interface Note {
   id: string; title: string; date: string; start: string; end: string; calendar: boolean;
@@ -88,6 +96,12 @@ export interface Note {
   recLang?: string;
   /** Ngôn ngữ riêng của micro (me) và âm thanh của máy (them) trong bản ghi hai kênh (#287, data/meeting-lang.ts). Thiếu: theo ngôn ngữ cuộc họp */
   trackLang?: { me?: LangSpan[]; them?: LangSpan[] };
+  /** Dịch lời thoại sau cuộc họp (#287) */
+  tr?: NoteTranslation;
+  /** Phụ đề đã hiện lúc họp (#287): [giây bắt đầu, giây kết thúc, bản dịch]. Để biết dòng nào của bản dịch cuối khác phụ đề */
+  captions?: [from: number, to: number, text: string][];
+  /** Tên và thuật ngữ giữ nguyên khi dịch (#287, data/terms.ts): từ người dùng thêm và từ đã bỏ khỏi danh sách app tự lấy */
+  terms?: { add?: string[]; del?: string[] };
   /** File ghi âm chưa có đủ lời thoại (#56, #358): ghi cùng lần lưu với `audio`, bỏ khi lời thoại xong. Model sẵn sàng, hay app mở lại
       sau khi tắt giữa chừng, thì transcript/queue.ts chép với các lựa chọn này. */
   whisperQueue?: { then?: string; drop?: boolean; at: number;
@@ -149,7 +163,7 @@ export interface RecordingSettings {
   diarizeLocal: boolean;
   /** Tự chụp slide (#266): bắt đầu ghi thì hỏi cửa sổ cuộc họp. Mặc định tắt */
   autoShot: boolean;
-  /** Dịch trực tiếp câu tiếng Anh của "Người khác" sang tiếng Việt (#287, recording/live-translate.ts) */
+  /** Dịch trực tiếp câu tiếng Anh, tiếng Nhật của "Người khác" sang tiếng Việt (#287, recording/live-translate.ts) */
   translate: boolean;
   /** Ngày (YYYY-MM-DD) gần nhất đã hiện tờ xin quyền âm thanh hệ thống (#284): mỗi ngày tối đa một lần */
   sysAskedOn?: string;
@@ -177,7 +191,7 @@ export interface ShortcutSettings { enabled: boolean; accelerator: string }
 export type NotePaper = 'dotted' | 'ruled' | 'grid' | 'plain';
 
 export interface Settings {
-  name: string; language: 'vi' | 'en' | 'auto' | string;
+  name: string; language: MeetLang | 'auto' | string;
   /** Ngôn ngữ giao diện (src/i18n). Thiếu (dữ liệu cũ) là English */
   uiLang?: 'en' | 'vi';
   /** Người dùng chưa tự chọn ngôn ngữ cuộc họp: đổi ngôn ngữ giao diện thì `language` đổi theo (core/locale.ts, #318).

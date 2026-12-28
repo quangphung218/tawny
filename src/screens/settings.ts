@@ -23,6 +23,7 @@ import { autoShotAvailable } from '../media/auto-shot';
 import { referencedIds } from '../media/store';
 import { toast } from '../core/toast';
 import { noteLang } from '../data/meeting-lang';
+import { langCode } from '../transcript/whisper-lang';
 import { noteById } from '../data/query';
 import { save, STORAGE_LIMIT, storageUsed } from '../data/save';
 import { notesOnFiles } from '../data/notes-store';
@@ -55,7 +56,7 @@ function uiLangHint() {
   if (!state.settings.languageFollowsUi) return t('settings.uiLang.hint');
   const held = noteLang(noteById(rec.noteId)); // không ghi thì là Cài đặt
   if (held === state.settings.language) return t('settings.uiLang.hintFollows');
-  return t('settings.uiLang.hintRecording', { lang: esc(t(`editor.lang.name.${held === 'en' ? 'en' : 'vi'}`)) });
+  return t('settings.uiLang.hintRecording', { lang: esc(t(`editor.lang.name.${langCode(held) || 'vi'}`)) });
 }
 
 /* =====================================================================

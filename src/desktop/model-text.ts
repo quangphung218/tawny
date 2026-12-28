@@ -11,7 +11,7 @@ const ERR = { checksum: 'aiScreen.wm.errChecksum', http: 'aiScreen.wm.errHttp', 
 export function modelErrText(error: string) { return t(ERR[error as keyof typeof ERR] || 'aiScreen.wm.errNet'); }
 
 /** "phần nghe tiếng Việt": tên model theo ngôn ngữ cuộc họp. Model giống nhau cho mọi ngôn ngữ. */
-export function modelPart(lang: string) { return t(lang === 'vi' ? 'firstRun.model.partVi' : lang === 'en' ? 'firstRun.model.partEn' : 'firstRun.model.partAuto'); }
+export function modelPart(lang: string) { return t(lang === 'vi' ? 'firstRun.model.partVi' : lang === 'en' ? 'firstRun.model.partEn' : lang === 'ja' ? 'firstRun.model.partJa' : 'firstRun.model.partAuto'); }
 
 /** "Khoảng 2 phút nữa." Chưa đủ số đo thì rỗng. */
 export function eta(r: WModelRow) {
