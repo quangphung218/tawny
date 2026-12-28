@@ -50,7 +50,7 @@ test('sửa một dòng chỉ bằng bàn phím: Enter mở ô sửa (axe sạch
   await expect(line(page, 0).locator('.t-edited')).toHaveText('edited');
   expect((await stored(page)).transcript[0]).toEqual(['minh', 'Yesterday I shipped the Markdown export API.', null, null, 1]);
   // Xuất TXT dùng chữ đã sửa
-  await page.locator('[data-action="open-share"]').click();
+  await page.locator('[data-action="open-share"]').click(); await page.getByRole('menuitem', { name: 'Other files' }).click();
   const dl = page.waitForEvent('download'); await page.locator('[role="menu"] [data-action="export-txt"]').click();
   const txt = await (await dl).createReadStream().then(async s => { let b = ''; for await (const c of s!) b += c; return b; });
   expect(txt).toContain('Yesterday I shipped the Markdown export API.');

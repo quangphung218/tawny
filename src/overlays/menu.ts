@@ -123,6 +123,8 @@ export function place(menu: HTMLElement, r: DOMRect, side: 'below' | 'right') {
   menu.style.maxHeight = 'none'; menu.style.left = '0px'; menu.style.top = '0px';
   const w = menu.offsetWidth; const h = menu.offsetHeight;
   let left: number; let top: number; let up = false; let flipped = false;
+  // Hai bên đều không đủ chỗ (cửa sổ hẹp): menu con nằm dưới hay trên mục mở nó. Đè lên mục thì cú bấm của chuột trúng một mục con
+  if (side === 'right' && r.right + 2 + w > vw - EDGE && r.left - w - 2 < EDGE) side = 'below';
   if (side === 'below') {
     left = r.left; if (left + w > vw - EDGE) left = r.right - w; left = Math.max(EDGE, Math.min(left, vw - w - EDGE));
     const below = vh - r.bottom - GAP - EDGE; const above = r.top - GAP - EDGE;
@@ -206,7 +208,7 @@ document.addEventListener('mousedown', e => {
   const c = cur; if (!c) return; const t = e.target as Element;
   if (inMenu(t)) { if (!(t.closest('input'))) e.preventDefault(); return; } // giữ focus trong menu (trừ ô nhập)
   // Bấm lại nút mở: đóng ngay, và chặn cú click theo sau để không mở lại
-  if (c.trigger.contains(t)) { e.preventDefault(); const tr = c.trigger; tr.dataset.menuClosing = '1'; setTimeout(() => { delete tr.dataset.menuClosing; }, 400); closeMenu(true); return; }
+  if (c.trigger.contains(t)) { e.preventDefault(); const tr = c.trigger; closeMenu(true); tr.dataset.menuClosing = '1'; setTimeout(() => { delete tr.dataset.menuClosing; }, 400); return; } // đặt dấu sau khi đóng: onClose có thể vẽ lại màn và gỡ dấu
   closeMenu(false);
 }, true);
 document.addEventListener('click', e => {

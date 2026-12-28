@@ -231,7 +231,7 @@ To control the recording:
 - To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
 - When Tawny records both sides, it detects the language of the other people from their first 30 seconds of speech. Your voice uses the meeting language. If you selected a meeting language yourself, Tawny uses it for both sides.
 - To change a language during the recording, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
-- **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
+- **Ask**, **Send minutes** (or **Export**), **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
 - If the other side has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
 - **Only your voice is recorded** (*Chỉ ghi giọng bạn*) shows when Tawny cannot record the other people. If **Turn on** (*Bật*) shows, click it. Tawny changes the source, and opens the permission if necessary. The change applies to the next recording.
@@ -644,7 +644,7 @@ An agent can send the note to its own cloud service. This feature is not availab
   ```
   ````
 
-- Images, screenshots, and diagrams show under the note. **Export** › **Markdown with images (.zip)** downloads `note.md` with an `assets/` folder.
+- Images, screenshots, and diagrams show under the note. **Send minutes** › **Other files** › **Markdown with images (.zip)** downloads `note.md` with an `assets/` folder.
 - Tawny deletes an image when no note uses it any more. Notes in the trash keep their images. A duplicated note shares the images of the original note.
 - **Settings › Data and backup › Images in notes** shows the number of images and deletes them all. Backups (**Settings › Data and backup › Back up**) do not include images yet.
 
@@ -707,32 +707,36 @@ To see the shortcuts, press `?` at any time.
 
 Tawny stores all notes, transcripts, and recordings only on this computer.
 
-**Export a note:** Click **Export** in the note. Then choose one of these options:
+**Send the minutes:** When a note has a summary, click **Send minutes**. The parts that go to the file stay bright. The rest of the window becomes dim. At first, only the title, the date, the attendees, and the summary go to the file. Choose one of these options:
 
-- Copy for Slack (formatted)
-- Copy Markdown
-- Download the summary (.md)
-- Share as a page (.html)
-- PDF (desktop app)
-- Download the full note (.md: summary, notes, and transcript)
-- Download the transcript (.txt with timestamps)
-- Download subtitles (.srt)
-- Download the audio file
+- **PDF**: downloads the PDF immediately (desktop app only).
+- **Web page**: downloads one `.html` file immediately. It opens in a browser.
+- **Copy to paste**: copies the summary. Slack, email, and Docs keep the format. A plain text field gets Markdown.
+- **Choose the parts…**: turns each part on or off before you send. Refer to the steps below.
+- **Other files**:
+  - Download the summary (.md)
+  - Download the full note (.md: summary, notes, and transcript)
+  - Download Markdown with images (.zip)
+  - Download the transcript (.txt with timestamps)
+  - Download subtitles (.srt)
+  - Download the audio file
+
+To close the menu and go back to your previous view, press Esc. When a note has no summary, the button is **Export** and shows these files directly.
 
 Unavailable items are grey and show the reason.
 
-Each task in the summary shows the person who must do it. The AI can give a task to two or more people, or to a person who is not an attendee. The file then shows the names that the AI gave.
+Each task in the summary shows the person who must do it. The AI can give a task to two or more people, or to a person who is not an attendee. The file then shows the names that the AI gave. If the AI gives no name, the file shows **Not assigned**. The task stays in your **Tasks**. To put a name in the file, select a person for the task in the summary.
 
-**Share a meeting with a person who does not use Tawny:**
+**Choose what to send:**
 
-1. Click **Export** › **Share as a page (.html)…**. For a PDF, click **PDF (.pdf)…**.
-2. Select what to include: summary, transcript, My notes, images, recording, and folder and tags. Only the summary is on at first.
+1. Click **Send minutes** › **Choose the parts…**. A panel with switches opens next to the note.
+2. Turn on the parts to send: summary, transcript, My notes, images, recording, and folder and tags. The bright area changes immediately. Tawny does not keep these choices for the next time.
 3. To replace the names of speakers, attendees, and task owners with "Person 1", "Person 2", turn on **Hide names**. Tawny replaces these names in the title, the summary, the notes, and the transcript. Tawny leaves out tags and image captions. In the text, a one-word name is replaced only when it starts with a capital letter. In the title and folder name, a one-word name is also replaced when it is written exactly as you typed it. Names of other people, nicknames, and misspelled names can remain. Read the file before you send it.
 4. Click **Save page** or **Save PDF**.
 
 The page is one file. It opens in a browser without Tawny and without the internet. The reader can search the transcript. If you include the recording, the reader can click a time to play from that point.
 
-- The dialog shows the file size. One hour at Standard quality is about 37 MB.
+- The panel shows the size of the web page. One hour at Standard quality is about 37 MB.
 - Safari cannot play some recordings, for example recordings longer than about 100 minutes. The page then shows a message. Open the file in Chrome or Firefox to listen.
 - A PDF does not include the recording.
 

@@ -48,6 +48,18 @@ const CASES: Case[] = [
       await expect(page.locator('.pane-head-tabs [data-action="ver-menu"]')).toBeVisible();
     },
   },
+  {
+    // #350: bảng Chọn phần đưa vào, mở từ menu Gửi biên bản, một phần đang tắt
+    name: '#/note choose the parts to send (#350)', hash: '#/note/' + NOTE, screenOnly: true,
+    after: async page => {
+      await page.locator('.toolbar [data-action="open-share"]').click(); await page.locator('[data-action="share-parts"]').click();
+      const panel = page.locator('#send-panel'); await expect(panel).toBeVisible();
+      for (const k of ['summary', 'redact']) await panel.locator('label.switch', { has: page.locator(`[name="${k}"]`) }).click();
+      const b = (await panel.boundingBox())!; const v = page.viewportSize()!;
+      expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, JSON.stringify(b)).toBe(true);
+      await expect(panel.locator('[data-save="html"]')).toBeInViewport({ ratio: 1 });
+    },
+  },
   // #316: danh sách thùng rác và trang đọc của ghi chú trong thùng rác
   { name: '#/notes with the Trash filter (#316)', hash: '#/notes', prep: TRASH, screenOnly: true, after: async page => { await page.locator('[data-action="notes-filter"][data-value="trash"]').click(); await expect(page.locator('.trash-row')).toHaveCount(2); } },
   { name: '#/trash note (#316)', hash: '#/trash/bin-1', prep: TRASH, screenOnly: true, after: async page => { await expect(page.locator('.trash-bar')).toBeVisible(); } },

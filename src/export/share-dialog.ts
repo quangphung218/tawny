@@ -76,7 +76,7 @@ export async function shareNow(noteId: string, kind: ShareKind) {
 }
 
 /* ---------- Vùng sáng ---------- */
-interface Session { id: string; trigger: HTMLElement; opts: ShareOptions; /** chỗ người dùng đang xem trước khi mở */ was: Record<string, any>; /** bản tóm tắt đang dùng lúc mở; lấy sau lần vẽ đầu vì ghi chú cũ tới lúc đó mới có mã phiên bản */ ver: Note['vActive'];
+interface Session { id: string; trigger: HTMLElement; opts: ShareOptions; /** chỗ người dùng đang xem trước khi mở */ was: Record<string, any>; /** bản tóm tắt đang dùng lúc mở; lấy sau lần vẽ đầu vì ghi chú cũ tới lúc đó mới có mã phiên bản */ ver: Note['vActive']; /** chỗ cuộn của ô ghi chú: Chromium đưa về 0 khi ô bị ẩn */ top: number;
   /** false: menu đang mở; true: bảng công tắc đang mở (hay đang đọc file để mở) */ choosing: boolean; panel: HTMLElement | null; kb: boolean }
 let cur: Session | null = null;
 const SHEET: SharePartName[] = ['summary', 'notes', 'pics', 'shots'];
@@ -89,7 +89,7 @@ function light(n: Note, opts: ShareOptions) {
 /** Đưa phần sẽ gửi ra trước mắt: tab Tóm tắt (chưa tóm tắt thì Ghi chú của tôi), bản tóm tắt đang dùng, khung ghi chú. */
 function begin(n: Note, trigger: HTMLElement): Session {
   const was = { noteTab: ui.noteTab, editorPane: ui.editorPane, chatOpen: ui.chatOpen, viewVer: ui.viewVer };
-  cur = { id: n.id, trigger, opts: shareDefaults(n), was, ver: n.vActive, choosing: false, panel: null, kb: usingKeyboard() };
+  cur = { id: n.id, trigger, opts: shareDefaults(n), was, ver: n.vActive, top: $('#notes-area')?.scrollTop || 0, choosing: false, panel: null, kb: usingKeyboard() };
   ui.send = { id: n.id, panel: false, area: was.noteTab === 'mine' };
   const tab = n.enhanced ? 'enhanced' : 'mine'; const seen = (ui.viewVer || {})[n.id];
   if (ui.noteTab !== tab || (seen && seen !== n.vActive)) { ui.noteTab = tab; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null }; render(); }
@@ -110,6 +110,7 @@ function end(back: boolean, draw = true) {
   const moved = back && (['noteTab', 'chatOpen', 'viewVer'] as const).some(k => ui[k] !== c.was[k]);
   if (back) { const pane = c.was.editorPane; Object.assign(ui, c.was); if (draw && !moved) setEditorPane(pane); }
   if (draw && (moved || extra)) render();
+  const area = back && draw ? $('#notes-area') : null; if (area) area.scrollTop = c.top;
   if (focus) focusBack(c.trigger, c.kb);
 }
 /** Gọi sau mỗi lần vẽ màn: nút Gửi biên bản không còn (đổi màn, bắt đầu ghi, xoá ghi chú) thì đóng; còn thì tính lại vùng sáng. */
@@ -225,15 +226,18 @@ function reveal(key: keyof ShareOptions) {
   const side = key === 'transcript' || key === 'audio';
   if (side && ui.chatOpen) { ui.chatOpen = false; render(); }
   if (key !== 'filed') setEditorPane(side ? 'side' : 'notes');
-  const el = parts.map(p => $(`#view [data-part="${p}"]`) as HTMLElement | null).find(Boolean);
+  const el = parts.map(p => $(`#view [data-part="${esc(p)}"]`) as HTMLElement | null).find(Boolean);
   // Khung cuộn của lời thoại giữ chỗ đang đọc, nên cuộn tới khung chứ không tới danh sách bên trong
   (el?.closest('#transcript-body') || el)?.scrollIntoView?.({ block: narrow() ? 'start' : 'nearest' });
 }
-/** Cửa sổ hẹp: bảng nằm sát đáy (send.css) để biên bản còn thấy ở trên; rộng hơn thì neo dưới nút */
+/** Cửa sổ hẹp: bảng nằm sát đáy (send.css) để biên bản còn thấy ở trên; rộng hơn thì ở dưới nút, thẳng cột với nút */
 function layout() {
   const c = cur; if (!c?.panel) return;
   if (narrow()) { c.panel.removeAttribute('style'); return; }
-  place(c.panel, c.trigger.getBoundingClientRect(), 'below');
+  // Dưới dòng người dự, ngày giờ, nhãn khi còn đủ chỗ (dòng đó cũng sáng nên không được che); trang cuộn thì bảng vẫn ở trong cửa sổ
+  const r = c.trigger.getBoundingClientRect(); const meta = $('.meta-row')?.getBoundingClientRect().bottom || 0;
+  const bottom = Math.max(4, r.bottom, meta + 4 + c.panel.offsetHeight + 8 <= innerHeight ? meta : 0);
+  place(c.panel, new DOMRect(r.x, Math.min(r.y, bottom), r.width, bottom - Math.min(r.y, bottom)), 'below');
 }
 function onPanelKey(e: KeyboardEvent) {
   const c = cur; if (!c?.panel) return;
@@ -250,7 +254,7 @@ document.addEventListener('mousedown', e => {
   const c = cur; if (!c?.choosing) return; const to = e.target as Element;
   if (c.panel?.contains(to)) return;
   // Bấm lại nút: đóng, và cú click theo sau không mở lại (overlays/menu.ts chặn theo dấu này)
-  if (c.trigger.contains(to)) { e.preventDefault(); const tr = c.trigger; tr.dataset.menuClosing = '1'; setTimeout(() => { delete tr.dataset.menuClosing; }, 400); end(true); return; }
+  if (c.trigger.contains(to)) { e.preventDefault(); const tr = c.trigger; end(true); tr.dataset.menuClosing = '1'; setTimeout(() => { delete tr.dataset.menuClosing; }, 400); return; }
   end(false);
 }, true);
 document.addEventListener('focusout', e => {

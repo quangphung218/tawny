@@ -60,7 +60,7 @@ test('KB-02 gõ câu tiếng Việt có chữ r, n, m, c, g, h, ? trong ô tiêu
   await nothingTriggered(p, n0);
 });
 
-test('KB-04 Esc đóng menu Xuất file, focus trở về nút Xuất file', async () => {
+test('KB-04 Esc đóng menu Gửi biên bản, focus trở về nút Gửi biên bản', async () => {
   q = await QaApp.open();
   const p = q.page;
   await q.go('#/note/n-standup-0210');

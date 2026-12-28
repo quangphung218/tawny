@@ -97,15 +97,15 @@ export function renderEditor(arg) {
             <button class="tab" role="tab" aria-selected="${tab === 'analysis'}" tabindex="${tab === 'analysis' ? 0 : -1}" data-action="note-tab" data-value="analysis">${icon('tasks', 'icon icon-sm')}${t('editor.tab.analysis')}</button>
             ${docTabButton(n, tab)}
           </div>${tab === 'enhanced' ? versionPickHtml(n) : ''}</div>
-          ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${tab === 'enhanced' ? t('editor.tab.summary') : tab === 'analysis' ? t('editor.tab.analysis') : t('docs.tab')}</h2>`}
-          <div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? keptAreaHtml(n) + enhancedHtml(n) + sendExtraHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" data-part="notes" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
+          ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${tab === 'enhanced' ? t('editor.tab.summary') : tab === 'analysis' ? t('editor.tab.analysis') : t('docs.tab')}</h2>`}<div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? keptAreaHtml(n) + enhancedHtml(n) + sendExtraHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" data-part="notes" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
         </div>
         ${sidePaneHtml(n)}
       </div>
     </div>
   </section>`;
 }
-/** Mở Gửi biên bản từ Ghi chú của tôi thì màn sang tab Tóm tắt; ô ghi chú ở lại trong trang (ẩn) để ⌘Z, con trỏ và chỗ cuộn còn nguyên khi quay về */
+/** Mở Gửi biên bản từ Ghi chú của tôi thì màn sang tab Tóm tắt; ô ghi chú ở lại trong trang (ẩn) để ⌘Z và con trỏ còn nguyên khi quay về.
+    Trong .pane, h2 và .pane-body phải liền nhau: có khoảng trắng ở giữa thì idiomorph dời .pane-body, và dời ô là mất ⌘Z. */
 const keptAreaHtml = n => (ui.send?.area && ui.send.id === n.id ? `<label hidden for="notes-area"></label><textarea hidden class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}">${esc(n.raw)}</textarea>` : '');
 /** Bảng Chọn phần đưa vào đang mở (export/share-dialog.ts): Ghi chú của tôi và ảnh nằm ở tab khác, nên hiện dưới bản tóm tắt để thấy
     trước khi gửi. Chỉ để đọc; ô ghi chú vẫn ở tab của nó. */

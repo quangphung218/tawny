@@ -265,7 +265,7 @@ Màn đang ghi có các phần sau:
 - Nút ngôi sao (phím M): đánh dấu khoảnh khắc quan trọng để nghe lại sau. Dấu hiện trên ô ghi chú, ví dụ "Đánh dấu lúc 00:03".
 - Nút **+**: chụp màn hình hoặc quay màn hình.
 - Khi đã có lời thoại, nút **+** có thêm **Tìm và thay trong lời thoại** và **Sao chép lời thoại**.
-- Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Xuất file**, **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
+- Lúc đang ghi, app ẩn **Hỏi về cuộc họp**, **Gửi biên bản** (hay **Xuất file**), **Mẫu** và **Tóm tắt cuộc họp**. Dừng ghi là các nút này hiện lại.
 - Bản desktop: lời thoại hiện dần trong lúc họp, vài giây sau mỗi câu. Nếu người nói liền không nghỉ, app chép từng phần, khoảng 6–8 giây một lần.
 - Rời sang màn khác vẫn ghi tiếp. Thanh "Đang ghi" ở dưới có nút **Quay lại** và **Dừng**.
 - Nút đóng cửa sổ (nút đỏ hoặc ⌘W) chỉ ẩn cửa sổ, app vẫn ghi. Để mở lại, bấm icon trên Dock hoặc menubar. Để thoát hẳn, nhấn ⌘Q. Nếu đang ghi, app hỏi **Ở lại** hay **Vẫn đóng**.
@@ -699,7 +699,7 @@ Agent có thể gửi ghi chú lên dịch vụ đám mây của nó. Windows ch
   ```
   ````
 
-- Ảnh, ảnh chụp và sơ đồ hiện ngay dưới ô ghi chú. **Xuất file** › **Markdown kèm ảnh (.zip)** tải `note.md` cùng thư mục `assets/`.
+- Ảnh, ảnh chụp và sơ đồ hiện ngay dưới ô ghi chú. **Gửi biên bản** › **File khác** › **Markdown kèm ảnh (.zip)** tải `note.md` cùng thư mục `assets/`.
 - Khi không còn ghi chú nào dùng một ảnh, app xoá ảnh đó. Ghi chú trong thùng rác vẫn giữ ảnh. Ghi chú nhân bản dùng chung ảnh với bản gốc. **Cài đặt › Dữ liệu và sao lưu › Ảnh trong ghi chú** cho biết số ảnh và dung lượng. Mục này cũng xoá hết ảnh được. Bản sao lưu (**Cài đặt › Dữ liệu và sao lưu › Sao lưu**) chưa kèm ảnh.
 
 ## Thư mục, nhãn và mẫu ghi chú
@@ -781,32 +781,36 @@ Nhấn `?` để xem bảng phím tắt bất cứ lúc nào.
 
 Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 
-**Xuất một ghi chú.** Trong ghi chú, bấm **Xuất file** rồi chọn trong menu:
+**Gửi biên bản.** Khi ghi chú đã có bản tóm tắt, bấm **Gửi biên bản**. Phần sẽ gửi giữ sáng, phần còn lại của cửa sổ mờ đi. Lúc đầu chỉ gửi tên cuộc họp, ngày giờ, người dự và bản tóm tắt. Chọn một mục trong menu:
 
-- **Sao chép để dán Slack**: bản tóm tắt có định dạng, dán thẳng vào Slack, email hay Docs.
-- **Sao chép Markdown**: bản tóm tắt dạng Markdown.
-- **Tải bản tóm tắt (.md)**.
-- **Chia sẻ dạng trang (.html)**: một file mở được bằng trình duyệt, xem bên dưới.
-- **PDF (.pdf)**: chỉ có ở bản desktop, xem bên dưới.
-- **Ghi chú đầy đủ (.md)**: thư mục, nhãn, bản tóm tắt, ghi chú tay và lời thoại có mốc thời gian. Việc cần làm kèm người làm.
-- **Lời thoại (.txt)**: lời thoại có mốc thời gian.
-- **Phụ đề (.srt)**: mỗi đoạn hiện từ lúc bắt đầu tới lúc kết thúc câu nói, chính xác tới mili giây.
-- **File ghi âm**.
+- **PDF**: tải file PDF ngay. Chỉ có ở bản desktop.
+- **Trang web**: tải ngay một file `.html` mở được bằng trình duyệt.
+- **Sao chép để dán**: chép bản tóm tắt. Dán vào Slack, email hay Docs thì có định dạng. Dán vào ô chỉ nhận chữ thì ra Markdown.
+- **Chọn phần đưa vào…**: bật tắt từng phần trước khi gửi, xem bên dưới.
+- **File khác**: các file còn lại của ghi chú:
+  - **Tải bản tóm tắt (.md)**.
+  - **Ghi chú đầy đủ (.md)**: thư mục, nhãn, bản tóm tắt, ghi chú tay và lời thoại có mốc thời gian. Việc cần làm kèm người làm.
+  - **Markdown kèm ảnh (.zip)**.
+  - **Lời thoại (.txt)**: lời thoại có mốc thời gian.
+  - **Phụ đề (.srt)**: mỗi đoạn hiện từ lúc bắt đầu tới lúc kết thúc câu nói, chính xác tới mili giây.
+  - **File ghi âm**.
+
+Để đóng menu và trở lại chỗ đang xem, bấm Esc. Khi ghi chú chưa có bản tóm tắt, nút này là **Xuất file** và có sẵn các file trên.
 
 Mục chưa dùng được thì mờ đi và ghi lý do. Lý do là **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
 
-Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao việc cho nhiều người, hoặc cho người không có trong danh sách người dự. Khi đó file ghi đúng các tên mà AI trả về.
+Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao việc cho nhiều người, hoặc cho người không có trong danh sách người dự. Khi đó file ghi đúng các tên mà AI trả về. Nếu AI không nêu tên ai, file ghi **Chưa giao**. Việc đó vẫn nằm trong **Việc cần làm** của bạn. Chọn người làm trong bản tóm tắt thì file ghi tên người đó.
 
-**Chia sẻ cuộc họp cho người không dùng Tawny.**
+**Chọn phần gửi đi.**
 
-1. Bấm **Xuất file** › **Chia sẻ dạng trang (.html)…**. Nếu cần PDF, bấm **PDF (.pdf)…**.
-2. Chọn phần đưa vào file: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm, thư mục và nhãn. Lúc đầu chỉ bản tóm tắt bật.
+1. Bấm **Gửi biên bản** › **Chọn phần đưa vào…**. Bảng công tắc hiện cạnh ghi chú.
+2. Bật phần muốn gửi: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm, thư mục và nhãn. Vùng sáng đổi theo ngay. Tawny không nhớ lựa chọn này cho lần sau.
 3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2", cả trong tiêu đề, bản tóm tắt, ghi chú và lời thoại. Nhãn và chú thích ảnh được bỏ đi. Trong câu chữ, tên một từ chỉ được thay khi viết hoa chữ đầu. Trong tiêu đề và tên thư mục, tên một từ cũng được thay khi viết đúng như bạn đã gõ. Tên của người khác, tên viết tắt hay viết sai có thể vẫn còn. Đọc lại file trước khi gửi.
 4. Bấm **Lưu trang** hoặc **Lưu PDF**.
 
 Trang là một file duy nhất. Người nhận mở bằng trình duyệt, không cần Tawny, không cần mạng. Người nhận tìm được trong lời thoại. Nếu có file ghi âm, bấm mốc giờ để nghe từ chỗ đó.
 
-- Hộp chọn hiện cỡ file. Một giờ ghi âm ở mức Chuẩn khoảng 37 MB.
+- Bảng hiện cỡ trang web. Một giờ ghi âm ở mức Chuẩn khoảng 37 MB.
 - Safari không phát được một số file ghi âm, ví dụ bản ghi dài hơn khoảng 100 phút. Khi đó trang hiện câu báo. Mở file bằng Chrome hoặc Firefox để nghe.
 - PDF không có file ghi âm.
 
