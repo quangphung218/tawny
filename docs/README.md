@@ -14,6 +14,7 @@ Trang này là mục lục mọi tài liệu trong `docs/`, cho người dùng v
 | [desktop.md](desktop.md) | Người phát triển | Tham chiếu kỹ thuật bản desktop: whisper.cpp đóng gói, `dist:mac`, model AI trên mạng và cách lưu key, `tawny-helper` và quyền macOS, tách người nói, các bước kiểm thủ công |
 | [reports/wer-2026-12-04.md](reports/wer-2026-12-04.md) | Người phát triển | Đo WER whisper.cpp tiếng Việt (`npm run test:wer`): model, ngôn ngữ, VAD, từ vựng; lý do giữ model và ngôn ngữ mặc định |
 | [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md) | Người phát triển | Độ trễ và WER của lời thoại trực tiếp trước và sau #330 (`npm run test:live-latency`) |
+| [reports/live-latency-2026-12-29.md](reports/live-latency-2026-12-29.md) | Người phát triển | Độ trễ và WER khi cắt sớm và gửi kèm câu trước (#330), model lớn thật, bản ghi 30 phút |
 | [reports/live-translation-2026-12-28.md](reports/live-translation-2026-12-28.md) | Người phát triển | Độ trễ, câu dịch, RAM và GPU của dịch trực tiếp với model thật (`npm run test:translate-latency`) |
 | [reports/translate-after-meeting-2026-12-28.md](reports/translate-after-meeting-2026-12-28.md) | Người phát triển | Câu dịch ba chiều, thời gian dịch một giờ lời thoại và RAM với model thật (`npm run test:translate-note`) |
 | [qa/test-plan.md](qa/test-plan.md), [qa/bugs.md](qa/bugs.md) | Người phát triển, QA | Kịch bản E2E theo nghiệp vụ trên bản desktop (`npm run test:e2e:qa`) và lỗi tìm được, mã QA-NNN |
