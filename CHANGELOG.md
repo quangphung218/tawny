@@ -22,6 +22,7 @@ Tawny 0.4.1 for macOS, Windows and Linux: translation during and after a meeting
 - A finished note opens with a strip of the meeting: who spoke, decisions, stars and screenshots. The recording moves into it when you stop (#377, #382).
 - Home shows your next meeting first, the day as a dotted line, and the latest results (#378).
 - Each live sentence shows the colour and name of the person who said it (#379).
+- Live text appears about 1.4 seconds after a short pause in speech. It was 3.7 seconds (#387).
 - Shared pages and PDFs start with decisions and tasks by owner. They contain only the summary by default (#354, #373).
 - Tawny detects the language of the other people by default, and you can return to detection after a manual choice (#368, #371).
 
@@ -32,6 +33,7 @@ Tawny 0.4.1 for macOS, Windows and Linux: translation during and after a meeting
 - Tasks go to the right person, and **Hide names** covers more names in shared files (#353, #354, #370).
 - A calendar note follows its event when the event moves, also after you typed in it (#369).
 - When Tawny stops a recording by itself, the floating window says why (#375).
+- Removing a decision has **Undo**, and long note titles and owner names show in full (#386).
 - Speaker names stay with the right person after you record over a note or transcribe it again (#384).
 
 ## [0.4.0] - 2026-12-24
