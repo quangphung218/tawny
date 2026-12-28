@@ -70,15 +70,16 @@ html.is-note-rail .main .screen { width: 100%; max-width: none; margin: 0; paddi
 .strip-play:not(.is-small):active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--outline); }
 .strip-hit { top: 0; bottom: 0; cursor: pointer; border-radius: 8px; }
 .strip :is(.strip-play, .strip-hit, .strip-flag, .strip-star, .strip-slide, .strip-name):focus-visible { outline: var(--ring); outline-offset: -3px; }
-.strip-play:focus-visible { outline-offset: 2px; }
+/* Lá cờ và nút phát có nền đặc: vòng focus nằm ngoài mới thấy */
+.strip :is(.strip-play, .strip-flag):focus-visible { outline-offset: 2px; }
 .strip-flag { top: 0; height: 27px; padding: 0; border: 0; background: none; color: var(--surface); cursor: pointer; }
 .strip-flag i { position: absolute; left: 0; top: 0; width: 3px; height: calc(var(--mid) + 22px); border-radius: 2px; background: var(--ink); pointer-events: none; }
 .strip-flag span { position: absolute; inset: 0 0 0 1px; display: grid; place-items: center; padding-right: 5px; background: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%); font: 700 17px/27px var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Chỉ lá cờ và cán dời, vùng bấm đứng yên */
 @media (hover: hover) { .strip-flag:hover > * { transform: translateY(-4px); } }
 .strip-flag:active > * { transform: translateY(3px); }
-.strip-star { top: 3px; width: 22px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
-.strip-star svg { display: block; width: 100%; height: 100%; fill: var(--sun); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
+.strip-star { top: 3px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.strip-star svg { display: block; width: 22px; height: 24px; fill: var(--sun); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
 .strip-slide { top: 0; width: 44px; height: 27px; padding: 0; overflow: hidden; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 6px; background: var(--surface); cursor: pointer; }
 .strip-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .strip-name { top: calc(var(--mid) + 48px); min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 600 14px/28px var(--font-body); white-space: nowrap; }
@@ -143,7 +144,7 @@ button.strip-name[aria-pressed="true"] strong { text-decoration: underline; text
 .is-meet .t-line .t-seek .icon { display: none; }
 .is-meet .t-line .t-text { font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
 @media (hover: hover) { .is-meet .t-line .t-seek:hover { text-decoration: underline; } }
-.is-meet .t-line.is-flash > .od-field { background: var(--sun-soft); }
+.is-meet .t-line:is(.is-flash, .is-find-cur) > .od-field { background: var(--sun-soft); }
 .is-meet .t-line.is-flash { background: none; }
 .is-meet .t-line.is-playing { margin: 6px 6px 8px 0; padding: 12px 16px; grid-template-columns: minmax(0, 1fr); border: 2px solid var(--outline); border-radius: 18px; background: var(--v); box-shadow: 4px 4px 0 var(--outline); }
 .is-meet .t-line.is-playing::before { display: none; }
@@ -256,7 +257,7 @@ button:is(.dec-num, .dec-time) { cursor: pointer; }
   .strip-play .icon { width: 18px; height: 18px; }
   .strip-flag { height: 20px; } .strip-flag i { width: 2.5px; height: calc(var(--mid) + 12px); }
   .strip-flag span { padding-right: 4px; font-size: 14px; line-height: 20px; }
-  .strip-star { width: 16px; height: 18px; }
+  .strip-star svg { width: 16px; height: 18px; }
   .strip-name, .strip-total { top: calc(var(--mid) + 28px); min-height: 24px; font-size: 12px; line-height: 24px; }
   .strip-name strong { font-size: 12px; }
   .strip-needle { top: 20px; bottom: 4px; } .strip-needle > span { font-size: 12px; line-height: 22px; padding: 0 9px; }

@@ -10,7 +10,7 @@ import { anyNote, inTrash } from '../data/trash';
 import { whoName } from '../data/query';
 import { cleanName, placeholderTest } from '../data/speaker-names';
 import type { Note } from '../data/types';
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import { fillMedia } from '../media/view';
 import { proc } from '../processing';
 import { waveColumns, waveReach, type WaveSize } from '../recording/wave';
@@ -61,8 +61,8 @@ const n1 = (v: number) => String(Math.round(v * 10) / 10);
 interface Size { wave: WaveSize; pad: number; play: number; right: number; line: number; below: number; flag: number; star: number; slide: number; font: number }
 /** Cùng mốc bề rộng với screen-strip.css */
 function sizeFor(vw: number): Size {
-  if (vw < 768) return { wave: SMALL, pad: 12, play: 42, right: 62, line: 44, below: 56, flag: 20, star: 16, slide: 0, font: 12 };
-  return { wave: BIG, pad: vw < 1180 ? 37 : 54, play: 60, right: vw < 1180 ? 110 : 150, line: 70, below: 80, flag: 27, star: 22, slide: 44, font: 15 };
+  if (vw < 768) return { wave: SMALL, pad: 12, play: 42, right: 62, line: 44, below: 56, flag: 20, star: 24, slide: 0, font: 12 };
+  return { wave: BIG, pad: vw < 1180 ? 37 : 54, play: 60, right: vw < 1180 ? 110 : 150, line: 70, below: 80, flag: 27, star: 24, slide: 44, font: 15 };
 }
 
 let ruler: CanvasRenderingContext2D | null | undefined;
@@ -314,8 +314,15 @@ export function togglePlay() {
 }
 /** Chỉ xem một người; bấm lại thì về đủ mọi người */
 export function toggleOnly(who: string) { view.only = view.only === who ? '' : who; drawStrip(); }
+/* Tốc độ phát: giữ tới khi đóng app. defaultPlaybackRate để lần nạp file sau không về 1× */
+export const RATES = [1, 1.25, 1.5, 2];
+let rate = 1;
+export const playRate = () => rate;
+export const rateLabel = (r: number) => `${new Intl.NumberFormat(getLocale() === 'vi' ? 'vi-VN' : 'en-US').format(r)}×`;
+const applyRate = (au: HTMLAudioElement) => { au.defaultPlaybackRate = rate; au.playbackRate = rate; };
+export function setPlayRate(r: number) { if (!RATES.includes(r)) return; rate = r; const au = audioEl(); if (au) applyRate(au); }
 /** fillAudio vừa gắn file: nghe các sự kiện của trình phát */
-export function listenAudio(au: HTMLAudioElement) { for (const k of ['timeupdate', 'play', 'pause', 'ended', 'seeked']) au.addEventListener(k, () => stripTick(k !== 'timeupdate')); }
+export function listenAudio(au: HTMLAudioElement) { applyRate(au); for (const k of ['timeupdate', 'play', 'pause', 'ended', 'seeked']) au.addEventListener(k, () => stripTick(k !== 'timeupdate')); }
 
 /** Quyết định trước hay sau giây đang đứng, theo thứ tự thời gian */
 const nextFlag = (dir: 1 | -1) => { const now = secondsNow(); const f = dir > 0 ? view.flags.find(x => x > now + 0.5) : [...view.flags].reverse().find(x => x < now - 0.5); return f; };

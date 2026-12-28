@@ -35,7 +35,7 @@ import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
 import { textState, waitHtml, waitState } from '../transcript/wait';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
-import { audioGone, canPlay, drawStrip, gridTop, hasTimes, isMeeting, listenAudio, markAudioGone, numbered, stripHtml, voiceName, voices } from './note-strip';
+import { audioGone, canPlay, drawStrip, gridTop, hasTimes, isMeeting, listenAudio, markAudioGone, numbered, playRate, rateLabel, RATES, stripHtml, voiceName, voices } from './note-strip';
 import { ensureLine, markPlaying, tWindow, windowAttrs, windowLines } from '../transcript/window';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
 import { barCurLine, barMatches, editingLine, lineEdited, summaryStale } from '../transcript/edit';
@@ -397,8 +397,8 @@ export function enhancedHtml(n) {
 }
 const decidedSize = (k: number) => (k > 5 ? 's' : k > 3 ? 'm' : 'l');
 const decisionLabel = (d: { n: number; text: string; at: number | null }) => (d.at === null ? t('editor.strip.decisionPlain', { n: d.n, text: d.text }) : t('editor.strip.decision', { n: d.n, time: fmtTimer(d.at), text: d.text }));
-/* Hai hàm dưới chạy ngay trong focusout (events/forms.ts), lúc trình duyệt đang chuyển focus sang ô vừa bấm. Vẽ lại màn ở đó thì lần
-   chuyển focus bị bỏ và chữ gõ tiếp thành phím tắt, nên chỉ vá đúng dòng vừa sửa. */
+/* Hai hàm dưới được gọi trong focusout (events/forms.ts), lúc trình duyệt đang chuyển focus sang ô vừa bấm. Gỡ dòng hay vẽ lại màn ở đó thì
+   lần chuyển focus bị bỏ và chữ gõ tiếp thành phím tắt: patchTask chỉ vá đúng dòng, dropDecision chờ focus chuyển xong. */
 /** Vừa sửa chữ hay hạn của một việc: hạn và nhãn của dòng đó theo dữ liệu mới */
 export function patchTask(el: HTMLElement, n, a) {
   const row = el.closest('.action-row'); const due = row?.querySelector<HTMLElement>('.task-due'); if (!row || !due) return;
@@ -406,11 +406,15 @@ export function patchTask(el: HTMLElement, n, a) {
   row.querySelector('[data-action="toggle-action"]')?.setAttribute('aria-label', t('editor.enh.markDone', { text: a.text })); row.querySelector('[data-action="remove-action"]')?.setAttribute('aria-label', t('editor.enh.removeAction', { text: a.text }));
 }
 /** Xoá hết chữ của một quyết định là bỏ quyết định đó: gỡ dòng, đánh số lại. Đang giữ chuột thì chờ nhả, để dòng không chạy khỏi con trỏ giữa lúc bấm. */
-export function dropDecision(el: HTMLElement, n) {
-  if (document.querySelector('#view :active')) { document.addEventListener('pointerup', () => setTimeout(() => dropDecision(el, n)), { once: true }); return; }
-  const ol = el.closest<HTMLElement>('.decided'); if (!ol?.isConnected || el.textContent!.trim()) return;
-  el.closest('li')!.remove(); const list = numbered(n, viewedSummary(n)?.e);
-  if (!list.length) { ol.closest('section')!.remove(); if (!document.activeElement?.closest('.enhanced')) render(); }
+export function dropDecision(el: HTMLElement, n) { setTimeout(() => removeDecision(el, n)); }
+function removeDecision(el: HTMLElement, n) {
+  if (document.querySelector('#view :active')) { document.addEventListener('pointerup', () => dropDecision(el, n), { once: true }); return; }
+  const ol = el.closest<HTMLElement>('.decided'); if (!ol?.isConnected || el.textContent!.trim() || document.activeElement === el) return;
+  const li = el.closest('li')!; const at = [...ol.children].indexOf(li); const inside = li.contains(document.activeElement);
+  li.remove(); const list = numbered(n, viewedSummary(n)?.e);
+  // Shift+Tab đưa focus tới nút số của chính dòng này: sang quyết định kề, hết quyết định thì sang tóm tắt
+  if (inside) (ol.children[Math.min(at, ol.children.length - 1)] as HTMLElement | undefined)?.querySelector<HTMLElement>('button, [contenteditable="true"]')?.focus();
+  if (!list.length) { ol.closest('section')!.remove(); if (inside || !document.activeElement?.closest('.enhanced')) render(); if (inside) $('.enhanced [data-enh="summary"]')?.focus(); }
   ol.dataset.size = decidedSize(list.length);
   for (const d of list) { const num = [...ol.querySelectorAll<HTMLElement>('.dec-text')].find(x => x.dataset.index === String(d.i))?.closest('li')?.querySelector('.dec-num'); if (num) { setText(num, String(d.n)); if (num.matches('button')) num.setAttribute('aria-label', decisionLabel(d)); } }
   drawStrip();
@@ -489,6 +493,7 @@ function audioItems(n): MenuItem[] {
   if (canPlay(n)) {
     if (!waitState(n) && !whisperRunning(n.id)) out.push({ label: n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe'), icon: 'sparkles', action: 'whisper-run', data });
     const l = trackLangs(n); if (l) { out.push({ label: t(l.other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi'), icon: 'globe', action: 'whisper-run', data: { ...data, lang: l.other } }); if (l.redetect) out.push({ label: t('editor.lang.redoAuto'), icon: 'refresh', action: 'whisper-run', data: { ...data, detect: '1' } }); }
+    out.push({ label: t('editor.audio.speed'), icon: 'refresh', hint: rateLabel(playRate()), sub: () => RATES.map(r => ({ label: rateLabel(r), checked: r === playRate(), action: 'audio-speed', data: { ...data, value: String(r) } })) });
     out.push({ label: t('editor.audio.download'), icon: 'download', action: 'download-audio', data, hint: `${fmtBytes(a.size)} · .${audioExt(a.mime)}` });
   }
   if (a) out.push({ label: t('recordings.delete'), icon: 'trash', action: 'delete-audio', data, dialog: true });

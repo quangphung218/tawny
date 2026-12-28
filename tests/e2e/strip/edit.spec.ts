@@ -91,3 +91,33 @@ test('trỏ và bấm: cờ, nút phát và dòng quyết định đổi hình',
     await page.mouse.down(); await expect.poll(() => css(look, prop)).not.toBe(hover); expect(await css(look, prop)).not.toBe(rest); await page.mouse.move(700, 600); await page.mouse.up();
   }
 });
+
+/* Đổi sang app khác (⌘Tab) giữa lúc sửa: Chromium bắn focusout nhưng document.hasFocus() là false và ô vẫn là ô đang sửa khi quay lại.
+   Trang headless không tự bắn sự kiện này nên dựng lại đúng hai điều đó. */
+const switchApp = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement!; const real = document.hasFocus; document.hasFocus = () => false;
+  try { el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); } finally { document.hasFocus = real; }
+});
+test('xoá chữ của quyết định, đổi app rồi quay lại gõ: dòng còn, chữ vào đúng ô', async ({ page }) => {
+  await openNote(page); await decision(page, 0).click(); await clear(page); await switchApp(page); await page.waitForTimeout(50);
+  await expect(page.locator('.dec-num')).toHaveCount(3); await expect(decision(page, 0)).toBeFocused(); await page.keyboard.type('Nam'); await alone(page);
+  await summary(page).click(); await expect.poll(async () => (await stored(page)).enhanced.decisions[0]).toBe('Nam');
+});
+test('xoá chữ của việc có hạn, đổi app rồi quay lại gõ: hạn còn', async ({ page }) => {
+  await openNote(page, meeting({ enhanced: { ...meeting().enhanced, actions: [{ text: 'Gửi báo giá (hạn: 30/12)', owner: 'me', due: '2026-12-30', done: false }, { text: 'Việc hai', owner: 'me', done: false }] } }));
+  await task(page, 0).click(); await clear(page); await switchApp(page); await page.keyboard.type('Goi khach'); await task(page, 1).click();
+  await expect(due(page, 0)).toHaveText('30/12'); await expect.poll(async () => (await stored(page)).enhanced.actions[0]).toMatchObject({ text: 'Goi khach (hạn: 30/12)', due: '2026-12-30' });
+});
+test('đang gõ hạn thì đổi app: ô giữ nguyên chữ, gõ tiếp ra đúng ngày; sửa về ngày cũ vẫn lưu', async ({ page }) => {
+  await openNote(page, meeting(), { lang: 'en' }); const old = (await due(page, 0).textContent())!;
+  await due(page, 0).click(); await clear(page); await page.keyboard.type('12/3'); await switchApp(page); await expect(due(page, 0)).toHaveText('12/3');
+  await page.keyboard.type('0'); await task(page, 1).click(); await expect.poll(async () => (await stored(page)).enhanced.actions[0].due).toBe('2026-12-30');
+  await due(page, 0).click(); await clear(page); await page.keyboard.type('12/2'); await switchApp(page); await clear(page); await page.keyboard.type(old); await task(page, 1).click();
+  await expect.poll(async () => (await stored(page)).enhanced.actions[0].due).toBe('2026-12-24'); await expect(due(page, 0)).toHaveText(old);
+});
+test('xoá chữ của quyết định rồi Tab hay Shift+Tab: focus ở lại trong biên bản', async ({ page }) => {
+  const at = () => page.evaluate(() => (document.activeElement as HTMLElement).closest('.enhanced') ? (document.activeElement as HTMLElement).closest('li')?.className ?? 'khac' : 'mat');
+  await openNote(page); await decision(page, 1).click(); await clear(page); await page.keyboard.press('Shift+Tab'); await expect(page.locator('.dec-num')).toHaveCount(2); expect(await at()).not.toBe('mat');
+  const one = meeting({ enhanced: { ...meeting().enhanced, decisions: ['Chỉ một'], times: { decisions: [755] } } });
+  for (const k of ['Tab', 'Shift+Tab']) { await openNote(page, one); await decision(page, 0).click(); await clear(page); await page.keyboard.press(k); await expect(page.locator('.enh-decided')).toHaveCount(0); expect(await at()).not.toBe('mat'); }
+});

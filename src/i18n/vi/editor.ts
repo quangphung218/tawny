@@ -175,6 +175,7 @@ const vi: AreaShape<'editor'> = {
   'audio.label': 'File ghi âm của {title}',
   'audio.retranscribe': 'Tạo lại lời thoại',
   'audio.transcribe': 'Tạo lời thoại',
+  'audio.speed': 'Tốc độ phát',
   'audio.download': 'Tải file ghi âm',
   'audio.none': 'chưa có file ghi âm',
   'audio.missingDesktop': 'Không tìm thấy file ghi âm.',

@@ -173,6 +173,7 @@ export default {
   'audio.label': 'Recording of {title}',
   'audio.retranscribe': 'Transcribe again',
   'audio.transcribe': 'Transcribe',
+  'audio.speed': 'Playback speed',
   'audio.download': 'Download recording',
   'audio.none': 'no recording',
   'audio.missingDesktop': 'Recording not found.',

@@ -59,7 +59,7 @@ import {
 import { allNotesFileName, noteMarkdown, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
 import { exportMenu, openParts, shareNow } from '../export/share-dialog';
 import { openAnalysis } from '../screens/editor';
-import { seekTo, toggleOnly, togglePlay } from '../screens/note-strip';
+import { seekTo, setPlayRate, toggleOnly, togglePlay } from '../screens/note-strip';
 import { NOTES_PAGE } from '../screens/notes';
 import { TASKS_PAGE } from '../screens/tasks';
 import { obName, obPolicyModal, obSetup, holdDownload, resetOnboarding } from '../screens/onboarding';
@@ -217,6 +217,7 @@ export function onClick(e) {
     case 'new-rec': recNow(); break;
     // Dải cuộc họp và tờ biên bản (#351, screens/note-strip.ts)
     case 'strip-play': togglePlay(); break;
+    case 'audio-speed': setPlayRate(+btn.dataset.value); break;
     case 'strip-only': toggleOnly(btn.dataset.value); break;
     case 'mt-tab': if (btn.getAttribute('aria-disabled') === 'true') break; ui.noteTab = btn.dataset.value; ui.editorPane = 'notes'; render(); break;
     case 'open-analysis': if (n) openAnalysis(n); break;

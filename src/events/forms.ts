@@ -106,6 +106,22 @@ export function onInput(e) {
   if (bind === 'raw' && n) { n.raw = el.value; saveSoon({ id: n.id, field: 'raw', value: n.raw }); refreshRestTools(n); return; } // #186: nút chính đổi theo nội dung
   if (el.dataset.action === 'notes-search') { ui.searchQuery = el.value; clearTimeout(searchTimer); searchTimer = setTimeout(() => { const pos = el.selectionStart; render(); const sc = $('.screen'); if (sc) sc.style.animation = 'none'; const s = $('#notes-search'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } }, 220); }
 }
+/** Rời một ô của biên bản: lưu chữ, vá đúng dòng vừa sửa (không vẽ lại màn, screens/editor.ts).
+    Đổi sang app khác cũng bắn focusout nhưng ô còn đang sửa: chỉ lưu chữ, không ghi đè ô, không coi ô trống là xoá.
+    Phần còn lại làm ở lần rời ô thật (#351). */
+function minutesFocusOut(el: HTMLElement) {
+  const n = noteById(el.dataset.note) as any; if (!n || el.getAttribute('contenteditable') !== 'true') return;
+  const key = el.dataset.enh!; const v = el.textContent!.trim(); const i = +el.dataset.index!; const away = !document.hasFocus();
+  if (away && !v) return;
+  const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true;
+  if (key === 'summary') n.enhanced.summary = v;
+  else if (key === 'actions') { const a = n.enhanced.actions[i]; if (v !== withoutDueTail(a.text)) setActionText(n, a, v && dueTail(v) === null ? v + rawDueTail(a.text) : v); if (!away) patchTask(el, n, a); }
+  else if (key === 'due') { const a = n.enhanced.actions[i]; if (v !== el.dataset.shown) { setDue(n, a, v); el.dataset.shown = v; } if (!away) patchTask(el, n, a); }
+  else n.enhanced[key][i] = v;
+  save();
+  // Quyết định vừa sửa: chữ trên cờ của dải đổi theo; xoá hết chữ là bỏ quyết định, các số sau dồn lại
+  if (key === 'decisions') { if (v) drawStrip(); else dropDecision(el, n); }
+}
 export function onFocusOut(e) {
   const el = e.target; if (!el.dataset) return;
   // Rời ô tiêu đề hay ô ghi chú tay: lưu ngay phần vừa gõ đang chờ lưu gộp
@@ -117,10 +133,7 @@ export function onFocusOut(e) {
   // Rời ô nhãn (hoặc rời menu gợi ý của nó): chữ hợp lệ thì vẫn thêm, rồi đóng ô (screens/tags.ts)
   if (el.dataset.tagEdit !== undefined) { tagEditFocusOut(el, e.relatedTarget); return; }
   if (el.dataset.action === 'tag-pick') { tagMenuFocusOut(e.relatedTarget); return; }
-  if (el.dataset.enh) { const n = noteById(el.dataset.note) as any; if (el.getAttribute('contenteditable') !== 'true') return; const key = el.dataset.enh; const v = el.textContent.trim(); const av = (n.versions || []).find(x => x.id === n.vActive); if (av) av.edited = true; if (key === 'summary') n.enhanced.summary = v; else if (key === 'actions') { const a = n.enhanced.actions[+el.dataset.index]; const tail = rawDueTail(a.text); if (v !== withoutDueTail(a.text)) { setActionText(n, a, v && dueTail(v) === null ? v + tail : v); patchTask(el, n, a); } }
-    else if (key === 'due') { if (v !== el.dataset.shown) { const a = n.enhanced.actions[+el.dataset.index]; setDue(n, a, v); patchTask(el, n, a); } } else n.enhanced[key][+el.dataset.index] = v; save();
-    // Quyết định vừa sửa: chữ trên cờ của dải đổi theo; xoá hết chữ là bỏ quyết định, các số sau dồn lại (#351)
-    if (key === 'decisions') { if (v) drawStrip(); else dropDecision(el, n); } }
+  if (el.dataset.enh) minutesFocusOut(el);
   // Focus rời sang chính nút gửi thì để onSubmit báo lỗi: dòng lỗi hiện sớm đẩy nút xuống, chuột nhả ngoài nút và lần bấm bị mất
   if (el.name === 'name' && el.form && el.form.dataset.form === 'account' && !(e.relatedTarget && e.relatedTarget.form === el.form && e.relatedTarget.type === 'submit')) el.form.querySelector('[data-field="name"]').classList.toggle('has-error', !el.value.trim());
   if (el.form && el.form.dataset.form === 'template') validateTemplateForm(el.form);
