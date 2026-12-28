@@ -28,6 +28,7 @@ const vi: AreaShape<'editor'> = {
   'rec.langYou': 'Ngôn ngữ của bạn',
   'rec.langOthers': 'Ngôn ngữ của người khác',
   'rec.langAuto': 'Tự nhận',
+  'rec.langFound': '{lang} (tự nhận)',
   'rec.langName.vi': 'Tiếng Việt',
   'rec.langName.en': 'Tiếng Anh',
   'rec.langYouSet': 'Từ câu này, giọng bạn được chép bằng {lang}.',

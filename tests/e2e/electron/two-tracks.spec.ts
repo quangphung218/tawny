@@ -107,6 +107,25 @@ test('#287 lời thoại trực tiếp chép riêng Bạn và Người khác; đ
   expect((await noteOf(page, id)).trackLang.them.at(-1).lang).toBe('en');
 });
 
+test('#363 cài đặt mặc định, máy tiếng Anh, người khác nói tiếng Việt: app tự nhận tiếng của họ, Bạn vẫn theo ngôn ngữ app; ghi chú ghi cả hai', async () => {
+  test.setTimeout(120_000);
+  const bin = path.join(tmp, 'whisper-server'); const model = path.join(tmp, 'ggml-test.bin'); const file = path.join(tmp, 'calls-default');
+  writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper-server.mjs')}" "$@"\n`, { mode: 0o755 }); writeFileSync(model, 'fake model'); writeFileSync(file, '');
+  const langs = (track: string) => readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(c => c.format === 'verbose_json' && c.file !== 'tawny-warmup.wav' && c.track === track).map(c => c.lang);
+  const { page } = await open('granted', { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_CALLS: file, FAKE_WHISPER_TRACKS: '1', FAKE_WHISPER_HEARS: 'me=en,them=vi' });
+  expect(await settingsOf(page)).toMatchObject({ language: 'en', languageFollowsUi: true });
+  await newRec(page); await waitRecording(page); const id = await currentNoteId(page);
+  // Đoạn đầu được gửi bằng ngôn ngữ app, nghe ra tiếng Việt thì gửi lại; các đoạn sau gửi thẳng
+  await expect.poll(() => langs('them').slice(0, 3), { timeout: 40_000 }).toEqual(['en', 'vi', 'vi']);
+  await expect.poll(() => langs('me').length, { timeout: 40_000 }).toBeGreaterThan(0);
+  const plus = page.getByRole('button', { name: 'Take a screenshot or change language' }); await plus.click();
+  await expect(page.getByRole('menuitem', { name: "Others' language" })).toContainText('Automatic'); await expect(page.getByRole('menuitem', { name: 'Your language' })).toContainText('English'); await page.keyboard.press('Escape');
+  await stop(page, id); await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 40_000 }).toBe('whisper-local');
+  expect(new Set(langs('me'))).toEqual(new Set(['en'])); expect((await noteOf(page, id)).trackLang).toEqual({ them: [{ from: 0, lang: 'vi', auto: true }] });
+  await page.keyboard.press('Escape'); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+  await expect(page.locator('.t-lang')).toContainText('Language: you English, others Vietnamese');
+});
+
 test('không có quyền: Chỉ ghi giọng tôi ghi một kênh, thanh báo và có nút Bật, ghi chú có dòng báo; cùng ngày không hỏi lại', async () => {
   test.setTimeout(90_000);
   const { page } = await open('permission');

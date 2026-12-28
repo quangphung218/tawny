@@ -10,7 +10,7 @@ import { toast } from '../core/toast';
 import { whisperInference, whisperRoot } from '../ai/http';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
-import { langDiffers, lockTrackLang, mainLang, noteLang, setTrackLang, trackLang, trackLangAuto, trackLangCuts } from '../data/meeting-lang';
+import { dropAutoLang, langDiffers, lockTrackLang, mainLang, noteLang, setTrackLang, trackLang, trackLangAuto, trackLangCuts } from '../data/meeting-lang';
 import { profileOf, sttLabel } from '../ai/providers';
 import { noteById } from '../data/query';
 import type { TranscriptLine } from '../data/types';
@@ -29,7 +29,7 @@ import { type Bleed, trackMutes } from './bleed';
 import { OTHER_NAME, OTHER_SPEAKER, speakerOf, trackOf } from './channels';
 import { HOP, type Track } from './segmenter';
 import { dropEcho, dropOverlap, whisperLines } from './whisper-lines';
-import { type Chunk, chunkWav, cutChunks, hasSound, type KeptChunk, langSecond, liveChunks, liveLines, mergeChunks, wavChunks } from './whisper-chunks';
+import { type Chunk, CHUNK_S, chunkWav, cutChunks, hasSound, type KeptChunk, langSecond, liveChunks, liveLines, mergeChunks, wavChunks } from './whisper-chunks';
 import { liveModelGate, whisperGate } from './whisper-gate';
 import { blobPcm, extOf, firstSpeechPcm, helperPcm, type Pcm, wav16kData } from './pcm';
 import { streamableFile } from './import-types';
@@ -433,7 +433,9 @@ async function runWhisper(n, opts: Record<string, any>) {
         // Dò lỗi ('auto'): đoạn sau dùng ngôn ngữ server báo ở đoạn đầu nếu là vi/en, như whisper dò một lần ở 30 giây đầu khi chép cả file.
         // Biến riêng: không đổi lang, để lượt dò lỗi không khoá ngôn ngữ cho ghi chú (n.whisper.auto)
         let heard: WhisperLang | 'auto' = track ? j.lang : lang;
-        const vote = new LangVote(); const guessed: { c: KeptChunk; part: { at: number; data: any } }[] = [];
+        // Cuộc họp có ngôn ngữ mà track này vẫn phải dò: "Người khác" với cài đặt mặc định (#363)
+        const vote = new LangVote(langCode(noteLang(n))); const guessed: { c: KeptChunk; part: { at: number; data: any }; lang: string }[] = [];
+        const spokenS = (d: any) => d.segments.reduce((s: number, x: any) => s + Math.max(0.1, (x.end - x.start) || 0), 0);
         const send = async (c: KeptChunk, chunkLang: WhisperLang | 'auto') => {
           // File ghi âm bị xoá hay thay giữa chừng: dừng ngay, không chép tiếp file cũ
           if (stale()) { quietCancel.add(ctrl); ctrl.abort(); throw new DOMException('The operation was aborted.', 'AbortError'); }
@@ -448,17 +450,17 @@ async function runWhisper(n, opts: Record<string, any>) {
         };
         for (const c of j.todo) {
           const set = track ? langOf(track, c) : 'auto'; const chunkLang = set === 'auto' ? heard : set;
-          const part = { at: c.from / RATE, data: await send(c, chunkLang) }; j.parts.push(part); sent++;
-          if (chunkLang === 'auto' && !track) heard = langCode(part.data?.language) || 'auto';
-          // Track chưa biết ngôn ngữ: gửi 'auto' tới khi nghe đủ 30 giây có lời. Đoạn không có lời thì bỏ qua, như LiveLangs.ask
-          else if (chunkLang === 'auto' && spoke(part)) {
-            vote.add(part.data, part.data.segments.reduce((s: number, x: any) => s + Math.max(0.1, (x.end - x.start) || 0), 0)); guessed.push({ c, part });
-            if (vote.done) heard = vote.pick;
-          }
+          // Track chưa biết ngôn ngữ: nghe tới khi đủ 30 giây có lời, như LiveLangs.ask
+          const got = track && chunkLang === 'auto' ? await vote.hear(l => send(c, l), spokenS, c.to - c.from > CHUNK_S * RATE) : { data: await send(c, chunkLang), lang: null };
+          const part = { at: c.from / RATE, data: got.data }; j.parts.push(part); sent++;
+          if (got.lang !== null) { guessed.push({ c, part, lang: got.lang }); if (vote.done) heard = vote.pick; }
+          else if (chunkLang === 'auto' && !track) heard = langCode(part.data?.language) || 'auto';
           tick();
         }
         // Đoạn server đã chép bằng ngôn ngữ khác ngôn ngữ nghe được ở cả track: chép lại đoạn đó
-        if (guessed.length) { j.lang = vote.pick; for (const g of guessed) if (langCode(g.part.data.language) !== j.lang) g.part.data = await send(g.c, j.lang); }
+        if (guessed.length) { j.lang = vote.pick; for (const g of guessed) if (g.lang !== j.lang) g.part.data = await send(g.c, j.lang); }
+        // Không nghe được lời nào để nhận: ngôn ngữ cuộc họp (cuộc họp để Tự nhận diện thì vẫn chưa biết)
+        else if (track && j.lang === 'auto') j.lang = langCode(noteLang(n)) || 'auto';
       }
     } catch (e) {
       if (ctrl.signal.aborted) { cancelled(); return; }
@@ -503,7 +505,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     if (lines.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
     // lang: mã vi/en, ưu tiên ngôn ngữ server báo như trước (ai/prompts.ts meetingLang đọc để chọn ngôn ngữ tóm tắt). Cài đặt Tự nhận diện: auto: true khoá ngôn ngữ cho ghi chú (dò ra, hoặc người dùng
     // chọn lại bằng nút Chép lại bằng …), lần chạy sau dùng lại, không dò lại
-    if (two) for (const j of jobs) { const tr = j.src.track!; if (langCode(opts.lang)) setTrackLang(n, tr, langCode(opts.lang) as WhisperLang); else if (j.lang !== 'auto') lockTrackLang(n, tr, j.lang); }
+    if (two) for (const j of jobs) { const tr = j.src.track!; if (langCode(opts.lang)) setTrackLang(n, tr, langCode(opts.lang) as WhisperLang); else if (j.lang !== 'auto' && trackLang(n, tr, 0) === 'auto') lockTrackLang(n, tr, j.lang); else dropAutoLang(n, tr); }
     // Hai track: ngôn ngữ server báo ở lời của "Bạn"; đoạn không có lời thì ngôn ngữ báo về không đúng
     const main = two ? langCode(jobs.find(j => j.src.track === 'me')?.parts.filter(spoke).at(-1)?.data?.language) || langCode(mainLang(n)) : '';
     n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: main || langCode(data.language) || (lang === 'auto' ? data.language || 'auto' : lang), ...(two ? (trackLangAuto(n, 'me') ? { auto: true } : {}) : state.settings.language === 'auto' && lang !== 'auto' ? { auto: true } : {}), ...(langCode(opts.lang) ? { chosen: true } : {}) };

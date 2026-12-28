@@ -18,21 +18,26 @@ export function langDiffers(n: Pick<Note, 'recLang' | 'whisper'>): boolean { ret
 
 /* ---------- Ngôn ngữ riêng của từng track (#287) ----------
    Bản ghi hai kênh: "Bạn" và "Người khác" có thể nói hai thứ tiếng. note.trackLang giữ các lần đổi theo giây trong file ghi, nên đổi
-   giữa chừng không làm phần đã nói trước đó bị chép lại bằng ngôn ngữ mới. Track không có gì ở đây thì theo ngôn ngữ cuộc họp. */
+   giữa chừng không làm phần đã nói trước đó bị chép lại bằng ngôn ngữ mới. Track không có gì ở đây thì theo ngôn ngữ cuộc họp, trừ "Người khác" khi
+   người dùng chưa tự chọn ngôn ngữ trong Cài đặt (#363): app tự nhận, vì ngôn ngữ cuộc họp lúc đó chỉ là ngôn ngữ của máy. */
 type Track = 'me' | 'them';
 type Tracked = Pick<Note, 'recLang' | 'trackLang'>;
 /** Giây cộng dồn bằng số thực lệch với giây tính từ chỉ số mẫu (84,83200000000001 và 84,832): sớm hơn dưới 1 mili giây vẫn là chỗ đổi */
 const SAME_S = 0.001;
 const spanAt = (n: Tracked | null | undefined, track: Track, at: number) => (n?.trackLang?.[track] || []).filter(x => x.from <= at + SAME_S).at(-1);
 
-/** Ngôn ngữ của track tại giây `at`: người dùng chọn → ngôn ngữ cuộc họp (vi, en) → đã tự nhận → 'auto' (chưa biết) */
+/** App tự nhận ngôn ngữ của track này */
+const detects = (n: Tracked | null | undefined, track: Track) => noteLang(n) === 'auto' || (track === 'them' && !!state.settings.languageFollowsUi);
+/** Ngôn ngữ để chép track tại giây `at`: người dùng chọn cho track → app tự nhận (chưa biết thì 'auto') → ngôn ngữ cuộc họp */
 export function trackLang(n: Tracked | null | undefined, track: Track, at = Infinity): 'vi' | 'en' | 'auto' {
-  const s = spanAt(n, track, at); const meeting = noteLang(n);
-  if (s && (!s.auto || meeting === 'auto')) return s.lang;
-  return meeting === 'en' ? 'en' : meeting === 'auto' ? 'auto' : 'vi';
+  const s = spanAt(n, track, at); const auto = detects(n, track);
+  if (s && (!s.auto || auto)) return s.lang;
+  return auto ? 'auto' : noteLang(n) === 'en' ? 'en' : 'vi';
 }
 /** Ngôn ngữ đang dùng của track là do app tự nhận */
-export const trackLangAuto = (n: Tracked, track: Track) => !!spanAt(n, track, Infinity)?.auto && noteLang(n) === 'auto';
+export const trackLangAuto = (n: Tracked, track: Track) => !!spanAt(n, track, Infinity)?.auto && detects(n, track);
+/** Ngôn ngữ mà lời thoại hiện có của track đã được chép, '' khi chỉ có n.whisper.lang. Không đọc Cài đặt: Cài đặt có thể đã đổi sau khi chép. */
+export const usedTrackLang = (n: Tracked, track: Track) => spanAt(n, track, Infinity)?.lang || '';
 
 /** Người dùng chọn ngôn ngữ cho track, áp dụng từ giây `from`. Các lần chọn sau giây đó không còn. */
 export function setTrackLang(n: Note, track: Track, lang: LangSpan['lang'], from = 0) {
@@ -41,6 +46,10 @@ export function setTrackLang(n: Note, track: Track, lang: LangSpan['lang'], from
 /** App nhận ra ngôn ngữ của track: khoá từ đầu file. Phần người dùng đã chọn giữ nguyên. */
 export function lockTrackLang(n: Note, track: Track, lang: LangSpan['lang']) {
   n.trackLang = { ...n.trackLang, [track]: [{ from: 0, lang, auto: true }, ...(n.trackLang?.[track] || []).filter(x => !x.auto && x.from > 0)] };
+}
+/** Vừa chép lại track mà không dùng ngôn ngữ tự nhận (người dùng đã tự chọn trong Cài đặt): bỏ kết quả nhận cũ */
+export function dropAutoLang(n: Note, track: Track) {
+  if (n.trackLang?.[track]?.some(x => x.auto) && !detects(n, track)) n.trackLang = { ...n.trackLang, [track]: n.trackLang[track]!.filter(x => !x.auto) };
 }
 /** Các giây mà ngôn ngữ của track đổi (không tính đầu file) */
 export const trackLangCuts = (n: Tracked, track: Track) => (n.trackLang?.[track] || []).map(x => x.from).filter(x => x > 0 && trackLang(n, track, x) !== trackLang(n, track, x - 0.01));
