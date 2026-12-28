@@ -11,6 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const ALLOW: Record<string, [number, string]> = {
   'src/data/people.ts': [8, 'Nơi đặt luật (outsideOwner, ownerName) và nơi chuyển việc sang người khác'],
   'src/events/forms.ts': [1, 'Ghi người vừa chọn (set-owner), không đọc'],
+  'src/export/minutes-page.ts': [2, 'So owner với "me" để nhận "Chưa giao"; hàm owner của MinutesView'],
   'src/export/share-page.ts': [2, 'Gom id để đánh số Person N; hàm owner của names()'],
   'src/reminders/link.ts': [3, 'So owner với "me" và với bản cũ để chọn việc gửi sang Lời nhắc, không hiện tên'],
   'electron/updater.ts': [2, 'REPO.owner của GitHub, không phải việc'],

@@ -31,6 +31,8 @@ export interface ActionItem { text: string; owner: string; done: boolean;
   due?: string;
   /** Tên người model giao việc mà không khớp người dự nào: owner lùi về 'me', nhưng không tự gửi sang Lời nhắc */
   otherOwner?: string;
+  /** AI không ghi ai làm (#350): owner lùi về 'me' nhưng trang biên bản ghi "Chưa giao". Thiếu: như trước, việc của owner */
+  noOwner?: true;
   /** Khoá của lời nhắc (#156, reminders/link.ts), có từ trước khi lời nhắc được tạo */
   reminderId?: string;
   /** Giá trị hai bên thống nhất ở lần đồng bộ gần nhất; thiếu là chưa tạo xong lời nhắc */

@@ -1,4 +1,5 @@
 import { mem, mountApp } from './helpers/env';
+import { pageSummary, pageTasks } from './helpers/share';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentPrompt } from '../../src/agents/prompt';
 import { packContext, rankNotes } from '../../src/ai/ask';
@@ -46,7 +47,8 @@ async function copied(action: string): Promise<Record<string, string>> {
 }
 const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
 const share = (n: Note, o: Partial<ShareOptions> = {}, kind: 'html' | 'pdf' = 'html') => sharePage(n, { ...ALL, ...o }, { [AUDIO]: { type: 'audio/webm', size: 1 } }, kind).filter(p => typeof p === 'string').join('');
-const tasksOf = (html: string) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('li')].map(l => l.textContent || '').filter(x => /^[☐☑]/.test(x));
+/** Dòng việc của bản HTML để dán (summaryHtml) */
+const pasted = (html: string) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('li')].map(l => l.textContent || '').filter(x => /^[☐☑]/.test(x));
 
 beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); Object.assign(state.settings, { onboarded: true, name: 'Alex Reed' }); state.notes = [note()]; });
 afterEach(() => { closeModal(true); setLocale('en'); vi.restoreAllMocks(); delete (navigator as any).clipboard; });
@@ -63,19 +65,19 @@ describe('mỗi kiểu xuất ghi đúng người làm', () => {
   it('copy-slack: cả HTML và chữ thường', async () => {
     const got = await copied('copy-slack');
     expect(got['text/plain'].split('\n').filter(l => l.startsWith('☐'))).toEqual(BOX);
-    expect(tasksOf(got['text/html'])).toEqual(BOX);
+    expect(pasted(got['text/html'])).toEqual(BOX);
   });
-  it.each(['html', 'pdf'] as const)('trang chia sẻ: %s', kind => { expect(tasksOf(share(note(), {}, kind))).toEqual(BOX); });
+  it.each(['html', 'pdf'] as const)('trang chia sẻ: %s', kind => { expect(pageTasks(share(note(), {}, kind))).toEqual(BOX); });
   it('bản Markdown trong thư mục', () => { expect(noteFileContent(note(), {}).split('\n').filter(l => l.startsWith('- [ ]'))).toEqual(MD); });
   it('ghi chú gửi cho agent', () => { expect(agentPrompt(note(), 'tasks').split('\n').filter(l => l.startsWith('- [ ]'))).toEqual(MD); });
   it('từ câu trả lời của model tới file: người không có trong danh sách người dự', () => {
     const n = note({ enhanced: null });
     n.enhanced = toEnhanced({ tong_quan: 'x', viec_can_lam: [{ viec: 'Send the contract', nguoi: 'Carlos Vega' }, { viec: 'Test the installer', nguoi: 'Bella' }, { viec: 'Write the release notes', nguoi: 'Alex Reed' }] }, n);
-    expect(tasksOf(share(n))).toEqual(BOX);
+    expect(pageTasks(share(n))).toEqual(BOX);
   });
   it('việc không gán ai: không ghi tên; tên trùng id của người mẫu vẫn là chữ model trả', () => {
     const n = note({ enhanced: enhanced({ actions: [act('A', ''), act('B', 'me', { otherOwner: 'minh' })] }) });
-    expect(tasksOf(share(n))).toEqual(['☐ A', '☐ B (minh)']);
+    expect(pageTasks(share(n))).toEqual(['☐ B (minh)', '☐ A']);
   });
 });
 
@@ -89,23 +91,23 @@ describe('ẩn tên', () => {
       enhanced: enhanced({ summary: 'Carlos Vega gets the contract.', points: ['Carlos Vega is new'], decisions: ['Pay Carlos Vega'], questions: ['Where is Carlos Vega?'], actions: [act('Send Carlos Vega the contract', 'me', { otherOwner: 'Carlos Vega' }), ...actions().slice(1)] }),
     }, kind);
     expect(html).not.toMatch(/carlos\s+vega/i); expect(html).not.toMatch(/carlos|vega/i);
-    expect(tasksOf(html)).toEqual(['☐ Send Person 3 the contract (Person 3)', '☐ Test the installer (Person 2)', '☐ Write the release notes (Person 1)']);
+    expect(pageTasks(html)).toEqual(['☐ Send Person 3 the contract (Person 3)', '☐ Test the installer (Person 2)', '☐ Write the release notes (Person 1)']);
     expect(html).toContain('<h1>Contract for Person 3</h1>'); expect(html).toContain('Person 3 signs, then Person 3’s team pays');
   });
   it('cùng một người thì cùng một số: người nói cùng tên, khác hoa thường, viết không dấu, kiểu đặt dấu khác', () => {
     const html = redacted({ transcript: [['me', 'a', 1], ['spk2', 'b', 2], ['spk3', 'c', 3]], speakers: { spk2: 'Carlos Vega', spk3: 'Phạm Thúy' },
       enhanced: enhanced({ actions: ['Carlos Vega', 'carlos  vega', 'Phạm Thuý', 'Dana Cole', 'Dana Cole'].map((x, i) => act('T' + i, 'me', { otherOwner: x })) }) });
-    expect(tasksOf(html)).toEqual(['☐ T0 (Person 2)', '☐ T1 (Person 2)', '☐ T2 (Person 3)', '☐ T3 (Person 5)', '☐ T4 (Person 5)']);
+    expect(pageTasks(html)).toEqual(['☐ T0 (Person 2)', '☐ T1 (Person 2)', '☐ T2 (Person 3)', '☐ T3 (Person 5)', '☐ T4 (Person 5)']);
     const n = note({ attendees: ['me', 'Phạm Lan'], enhanced: enhanced({ actions: [act('T', 'me', { otherOwner: 'Pham Lan' })] }) }); state.notes = [n];
-    expect(tasksOf(share(n, { redact: true }))).toEqual(['☐ T (Person 2)']);
+    expect(pageTasks(share(n, { redact: true }))).toEqual(['☐ T (Person 2)']);
   });
   it('câu chữ: tên một từ chỉ thay khi viết hoa; tên chung app tự đặt giữ nguyên; tên người dự trong câu chữ cũng được thay (#357)', () => {
     const html = redacted({ raw: '', enhanced: enhanced({ summary: 'Họp sáng mai với Mai và Bella Stone. Speaker 9 nói.', actions: [act('A', 'me', { otherOwner: 'Mai' }), act('B', 'me', { otherOwner: 'Speaker 9' })] }) });
-    expect(html).toContain('<p>Họp sáng mai với Person 3 và Person 2. Speaker 9 nói.</p>');
+    expect(pageSummary(html)).toBe('Họp sáng mai với Person 3 và Person 2. Speaker 9 nói.');
   });
   const both = (owners: string | string[], s: string) => { // cùng câu ở tiêu đề và ở tóm tắt
     const html = redacted({ title: s, raw: '', enhanced: enhanced({ summary: s, actions: [owners].flat().map(x => act('T', 'me', { otherOwner: x })) }) }); const d = new DOMParser().parseFromString(html, 'text/html');
-    return { title: d.querySelector('h1')!.textContent, summary: d.querySelector('h2 + p')!.textContent, tasks: tasksOf(html) };
+    return { title: d.querySelector('h1')!.textContent, summary: pageSummary(html), tasks: pageTasks(html) };
   };
   it.each([['khách hàng', 'Chốt hàng tồn với khách'], ['khách hàng', 'Khách hàng chốt giá'], ['cả nhóm', 'Họp nhóm'], ['Cả nhóm', 'Cả nhóm chốt. Cả hai'], ['the sales team', 'Sales team sync'], ['client', 'Client call'], ['N/A', 'Plan A, N ngày']])(
     'nhãn chung "%s" không phải tên riêng: "%s" giữ nguyên, ô người làm vẫn là Person N', (owner, s) => { expect(both(owner, s)).toEqual({ title: s, summary: s, tasks: ['☐ T (Person 3)'] }); });
@@ -139,18 +141,18 @@ describe('ẩn tên', () => {
   it('cụm dài khớp chữ nhưng khác dấu: vẫn thử tên ngắn hơn ở cùng chỗ', () => { expect(both(['Minh Hà', 'Minh'], 'Minh hạ giá').summary).toBe('Person 4 hạ giá'); });
   it('người làm trùng người dự, có hay không có xưng hô: dùng số của người dự; nhiều người dự trong một việc thì ghi đủ', () => {
     const n = note({ attendees: ['me', 'Anh Minh', 'Chị Hà'], enhanced: enhanced({ actions: ['Anh Minh', 'Minh', 'Hà', 'Minh, Hà'].map(x => act('T', 'me', { otherOwner: x })) }) }); state.notes = [n];
-    expect(tasksOf(share(n, { redact: true }))).toEqual(['☐ T (Person 2)', '☐ T (Person 2)', '☐ T (Person 3)', '☐ T (Person 2, Person 3)']);
+    expect(pageTasks(share(n, { redact: true }))).toEqual(['☐ T (Person 2)', '☐ T (Person 2)', '☐ T (Person 3)', '☐ T (Person 2, Person 3)']);
   });
   it('Anh Minh và Chị Minh là hai người', () => {
     const n = note({ attendees: ['me', 'Anh Minh'], enhanced: enhanced({ actions: ['Anh Minh', 'Chị Minh', 'Ông Tú', 'Bà Tú'].map(x => act('T', 'me', { otherOwner: x })) }) }); state.notes = [n];
-    expect(tasksOf(share(n, { redact: true }))).toEqual([2, 3, 4, 5].map(k => `☐ T (Person ${k})`));
+    expect(pageTasks(share(n, { redact: true }))).toEqual([2, 3, 4, 5].map(k => `☐ T (Person ${k})`));
   });
   it('có và không có xưng hô, nơi làm: cùng một số', () => {
     expect(both(['Mr. Carlos Vega', 'Carlos Vega', 'Carlos Vega from Acme', 'Carlos Vega (Acme)', 'Anh Minh', 'Minh'], 'x').tasks).toEqual([3, 3, 3, 3, 4, 4].map(k => `☐ T (Person ${k})`));
   });
   it('người làm viết không dấu là người dự có dấu: câu chữ dùng số của người dự', () => {
     const n = note({ title: 'x', attendees: ['me', 'Phạm Lan'], raw: '', enhanced: enhanced({ summary: 'Phạm Lan ký, Pham Lan trả', actions: [act('T', 'me', { otherOwner: 'Pham Lan' })] }) }); state.notes = [n];
-    expect(share(n, { redact: true })).toContain('<p>Person 2 ký, Person 2 trả</p>');
+    expect(pageSummary(share(n, { redact: true }))).toBe('Person 2 ký, Person 2 trả');
   });
   it('tên trong chuỗi nhiều tên đã là một người khác trong file: giữ số của người đó', () => {
     expect(both(['Carlos Vega and Bella Stone', 'Carlos Vega'], 'Carlos Vega, Bella Stone')).toEqual({ title: 'Person 3, Person 2', summary: 'Person 3, Person 2', tasks: ['☐ T (Person 3, Person 2)', '☐ T (Person 3)'] });
@@ -173,12 +175,12 @@ describe('người dùng đổi người làm', () => {
   const pick = (value: string) => { const el = document.createElement('select'); Object.assign(el.dataset, { action: 'set-owner', note: 'n-1', index: '0' }); el.add(new Option(value, value, true, true)); onChange({ target: el }); return state.notes[0]; };
   it.each([['me', '☐ Send the contract (Alex Reed)'], ['Bella Stone', '☐ Send the contract (Bella Stone)']])('chọn %s: tên cũ không đè lên', (value, want) => {
     const n = pick(value);
-    expect(tasksOf(share(n))[0]).toBe(want); expect(n.enhanced!.actions[0]).not.toHaveProperty('otherOwner');
+    expect(pageTasks(share(n))[0]).toBe(want); expect(n.enhanced!.actions[0]).not.toHaveProperty('otherOwner');
     expect(personPage(personKey('Carlos Vega'))).toBeNull();
   });
   it('chuyển việc của người dự sang người dùng: otherOwner còn sót không thành người làm; hoàn tác trả đủ', () => {
     const a = act('T', 'Bella Stone', { otherOwner: 'Carlos Vega' }); const n = note({ enhanced: enhanced({ actions: [a] }) }); const before = { ...a };
     const undo = moveTasks(n, [{ from: { id: 'Bella Stone', name: 'Bella Stone' }, to: { id: 'me', name: 'Alex Reed' } }], true);
-    expect(tasksOf(share(n))).toEqual(['☐ T (Alex Reed)']); undo(); expect(a).toEqual(before);
+    expect(pageTasks(share(n))).toEqual(['☐ T (Alex Reed)']); undo(); expect(a).toEqual(before);
   });
 });
