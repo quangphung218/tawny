@@ -229,7 +229,8 @@ To control the recording:
 - To mark a moment, click the star or press M. The mark shows above your notes, for example "Marked at 00:03".
 - To take a screenshot or record the screen, click **+**.
 - To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
-- If you and the other people speak different languages, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
+- When Tawny records both sides, it detects the language of the other people from their first 30 seconds of speech. Your voice uses the meeting language. If you selected a meeting language yourself, Tawny uses it for both sides.
+- To change a language during the recording, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
 - **Ask**, **Export**, **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
 - If the other side has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
@@ -331,7 +332,14 @@ Tawny reads the macOS Calendar app. This includes Google or Outlook accounts tha
 
 Today's and tomorrow's meetings show as notes on Home and in Notes. Tawny skips all-day events.
 
-Tawny reads the calendar again when the app opens, when you go back to its window, and every 10 minutes. If an event moves or is cancelled, Tawny never changes or removes the notes that you wrote, recorded, or summarised.
+Tawny reads the calendar again when the app opens, when you go back to its window, and every 10 minutes. The date and the time of a note follow the event:
+
+- **The event moves today or to tomorrow.** The note gets the new date and time. This also applies if you typed text, or added a folder or a tag. Your text stays the same.
+- **The event moves to a later day.** A note with text or a changed title stays on the old day.
+- **You recorded or summarised the meeting.** The note keeps its date and time.
+- **The event is cancelled.** Tawny removes the note only if the note is empty and you did not change the title.
+
+If the calendar moves the end of a meeting to a later time, the recording does not stop at the old end time.
 
 Tawny also keeps these changes:
 
@@ -453,7 +461,8 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
 - Each segment shows the speaker and a timestamp. To play from a point, click its timestamp. Use the arrow keys to move between segments. Press Enter to play.
 - The line above the transcript tells how Tawny made it. After whisper.cpp transcribes a recording, the line says "Transcribed".
 - The panel has **Transcribe again**, **Download recording**, and a copy button for the full transcript.
-- Under this line, the panel shows the language that whisper.cpp used.
+- Under this line, the panel shows the language that whisper.cpp used. If you and the other people speak different languages, it shows both.
+  - If you did not select a meeting language, Tawny detects only the language of the other people. If it hears too little speech, or a third language, it uses the meeting language.
   - With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech one time.
   - Tawny selects Vietnamese, unless English is clearly more probable.
   - If Tawny recorded both sides, it selects one language for you and one for the other people.

@@ -8,6 +8,8 @@ export type WhisperLang = 'vi' | 'en';
 export const EN_MARGIN = 2;
 /** Độ dài đoạn gửi đi để dò ngôn ngữ: whisper chỉ nghe 30 giây đầu của đoạn này */
 export const DETECT_SECONDS = 30;
+/** Nghe ít hơn chừng này giây có lời thì chưa đủ để đổi khỏi ngôn ngữ cuộc họp (#363): "OK", "yeah" có ở mọi thứ tiếng */
+export const MIN_DETECT_S = 3;
 /** RMS của khung 30 ms coi là có tiếng (gấp vài lần nền của micro còn sống, ngưỡng 0,0015 ở ensureLiveMic) */
 export const SPEECH_RMS = 0.01;
 
@@ -29,17 +31,39 @@ export function pickLang(data: any): WhisperLang {
   return langCode(data && (data.detected_language || data.language)) || 'vi';
 }
 
-/** Dò ngôn ngữ của một track trong lúc ghi (#287). Mỗi đoạn whisper-server trả kèm xác suất ngôn ngữ, nên không cần request riêng.
-    Cộng dồn theo độ dài đoạn; nghe đủ DETECT_SECONDS giây thì chốt. */
+/** Thứ tiếng nghe được trong âm thanh của một request, không phụ thuộc ngôn ngữ được gửi; '' khi server không trả xác suất hay là tiếng khác vi, en */
+export function heardLang(data: any): WhisperLang | '' {
+  const probs = Object.entries<number>(data?.language_probabilities || {}); return langCode(probs.sort((a, b) => b[1] - a[1])[0]?.[0]);
+}
+
+/** Dò ngôn ngữ của một track (#287). Mỗi đoạn whisper-server trả kèm xác suất ngôn ngữ, nên không cần request riêng.
+    Cộng dồn theo độ dài đoạn; nghe đủ DETECT_SECONDS giây thì chốt.
+    meeting: ngôn ngữ cuộc họp (#363), '' khi cuộc họp để Tự nhận diện. Có meeting thì chỉ chọn thứ tiếng kia khi nó đứng đầu và gấp EN_MARGIN lần meeting. */
 export class LangVote {
-  private vi = 0; private en = 0; seconds = 0;
-  add(data: any, seconds: number) {
-    const probs = data?.language_probabilities || {}; const one = langCode(data?.detected_language || data?.language);
-    const p = (k: WhisperLang) => (data?.language_probabilities ? Math.max(0, Number(probs[k]) || 0) : one === k ? 1 : 0);
-    this.vi += p('vi') * seconds; this.en += p('en') * seconds; this.seconds += seconds;
+  private sum = new Map<string, number>(); private seconds = 0; private blind = false;
+  constructor(private meeting: WhisperLang | '' = '') {}
+  private add(data: any, seconds: number) {
+    const name = String(data?.detected_language || data?.language || ''); const probs = data?.language_probabilities || { [langCode(name) || name]: 1 };
+    for (const k of Object.keys(probs)) { const p = Number(probs[k]); if (p > 0) this.sum.set(k, this.of(k) + p * seconds); }
+    this.seconds += seconds;
   }
-  get pick(): WhisperLang { return pickLang({ language_probabilities: { vi: this.vi, en: this.en } }); }
+  private of(k: string) { return this.sum.get(k) || 0; }
+  get pick(): WhisperLang {
+    if (!this.meeting) return pickLang({ language_probabilities: { vi: this.of('vi'), en: this.of('en') } });
+    const other = this.meeting === 'vi' ? 'en' : 'vi'; const p = this.of(other);
+    return this.seconds >= MIN_DETECT_S && p >= Math.max(...this.sum.values()) && p >= EN_MARGIN * this.of(this.meeting) ? other : this.meeting;
+  }
   get done() { return this.seconds >= DETECT_SECONDS; }
+  /** Chép một đoạn khi chưa chốt. Có meeting thì gửi bằng ngôn ngữ đang đoán, vì xác suất trong phản hồi không phụ thuộc ngôn ngữ được gửi: bên kia nói
+      đúng ngôn ngữ cuộc họp thì không tốn thêm gì. Server không trả xác suất thì phải gửi 'auto'. long: đoạn dài (bản web gửi cả file), gửi lại tốn hơn dò, nên gửi 'auto'.
+      Trả ngôn ngữ đã dùng để chép, '' là thứ tiếng khác; null khi đoạn không có lời: xác suất trong phản hồi đó là của request trước, không tính. */
+  async hear(send: (lang: WhisperLang | 'auto') => Promise<any>, seconds: (data: any) => number, long = false): Promise<{ data: any; lang: WhisperLang | '' | null }> {
+    let lang: WhisperLang | 'auto' = this.meeting && !this.blind && !long ? this.pick : 'auto'; let data = await send(lang);
+    if (lang !== 'auto' && data?.segments?.length && !data.language_probabilities) { this.blind = true; lang = 'auto'; data = await send(lang); }
+    if (!data?.segments?.length) return { data, lang: null };
+    this.add(data, seconds(data));
+    return { data, lang: lang === 'auto' ? langCode(data.language) : lang };
+  }
 }
 
 /** Ngôn ngữ đã khoá cho ghi chú: chỉ khi lần chạy trước tự dò (auto: true) và ra vi/en.

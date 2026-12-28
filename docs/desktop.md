@@ -259,7 +259,15 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
   - App chỉ ghép các đoạn cùng track và cùng ngôn ngữ.
   - Dòng mới vào đúng chỗ theo giờ nói (`appendLine`, `insertToWindow`). Các dòng khác giữ nguyên node trong trang.
 - `src/transcript/bleed.ts` tìm tiếng của người khác lọt vào micro khi bạn không đeo tai nghe. App so phổ của micro với phổ của kênh máy trong 6 giây gần nhất để tìm độ trễ và mức lọt. Phần micro chỉ có tiếng lọt vào thì bị tắt tiếng. Sau đó `dropEcho` (`whisper-lines.ts`) bỏ câu lặp của "Bạn" khi đủ ba điều. Phần lớn câu nằm trong lúc người khác nói. Từ 70 % chữ của câu nằm gần liền nhau trong lời của họ. Micro không khác hẳn kênh máy ở khoảng đó (`Bleed.maybe`).
-- Ngôn ngữ của track nằm ở `note.trackLang` (`src/data/meeting-lang.ts`), kèm giây bắt đầu áp dụng. Thứ tự ưu tiên: người dùng chọn cho track, ngôn ngữ cuộc họp, ngôn ngữ app tự nhận. Khi cuộc họp để Tự nhận diện, `LiveLangs` cộng xác suất ngôn ngữ mà whisper-server trả kèm mỗi đoạn. Đoạn không ra chữ (tiếng gõ phím) không được tính, vì server trả xác suất của request trước. Nghe đủ 30 giây có lời thì app khoá ngôn ngữ của track đó. Lượt chép cả file cũng nhận ngôn ngữ theo cách này. Nếu có đoạn đã chép bằng ngôn ngữ khác, app chép lại cả file sau khi dừng.
+- Ngôn ngữ của track nằm ở `note.trackLang` (`src/data/meeting-lang.ts`), kèm giây bắt đầu áp dụng. Thứ tự ưu tiên: người dùng chọn cho track, ngôn ngữ app tự nhận, ngôn ngữ cuộc họp. App tự nhận cho cả hai track khi cuộc họp để Tự nhận diện. Với cài đặt mặc định (`settings.languageFollowsUi`), app chỉ tự nhận cho "Người khác" (#363). `LiveLangs` cộng xác suất ngôn ngữ mà whisper-server trả kèm mỗi đoạn (`LangVote`). Đoạn không ra chữ (tiếng gõ phím) không được tính, vì server trả xác suất của request trước. Nghe đủ 30 giây có lời thì app khoá ngôn ngữ của track đó. Lượt chép cả file cũng nhận ngôn ngữ theo cách này. Nếu có đoạn đã chép bằng ngôn ngữ khác, app chép lại cả file sau khi dừng.
+- Với cài đặt mặc định, `LangVote` gửi đoạn của "Người khác" bằng ngôn ngữ đang đoán, lúc đầu là ngôn ngữ cuộc họp (#363):
+
+  - whisper-server tính xác suất từ âm thanh, không theo ngôn ngữ được gửi. Vì vậy app chỉ gửi lại đoạn khi nghe ra thứ tiếng kia.
+  - App chỉ chọn thứ tiếng kia khi đã nghe từ 3 giây có lời. Xác suất của nó phải đứng đầu và gấp đôi ngôn ngữ cuộc họp. Các ca khác dùng ngôn ngữ cuộc họp.
+  - Nếu server không trả `language_probabilities`, app gửi `auto`.
+  - Bản web gửi cả file trong một request, nên app gửi `auto`.
+  - Khi hai bên nói hai thứ tiếng, `dropEcho` không gỡ được câu lặp của "Bạn" vì chữ không trùng. Nếu nghi có câu lặp như vậy, app chép lại cả file sau khi dừng.
+  - Nếu lời thoại trực tiếp lỗi giữa chừng, app không khoá ngôn ngữ. Lượt chép cả file tự nhận lại.
 - Sau khi cắt ở chỗ không có khoảng nghỉ, `whisper-lines.ts` bỏ chữ cuối của đoạn trước (`dropClipped`), vì chữ đó có thể bị cụt. Hàm `dropOverlap` bỏ chữ lặp ở đầu đoạn sau. Nếu đoạn sau không lặp lại chữ nào của đoạn trước, app đưa chữ đã bỏ trở lại.
 - Một request tốn thời gian gần như nhau dù đoạn ngắn hay dài. Vì vậy `LiveSession` ghép các đoạn liền nhau đang chờ thành một request, tối đa 25 giây.
 - Lúc bắt đầu ghi, app nạp sẵn whisper-server. Khi dừng ghi, app lưu file và xoá bản ghi dở như cũ. Sau đó app chép đoạn cuối ("Đang chép đoạn cuối…", tối đa 60 giây) trước khi tóm tắt hay mở Xem lại. Trong lúc đó, Tạo lại lời thoại bị chặn.
@@ -575,7 +583,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | Khi | Ở đâu |
 | --- | --- |
 | Không có tiếng quá `recording.silenceMin` phút (mặc định 15 cho máy chưa lưu mức khác) | `recWatch`, `src/recording/capture.ts` |
-| Ghi chú gắn lịch hôm nay đã quá giờ `end` 5 phút và 2 phút gần nhất không có tiếng | `recWatch` |
+| Ghi chú gắn lịch hôm nay đã quá giờ kết thúc 5 phút (giờ muộn hơn giữa ghi chú và lịch) và 2 phút gần nhất không có tiếng | `recWatch` |
 | Đủ `recording.maxMin` phút (mặc định 180) | `recWatch` |
 | Máy ngủ hay thức dậy (`powerMonitor` `suspend`, `resume`) | `powerStop`, `src/recording/capture.ts` |
 
@@ -934,7 +942,9 @@ Công tắc Cài đặt › Lịch › Lịch trên máy Mac (`settings.calendar
 
 - App đồng bộ khi mở app, khi focus cửa sổ, mỗi 10 phút và khi bật công tắc.
 - Sự kiện hôm nay và ngày mai thành ghi chú lịch. App bỏ sự kiện cả ngày.
-- App không sửa hay xoá ghi chú đã có nội dung. Nội dung gồm ghi chú tay, lời thoại, file ghi âm, tóm tắt, thư mục, nhãn và các mục khác. Nếu sự kiện bị huỷ, app chỉ xoá ghi chú chưa có nội dung.
+- App không xoá ghi chú đã có nội dung (`hasContent`) và không sửa chữ của người dùng. Nội dung gồm ghi chú tay, lời thoại, file ghi âm, tóm tắt, thư mục, nhãn và các mục khác. Nếu sự kiện bị huỷ, app chỉ xoá ghi chú chưa có nội dung.
+- Ngày và giờ của ghi chú theo lịch cho tới khi cuộc họp đã diễn ra trong ghi chú (`held`). Các dấu hiệu là bản ghi, lời thoại, bản tóm tắt, phiên bản tóm tắt và ảnh chụp. Chữ gõ, thư mục, nhãn, tài liệu và dấu không chặn giờ mới.
+- App không đổi ngày và giờ của ghi chú đang ghi hay đã ghi. Luật tự dừng dùng giờ kết thúc muộn hơn giữa ghi chú và lịch (`recPastCalendarEnd`).
 - Khi sự kiện đổi giờ, ghi chú giữ id. App tìm lại ghi chú bằng id sự kiện và giờ gốc của lần họp (`src/calendar/match.ts`).
 - App giữ tên người dùng đã đổi (`calTitle` là tên lịch đã ghi vào ghi chú). Giờ vẫn theo lịch.
 - App không tạo lại ghi chú lịch đã xoá. `settings.calDeleted` nhớ đúng lần họp đó tới khi qua ngày. Mọi đường xoá ghi chú phải gọi `rememberDeleted()`. Khôi phục ghi chú thì app gọi `forgetDeleted()`. Trước mỗi lần đồng bộ, app thêm lại các ghi chú lịch đang ở thùng rác vào danh sách này.

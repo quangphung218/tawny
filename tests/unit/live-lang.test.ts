@@ -43,6 +43,10 @@ it('#287: câu lặp thì gỡ khỏi ghi chú; ngôn ngữ app nhận ra đư�
   // Ghi chú đã bị xoá: không đụng tới nữa
   state.notes.splice(0); h.sink.onDrop(own); h.sink.lock('me', 'vi'); expect(n.transcript).toEqual([own]); expect(n.trackLang.me).toBeUndefined();
 });
+it('#363 mặc định: sink hỏi ngôn ngữ của "Người khác" là chưa biết tới khi khoá; "Bạn" và bản một kênh theo ngôn ngữ app', () => {
+  expect(state.settings.languageFollowsUi).toBe(true); expect([h.sink.lang('them', 3), h.sink.lang('me', 3), h.sink.lang()]).toEqual(['auto', 'vi', 'vi']);
+  h.sink.lock('them', 'en'); expect([h.sink.lang('them', 3), h.sink.lang('me', 3)]).toEqual(['en', 'vi']); changeUiLang('en'); expect([h.sink.lang('them', 3), h.sink.lang('me', 3)]).toEqual(['en', 'vi']);
+});
 it('Web Speech: ghi tiếp sau khi đổi giao diện vẫn nghe tiếng Việt', () => {
   changeUiLang('en'); speechStart(n, false); expect(h.langs).toEqual(['vi-VN']);
 });

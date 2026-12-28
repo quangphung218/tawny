@@ -103,10 +103,10 @@ describe('upsertEvents', () => {
     expect(notes[0].attendees).toEqual(['me', 'Khách']);
   });
 
-  it('không ghi đè ghi chú đã có nội dung, kể cả khi sự kiện đổi giờ', () => {
+  it('ghi chú đã ghi âm: sự kiện đổi giờ, đổi tên thì không sửa gì', () => {
     const notes: Note[] = [];
     upsertEvents(notes, [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`)], DAYS);
-    notes[0].raw = 'Chuẩn bị câu hỏi';
+    notes[0].raw = 'Chuẩn bị câu hỏi'; notes[0].audio = { id: 'a-1', mime: 'audio/webm', size: 1, duration: 60, createdAt: 0 };
     expect(upsertEvents(notes, [ev('a', `${TODAY}T15:00`, `${TODAY}T16:00`, { title: 'Khác' })], DAYS)).toBe(false);
     expect(notes[0]).toMatchObject({ title: 'Họp a', start: '14:00', end: '14:30', raw: 'Chuẩn bị câu hỏi' });
   });
@@ -120,16 +120,18 @@ describe('upsertEvents', () => {
     expect(notes.map(n => n.id).sort()).toEqual([calNoteId('b', TODAY, '16:00'), 'n-mau'].sort());
   });
 
-  it('sự kiện bị huỷ hay đổi giờ: ghi chú chỉ có tài liệu (#57) hoặc ảnh chụp màn hình (#58) vẫn là ghi chú có nội dung', () => {
+  it('ghi chú chỉ có tài liệu (#57) hoặc ảnh chụp màn hình (#58): sự kiện bị huỷ thì ở lại; đổi giờ thì chỉ ghi chú có tài liệu theo giờ mới (#359)', () => {
     const notes: Note[] = [];
     upsertEvents(notes, [ev('a', `${TODAY}T14:00`, `${TODAY}T14:30`), ev('b', `${TODAY}T16:00`, `${TODAY}T16:30`)], DAYS);
     const a = notes.find(n => n.id === calNoteId('a', TODAY, '14:00'))!;
     const b = notes.find(n => n.id === calNoteId('b', TODAY, '16:00'))!;
     a.doc = { tpl: 'doc-minutes', name: 'Biên bản', at: 0, sections: [{ title: 'Quyết định', body: 'Chốt ngày ra mắt' }] };
     b.shots = [{ id: 'm-1', t: 30 }];
-    expect(upsertEvents(notes, [ev('a', `${TODAY}T15:00`, `${TODAY}T15:30`, { title: 'Khác' })], DAYS)).toBe(false);
+    expect(upsertEvents(notes, [], DAYS)).toBe(false);
+    expect(upsertEvents(notes, [ev('a', `${TODAY}T15:00`, `${TODAY}T15:30`, { title: 'Khác' }), ev('b', `${TODAY}T17:00`, `${TODAY}T17:30`)], DAYS)).toBe(true);
     expect(notes.map(n => n.id).sort()).toEqual([a.id, b.id].sort());
-    expect(a).toMatchObject({ title: 'Họp a', start: '14:00' });
+    expect(a).toMatchObject({ title: 'Họp a', start: '15:00', end: '15:30' });
+    expect(b).toMatchObject({ start: '16:00', end: '16:30' });
   });
 
   it('không đụng ghi chú đang ghi', () => {
@@ -138,6 +140,12 @@ describe('upsertEvents', () => {
     const id = notes[0].id;
     expect(upsertEvents(notes, [], DAYS, x => x === id)).toBe(false);
     expect(notes).toHaveLength(1);
+    // Sự kiện dời giờ hay sang ngày mai giữa lúc ghi: ngày, giờ và id đứng yên
+    const moved: string[] = [];
+    expect(upsertEvents(notes, [ev('a', `${TODAY}T16:00`, `${TODAY}T16:30`)], DAYS, x => x === id, { moved })).toBe(false);
+    upsertEvents(notes, [ev('a', `${TOMORROW}T16:00`, `${TOMORROW}T16:30`)], DAYS, x => x === id, { moved });
+    expect(notes.find(n => n.id === id)).toMatchObject({ date: TODAY, start: '14:00', end: '14:30' }); expect(moved).toEqual([]);
+    expect(notes).toHaveLength(2);
   });
 });
 

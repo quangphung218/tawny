@@ -19,7 +19,7 @@ import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { pickTemplate } from '../docs/templates';
 import { PEOPLE } from '../data/sample';
-import { langDiffers, noteLang, trackLang, trackLangAuto } from '../data/meeting-lang';
+import { langDiffers, noteLang, trackLang, trackLangAuto, usedTrackLang } from '../data/meeting-lang';
 import { save } from '../data/save';
 import { noteMarkdown } from '../export';
 import { focusables } from '../overlays/focus';
@@ -208,7 +208,7 @@ function recLangItems(n: Note): MenuItem[] {
   if (!recHasTracks(n)) return [];
   return (['me', 'them'] as const).map(track => {
     const lang = trackLang(n, track);
-    return { label: t(track === 'me' ? 'editor.rec.langYou' : 'editor.rec.langOthers'), icon: 'globe', sepBefore: track === 'me', hint: lang === 'auto' || trackLangAuto(n, track) ? t('editor.rec.langAuto') : t(`editor.rec.langName.${lang}`),
+    return { label: t(track === 'me' ? 'editor.rec.langYou' : 'editor.rec.langOthers'), icon: 'globe', sepBefore: track === 'me', hint: lang === 'auto' ? t('editor.rec.langAuto') : trackLangAuto(n, track) ? t('editor.rec.langFound', { lang: t(`editor.rec.langName.${lang}`) }) : t(`editor.rec.langName.${lang}`),
       sub: () => (['vi', 'en'] as const).map(l => ({ label: t(`editor.rec.langName.${l}`), checked: trackLang(n, track) === l, action: 'rec-lang', data: { note: n.id, track, lang: l } })) };
   });
 }
@@ -400,7 +400,7 @@ function tLangHtml(n) {
   if (n.tsource !== 'whisper-local' || !n.whisper) return '';
   const code = langCode(n.whisper.lang); if (!code) return '';
   // Bản ghi hai kênh mà hai bên nói hai thứ tiếng (#287): ghi cả hai, nút chép lại dùng ngôn ngữ của "Bạn" cho cả hai
-  const [me, them] = (['me', 'them'] as const).map(x => (n.audio?.channels === 'mic+system' ? trackLang(n, x) : 'auto')); const two = me !== 'auto' && them !== 'auto' && me !== them;
+  const [me, them] = (['me', 'them'] as const).map(x => usedTrackLang(n, x) || code); const two = me !== them;
   const other = two ? me : code === 'vi' ? 'en' : 'vi';
   const can = !!n.audio && !(rec.active && rec.noteId === n.id);
   return `<div class="t-lang" data-lang="${esc(code)}">${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${two ? t('editor.lang.two', { me: esc(t(`editor.lang.name.${me}`)), them: esc(t(`editor.lang.name.${them}`)) }) : t(n.whisper.auto && !n.whisper.chosen ? 'editor.lang.auto' : 'editor.lang.fixed', { lang: t(`editor.lang.name.${code}`) })}</span>${can ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${esc(n.id)}" data-lang="${esc(other)}">${icon('refresh', 'icon icon-sm')}${t(other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi')}</button>` : ''}</div>`;

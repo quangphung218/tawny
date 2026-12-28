@@ -256,7 +256,8 @@ Màn đang ghi có các phần sau:
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
-- Nếu bạn và người khác nói hai thứ tiếng, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt** hoặc **Tiếng Anh**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
+- Khi ghi cả hai bên, app tự nhận ngôn ngữ của người khác trong 30 giây có lời đầu tiên của họ. Giọng bạn theo ngôn ngữ cuộc họp. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app dùng ngôn ngữ đó cho cả hai bên.
+- Để đổi ngôn ngữ trong lúc ghi, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt** hoặc **Tiếng Anh**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
 - Nếu bên kia không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
 - **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm nút đó. App đổi nguồn thu và mở mục quyền nếu cần. Thay đổi có tác dụng từ bản ghi sau.
 - Nếu âm thanh máy bị ngắt giữa chừng, app vẫn ghi tiếp từ micro.
@@ -367,7 +368,14 @@ Tawny đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google h
 2. Cho phép khi macOS hỏi quyền lịch. Dòng dưới công tắc đổi thành "Đã kết nối · N lịch".
 3. Cuộc họp hôm nay và ngày mai hiện thành ghi chú ở Trang chủ và màn Ghi chú. Sự kiện cả ngày không được đưa vào.
 
-App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Khi sự kiện đổi giờ hay bị huỷ, app không sửa hay xoá ghi chú bạn đã viết, ghi âm hay tóm tắt.
+App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Ngày và giờ của ghi chú theo sự kiện:
+
+- **Sự kiện đổi giờ trong hôm nay hoặc sang ngày mai**: ghi chú nhận ngày và giờ mới. Ghi chú đã có chữ, thư mục hay nhãn cũng vậy. Chữ bạn gõ giữ nguyên.
+- **Sự kiện dời sang ngày xa hơn**: ghi chú đã có chữ hoặc đã đổi tên ở lại ngày cũ.
+- **Bạn đã ghi âm hay tóm tắt cuộc họp**: ghi chú giữ ngày và giờ cũ.
+- **Sự kiện bị huỷ**: app chỉ xoá ghi chú còn trống và chưa đổi tên.
+
+Nếu lịch dời giờ kết thúc ra sau, bản ghi không tự dừng theo giờ kết thúc cũ.
 
 App cũng giữ các thay đổi sau:
 
@@ -491,7 +499,9 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 - Dùng phím mũi tên lên, xuống để đi từng đoạn. Nhấn Enter để nghe đoạn đang chọn.
 - Dòng trên lời thoại cho biết lời thoại tạo bằng gì. Khi whisper.cpp chép xong file ghi âm, dòng này ghi "Đã chép lời".
 - **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
-- Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
+- Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu bạn và người khác nói hai thứ tiếng, dòng này ghi cả hai.
+- Nếu bạn chưa tự chọn ngôn ngữ cuộc họp, app chỉ tự nhận ngôn ngữ của người khác. Khi họ nói quá ít hoặc nói thứ tiếng thứ ba, app dùng ngôn ngữ cuộc họp.
+- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng English** hoặc **Chép lại bằng tiếng Việt**.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tải file ghi âm**: lưu file về máy.
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.

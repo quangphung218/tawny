@@ -2,16 +2,18 @@ import { dayOffsetISO, now } from '../core/clock';
 import { pad } from '../core/format';
 import { rec, state } from '../core/state';
 import { pickTemplate } from '../docs/templates';
+import { setCalendarTimes } from '../data/query';
 import { save } from '../data/save';
 import { trashed } from '../data/trash';
 import type { CalDeleted, Note } from '../data/types';
 import { bridge, type CalendarEvent } from '../platform/bridge';
 import { t } from '../i18n';
-import { calNoteId, matchPlaces, type Slot } from './match';
+import { calNoteId, matchPlaces, twinPlaces, type Slot } from './match';
 
 /* =====================================================================
    Lịch trên máy Mac (bản desktop, settings.calendars.macos): sự kiện hôm nay và ngày mai thành ghi chú calendar:true.
-   Đồng bộ khi mở app, khi focus cửa sổ và mỗi 10 phút. Ghi chú đã có nội dung không bị sửa hay xoá.
+   Đồng bộ khi mở app, khi focus cửa sổ và mỗi 10 phút. Ghi chú đã có nội dung không bị xoá, chữ của người dùng không bị sửa.
+   Ngày và giờ theo lịch cho tới khi cuộc họp đã diễn ra trong ghi chú (#359).
    ===================================================================== */
 const EVERY_MS = 10 * 60 * 1000;
 const DAYS = 2;
@@ -26,10 +28,14 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d
 const hm = (d: Date) => pad(d.getHours()) + ':' + pad(d.getMinutes());
 export { calNoteId };
 
-/** Người dùng đã viết, ghi, tóm tắt, viết tài liệu, chụp màn hình hay sắp xếp ghi chú này */
+/** Người dùng đã viết, ghi, tóm tắt, viết tài liệu, chụp màn hình hay sắp xếp ghi chú này: đồng bộ không được xoá. Giờ có theo lịch hay không: xem held */
 export function hasContent(n: Note) {
   return !!((n.raw || '').trim() || n.transcript?.length || n.audio || n.enhanced || n.versions?.length || n.chat?.length || n.marks?.length || n.doc || n.shots?.length || n.folder || n.tags?.length);
 }
+
+/** Cuộc họp đã diễn ra trong ghi chú này: ngày và giờ là của lần đã ghi, không theo lịch nữa (#359). Chữ gõ, thư mục, nhãn, tài liệu, dấu không tính.
+    recLang có từ lúc bắt đầu ghi, duration từ lúc dừng: còn đúng khi file chưa lưu xong, chờ khôi phục hay đã bị xoá */
+const held = (n: Note) => !!(n.audio || n.transcript?.length || n.enhanced || n.versions?.length || n.shots?.length || n.recLang || n.duration);
 
 /** Người dùng đã đổi tên ghi chú lịch này (#306). Ghi chú cũ chưa có calTitle thì không biết, coi như chưa đổi */
 const titleEdited = (n: Note) => n.calTitle !== undefined && n.title !== n.calTitle;
@@ -55,8 +61,8 @@ export function forgetDeleted(id: string) {
 
 /**
  * Đưa sự kiện vào ghi chú. `days`: các ngày (YYYY-MM-DD) đã lấy đủ sự kiện. Bỏ sự kiện cả ngày và sự kiện bắt đầu ngoài `days`.
- * Ghi chú có rồi (calendar/match.ts): giữ id, chỉ cập nhật title/start/end, và chỉ khi chưa có nội dung; tên người dùng đã đổi thì giữ. Sự kiện
- * không còn: xoá ghi chú chưa có nội dung và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ.
+ * Ghi chú có rồi (calendar/match.ts): giữ id. Ngày và giờ theo lịch khi chưa held và không đang ghi (`keep`); tên theo lịch khi chưa có nội dung
+ * và người dùng chưa đổi tên. Sự kiện không còn: xoá ghi chú chưa có nội dung, chưa held và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ.
  * `deleted`: các lần họp đã xoá, không tạo lại; mục của ngày đã qua bị bỏ khỏi mảng này.
  * `taken`: id của ghi chú trong thùng rác, ghi chú mới không dùng lại.
  * `open`: ghi chú đang mở, sự kiện không còn trong `days` thì chưa xoá; lần đồng bộ sau khi rời ghi chú mới xoá. Trả true khi có thay đổi.
@@ -64,18 +70,18 @@ export function forgetDeleted(id: string) {
 export function upsertEvents(notes: Note[], events: CalendarEvent[], days: string[], keep: (id: string) => boolean = () => false, { moved = [], deleted = [], open = '', taken = [] }: { moved?: string[]; deleted?: CalDeleted[]; open?: string; taken?: string[] } = {}): boolean {
   let changed = false;
   for (let i = deleted.length - 1; i >= 0; i--) if (deleted[i].date < days[0]) { deleted.splice(i, 1); changed = true; }
-  const items: (Slot & { fields: Pick<Note, 'title' | 'date' | 'start' | 'end' | 'endDate'> })[] = [];
+  const all: (Slot & { fields: Pick<Note, 'title' | 'date' | 'start' | 'end' | 'endDate'> })[] = [];
   for (const ev of events) {
     if (ev.allDay) continue;
     const start = new Date(ev.start), end = new Date(ev.end);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
     const date = isoDay(start);
-    if (!days.includes(date)) continue;
     // Cùng cuộc họp nằm trong hai lịch: một ghi chú
-    if (items.some(x => x.ev.id === ev.id && x.date === date && x.start === hm(start))) continue;
+    if (all.some(x => x.ev.id === ev.id && x.date === date && x.start === hm(start))) continue;
     const fields = { title: ev.title.trim() || t('calendar.untitledMeeting'), date, start: hm(start), end: hm(end), endDate: isoDay(end) === date ? undefined : isoDay(end) };
-    items.push({ ev, date, start: fields.start, fields });
+    all.push({ ev, date, start: fields.start, fields });
   }
+  const items = all.filter(x => days.includes(x.date));
   const set = (n: Note, patch: Partial<Note>) => {
     for (const k of Object.keys(patch)) if (n[k] !== patch[k]) { n[k] = patch[k]; changed = true; }
   };
@@ -86,14 +92,24 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     if (ev.meetApp) set(n, { meetApp: ev.meetApp }); else if (n.meetApp) { delete n.meetApp; changed = true; }
     // Ghi chú tạo trước khi có Note.endDate (#304): ghi thêm ngày kết thúc khi giờ vẫn khớp, kể cả khi đã có nội dung hay đang ghi
     if (n.date === fields.date && n.start === fields.start && n.end === fields.end) set(n, { endDate: fields.endDate });
-    if (hasContent(n) || keep(n.id)) { if (n.calTitle === undefined) set(n, { calTitle: fields.title }); return; }
+    const mine = hasContent(n) || keep(n.id);
+    if (mine && n.calTitle === undefined) set(n, { calTitle: fields.title });
+    if (!mine) set(n, { ...(titleEdited(n) ? {} : { title: fields.title }), calTitle: fields.title });
+    if (held(n) || keep(n.id)) return;
     if (n.date !== fields.date || n.start !== fields.start) moved.push(n.id);
-    set(n, { ...fields, ...(titleEdited(n) ? { title: n.title } : {}), calTitle: fields.title });
+    set(n, { date: fields.date, start: fields.start, end: fields.end, endDate: fields.endDate });
   };
   const calNotes = notes.filter(n => n.calendar && n.id.startsWith('cal-'));
   // Ghi chú đứng trước lần họp đã xoá: khôi phục bản sao lưu có ghi chú đó thì ghi chú ở lại
   const gone = new Set<Note | CalDeleted>(deleted);
-  const found = matchPlaces<(typeof items)[number], Note | CalDeleted>(items, [...calNotes, ...deleted], days, p => gone.has(p) || (!hasContent(p as Note) && !keep(p.id)));
+  const places = [...calNotes, ...deleted];
+  // Bản trước để ghi chú có chữ ở ngày cũ và tạo ghi chú thứ hai ở ngày mới (#359): đã có hai ghi chú chưa ghi thì ghi chú có chữ ở yên,
+  // không gộp. Ghi chú kia đã ghi thì ghi chú này là của lần dời sau, vẫn theo lịch
+  const twin = (n: Note) => hasContent(n) && calNotes.some(x => x !== n && !held(x) && days.includes(x.date) && twinPlaces(x, n));
+  const found = matchPlaces<(typeof items)[number], Note | CalDeleted>(items, places, days, p => gone.has(p) || (!held(p as Note) && !keep(p.id) && !twin(p as Note)));
+  // Giờ của lịch cho luật tự dừng (recPastCalendarEnd), cả cho ghi chú đang ghi hay đã ghi, và cuộc họp từ hôm trước còn trong lịch
+  const latest = matchPlaces<(typeof items)[number], Note | CalDeleted>(all, places, [...days, ...all.map(x => x.date)], () => true);
+  for (const m of [latest, found]) for (const [it, p] of m) if (!gone.has(p)) setCalendarTimes(p as Note, it.fields);
   const seen = new Set<string>();
   for (const it of items) {
     const p = found.get(it);
@@ -112,9 +128,10 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     seen.add(id);
     changed = true;
   }
+  // held: vừa dừng ghi, file chưa lưu xong thì ghi chú chưa có audio nên hasContent chưa đúng. Xoá nó là mất luôn file ghi âm (recStop)
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
-    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !titleEdited(n) && !keep(n.id) && n.id !== open) { notes.splice(i, 1); changed = true; }
+    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !held(n) && !titleEdited(n) && !keep(n.id) && n.id !== open) { notes.splice(i, 1); changed = true; }
   }
   return changed;
 }
