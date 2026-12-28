@@ -232,15 +232,17 @@ export function splitOwner(raw: string, people: Known[]): OwnerPart[] {
 export const otherSex = (a: OwnerPart, b: OwnerPart) => !!a.sex && !!b.sex && a.sex !== b.sex;
 /** Bỏ đoạn [from, end) khỏi chuỗi người làm cùng một dấu nối cạnh nó, phần còn lại giữ nguyên chữ: "Lan, Hoa và khách hàng" bỏ Hoa còn "Lan và khách hàng" */
 export function cutOwner(s: string, from: number, end: number): string {
-  const word = `\\s+(?:${[...JOINS].join('|')})\\s+`; const sep = `(?:\\s*[,;/&+\\n-]\\s*(?:(?:${[...JOINS].join('|')})\\s+)?|${word})`;
-  const a = s.slice(0, from); const b = s.slice(end); const left = a.replace(new RegExp(`${sep}$`, 'iu'), '');
-  return (left !== a ? left + b : a + b.replace(new RegExp(`^${sep}`, 'iu'), '')).replace(/\s*\(\s*\)/g, '').trim();
+  // Có thể vài từ nối liền nhau: "cùng với", "và/hoặc", ", và"
+  const sep = `(?:[\\s,;/&+-]|(?<![\\p{L}\\p{N}])(?:${[...JOINS].join('|')})(?![\\p{L}\\p{N}]))`;
+  const a = s.slice(0, from); const b = s.slice(end); const left = a.replace(new RegExp(`${sep}+$`, 'iu'), '');
+  return (left !== a ? left + b : a + b.replace(new RegExp(`^${sep}+`, 'iu'), '')).replace(/\s*\(\s*\)/g, '').trim();
 }
 
-/** Thứ, tháng, quý viết hoa đứng cạnh tên không thuộc tên đó: "Thứ Hai Lan sẽ gửi", "On Monday Lan replies". April, May, June cũng là tên
+/** Thứ, tháng, quý, địa danh kết thúc bằng một tên gọi, viết hoa đứng cạnh tên không thuộc tên đó: "Thứ Hai Lan sẽ gửi", "On Monday Lan replies". April, May, June cũng là tên
     người, nên tháng tiếng Anh chỉ tính khi có giới từ đứng trước. */
 const NUM = 'một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười(?:\\s+(?:một|hai))?|\\d+';
-const DATES = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:thứ\\s+(?:hai|ba|tư|năm|sáu|bảy)|chủ\\s+nhật|tháng\\s+(?:giêng|chạp|${NUM})|quý\\s+(?:${NUM})|t[2-7]|cn|q[1-4]|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|(?<=(?:in|on|by|since|until|till|before|after|from|last|next|this|early|mid|late)\\s+)(?:january|february|march|april|may|june|july|august|september|october|november|december))(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
+const DATES = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:hồ\\s+chí\\s+minh|(?:thái|ninh|quảng|hoà|hòa)\\s+bình|thái\\s+nguyên|thứ\\s+(?:hai|ba|tư|năm|sáu|bảy)|chủ\\s+nhật|tháng\\s+(?:giêng|chạp|${NUM})|quý\\s+(?:${NUM})|t[2-7]|cn|q[1-4]|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|(?<=(?:in|on|by|since|until|till|before|after|from|last|next|this|early|mid|late)\\s+)(?:january|february|march|april|may|june|july|august|september|october|november|december))(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
+const MONTH_NAMES = new Set('april may june august'.split(' '));
 /** Buổi viết hoa. Cũng là tên người ("Sáng"), nên chỉ dùng khi xét từ đứng cạnh một tên khác */
 const DAYPARTS = new Set('sáng trưa chiều tối morning afternoon evening'.split(' '));
 /** Từ này thuộc một cụm chỉ thứ, tháng, quý trong câu s không */
@@ -331,8 +333,8 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
       if (!starts.has(foldVi(straight(ws[i]!.text)))) continue;
       let run = 1; while (run < longest && i + run < ws.length && /^(?:\s+|-|\.\s*)$/.test(gap(i + run - 1))) run++;
       for (; run > 0; run--) {
-        // "Thứ Hai" không phải người tên Hai
-        if (compound(i, run) || (run === 1 && date(ws[i]!))) break;
+        // "Thứ Hai" không phải người tên Hai; "from April" thì có thể là người
+        if (compound(i, run) || (run === 1 && date(ws[i]!) && !MONTH_NAMES.has(ws[i]!.text.toLowerCase()))) break;
         const last = i + run - 1; const got = find(ws.slice(i, last + 1).map(w => w.text), run > 1 ? capBefore(i) || capAfter(last) : !shout && ((capBefore(i) && kin(i - 1)) || (capAfter(i) && kin(i + 1)))); if (!got) continue;
         out += s.slice(end, ws[i]!.at) + got.person; i = last; end = ws[i]!.at + ws[i]!.text.length; break;
       }

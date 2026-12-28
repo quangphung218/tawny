@@ -62,7 +62,7 @@ describe('việc của nhiều người (#356)', () => {
   it.each([
     'Carlos Vega và Nguyễn Lan', 'Nguyễn Lan và Trần Văn Minh', 'An Vũ và Carlos Vega', // bảng của issue
     'Nguyễn Lan, Trần Văn Minh', 'Nguyễn Lan/Trần Văn Minh', 'Nguyễn Lan and Trần Văn Minh', 'Nguyễn Lan & Trần Văn Minh', 'Nguyễn Lan; Trần Văn Minh', 'Nguyễn Lan hoặc Trần Văn Minh', 'Nguyễn Lan cùng Trần Văn Minh', 'Nguyễn Lan - Trần Văn Minh', 'Nguyễn Lan-Carlos Vega', 'Nguyễn Lan\nTrần Văn Minh', 'NGUYỄN LAN VÀ CARLOS VEGA',
-    'anh Minh và chị Lan', 'Lan, Minh', 'lan và minh', 'Tôi và Lan', 'Me and Carlos', 'An, Lan', 'An Vũ, Nguyễn Lan, Carlos Vega', 'Nguyễn Lan (Carlos Vega)', 'Nguyễn Lan (Minh)', 'Nguyễn Lan và carlos', 'anh Minh và chị Minh', 'Anh Lan, chị Lan',
+    'anh Minh và chị Lan', 'Lan, Minh', 'lan và minh', 'Tôi và Lan', 'Me and Carlos', 'An, Lan', 'An Vũ, Nguyễn Lan, Carlos Vega', 'Nguyễn Lan (Carlos Vega)', 'Nguyễn Lan (Minh)', 'Nguyễn Lan và carlos', 'anh Minh và chị Minh', 'Anh Lan, chị Lan', 'Minh, anh Minh và chị Minh',
   ])('"%s": giữ nguyên chữ model trả', raw => { expect(stored(raw, PEOPLE)).toBe(`? ${raw}`); });
   it.each([['Nguyễn Lan, Lan', 'Nguyễn Lan'], ['Lan (Nguyễn Lan)', 'Nguyễn Lan'], ['An Vũ (tôi)', 'me'], ['Tôi (An)', 'me']])('một người ghi hai lần "%s": %s', (raw, want) => { expect(stored(raw, PEOPLE)).toBe(want); });
   it('mảng tên cũng là nhiều người', () => { expect(stored(['Nguyễn Lan', 'Carlos Vega'], PEOPLE)).toBe('? Nguyễn Lan,Carlos Vega'); });
@@ -102,12 +102,17 @@ describe('việc của nhiều người (#356)', () => {
   // Gộp hay đặt trùng tên: bỏ đúng tên bị trùng, nhãn chung và chữ khác ở lại
   it.each([
     ['Lan', 'Hoa', 'Lan, Hoa và khách hàng', 'Hoa và khách hàng'], ['Lan', 'Hoa', 'Lan, Hoa và team Marketing', 'Hoa và team Marketing'], ['Lan', 'Hoa', 'Lan và Hoa (trước thứ Sáu)', 'Hoa (trước thứ Sáu)'],
-    ['Lan', 'Hoa', 'khách hàng, Hoa và chị Lan', 'khách hàng, Hoa'], ['Lan', 'Hoa', 'Hoa (Lan)', 'Hoa'], ['Lan', 'Hoa', 'Lan\nHoa\nBình', 'Hoa\nBình'], ['Lan', 'Hoa', 'Lan, Bình, và Hoa', 'Hoa, Bình'], ['Lan', 'Hoa', 'Lan và Hoa', 'Hoa'],
+    ['Lan', 'Hoa', 'khách hàng, Hoa và chị Lan', 'khách hàng, Hoa'], ['Lan', 'Hoa', 'Hoa (Lan)', 'Hoa'], ['Lan', 'Hoa', 'Lan\nHoa\nBình', 'Hoa\nBình'], ['Lan', 'Hoa', 'Lan, Bình, và Hoa', 'Hoa, Bình'], ['Lan', 'Hoa', 'Lan và Hoa', 'Hoa'], ['Lan', 'Hoa', 'Lan cùng với Hoa', 'Hoa'], ['Lan', 'Hoa', 'Lan and/or Hoa', 'Hoa'], ['Lan', 'Hoa', 'Lan và/hoặc Hoa', 'Hoa'], ['Lan', 'Hoa', 'Hoa cùng với Lan, Bình', 'Hoa, Bình'],
     ['Minh', 'Tú', 'anh Minh và chị Minh', 'anh Tú và chị Tú'], ['Smith', 'Jones', 'Mr. Smith and Mrs. Smith', 'Mr. Jones and Mrs. Jones'],
   ])('"%s" thành "%s" trong "%s": "%s"', (was, now, raw, want) => {
     const n = note([], { speakers: { spk2: was, spk3: 'Hoa' }, transcript: [['spk2', 'a', 1], ['spk3', 'b', 2]], enhanced: sum([act('Việc 0', 'me', { otherOwner: raw })]) });
     const a = n.enhanced!.actions[0]!; const from = { id: 'spk2', name: was }; n.speakers!.spk2 = now; const undo = moveTasks(n, [{ from, to: { id: 'spk2', name: now } }]); expect(a.otherOwner).toBe(want); undo(); expect(a.otherOwner).toBe(raw);
     n.speakers!.spk2 = was; if (now === 'Hoa') { moveTasks(n, [{ from, to: { id: 'spk3', name: 'Hoa' } }], true); expect(a.otherOwner).toBe(want); }
+  });
+  it('gộp xong còn một người và nhãn chung: việc vẫn ở trang người đó và theo lần đổi tên sau', () => {
+    const n = note([], { speakers: { spk2: 'Lan', spk3: 'Hoa' }, transcript: [['spk3', 'b', 2]], enhanced: sum([act('Việc 0', 'me', { otherOwner: 'Lan, Hoa và khách hàng' })]) }); const a = n.enhanced!.actions[0]!;
+    moveTasks(n, [{ from: { id: 'spk2', name: 'Lan' }, to: { id: 'spk3', name: 'Hoa' } }], true); delete n.speakers!.spk2; expect(a.otherOwner).toBe('Hoa và khách hàng'); expect(tasks('Hoa')).toEqual(['Việc 0']);
+    n.speakers!.spk3 = 'Mai'; moveTasks(n, [{ from: { id: 'spk3', name: 'Hoa' }, to: { id: 'spk3', name: 'Mai' } }]); expect(a.otherOwner).toBe('Mai và khách hàng'); expect(tasks('Mai')).toEqual(['Việc 0']);
   });
   it('tóm tắt lại: lời nhắc của người dùng không sang việc gần giống của riêng người khác; sang việc chung có người dùng', () => {
     const key = 'r' + 'a'.repeat(32); const mine = () => act('Gửi báo giá mới cho khách hàng', 'me', { reminderId: key }); const n = note(PEOPLE);
@@ -169,6 +174,7 @@ describe('ẩn tên trong mọi câu chữ (#357)', () => {
     ['Theo Phạm Thu Hoa thì ổn. Phạm Hoa ký', ['Phạm Thị Thu Hoa'], 'Theo Person 2 thì ổn. Person 2 ký'], ['Phạm Thu Hoa ký, nhờ Thị Hoa gửi', ['Phạm Thị Thu Hoa'], 'Person 2 ký, nhờ Person 2 gửi'],
     ['Đến Thứ Hai Lan gửi báo giá, hẹn Lan Thứ Ba', LAN, 'Đến Thứ Hai Person 2 gửi báo giá, hẹn Person 2 Thứ Ba'], ['On Monday Lan replies. In June Lan ships', LAN, 'On Monday Person 2 replies. In June Person 2 ships'], ['Hẹn Tháng Mười Hai Lan ký, đến Chiều Lan gửi', LAN, 'Hẹn Tháng Mười Hai Person 2 ký, đến Chiều Person 2 gửi'],
     ['Nhờ June Lan gửi, đến Thứ Hai ký', ['Nguyễn Lan', 'Lê Hai'], 'Nhờ June Person 2 gửi, đến Thứ Hai ký'],
+    ['Feedback from April is good. Sent by June', ['April Jones', 'June Lee'], 'Feedback from Person 2 is good. Sent by Person 3'], ['Ở Hồ Chí Minh Lan ký, ở Thái Bình Lan gửi', ['Nguyễn Lan', 'Trần Minh'], 'Ở Hồ Chí Minh Person 2 ký, ở Thái Bình Person 2 gửi'],
     // Mỗi dòng một tên; đứng cạnh địa danh, tên sản phẩm
     ['Người dự:\nLan\nMinh\nHoa', ['Nguyễn Lan', 'Trần Minh', 'Lê Hoa'], 'Người dự:\nPerson 2\nPerson 3\nPerson 4'], ['Gửi Lan\nMinh ký', ['Nguyễn Lan', 'Trần Minh'], 'Gửi Person 2\nPerson 3 ký'],
     ['Ở Hà Nội Lan ký. Họp Zoom Lan trình bày. Gửi Lan Excel', LAN, 'Ở Hà Nội Person 2 ký. Họp Zoom Person 2 trình bày. Gửi Person 2 Excel'], ['Nhờ Phạm Lan ký, hỏi Thu Lan và Lan Anh', ['Nguyễn Lan'], 'Nhờ Phạm Lan ký, hỏi Thu Lan và Lan Anh'],

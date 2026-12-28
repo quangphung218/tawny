@@ -68,13 +68,15 @@ export function ownerFor(n: Note, raw: unknown): Pick<ActionItem, 'owner' | 'oth
   const people: Known[] = [...new Set([...(n.attendees || []), 'me'])].map(id => ({ id, name: String(whoName(n, id)) }));
   const same = people.find(p => personKey(p.name) === personKey(text)); if (same) return { owner: same.id };
   const parts = splitOwner(text, people); const ids = new Set(parts.map(p => p.id)); const [id] = ids;
-  return ids.size === 1 && id && !parts.some(p => otherSex(p, parts[0]!)) ? { owner: id } : { owner: 'me', otherOwner: text };
+  return ids.size === 1 && id && !parts.some(p => parts.some(x => otherSex(p, x))) ? { owner: id } : { owner: 'me', otherOwner: text };
 }
 /** Người đã biết trong ghi chú: người dự, người nói, người dùng */
 const knownIn = (n: Note): Known[] => [...new Set([...(n.attendees || []), 'me', ...Object.keys(n.speakers || {})])].map(id => ({ id, name: String(whoName(n, id)) }));
-/** Từng người của một việc giao cho nhiều người; việc của một người thì rỗng */
+/** Từng người của một việc giao cho nhiều người, hay cho một người đã biết và một nhãn ("Hoa và khách hàng"); việc của đúng một người thì rỗng */
 function sharedBy(n: Note, a: ActionItem, people?: Known[]): OwnerPart[] {
-  const raw = outsideOwner(a); const parts = raw ? splitOwner(raw, people || knownIn(n)) : []; return parts.length > 1 ? parts : [];
+  const raw = outsideOwner(a); const parts = raw ? splitOwner(raw, people || knownIn(n)) : []; const [one] = parts;
+  const more = parts.length === 1 && !!one!.id && one!.within && /[\p{L}\p{N}]/u.test(raw.normalize('NFC').slice(0, one!.from) + raw.normalize('NFC').slice(one!.end));
+  return parts.length > 1 || more ? parts : [];
 }
 /** Việc của riêng người khác, không có người dùng trong đó */
 export const onlyOthers = (n: Note, a: ActionItem): boolean => !!outsideOwner(a) && !sharedBy(n, a).some(p => p.id === 'me');
