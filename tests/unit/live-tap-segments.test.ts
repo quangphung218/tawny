@@ -59,6 +59,17 @@ describe('live-tap: đoạn gửi kèm câu trước phải gửi lại riêng (
   });
 });
 
+describe('live-tap: con số nằm hai bên khoảng nghỉ (#330)', () => {
+  it('dòng trước được đổi qua onFix, không gửi lại', async () => {
+    const texts = ['Ngân sách là 100.', 'Ngân sách là 120 triệu đồng.']; const out: any[] = []; const fixed: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, o: any) => new Response(JSON.stringify({ segments: [{ start: 0, end: (o.body.get('file').size - 44) / 32000, text: ` ${texts[fetches++]}` }] }), { status: 200 })));
+    const tap = (await startLiveTap(ctx, src, false, { onLine: l => { out.push(l); }, onFix: (l, text, end) => { fixed.push(text); l[1] = text; l[3] = end; return true; }, lang: () => 'vi' }))!;
+    const mic = Float32Array.from({ length: 16000 * 8 }, (_, i) => { const t = i / 16000; return (t > 0.5 && t < 3) || (t > 3.45 && t < 6) ? 0.3 * Math.sin(i / 3) : 0; });
+    for (let i = 0; i < mic.length; i += 1600) { FakeWorkletNode.last!.port.onmessage!({ data: { mic: mic.slice(i, i + 1600) } } as MessageEvent); await flush(); }
+    await tap.session.finish(); expect(fetches).toBe(2); expect(fixed).toEqual(['Ngân sách là']); expect(out.map(l => l[1])).toEqual(['Ngân sách là', '120 triệu đồng.']);
+  });
+});
+
 describe('live-tap: hai track (#287)', () => {
   it('server chậm, người dùng đổi ngôn ngữ giữa câu dài: phần trước và sau chỗ đổi không ghép vào một request', async () => {
     const run = async (cut: number) => {

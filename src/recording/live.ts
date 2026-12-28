@@ -10,7 +10,7 @@ import { go, route } from '../router';
 import { currentPath, markDraft } from './draft';
 import { fillAudio, marksHtml, transcriptPaneHtml } from '../screens/editor';
 import { editingLine, keepMatch } from '../transcript/edit';
-import { insertToWindow, lineInUse, removeFromWindow } from '../transcript/window';
+import { insertToWindow, lineInUse, redrawLine, removeFromWindow, selectedLine } from '../transcript/window';
 import { stageLines, stageOn } from './live-stage';
 import { mountMascots } from '../shell/widgets';
 import { t } from '../i18n';
@@ -68,6 +68,13 @@ export function dropLine(n, line) {
   keepMatch(n, () => n.transcript.splice(i, 1)); save();
   removeFromWindow(n, i); stageLines();
   const head = $('#side-pane .t-count'); if (head && listShown(n)) setText(head, t('recording.segments', { count: n.transcript.length }));
+}
+/** Câu sau cho nghe lại phần cuối của dòng này (LiveDeps.onFix, #330): đổi chữ tại chỗ, giữ nguyên node. Dòng người dùng đã sửa, đang dùng
+    hay đang chọn chữ thì giữ nguyên. */
+export function fixLine(n, line, text: string, end: number): boolean {
+  const i = n.transcript.indexOf(line); if (i < 0 || line[4] || editingLine(n, line) || lineInUse(n, i) || selectedLine(n, i)) return false;
+  keepMatch(n, () => { line[1] = text; line[3] = end; }); save();
+  redrawLine(n, i); stageLines(); return true;
 }
 const listShown = (n: { id: string }) => ($('#transcript-list') as HTMLElement | null)?.dataset.note === n.id;
 export function scheduleLine() {

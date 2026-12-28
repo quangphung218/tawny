@@ -21,6 +21,8 @@ export interface LiveTap { session: LiveSession; node: AudioWorkletNode; model: 
 export interface LiveSink {
   /** lang: ngôn ngữ đã dùng để chép dòng này, chỉ có khi ghi hai kênh */
   onLine(l: TranscriptLine, track?: Track, lang?: string): void; onDrop?(l: TranscriptLine): void;
+  /** LiveDeps.onFix */
+  onFix?(l: TranscriptLine, text: string, end: number): boolean;
   /** Ngôn ngữ tại giây `at`. Hỏi lại cho từng đoạn, vì người dùng có thể đổi giữa lúc ghi. track: thiếu khi chỉ ghi micro */
   lang(track?: Track, at?: number): string;
   /** App vừa nhận ra ngôn ngữ của track */
@@ -100,7 +102,7 @@ export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSy
     const session = new LiveSession({
       async transcribe(s, prev, signal) { return whisperLines(await langs.ask(s, lang => ask(s, signal, lang)), speakerOf(s.track), prev); },
       sameLang: (a, b) => sink.lang(a.track, a.start) === sink.lang(b.track, b.start),
-      onDrop: sink.onDrop, onLine: (l, track) => sink.onLine(l, track, langs.usedFor(track)), onBusy: sink.onBusy,
+      onDrop: sink.onDrop, onFix: sink.onFix, onLine: (l, track) => sink.onLine(l, track, langs.usedFor(track)), onBusy: sink.onBusy,
     });
     node.port.onmessage = (e: MessageEvent) => { const d = e.data; if (d && d.mic) session.feed(d.mic, d.sys || null); };
     src.connect(node);

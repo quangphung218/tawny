@@ -2,6 +2,7 @@ import { cjkEdge, hasCjk, joinText, splitWords, wordCount } from '../core/cjk';
 import { foldVi } from '../core/fold';
 import { isHallucination } from './hallucination';
 import type { TranscriptLine } from '../data/types';
+import { betweenFigure, DIGIT, isNumber, numberTail, sameFigure } from './figures';
 
 /* ---------- verbose_json của whisper.cpp → dòng lời thoại ----------
    Không phụ thuộc DOM: benchmark WER (tests/wer) dùng đúng hàm này để lọc như app. src/transcript/whisper.ts export lại. */
@@ -96,22 +97,42 @@ const KNOWN_OFF = 0.35;
 const SKIP_COST = 0.7;
 /** Người nói nghỉ ở chỗ chia nên whisper hay đặt dấu câu ở đó: hai chỗ gần như nhau thì lấy chỗ có dấu câu */
 const MARK_GAIN = 0.3;
+/** Kết quả của dropKnown. lines: các dòng của riêng đoạn này. redo: chừng này chữ ở cuối `known` đã được nghe lại thành con số khác và có trong
+    `lines`, phải bỏ khỏi dòng trước. mark: câu của dòng trước chưa hết, dấu chấm cuối dòng đó phải đổi thành dấu này ('', hay dấu phẩy ở giữa con số và đơn vị).
+    before: chữ nghe lại của phần gửi kèm, trước `lines`. */
+export interface Known { lines: TranscriptLine[]; redo: number; mark: string | null; before: string }
 /** Request có âm thanh của `sec` giây trước đoạn này, chữ của phần đó đã hiện là `known`. Trả các dòng của riêng đoạn này, mốc tính từ đầu đoạn
-    (dài `len` giây). [] khi phần gửi kèm khớp mà không có chữ nào cho đoạn này. null khi chữ nghe lại khác nhiều nên không biết chia ở đâu. */
-export function dropKnown(lines: TranscriptLine[], known: string, sec: number, len: number): TranscriptLine[] | null {
+    (dài `len` giây). Không có dòng nào khi phần gửi kèm khớp mà không có chữ cho đoạn này. null khi không biết chia ở đâu mà không mất chữ. */
+export function dropKnown(lines: TranscriptLine[], known: string, sec: number, len: number): Known | null {
   const words = lines.flatMap((l, i) => splitWords(l[1]).map(w => ({ i, w, key: foldVi(bare(w)) })));
-  const old = splitWords(known).map(w => foldVi(bare(w))).filter(Boolean);
-  // cost[j]: `known` khác j chữ đầu của `words` bao nhiêu
+  const old = splitWords(known).filter(w => bare(w));
+  // cost[j]: `keys` khác j chữ đầu của `words` bao nhiêu
   const gap = (key: string) => (key ? SKIP_COST : 0);
-  let cost = [0]; for (const x of words) cost.push(cost[cost.length - 1] + gap(x.key));
-  for (const k of old) {
-    const next = [cost[0] + SKIP_COST];
-    words.forEach((x, j) => { next.push(Math.min(cost[j + 1] + SKIP_COST, next[j] + gap(x.key), cost[j] + unlike(k, x.key))); });
-    cost = next;
+  const align = (keys: string[]) => {
+    let cost = [0]; for (const x of words) cost.push(cost[cost.length - 1] + gap(x.key));
+    for (const k of keys) {
+      const next = [cost[0] + SKIP_COST];
+      words.forEach((x, j) => { next.push(Math.min(cost[j + 1] + SKIP_COST, next[j] + gap(x.key), cost[j] + unlike(k, x.key))); });
+      cost = next;
+    }
+    const score = (j: number) => cost[j] - (j && /[\p{P}]$/u.test(words[j - 1].w) ? MARK_GAIN : 0);
+    let at = 0; for (let j = 1; j <= words.length; j++) if (score(j) <= score(at)) at = j;
+    return { at, ok: cost[at] <= Math.max(SKIP_COST, keys.length * KNOWN_OFF) };
+  };
+  const keys = old.map(w => foldVi(bare(w))); let { at: cut, ok } = align(keys); let redo = 0;
+  const tail = numberTail(old); const told = words.slice(0, cut).filter(x => x.key).map(x => x.w); const again = told.slice(-Math.max(1, tail)); const end = old.slice(-Math.max(1, tail));
+  if (cut < words.length && DIGIT.test([...again, ...end].join('')) && !(again.length === end.length && end.every((w, k) => sameFigure(w, again[k])))) {
+    // Chữ ở chỗ chia là con số mà hai lần nghe khác nhau: lấy cả con số của lần nghe liền, hay thôi nếu không rõ nó bắt đầu ở đâu
+    if (!tail || tail === old.length) return null;
+    ({ at: cut, ok } = align(keys.slice(0, -tail))); redo = tail; if (!words[cut] || !isNumber(words[cut].w)) return null;
   }
-  const score = (j: number) => cost[j] - (j && /[\p{P}]$/u.test(words[j - 1].w) ? MARK_GAIN : 0);
-  let cut = 0; for (let j = 1; j <= words.length; j++) if (score(j) <= score(cut)) cut = j;
-  if (cost[cut] > Math.max(SKIP_COST, old.length * KNOWN_OFF)) return null;
+  if (!ok) return null;
+  const last0 = words[cut - 1]; let mark: string | null = null;
+  if (!redo && words[cut] && last0 && last0.key === keys[keys.length - 1] && /[.。…]$/u.test(old[old.length - 1]) && !/[.?!…。？！]["'”’)]*$/u.test(last0.w)) {
+    // Whisper hay đặt dấu phẩy giữa hai câu tiếng Việt đã hết: dấu phẩy chỉ nói câu chưa hết khi nó nằm giữa con số và đơn vị
+    const comma = /[\p{P}]$/u.exec(last0.w)?.[0] ?? '';
+    if (!comma || betweenFigure(last0.w, words[cut].w)) mark = /[,;:，、]/u.test(comma) ? comma : '';
+  }
   const out = lines.map((l, i) => {
     const m = [...l] as TranscriptLine; const from = Math.max(l[2] ?? 0, sec) - sec;
     m[1] = words.slice(cut).filter(x => x.i === i).reduce((a, x) => joinText(a, x.w), ''); m[2] = from; m[3] = Math.max(from, (l[3] ?? 0) - sec);
@@ -121,7 +142,7 @@ export function dropKnown(lines: TranscriptLine[], known: string, sec: number, l
   if (out.length > 1 && cut && words[cut - 1].i === words[cut].i && !/[.?!。？！]$/u.test(out[0][1])) { const rest = out.shift()!; out[0][1] = joinText(rest[1], out[0][1]); out[0][2] = rest[2]; }
   // Whisper báo dòng cuối hết trước cả khi đoạn này bắt đầu: dòng dài tới hết đoạn
   const last = out[out.length - 1]; if (last && last[3]! <= last[2]!) last[3] = Math.max(last[2]!, len);
-  return out;
+  return { lines: out, redo, mark, before: words.slice(0, cut).reduce((a, x) => joinText(a, x.w), '') };
 }
 /** Hai chữ không dấu khác nhau bao nhiêu: 0 là giống, 1 là khác hẳn. "6" và "sáu" có thể là một chữ */
 function unlike(a: string, b: string): number {
@@ -129,6 +150,13 @@ function unlike(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))); row = next; }
   return row[b.length] / Math.max(a.length, b.length, 1);
+}
+
+/** Bỏ `count` chữ ở cuối dòng. Mốc hết của dòng ước theo tỉ lệ độ dài chữ. null khi dòng không kết thúc bằng các chữ này hay không còn chữ nào */
+export function cutTail(line: TranscriptLine, words: string[]): { text: string; end: number } | null {
+  const all = splitWords(line[1]); const rest = all.slice(0, -words.length); if (!rest.length || !words.every((w, k) => bare(w) === bare(all[rest.length + k] || ''))) return null;
+  const text = rest.reduce((a, w) => joinText(a, w), ''); const from = line[2] ?? 0; const end = line[3] ?? from;
+  return { text, end: from + (end - from) * text.length / line[1].length };
 }
 
 /** Tách chữ cuối của câu. Tiếng Nhật: từ cuối theo Intl.Segmenter, kèm dấu câu sau nó */

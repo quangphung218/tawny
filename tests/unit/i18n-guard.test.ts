@@ -27,6 +27,7 @@ const ALLOW: [string, string, string][] = [
   ['src/data/owner-names.ts', '', 'Xưng hô, nhãn chung, họ và từ ghép tiếng Việt để nhận ra tên người trong câu chữ (#349, #355, #357), không phải chữ hiển thị'],
   ...['tư', 'sáu', 'bảy', 'năm', 'thứ', 'vào sáng trưa'].map((w): [string, string, string] => ['src/transcript/translated.ts', w, 'Thứ trong tuần để gửi cho model dịch (#287), không phải chữ hiển thị']),
   ['src/data/terms.ts', 'họp buổi cuộc giao ban', 'Từ thường gặp ở tiêu đề cuộc họp, để không coi là tên riêng cần giữ nguyên khi dịch (#287), không phải chữ hiển thị'],
+  ['src/transcript/figures.ts', '', 'Số và đơn vị đọc bằng chữ để so hai lần nghe của whisper (#330), không phải chữ hiển thị'],
   ['src/transcript/hallucination.ts', '', 'Cụm câu bịa tiếng Việt của whisper ("đăng ký kênh", "phụ đề"…) để so với lời thoại (#63), không phải chữ hiển thị'],
 ];
 

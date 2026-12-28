@@ -6,7 +6,7 @@ import { lockTrackLang, mainLang, setTrackLang, trackLang, trackLangAuto, trackL
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { TranscriptLine } from '../../src/data/types';
-import { appendLine, dropLine, newLines } from '../../src/recording/live';
+import { appendLine, dropLine, fixLine, newLines } from '../../src/recording/live';
 import { finishLive, LiveLangs } from '../../src/recording/live-tap';
 import { render } from '../../src/router';
 import { OTHER_SPEAKER, speakerOf } from '../../src/transcript/channels';
@@ -291,6 +291,16 @@ describe('dòng lời thoại theo giờ nói', { timeout: 30_000 }, () => {
     dropLine(n, a); expect(n.transcript.map((l: any) => l[1])).toEqual(['Từ bản ghi trước.', 'Ba.', 'Bốn.']); expect(shown().map(x => x[0])).toEqual([0, 1, 2]); expect(document.activeElement).toBe(el); expect(el.dataset.tedit).toBe('2');
     dropLine(n, c); expect(n.transcript).toContain(c); el.blur(); ui.tEdit = { id: n.id, line: c }; dropLine(n, c); expect(n.transcript).toContain(c); ui.tEdit = null; b[4] = 1; dropLine(n, b); expect(n.transcript).toContain(b); b.length = 4;
     speakerMenu(n.id, 1, document.querySelector<HTMLElement>('.t-spk[data-i="1"]')!); dropLine(n, b); expect(n.transcript).toContain(b);
+  });
+  it('đổi phần cuối dòng trước (#330): giữ node và mốc đầu; dòng đã sửa, đang sửa, đang focus, đang mở menu, đang chọn chữ hay đã xoá thì giữ nguyên', () => {
+    add('me', 'Ngân sách là 100.', 1); add('me', 'Hai.', 6); const [, a, b] = n.transcript; const row = (i: number) => document.querySelector<HTMLElement>(`#transcript-list .t-line[data-i="${i}"]`)!; const node = row(1);
+    expect(fixLine(n, a, 'Ngân sách là', 1.6)).toBe(true); expect(a).toEqual(['me', 'Ngân sách là', 1, 1.6]); expect(row(1)).toBe(node); expect(shown()[1]).toEqual([1, 'Ngân sách là']);
+    const kept = () => { expect(fixLine(n, b, 'X', 6.5)).toBe(false); expect(b[1]).toBe('Hai.'); expect(b[3]).toBe(7); };
+    b[4] = 1; kept(); b.length = 4; ui.tEdit = { id: n.id, line: b }; kept(); ui.tEdit = null;
+    row(2).focus(); kept(); row(2).blur();
+    const sel = getSelection()!; sel.selectAllChildren(row(2).querySelector('.t-text')!); kept(); sel.removeAllRanges();
+    speakerMenu(n.id, 2, document.querySelector<HTMLElement>('.t-spk[data-i="2"]')!); kept();
+    expect(fixLine(n, ['me', 'Không còn.', 1, 2], 'X', 2)).toBe(false);
   });
   it('thanh tìm đang mở: dòng chen vào có cùng chữ thì vẫn đứng ở chỗ khớp cũ', () => {
     add('me', 'Beta một.', 1); add('me', 'Beta ba.', 6); ui.tBar = { id: n.id, q: 'beta', rep: '', cur: 1, offer: '' }; expect(barCurLine(n)).toBe(2);

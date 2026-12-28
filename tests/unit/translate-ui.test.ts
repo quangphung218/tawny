@@ -12,9 +12,9 @@ import { onClick } from '../../src/events/click';
 import { onContentClick } from '../../src/events/content';
 import { onSubmit } from '../../src/events/forms';
 import { media } from '../../src/recording/capture';
-import { appendLine, dropLine, newLines } from '../../src/recording/live';
+import { appendLine, dropLine, fixLine, newLines } from '../../src/recording/live';
 import { enterReading, stageStart } from '../../src/recording/live-stage';
-import { holdTranslate, startTranslateRec, syncTranslate, translateNew } from '../../src/recording/live-translate';
+import { holdTranslate, startTranslateRec, syncTranslate, translateFixed, translateNew } from '../../src/recording/live-translate';
 import { noteVoice } from '../../src/recording/line-voice';
 import { render } from '../../src/router';
 import { recCaptureMenu } from '../../src/screens/editor';
@@ -153,4 +153,18 @@ it('Model AI: dòng model dịch có cỡ và nút tải, không có chất lư�
   row = { ...ROW, state: 'none' }; await loadModels(); rec.active = false; history.replaceState(null, '', '#/settings/ai'); render(); const r = $('#tr-table')!; expect(r.textContent).toContain('Hy-MT3-1.8B'); expect(r.textContent).toMatch(/1[.,]3\d? GB/); expect(r.textContent).not.toContain('Quality'); expect(r.querySelector('[data-action="wm-download"]')).not.toBeNull();
   progress({ state: 'ready' }); expect($('#tr-table [data-action="wm-use"]')).toBeNull(); expect($('#tr-table [data-action="wm-remove"]')).not.toBeNull();
   await modelAction('wm-remove', 'hy'); $('[data-action="confirm-ok"]')!.click(); await tick(); expect(calls).toContain('remove hy'); expect(toasts().join()).toContain('Turn off the translation first');
+});
+
+describe('dòng trước đổi phần cuối vì câu chưa hết (#330)', () => {
+  const fix = (l: any, text: string) => { const was = l[1]; const ok = fixLine(n, l, text, l[3]); if (ok) translateFixed(n, l, was); return ok; };
+  it('đã dịch: chỉ đổi dấu câu thì giữ bản dịch, đổi chữ thì dịch lại theo chữ mới', async () => {
+    click(button()); const a = say('We asked for three more.', 1); asks[0]!.done('Xin thêm ba.'); await tick(); expect(big()).toBe('Xin thêm ba.');
+    expect(fix(a, 'We asked for three more')).toBe(true); expect(big()).toBe('Xin thêm ba.'); expect(orig()).toBe('We asked for three more'); expect(asks).toHaveLength(1);
+    expect(fix(a, 'We asked for')).toBe(true); expect(asks.map(x => x.a.text)).toEqual(['We asked for three more.', 'We asked for']); asks[1]!.done('Chúng tôi xin.'); await tick(); expect(big()).toBe('Chúng tôi xin.');
+  });
+  it('đang dịch: bỏ request cũ, dịch theo chữ mới', async () => {
+    click(button()); const a = say('It is 100.', 1); fix(a, 'It is'); expect(calls).toContain('abort ' + asks[0]!.a.id); await tick(); expect(asks.map(x => x.a.text)).toEqual(['It is 100.', 'It is']);
+    asks[0]!.done('Là 100.'); await tick(); expect(document.body.textContent).not.toContain('Là 100.'); asks[1]!.done('Đó là'); await tick(); expect(big()).toBe('Đó là');
+  });
+  it('chưa bật dịch: đổi chữ, không gửi gì', () => { const a = say('It is 100.', 1); expect(fix(a, 'It is')).toBe(true); expect(big()).toBe('It is'); expect(asks).toEqual([]); });
 });

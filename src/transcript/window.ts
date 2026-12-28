@@ -176,6 +176,16 @@ export function lineInUse(n: Note, i: number): boolean {
   const list = listOf(n); if (!list) return false;
   return activeIndex(list) === i || [...document.querySelectorAll(`[data-i="${esc(i)}"][data-note="${esc(n.id)}"]`)].some(el => !list.contains(el));
 }
+const rowOf = (n: Note, i: number) => listOf(n)?.querySelector<HTMLElement>(`.t-line[data-i="${esc(i)}"]`) || null;
+/** Người dùng đang chọn chữ có trong dòng i */
+export function selectedLine(n: Note, i: number): boolean {
+  const el = rowOf(n, i); const sel = getSelection(); return !!el && !!sel && !sel.isCollapsed && sel.getRangeAt(0).intersectsNode(el);
+}
+/** Chữ của dòng i vừa đổi: vẽ lại riêng phần chữ, các node khác của dòng giữ nguyên */
+export function redrawLine(n: Note, i: number) {
+  const old = rowOf(n, i)?.querySelector('.t-text'); if (!old) return;
+  const row = document.createElement('template'); row.innerHTML = tLine(n.transcript[i], i, n); const next = row.content.querySelector('.t-text'); if (next) old.innerHTML = next.innerHTML;
+}
 /** Dòng i vừa bị gỡ khỏi lời thoại (câu chỉ lặp lại lời người khác, #287) */
 export function removeFromWindow(n: Note, i: number) {
   const list = listOf(n); if (!list) return;
