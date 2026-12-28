@@ -562,6 +562,7 @@ export function queueTranscript(n, opts: Record<string, any> = {}) {
     foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('transcript.queue.choose')}</a><button class="btn" data-action="close-modal">${t('transcript.queue.later')}</button>${get}` });
 }
 /** Khung chờ phải nhìn thấy được lúc vừa ghi xong: cửa sổ hẹp thì khung nằm ở tab Lời thoại đang ẩn, cửa sổ vừa thì nằm dưới ô ghi chú.
+    Khung Lời thoại cuộn riêng (#351): khung chờ phải nằm trong phần đang thấy của khung đó.
     Đang gõ ghi chú hay đang mở Hỏi đáp thì không dời màn, chỉ báo bằng toast. */
 function showWait(text: string) {
   const box = $('[data-wait]');
@@ -569,8 +570,7 @@ function showWait(text: string) {
   if (seen()) return;
   if (!box || document.activeElement?.matches('input, textarea')) { toast(text, 'info', 6000); return; }
   setEditorPane('side');
-  // Khung Lời thoại có thể thấp hơn khung chờ (thẻ Sắp họp che góc dưới, #351): đưa tên bước và số đã tải ra trước
-  if (!seen()) (box.querySelector('[data-w="count"]') || box).scrollIntoView?.({ block: 'center' });
+  if (!seen()) box.scrollIntoView?.({ block: 'center' });
 }
 /* Tách người nói (tuỳ chọn) chạy sau whisper, trước tóm tắt và trước khi xoá file (Chỉ giữ lời thoại);
    lỗi hay huỷ thì giữ Tôi / Người bên kia và vẫn xoá file như đã chọn. after: việc làm ngay sau tách người nói (gộp dòng của lời thoại trực tiếp).
