@@ -19,7 +19,7 @@ export function liveOn() { return isDesktop() && usesWhisper() && !(usesBundled(
 
 export interface LiveTap { session: LiveSession; node: AudioWorkletNode; model: LiveModel; langs: LiveLangs }
 export interface LiveSink {
-  onLine(l: TranscriptLine): void; onDrop?(l: TranscriptLine): void;
+  onLine(l: TranscriptLine, track?: Track): void; onDrop?(l: TranscriptLine): void;
   /** Ngôn ngữ tại giây `at`. Hỏi lại cho từng đoạn, vì người dùng có thể đổi giữa lúc ghi. track: thiếu khi chỉ ghi micro */
   lang(track?: Track, at?: number): string;
   /** App vừa nhận ra ngôn ngữ của track */

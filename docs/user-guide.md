@@ -217,6 +217,9 @@ The recording screen shows these parts:
 
 - The dotted line shows the sound. The label on the line shows who speaks: **You are speaking** or **Others are speaking**. It changes before the text is ready.
 - The large text is the last sentence. The earlier sentences are above the line.
+- When Tawny records both sides, the background and the name show who said the sentence. Purple is **You**. Blue is **Others**. The color and the name change only with a new sentence.
+- Below the large text, each small row of dots is a turn that Tawny is transcribing. The row has a name and a time. It goes away when the text is ready. If there are more than 2 turns, Tawny shows the number of the other turns, for example **+1 turn to write**.
+- When Tawny records only your voice, the sentence is gray and has no name.
 - **My notes** is at the right. Type key points while you listen. To change its width, drag its left edge. Tawny remembers the width.
 - In a narrow window, use the **Transcript** and **My notes** tabs.
 
@@ -379,6 +382,8 @@ The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, an
 ### Live transcript window
 
 While you record, a small window shows the live transcript when another app is in front. It hides when you go back to Tawny. The window shows the time, who speaks, and the last sentence.
+
+The name in the top row is the person who speaks now. The background color and the name above the sentence show who said that sentence. The two names can be different for some seconds, because the text comes after the sound.
 
 - To move the window, drag it. It goes to the nearest corner, and Tawny remembers that corner.
 - To read the earlier sentences, click the handle at the bottom. Click the handle again to close them.

@@ -19,7 +19,7 @@ export type PopupView =
 type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
 type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | StopState;
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: '' | 'me' | 'them' | 'both'; writing: boolean }
-export interface PopupLine { id: number; text: string; t: number; who: string; tr: string }
+export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string }
 export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 
 export const AUTO_HIDE_MS = 10_000;
@@ -63,7 +63,7 @@ export function parsePopupLines(raw: unknown): PopupLine[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(-MAX_LINES).flatMap(x => {
     const c = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>; const text = str(c.text, 4000).trim();
-    return text ? [{ id: count(c.id), text, t: count(c.t), who: str(c.who, 80), tr: str(c.tr, 4000) }] : [];
+    return text ? [{ id: count(c.id), text, t: count(c.t), voice: c.voice === 'me' || c.voice === 'them' ? c.voice : '' as const, who: str(c.who, 80), tr: str(c.tr, 4000) }] : [];
   });
 }
 
