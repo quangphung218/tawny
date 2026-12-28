@@ -12,6 +12,7 @@ import { openModal } from '../overlays/modal';
 import { render } from '../router';
 import { canTranslateNotes, kickTranslate, termChanged, trState } from '../transcript/translate-note';
 import { changedLines, lineTranslation, needsTranslation, shownLine, targetOf, trReady, trView, type TrView } from '../transcript/translated';
+import { barCurLine, barMatches } from '../transcript/edit';
 import { keepReading } from '../transcript/window';
 import { tLine } from './editor';
 
@@ -57,8 +58,16 @@ export function patchTrBar(n: Note, textOnly = false) {
   const html = barInner(n); const at = document.activeElement as HTMLElement | null; const key = at && el.contains(at) ? [at.dataset.action, at.dataset.value] : null;
   el.innerHTML = html; el.hidden = !html;
   // Nút đang có focus vừa được vẽ lại hay vừa mất: focus ở lại dải này, không rơi về trang
-  if (key) { const b = [...el.querySelectorAll<HTMLElement>('button')]; (b.find(x => x.dataset.action === key[0] && x.dataset.value === key[1]) || b[0] || $('[data-action="t-menu"]') as HTMLElement | null)?.focus({ preventScroll: true }); }
-  syncRows(n);
+  if (key) { const b = [...el.querySelectorAll<HTMLElement>('button')]; (b.find(x => x.dataset.action === key[0] && x.dataset.value === key[1]) || b.find(x => key[0] === 't-tr-start' ? x.dataset.action === 't-tr-stop' : key[0] === 't-tr-stop' && x.dataset.action === 't-tr-start') || b[0] || $('[data-action="t-menu"]') as HTMLElement | null)?.focus({ preventScroll: true }); }
+  syncRows(n); patchFind(n);
+}
+/** Thanh Tìm đang mở: số "7/9", nút trước sau và dòng đang tô theo danh sách chỗ khớp mới */
+function patchFind(n: Note) {
+  const el = $('#t-find .t-find-count'); const b = ui.tBar; if (!el || b?.id !== n.id || !b.q.trim()) return;
+  const total = barMatches(n).length; const line = barCurLine(n);
+  setText(el, t('transcript.find.count', { cur: total ? Math.min(b.cur, total - 1) + 1 : 0, total }));
+  for (const x of document.querySelectorAll('#t-find [data-action="t-find-prev"], #t-find [data-action="t-find-next"]')) { if (total) x.removeAttribute('aria-disabled'); else x.setAttribute('aria-disabled', 'true'); }
+  for (const x of listOf(n)?.querySelectorAll<HTMLElement>('.t-line') || []) x.classList.toggle('is-find-cur', Number(x.dataset.i) === line);
 }
 const listOf = (n: Note) => { const x = $('#transcript-list') as HTMLElement | null; return x && x.dataset.note === n.id ? x : null; };
 /** Cách xem vừa đổi mà không qua công tắc: dịch xong, dừng, dịch lại từ đầu. Các dòng đang vẽ đổi theo, dòng đang đọc ở nguyên chỗ */
@@ -77,6 +86,7 @@ function drawLine(row: HTMLElement, n: Note, l: TranscriptLine) {
 export function patchTrLine(n: Note, l: TranscriptLine) {
   if (rowView(n) === 'orig') return;
   const row = listOf(n)?.querySelector<HTMLElement>(`.t-line[data-i="${esc(n.transcript.indexOf(l))}"]`); if (row) drawLine(row, n, l);
+  patchFind(n);
 }
 export function setTrView(n: Note, view: string) {
   if (!trReady(n)) return;

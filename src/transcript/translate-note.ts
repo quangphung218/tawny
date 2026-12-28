@@ -51,6 +51,8 @@ const ready = () => !!bridge()?.translate && row()?.state === 'ready';
 const alive = (n: Note) => noteById(n.id) === n;
 /** Số lần dòng không có câu trả lời, tính theo chữ của dòng: sửa dòng thì thử lại */
 const tries = new WeakMap<TranscriptLine, { s: string; k: number }>();
+/** Dòng đã bị bỏ qua ở lần trước: lần này dịch sau cùng, để ba dòng hỏng liền nhau không chặn các dòng phía sau mãi */
+const late = new WeakSet<TranscriptLine>();
 const todo = (l: TranscriptLine) => { const x = tries.get(l); return needsTranslation(l) && !(x && x.s === l[1] && x.k >= MAX_MISS); };
 const pending = (n: Note) => n.transcript.filter(todo);
 
@@ -74,6 +76,8 @@ export type TrState = 'none' | 'loading' | 'wait' | 'work' | 'stopped';
 export function trState(n: Note): { state: TrState; done: number; total: number; pct: number } {
   const all = n.transcript.filter(l => /\p{L}/u.test(l[1])); const left = pending(n).length; const r = row();
   const base = { done: all.length - left, total: all.length, pct: r?.sizeMB ? Math.min(100, Math.floor(r.have / (r.total || r.sizeMB * 1e6) * 100)) : 0 };
+  // Đã thôi giữa chừng: phần đã dịch xem được, kèm nút Dịch tiếp. Dòng bị bỏ qua không tính là đã dịch
+  if (left && n.tr?.on && failed.has(n) && trReady(n)) return { state: 'stopped', ...base, done: all.filter(l => !needsTranslation(l)).length };
   if (!left || !n.tr?.on || failed.has(n)) return { state: 'none', ...base };
   if (n.tr.stopped) return { state: 'stopped', ...base };
   const getting = !!r && (r.state === 'downloading' || r.error === 'network' || r.error === 'stalled');
@@ -116,7 +120,7 @@ async function runNote(n: Note) {
   now = { n, ask: 0, cut: false }; let last = Date.now(); let dirty = false; patchTrBar(n);
   const store = () => { if (dirty && alive(n)) save(); dirty = false; last = Date.now(); };
   while (alive(n) && wants(n) && !busy() && !unsettled(n) && ready()) {
-    const line = n.transcript.find(todo)!; const text = line[1];
+    const line = n.transcript.find(l => todo(l) && !late.has(l)) || n.transcript.find(todo)!; const text = line[1];
     now.cut = false; const tr = await translateLine(n, line);
     // Chưa có câu trả lời thì không ghi gì, và về run() để xin lại server: một bản ghi ngắn vừa xen vào thì server đã dừng (yieldTranslate).
     // Bị huỷ không phải lỗi
@@ -137,7 +141,10 @@ function missed(n: Note, l: TranscriptLine, s: string) {
   const row = (skips.get(n) || 0) + 1; skips.set(n, row);
   if (n.transcript.some(todo) ? row >= MAX_SKIP : !n.transcript.some(lineTranslation)) giveUp(n);
 }
-function giveUp(n: Note) { failed.add(n); toast(t('transcript.tr.failed'), 'error', 6000); }
+function giveUp(n: Note) {
+  failed.add(n); if (n.tr && !n.tr.done && n.transcript.some(l => lineTranslation(l)?.t)) { n.tr.open = true; save(); }
+  toast(t('transcript.tr.failed'), 'error', 6000);
+}
 /** Dịch lại dòng này. Chữ rỗng không khớp với dòng nào, nên bản cũ thôi hiện; dấu "khác phụ đề" còn lại cho lần dịch sau */
 function redo(l: TranscriptLine) { l[5] = { ...l[5]!, s: '' }; }
 /** Ghi bản dịch vào phần tử thứ 6; các phần tử thiếu ở giữa là null, như JSON đọc lại */
@@ -171,7 +178,7 @@ async function ask(text: string, before: string[], words: string[], to: 'vi' | '
 /** Menu của lời thoại: Dịch, Dịch tiếp. Chưa có model thì hỏi tải, như nút dịch lúc ghi */
 export function translateNote(n: Note) {
   const r = row(); const api = bridge()?.whisperModels; if (!r || !api) return;
-  const go = () => { failed.delete(n); skips.delete(n); const open = trReady(n) && !n.tr?.done; n.tr = { ...n.tr, on: true, ...(open ? { open: true as const } : {}) }; delete n.tr.stopped; for (const l of n.transcript) { tries.delete(l); if (lineTranslation(l)?.t === '') redo(l); } save(); patchTrBar(n); kickTranslate(0); };
+  const go = () => { failed.delete(n); skips.delete(n); const open = trReady(n) && !n.tr?.done; n.tr = { ...n.tr, on: true, ...(open ? { open: true as const } : {}) }; delete n.tr.stopped; for (const l of n.transcript) { if ((tries.get(l)?.k || 0) >= MAX_MISS) late.add(l); tries.delete(l); if (lineTranslation(l)?.t === '') redo(l); } save(); patchTrBar(n); kickTranslate(0); };
   if (r.state === 'ready') { go(); return; }
   const get = () => { getting = true; go(); void api.download(r.id).then(setList); };
   if (r.state !== 'none') { get(); return; }

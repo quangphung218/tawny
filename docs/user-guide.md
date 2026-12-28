@@ -413,7 +413,7 @@ The original sentence shows first. When the translation is ready, it replaces th
 - To stop the translation, click **Translate** again. If you click it during the download, the download pauses. Click it again to continue.
 - Tawny translates only the sentences that come after you turn it on.
 - After the meeting, Tawny translates the full transcript again. Refer to [Translate the transcript](#translate-the-transcript).
-- To cancel the download or to delete the model, open **Settings** › **AI models** › **Live translation**.
+- To cancel the download or to delete the model, open **Settings** › **AI models** › **Translation**.
 - The button does not show if Tawny records only your microphone, or if there is no speech model.
 
 ### Translate the transcript

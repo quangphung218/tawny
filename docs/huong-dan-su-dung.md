@@ -449,7 +449,7 @@ Câu gốc hiện trước. Khi có bản dịch, bản dịch vào chỗ câu �
 - Để tắt, bấm **Dịch** lần nữa. Nếu bấm lúc đang tải, app tạm dừng tải. Bấm lại để tải tiếp.
 - App chỉ dịch các câu tới sau khi bật.
 - Sau cuộc họp, app dịch lại cả lời thoại. Xem [Dịch lời thoại](#dịch-lời-thoại).
-- Để huỷ tải hoặc xoá model, vào **Cài đặt** › **Model AI** › **Dịch trực tiếp**.
+- Để huỷ tải hoặc xoá model, vào **Cài đặt** › **Model AI** › **Dịch lời thoại**.
 - Nút không hiện khi app chỉ ghi micro, hoặc khi chưa có model chép lời.
 
 ### Dịch lời thoại

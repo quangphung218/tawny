@@ -127,6 +127,11 @@ describe('việc dịch', () => {
     n.transcript = Array.from({ length: 10 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); auto = () => null; await run(30_000); expect(asks).toHaveLength(9); expect(trState(n).state).toBe('none');
     auto = a => (a.text === 'Line 0.' ? null : vi1(a)); translateNote(n); await tick(15_000); expect(trs().filter(Boolean)).toHaveLength(9);
   });
+  it('ba dòng liền nhau không có câu trả lời sau khi đã dịch một phần: phần đã dịch xem được, có nút Dịch tiếp; bấm thì các dòng sau được dịch', async () => {
+    n.transcript = Array.from({ length: 10 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); auto = a => (/[345]\.$/.test(a.text) ? null : vi1(a)); render(); await run(30_000); expect(trs().filter(Boolean)).toHaveLength(3);
+    expect($('.t-tr-view')).not.toBeNull(); expect($('#t-tr')!.textContent).toContain('3/10'); click($('[data-action="t-tr-view"][data-value="tr"]')); expect($('.t-line[data-i="0"] .t-text')!.textContent).toBe('VI Line 0.');
+    const b = $<HTMLButtonElement>('[data-action="t-tr-start"]')!; b.focus(); click(b); expect((document.activeElement as HTMLElement).dataset.action).toBe('t-tr-stop'); await tick(30_000); expect(trs().map((x: any, i: number) => (x ? -1 : i)).filter((i: number) => i >= 0)).toEqual([3, 4, 5]); expect(n.tr.done).toBe(true);
+  });
   it('ghi chú ngắn, không dòng nào có câu trả lời: báo lỗi, không coi là dịch xong', async () => { n.transcript = n.transcript.slice(0, 2); auto = () => null; const seen: string[] = []; n.tr = { on: true }; save(); for (let i = 0; i < 12; i++) { await tick(1000); seen.push(...toasts()); } expect(seen.some(x => x.includes('was not translated'))).toBe(true); expect(n.tr.done).toBeUndefined(); });
   it('model bị xoá giữa chừng: dừng, không báo lỗi', async () => { auto = null; await run(1300); row = { ...row, state: 'none' }; setList(list()); asks[0]!.done(null); await tick(20_000); expect(toasts()).toEqual([]); expect(asks.length).toBeLessThanOrEqual(2); });
   it('câu hỏng khi kèm câu trước: hỏi lại không kèm câu trước', async () => { auto = a => (a.before.length ? '' : vi1(a)); await run(); expect(trs()).toEqual(EN.map(x => 'VI ' + x)); });
@@ -227,6 +232,25 @@ describe('cách xem, dấu khác phụ đề, sao chép và xuất', () => {
   it('chữ của bản gốc hay bản dịch đổi trong lúc thanh tìm đang mở: số chỗ khớp theo chữ mới', () => {
     view('both'); openFindBar(n.id); find('good'); expect(count()).toBe('1/2'); n.transcript[2] = L('spk2', 'Good job.', 10); render(); expect(count()).toBe('1/3'); n.transcript[2] = ['spk2', 'Good job.', 10, 12, null, { s: 'Good job.', t: 'VI good' }]; render(); expect(count()).toBe('1/4');
   });
+  /** Dòng đang tô trên màn */
+  const lit = () => [...document.querySelectorAll<HTMLElement>('#transcript-list .is-find-cur')].map(x => Number(x.dataset.i));
+  const six = () => { n.transcript = Array.from({ length: 6 }, (_, i) => L('spk2', `Lan says ${i}.`, i * 5)); n.tr = { on: true, stopped: true, view: 'tr' }; };
+  const tr1 = (i: number, s: string) => { const l = n.transcript[i]; while (l.length < 5) l.push(null); l[5] = { s: l[1], t: s }; };
+  const others = () => n.transcript.map((l: any, i: number) => (l[1].startsWith('Mai') ? i : -1)).filter((i: number) => i >= 0);
+  it('đang tìm mà các dòng phía trên có bản dịch: dòng đang tô và số thứ tự theo chỗ khớp cũ, Thay sửa đúng dòng đang tô', async () => {
+    six(); tr1(0, 'Lan nói 0.'); auto = null; render(); openFindBar(n.id); find('Lan'); ui.tBar.rep = 'Mai'; for (let i = 0; i < 4; i++) findStep(1); expect(lit()).toEqual([3]); expect(count()).toBe('5/7');
+    const from = asks.length; click($('[data-action="t-tr-start"]')); await tick(100); asks[from]!.done('Lan nói 1.'); await tick(); asks[from + 1]!.done('Lan nói 2.'); await tick();
+    expect(lit()).toEqual([3]); expect(count()).toBe('7/9'); replaceOne(); expect(others()).toEqual([3]);
+  });
+  it('dịch xong hết thì cách xem đổi sang Bản dịch: vẫn đứng ở dòng đang tô', async () => {
+    six(); n.tr = { on: true, view: 'tr' }; auto = null; render(); openFindBar(n.id); find('Lan'); ui.tBar.rep = 'Mai'; findStep(1); findStep(1); expect(lit()).toEqual([2]); const from = asks.length; save(); await tick(1300);
+    for (let i = 0; i < 6; i++) { asks[from + i]!.done(`Lan nói ${i}.`); await tick(); } expect(trView(n)).toBe('tr'); expect(count()).toBe('5/12'); expect(lit()).toEqual([2]); replaceOne(); expect(others()).toEqual([2]);
+  });
+  it('thay một dòng, bỏ qua dòng sau, dòng đã thay được dịch lại: Thay sửa dòng đang tô, không phải dòng vừa bỏ qua', async () => {
+    six(); n.transcript.forEach((_: any, i: number) => tr1(i, `Cô ấy nói ${i}.`)); n.tr = { on: true, done: true, view: 'tr' }; auto = null; render(); openFindBar(n.id); find('Lan'); ui.tBar.rep = 'Mai'; replaceOne(); findStep(1); expect(lit()).toEqual([2]);
+    const from = asks.length; await tick(1300); asks[from]!.done('Lan tới rồi Lan nói.'); await tick(); expect(lit()).toEqual([2]); expect(count()).toBe('4/7'); replaceOne(); expect(others()).toEqual([0, 2]);
+  });
+  it('chỗ khớp đang chọn mất: sang chỗ khớp kế tiếp và tô đúng dòng đó', () => { six(); n.tr = { on: true }; render(); openFindBar(n.id); find('Lan'); findStep(1); n.transcript[1][1] = 'Hoa.'; render(); expect(lit()).toEqual([2]); expect(count()).toBe('2/5'); });
   it('Thay chỉ sửa bản gốc: chỗ khớp ở bản dịch thì báo rõ, không đổi chữ nào', () => {
     view('both'); openFindBar(n.id); find('good'); ui.tBar.rep = 'Nice'; const tr = JSON.stringify(n.transcript.map((l: any) => l[5])); findStep(1); replaceOne(); expect(toasts().at(-1)).toContain('This text is in the translation'); expect(n.transcript[0][1]).toBe(EN[0]);
     find('vi good'); replaceAll(); expect(toasts().at(-1)).toContain('This text is in the translation'); expect(JSON.stringify(n.transcript.map((l: any) => l[5]))).toBe(tr); find('good'); replaceOne(); expect(n.transcript[0][1]).toBe('Nice morning.');
