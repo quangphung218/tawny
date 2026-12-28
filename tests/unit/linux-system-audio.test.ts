@@ -46,7 +46,7 @@ beforeEach(async () => {
   sysStart = vi.fn(async () => ({ ok: false, kind: 'unsupported' }));
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
+  if (rec.active) { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
   delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers();
 });
 

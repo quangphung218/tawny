@@ -63,7 +63,7 @@ beforeEach(async () => {
   } };
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await tick(); }
+  if (rec.active) { recStop('user', { silentReview: true }); await tick(); }
   delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 });
 
@@ -213,7 +213,7 @@ describe('mỗi cuộc họp một thẻ', () => {
   it('khối lịch dài đã ghi một cuộc gọi: cuộc gọi sau vẫn được tự ghi, vào ghi chú riêng', async () => {
     setMeetChoice('Zoom', 'always'); const f = cal('focus', '13:00', '17:00');
     onMicApps(['Zoom']); await begin(); expect(rec.noteId).toBe('focus');
-    recStop({ silentReview: true }); await tick(100); expect(f.audio).toBeTruthy();
+    recStop('user', { silentReview: true }); await tick(100); expect(f.audio).toBeTruthy();
     await again(REJOIN_MS + 1000);
     expect(rec.active).toBe(true); expect(rec.noteId).not.toBe('focus');
   });
@@ -239,7 +239,7 @@ describe('mỗi cuộc họp một thẻ', () => {
     setMeetChoice('Zoom', 'always'); let push: (e: any) => void = () => {};
     (window as any).tawny.meetingDetect = { watch: async (_on: boolean, cb: typeof push) => { push = cb; return { status: 'watching', apps: ['Zoom'] }; } };
     detectCheck(); await begin(); expect(rec.active).toBe(true);
-    recStop({ silentReview: true }); await tick(100);
+    recStop('user', { silentReview: true }); await tick(100);
     push({ status: 'error', apps: [] }); await tick(1000); push({ status: 'watching', apps: ['Zoom'] }); await begin();
     expect(rec.active).toBe(false); expect(cards()).toHaveLength(0);
   });
@@ -290,7 +290,7 @@ describe('lựa chọn theo app và theo lịch', () => {
       state.notes.length = 0; meet.apps = new Set(); meet.left.clear();
       if (withCal) cal('c1', '13:40', '14:30');
       onMicApps(['Zoom']); await begin(); expect(rec.active).toBe(true);
-      recStop({ silentReview: true }); await tick(); shown = [];
+      recStop('user', { silentReview: true }); await tick(); shown = [];
       onMicApps([]); await tick(30_000); onMicApps(['Zoom']); await begin();
       expect([withCal, rec.active, cards().length]).toEqual([withCal, false, 0]);
     }
@@ -356,7 +356,7 @@ describe('Ghi lại và thanh ghi gọn', () => {
     onMicApps(['Zoom']); act('rec'); await begin();
     expect(bars()[0]).toMatchObject({ remind: true });
     await tick(11_000); expect(bars().at(-1)).toMatchObject({ remind: false });
-    recStop({ silentReview: true }); await tick(); shown = []; recCfg().consentAsk = false;
+    recStop('user', { silentReview: true }); await tick(); shown = []; recCfg().consentAsk = false;
     onMicApps(['Zoom', 'Slack']); act('rec'); await begin();
     expect(bars()[0]).toMatchObject({ remind: false });
   });
@@ -469,7 +469,7 @@ describe('Cài đặt › Hỏi khi có cuộc họp', () => {
       if (extra) cal('c1', '13:45', '14:30', extra);
       onMicApps([app]); act('always'); await begin();
       expect([meetChoice(label), rec.active]).toEqual(['always', true]); if (extra) expect(rec.noteId).toBe('c1');
-      recStop({ silentReview: true }); await tick(100);
+      recStop('user', { silentReview: true }); await tick(100);
     }
   });
 

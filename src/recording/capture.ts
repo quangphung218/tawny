@@ -44,7 +44,7 @@ import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceSt
 import type { OtherState } from './sources';
 import { stage, stageStart } from './live-stage';
 import { meetingAppOn } from '../detect';
-import { comp, companionStopped, syncCompanion } from '../detect/companion';
+import { comp, companionStopped, type StopReason } from '../detect/companion';
 import { precheckModal } from './precheck';
 import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-silence';
 import { reviewModal } from './review';
@@ -215,7 +215,7 @@ async function capture(n, micStream, micOnly = false, quick = false) {
   media.mime = media.recorder.mimeType || media.mime || 'audio/webm';
   media.recorder.ondataavailable = e => { if (e.data && e.data.size) { media.chunks.push(e.data); media.dirty = true; } };
   // Lỗi encoder: MediaRecorder tự dừng, recStop lưu phần đã có
-  media.recorder.onerror = () => { if (!rec.active || rec.mode !== 'real') return; recStop(); toast(t('recording.recorderError'), 'error', 6000); };
+  media.recorder.onerror = () => { if (!rec.active || rec.mode !== 'real') return; recStop('recorder-error'); toast(t('recording.recorderError'), 'error', 6000); };
   // Lời thoại trực tiếp (#61, desktop + whisper.cpp): bắt đầu cùng lúc với recorder để mốc khớp file ghi.
   // Không tạo được thì ghi như cũ, phần sau dừng ghi chép cả file
   media.live = null;
@@ -326,19 +326,19 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('beforeunload', e => { if (rec.active && rec.mode === 'real') { e.preventDefault(); e.returnValue = ''; } });
 function recWatch() {
   if (rec.mode !== 'real') return; const c = recCfg();
-  if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(t('recording.maxReached', { hours: c.maxMin / 60 }), 'info', 6000); recStop(); return; }
+  if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(t('recording.maxReached', { hours: c.maxMin / 60 }), 'info', 6000); recStop('max-length'); return; }
   // Không có analyser thì không đo được tiếng: không coi là im lặng
   if (!media.analyser) return;
   const quiet = Date.now() - media.lastVoice;
-  if (c.silenceMin && quiet > c.silenceMin * 60000) { recStop(); toast(t('recording.silenceStop', { min: c.silenceMin }), 'info', 6000); return; }
+  if (c.silenceMin && quiet > c.silenceMin * 60000) { recStop('silence'); toast(t('recording.silenceStop', { min: c.silenceMin }), 'info', 6000); return; }
   // Ghi chú gắn lịch: quá giờ kết thúc 5 phút mà 2 phút gần nhất không có tiếng
   const n = noteById(rec.noteId);
-  if (n && quiet > 120000 && recPastCalendarEnd(n, rec.seconds)) { recStop(); toast(t('recording.calendarStop'), 'info', 6000); }
+  if (n && quiet > 120000 && recPastCalendarEnd(n, rec.seconds)) { recStop('calendar'); toast(t('recording.calendarStop'), 'info', 6000); }
 }
 /* Máy ngủ hay vừa thức dậy (electron/main.ts gửi qua powerMonitor): dừng và lưu phần đã ghi */
 function powerStop() {
   if (!rec.active || rec.mode !== 'real') return;
-  recStop(); toast(t('recording.sleepStop'), 'info', 6000);
+  recStop('sleep'); toast(t('recording.sleepStop'), 'info', 6000);
 }
 /** Micro đang ghi bị ngắt. Đang thu người khác thì ghi tiếp họ (#361): recorder và đồ thị giữ nguyên, kênh micro thành im lặng nên mốc giờ
     không đổi. Không thu được ai khác (kể cả kênh máy chưa có tiếng nào) thì dừng và lưu như GA-20. */
@@ -352,9 +352,8 @@ export function micLost() {
 }
 /** both: mất micro rồi mất nốt âm thanh của người khác */
 function stopLost(lost: 'mic' | 'both') {
-  const time = fmtTimer(rec.seconds); recStop({ silentReview: true, lost });
+  const time = fmtTimer(rec.seconds); recStop(lost === 'both' ? 'both-lost' : 'mic-lost', { silentReview: true });
   openModal({ title: t(lost === 'both' ? 'recording.micLost.bothTitle' : 'recording.micLost.title'), body: t(lost === 'both' ? 'recording.micLost.bothBody' : 'recording.micLost.body', { time }), foot: `<button class="btn btn-primary" data-action="close-modal">${t('recording.gotIt')}</button>` });
-  syncCompanion();
 }
 /** Đóng thông báo mất micro; nhãn "Chỉ ghi giọng người khác" còn tới khi micro ghi lại được */
 export function micGoneClose() { if (rec.micGone !== 'warn') return; rec.micGone = 'closed'; render(); }
@@ -513,14 +512,15 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
 }
 
 /* ---------- Dừng ghi và lưu ----------
+   reason (#366): cửa sổ nổi nói lý do của mọi lần app tự dừng (detect/companion.ts).
    toTrash (#316): ghi chú sắp vào thùng rác. Lưu file ghi âm như thường, nhưng không chép nốt, không tóm tắt, không mở Xem lại. */
-export function recStop(opts: Record<string, any> = {}) {
+export function recStop(reason: StopReason, opts: { silentReview?: boolean; discard?: boolean; toTrash?: boolean } = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
   const micOnly = rec.other === 'off' || rec.other === 'wait';
   autoShotRecStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); stopLevels();
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false, micGone: '' });
-  companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null, opts.lost);
+  companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null, reason);
   const next = () => {
     if (opts.toTrash) return;
     if (n && mode === 'real' && n.audio) {

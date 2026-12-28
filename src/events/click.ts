@@ -91,7 +91,7 @@ import { askRemoveHtml, keyOf, keysOf, queueRemove, rem, removeChecked, removeNo
     Bản desktop (#93): tiến trình chính xoá thêm kho lưu khỏi đĩa (localStorage.removeItem để lại bản cũ trong file LevelDB);
     Promise trả false khi tiến trình chính chưa xoá được trên đĩa (người gọi báo lỗi thay vì báo đã xoá). */
 export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
-  if (rec.active) recStop({ silentReview: true, discard: true });
+  if (rec.active) recStop('user', { silentReview: true, discard: true });
   // Bản Markdown (#165): huỷ lần đồng bộ đang hẹn để lô cũ không ghi lại sau khi xoá
   cancelMdSync(); const md = bridge()?.mdFolder;
   // Trước replaceState: deleteKey cần hồ sơ cũ, Keychain (bản desktop) vẫn giữ key sau khi state mới thay vào
@@ -364,7 +364,7 @@ export function onClick(e) {
     }
     case 'rec-start': recStart(noteId); break;
     case 'rec-toggle-pause': recTogglePause(); break;
-    case 'rec-stop': recStop(); break;
+    case 'rec-stop': recStop('user'); break;
     case 'enhance': case 'sum-ai': enhance(noteId); break;
     case 'note-tab': ui.noteTab = btn.dataset.value; render(); break;
     case 'toggle-chat': if (askLater()) break; ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
@@ -415,7 +415,7 @@ export function onClick(e) {
     case 'tpl-default': { const id = btn.dataset.id; state.settings.defaultTemplate = id; save(); render(); const c = $(`[data-tpl-card][data-id="${CSS.escape(id)}"]`); if (c) focusTplCard(c); toast(t('events.tpl.defaultSet')); break; }
     case 'tpl-delete': { const tp = templateOf(btn.dataset.id); const i = state.templates.indexOf(tp); const wasDefault = state.settings.defaultTemplate === tp.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; const mem = dropRecurring(tp.id); if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(t('events.tpl.deleted', { name: esc(tp.name) }), 'info', 5000, () => { state.templates.splice(i, 0, tp); if (wasDefault) state.settings.defaultTemplate = tp.id; state.settings.tplRecurring = { ...(state.settings.tplRecurring || {}), ...mem }; ui.tplFocus = tp.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(tp.id)}"]`); if (rc) focusTplCard(rc); toast(t('events.tpl.restored'), 'success', 1800); }); break; }
     case 'mic-test': void micTestToggle(); break;
-    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text') + askRemoveHtml(keysOf(allNotes()).length), okLabel: t('events.resetDemo.ok'), danger: true, onOk(root) { removeNow(removeChecked(root)); if (rec.active) recStop({ silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
+    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text') + askRemoveHtml(keysOf(allNotes()).length), okLabel: t('events.resetDemo.ok'), danger: true, onOk(root) { removeNow(removeChecked(root)); if (rec.active) recStop('user', { silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
     case 'wipe-all': {
       const count = allNotes().length; const files = allNotes().filter(x => x.audio).length; // cả thùng rác (#316)
       // Đang lưu bản Markdown (#165): hỏi có xoá cả các file trong thư mục không (mặc định giữ)

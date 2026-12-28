@@ -30,7 +30,7 @@ const record = async (n: Note) => { await startCapture(n, (await getMic()) as un
 const talkUntil = (hm: string) => { at(hm); media.lastVoice = Date.now(); };
 /** Im lặng m phút: đồng hồ giả chạy thật từng giây, như rec.timer */
 const quiet = (m: number) => vi.advanceTimersByTimeAsync(m * 60_000);
-const stop = async () => { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(20); };
+const stop = async () => { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(20); };
 const toasts = () => document.querySelector('#toast-root')?.textContent || document.body.textContent || '';
 
 beforeEach(async () => {
@@ -102,7 +102,7 @@ describe('#359: tự dừng theo giờ kết thúc của lịch', () => {
   it('đồng bộ ngay sau khi dừng, file chưa lưu xong: ghi chú không sang ngày khác', async () => {
     await sync(ev('14:00', '14:30')); const n = calNotes()[0]; n.raw = 'đã gõ';
     at('14:01'); await record(n); await quiet(0.2);
-    recStop({ silentReview: true }); delete n.audio;
+    recStop('user', { silentReview: true }); delete n.audio;
     await sync(ev('10:00', '10:30', D2)); expect(n).toMatchObject({ date: D1, start: '14:00' });
   });
 });
@@ -119,7 +119,7 @@ describe('#359: đồng bộ trong lúc lưu file ghi âm, ghi chú không có c
   ])('%s: ghi chú và file ghi âm còn nguyên', async (_n, extra, after, during) => {
     await sync(ev('14:00', '14:30', D1, extra)); const n = calNotes()[0];
     at('14:01'); await record(n); await quiet(0.2); if (during) await sync(...after);
-    disk.ms = 800; recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(100);
+    disk.ms = 800; recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(100);
     expect(n.audio).toBeUndefined(); expect(n.raw).toBe(''); expect(n.transcript).toEqual([]);
     await sync(...after); await vi.advanceTimersByTimeAsync(3000);
     expect(state.notes).toContain(n); expect(n).toMatchObject({ date: D1, start: '14:00' });

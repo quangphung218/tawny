@@ -38,7 +38,7 @@ function moveToTrash(n: Note, reminders: boolean) {
   if (!state.notes.includes(n)) return; // lịch bỏ ghi chú trong lúc hộp hỏi còn mở
   if (reminders) queueRemove(keysOf([n]));
   // Đang ghi: dừng và lưu bản ghi vào ghi chú, để khôi phục được cả cuộc họp
-  if (recording(n)) recStop({ toTrash: true });
+  if (recording(n)) recStop('user', { toTrash: true });
   stopWork(n.id);
   const at = putInTrash(n);
   if (reminders) (n as TrashedNote).unreminded = true;

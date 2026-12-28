@@ -54,7 +54,7 @@ beforeEach(async () => {
   } };
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await tick(); }
+  if (rec.active) { recStop('user', { silentReview: true }); await tick(); }
   delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 });
 
@@ -75,7 +75,7 @@ describe('hiện và ẩn theo cửa sổ chính (check 1)', () => {
   it('Ẩn cửa sổ nổi: ẩn tới hết bản ghi này, menu có mục hiện lại; bản ghi sau hiện như thường', async () => {
     setFront('hidden'); await startRec(); await tick(200); act('hide'); expect(view).toBeNull(); setFront('front'); setFront('hidden'); expect(view).toBeNull();
     expect(trayCompanion().hidden).toBe(true); act('show' as PopupAction); expect(view).not.toBeNull(); act('hide');
-    recStop({ silentReview: true }); await tick(3000); await startRec(); await tick(200); expect(view).toMatchObject({ kind: 'bar' });
+    recStop('user', { silentReview: true }); await tick(3000); await startRec(); await tick(200); expect(view).toMatchObject({ kind: 'bar' });
   });
 });
 
@@ -126,7 +126,7 @@ describe('sau khi dừng ghi (check 9, 10)', () => {
     const n = await stopped(); (state.settings as any).notifyDone = false; n.enhanced = { summary: 'x', sections: [], actions: [], decisions: [], keyPoints: [], questions: [], nextSteps: [], topics: [] }; notifyDone(n, 'summary'); expect(after()?.state).toBe('notes');
   });
   it('dừng ở cửa sổ chính: không có cửa sổ nổi sau đó', async () => {
-    const n = await startRec(); await tick(300); recStop({ silentReview: true }); setFront('hidden'); await tick(3000); expect(shown).toHaveLength(0);
+    const n = await startRec(); await tick(300); recStop('user', { silentReview: true }); setFront('hidden'); await tick(3000); expect(shown).toHaveLength(0);
     n.enhanced = { summary: 'x', sections: [], actions: [], decisions: [], keyPoints: [], questions: [], nextSteps: [], topics: [] }; expect(companionDone(n, 'summary')).toBe(false);
   });
   it('ghi chú khác xong trước: không lấy kết quả đó làm kết quả của bản ghi này', async () => {

@@ -98,7 +98,7 @@ beforeEach(async () => {
   await listMics();
 });
 afterEach(async () => {
-  if (rec.active) recStop({ silentReview: true });
+  if (rec.active) recStop('user', { silentReview: true });
   closeModal(true); await endAsk(); await tick(10); meet.apps.clear();
   delete (window as any).tawny; history.replaceState(null, '', '#/'); vi.clearAllTimers(); vi.useRealTimers();
 });
@@ -110,7 +110,7 @@ describe('có quyền: hai thanh mức âm', () => {
     expect(chips()).toEqual(['You', 'Others']); expect(solo()).toBeNull();
     expect(media.micLevel.sources).toEqual([env.streams.at(-1)]);
     expect(media.sysLevel.sources).toEqual([Worklet.last!.sound]);
-    recStop({ silentReview: true }); await tick(10);
+    recStop('user', { silentReview: true }); await tick(10);
     expect(n.audio.channels).toBe('mic+system'); expect(n.audio.micOnly).toBeUndefined();
     render(); expect($('[data-audio-only-you]')).toBeNull();
   });
@@ -163,7 +163,7 @@ describe('có quyền: hai thanh mức âm', () => {
     await tick(90_000); expect(solo()).toBe('Only your voice is recorded'); expect($('[data-other-warn]')).toBeNull();
     history.replaceState(null, '', '#/home'); render();
     expect($('#recbar-root [data-only-you]')!.textContent).toBe('Only your voice is recorded');
-    recStop({ silentReview: true }); await tick(10);
+    recStop('user', { silentReview: true }); await tick(10);
     expect(n.audio.channels).toBe('mic+system'); expect(n.audio.micOnly).toBeUndefined();
     history.replaceState(null, '', '#/note/' + n.id); render(); expect($('[data-audio-only-you]')).toBeNull();
   });
@@ -205,16 +205,16 @@ describe('chưa có quyền: tờ xin quyền', () => {
     expect(rec.active).toBe(true); expect(api.start).not.toHaveBeenCalled(); expect(recCfg().source).toBe('mic-tab');
     expect(chips()).toEqual(['You']); expect(solo()).toBe('Only your voice is recorded');
     expect($('.rl-solo [data-action="sys-open-settings"]')!.textContent).toBe('Turn on');
-    recStop({ silentReview: true }); await tick(10);
+    recStop('user', { silentReview: true }); await tick(10);
     expect(n.audio.micOnly).toBe(true); expect(n.audio.channels).toBeUndefined();
     render(); expect($('[data-audio-only-you]')!.textContent).toBe('This recording has only your voice.');
   });
 
   it('cùng ngày ghi lần hai: không hiện tờ, thanh vẫn báo; hôm sau hiện lại', async () => {
     perm = DENIED; await record(); click('[data-action="sys-sheet-mic"]'); await tick(2000);
-    recStop({ silentReview: true }); await tick(10);
+    recStop('user', { silentReview: true }); await tick(10);
     await record(); expect(modalTitle()).toBeNull(); expect(rec.active).toBe(true); expect(solo()).toBe('Only your voice is recorded');
-    recStop({ silentReview: true }); await tick(10);
+    recStop('user', { silentReview: true }); await tick(10);
     vi.setSystemTime(new Date('2026-10-03T09:00:00'));
     await record(); expect(modalTitle()).toBe('Record the other people too');
   });
@@ -224,13 +224,13 @@ describe('chưa có quyền: tờ xin quyền', () => {
     expect(rec.other).toBe('wait'); expect(solo()).toBe('Only your voice is recorded');
     Worklet.last!.sound.level = 0.1; await tick(1000);
     expect(rec.other).toBe('on'); expect(chips()).toEqual(['You', 'Others']); expect(solo()).toBeNull();
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBeUndefined();
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBeUndefined();
   });
 
   it('chưa hỏi, cả bản ghi không có tiếng nào ở kênh máy: ghi chú báo chỉ có giọng bạn', async () => {
     perm = PROMPT; recCfg().sysAskedOn = '2026-10-02'; const n = await record(); await tick(70_000);
     expect($('[data-other-warn]')).toBeNull();
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
   });
 
   it.each(['missing', 'unsupported', 'error', 'nodata'] as const)('helper %s: không hiện tờ, vẫn ghi được', async kind => {
@@ -263,7 +263,7 @@ describe('chưa có quyền: tờ xin quyền', () => {
     expect(told()).toBe(0);
     perm = GRANTED; window.dispatchEvent(new Event('focus')); await tick(1000); expect(told()).toBe(1); await tick(2000);
     expect(rec.other).toBe('off'); expect(solo()).toBe('Only your voice is recorded'); expect($('#view .rl-solo [data-action="sys-open-settings"]')).toBeNull();
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.channels).toBeUndefined(); expect(n.audio.micOnly).toBe(true);
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.channels).toBeUndefined(); expect(n.audio.micOnly).toBe(true);
   });
 
   it('tờ còn mở mà bấm phím tắt Ghi lần nữa: bản ghi bắt đầu thì tờ đóng', async () => {
@@ -284,11 +284,11 @@ describe('helper không thu được, helper mất trước khi ghi, trộn lỗ
     perm = { ok: false, kind };
     const track = { kind: 'audio', stop: vi.fn(), onended: null }; (navigator.mediaDevices as any).getDisplayMedia = vi.fn(async () => ({ getTracks: () => [track], getAudioTracks: () => [track] }));
     const n = await record(); expect(rec.other).toBe('on'); expect(chips()).toEqual(['You', 'Others']);
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBeUndefined();
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBeUndefined();
   });
   it.each(['missing', 'unsupported', 'error'] as const)('%s, getDisplayMedia cũng hỏng: ghi chú báo chỉ có giọng bạn', async kind => {
     perm = { ok: false, kind }; const n = await record(); expect(rec.other).toBe('off');
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
   });
   it('helper dừng lúc đang đếm ngược: bản ghi báo chỉ giọng bạn từ đầu', async () => {
     recCfg().countdown = true;
@@ -296,12 +296,12 @@ describe('helper không thu được, helper mất trước khi ghi, trộn lỗ
     api.start.mockImplementation(async (onPort: any) => { onPort({ sampleRate: 48000, onMessage, close: vi.fn() }); return { ok: true, sampleRate: 48000 }; });
     const n = await record(); await tick(4000);
     expect(rec.active).toBe(true); expect(rec.other).toBe('off'); expect(solo()).toBe('Only your voice is recorded');
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
   });
   it('trộn hai kênh lỗi: một kênh, báo chỉ giọng bạn', async () => {
     vi.stubGlobal('AudioContext', class extends Ctx { createChannelMerger(): any { throw new Error('mix'); } });
     const n = await record(); expect(rec.other).toBe('off'); expect(solo()).toBe('Only your voice is recorded');
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.channels).toBeUndefined(); expect(n.audio.micOnly).toBe(true);
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.channels).toBeUndefined(); expect(n.audio.micOnly).toBe(true);
   });
 });
 
@@ -309,7 +309,7 @@ describe('nguồn Chỉ micro và hệ điều hành khác', () => {
   it('chọn Chỉ micro: một chip, không báo gì, không có dòng trong ghi chú', async () => {
     recCfg().source = 'mic'; perm = DENIED; const n = await record();
     expect(modalTitle()).toBeNull(); expect(chips()).toEqual(['You']); expect(solo()).toBeNull();
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBeUndefined();
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBeUndefined();
   });
   it('chọn Chỉ micro mà app họp đang dùng micro: báo chỉ ghi giọng bạn', async () => {
     recCfg().source = 'mic'; meet.apps.add('Zoom'); await record();
@@ -320,15 +320,15 @@ describe('nguồn Chỉ micro và hệ điều hành khác', () => {
     click('#view .rl-solo [data-action="sys-use-both"]'); await tick(2100);
     expect(recCfg().source).toBe('mic-tab'); expect((window as any).tawny.openSysAudioSettings).toHaveBeenCalledTimes(opened);
     expect(rec.other).toBe('off'); expect($('#view [data-action="sys-use-both"]')).toBeNull();
-    recStop({ silentReview: true }); await tick(10);
+    recStop('user', { silentReview: true }); await tick(10);
     perm = GRANTED; const n = await record(); expect(rec.other).toBe('on'); expect(chips()).toEqual(['You', 'Others']);
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.channels).toBe('mic+system');
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.channels).toBe('mic+system');
   });
   it('Linux: báo chỉ ghi giọng bạn, không có nút Bật, không có tờ', async () => {
     desktop('linux'); recCfg().source = 'mic'; const n = await record();
     expect(modalTitle()).toBeNull(); expect(solo()).toBe('Only your voice is recorded');
     expect($('#view .rl-solo [data-action]')).toBeNull();
-    recStop({ silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
+    recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
   });
   it('Windows: không hiện tờ dù không có helper', async () => {
     desktop('win32'); perm = { ok: false, kind: 'unsupported' }; await record();

@@ -41,7 +41,7 @@ export function paletteItems(q: string) {
   const people = (sq ? allPeople() : []).filter(p => has(p.names.join(' '))).slice(0, 4)
     .map(p => ({ group: t('person.group'), icon: 'user', title: p.name, sub: t('person.count', { count: p.meetings }), run: () => go(personPath(p.key)) }));
   const cmds = ([
-    rec.active ? ['stop', t('overlays.palette.stopRec'), '', recStop] : ['mic', t('overlays.palette.recNow'), '', recNow],
+    rec.active ? ['stop', t('overlays.palette.stopRec'), '', () => recStop('user')] : ['mic', t('overlays.palette.recNow'), '', recNow],
     ['plus', t('overlays.palette.newNote'), 'N', () => go('new')],
     ['tasks', t('overlays.palette.tasks'), 'G T', () => go('tasks')],
     ['home', t('overlays.palette.home'), 'G H', () => go('home')],

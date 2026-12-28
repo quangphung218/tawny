@@ -16,13 +16,14 @@ export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: Theme }
   | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: Theme }
   | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; theme: Theme };
-type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 'lost-mic' | 'lost-both';
+type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
+type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | StopState;
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: '' | 'me' | 'them' | 'both'; writing: boolean }
 export interface PopupLine { id: number; text: string; t: number; who: string; tr: string }
 export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 
 export const AUTO_HIDE_MS = 10_000;
-/** Biên bản hay lời thoại đã sẵn sàng: hiện chừng này. Các trạng thái ở STAYS thì ở lại tới khi người dùng bấm */
+/** Biên bản hay lời thoại đã sẵn sàng: hiện chừng này. Các trạng thái có STAYS là true thì ở lại tới khi người dùng bấm */
 export const RESULT_MS = 20_000;
 // Đợi hiệu ứng mờ ra của trang popup rồi mới ẩn cửa sổ
 const LEAVE_MS = 180;
@@ -43,12 +44,14 @@ export function parsePopupView(raw: unknown): PopupView | null {
     return { kind: 'card', app, title, always: c.always === true && !!app, theme };
   }
   if (c.kind === 'bar') return { kind: 'bar', title, live: c.live === true, other: str(c.other, 10), quiet: c.quiet === true, remind: c.remind === true, end: str(c.end, 80).trim(), warn: c.warn === 'zero' || c.warn === 'quiet' || c.warn === 'lost' ? c.warn : '', theme };
-  if (c.kind === 'after' && AFTER.has(c.state)) return { kind: 'after', state: c.state as AfterState, title, line: str(c.line, 400).trim(), kept: c.kept === 'audio' || c.kept === 'all' ? c.kept : '', step: Math.min(2, count(c.step)), theme };
+  if (c.kind === 'after' && typeof c.state === 'string' && Object.hasOwn(STAYS, c.state)) return { kind: 'after', state: c.state as AfterState, title, line: str(c.line, 400).trim(), kept: c.kept === 'audio' || c.kept === 'all' ? c.kept : '', step: Math.min(2, count(c.step)), theme };
   return null;
 }
-const AFTER = new Set<unknown>(['busy', 'notes', 'transcript', 'saved', 'failed', 'lost-mic', 'lost-both'] satisfies AfterState[]);
-/** Không tự ẩn: còn đang chạy, lỗi, hay bản ghi dừng mà người dùng không bấm (#361) */
-const STAYS = new Set<AfterState>(['busy', 'failed', 'lost-mic', 'lost-both']);
+/** Mọi trạng thái sau khi dừng. true: không tự ẩn, vì còn đang chạy, lỗi, hay bản ghi tự dừng (#361, #366) */
+const STAYS: Record<AfterState, boolean> = {
+  busy: true, notes: false, transcript: false, saved: false, failed: true,
+  'lost-mic': true, 'lost-both': true, 'stop-error': true, 'stop-max': true, 'stop-silence': true, 'stop-calendar': true, 'stop-sleep': true,
+};
 export function parsePopupLive(raw: unknown): PopupLive | null {
   if (!raw || typeof raw !== 'object') return null;
   const c = raw as Record<string, unknown>;
@@ -223,7 +226,7 @@ export function popupResize(raw: unknown) {
   waitingSize = false;
   if (!win.isVisible()) win.showInactive();
   if (view.kind === 'card') cardTimer.start();
-  else if (view.kind === 'after' && !STAYS.has(view.state) && !resultTimer.pending) resultTimer.start();
+  else if (view.kind === 'after' && !STAYS[view.state] && !resultTimer.pending) resultTimer.start();
 }
 
 /** Kéo tờ giấy: cửa sổ đi theo con trỏ, thả thì vào góc gần nhất của màn hình đang ở và nhớ góc đó */

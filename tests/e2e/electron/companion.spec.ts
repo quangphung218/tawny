@@ -139,6 +139,7 @@ const STATES: { name: string; view: object; live?: object; lines?: string[]; the
   { name: 'transcript', view: after('transcript') },
   { name: 'lost-mic', view: after('lost-mic', { kept: 'audio', step: 0 }) },
   { name: 'lost-both', view: after('lost-both', { step: 0 }) },
+  ...['stop-error', 'stop-max', 'stop-silence', 'stop-calendar', 'stop-sleep'].map(name => ({ name, view: after(name, { kept: 'audio', step: 0 }) })),
   { name: 'saved', view: after('saved', { kept: 'audio', step: 0 }) },
   { name: 'failed', view: after('failed', { kept: 'all' }) },
 ];

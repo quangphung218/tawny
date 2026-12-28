@@ -74,7 +74,7 @@ export function menuAction(a: MenuAction) {
       if (note) clickAction(a, note); else toast(t('desktop.menu.openNoteFirst'), 'info', 3000);
       return;
     case 'rec-toggle':
-      if (rec.active) recStop();
+      if (rec.active) recStop('user');
       else if (note) recStart(note);
       else trayAction('start');
       return;

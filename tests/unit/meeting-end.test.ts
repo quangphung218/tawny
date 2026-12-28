@@ -51,7 +51,7 @@ beforeEach(async () => {
   syncMeetingWatch(); await Promise.resolve(); await Promise.resolve();
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
+  if (rec.active) { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
   delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers();
 });
 
@@ -70,10 +70,10 @@ describe('app họp nhả micro khi đang ghi', () => {
     for (const wait of [1000, END_ASK_MS + 100]) {
       mic(CHROME); await startRec(); await vi.advanceTimersByTimeAsync(1000);
       mic(); await vi.advanceTimersByTimeAsync(wait);
-      recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+      recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
       await startRec(); await vi.advanceTimersByTimeAsync(END_ASK_MS + 500);
       expect(rec.active).toBe(true); expect(det.end, `chờ ${wait}`).toBe(''); expect(asking()).toBe('');
-      recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+      recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     }
   });
 
@@ -127,7 +127,7 @@ describe('app họp nhả micro khi đang ghi', () => {
 
   it('tự bấm Dừng ghi trong lúc chờ: không hỏi nhầm ở bản ghi mới', async () => {
     await startRec(); mic('Zoom'); mic(); await vi.advanceTimersByTimeAsync(1000);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     await startRec(); await vi.advanceTimersByTimeAsync(60_000);
     expect([asking(), rec.active]).toEqual(['', true]);
   });
@@ -267,7 +267,7 @@ describe('hai cuộc họp liền nhau, chưa trả lời câu hỏi kết thúc
   it('ghi từ Trang chủ rồi mới vào họp, tự dừng khi còn trong họp: không hỏi ghi lại', async () => {
     state.notes.length = 0; await startRec(); shownCards = [];
     const show = (window as any).tawny.popup.show; (window as any).tawny.popup.show = (v: PopupView) => { if (v.kind === 'card') shownCards.push(v); show(v); };
-    mic('Zoom'); await vi.advanceTimersByTimeAsync(5000); recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(3000);
+    mic('Zoom'); await vi.advanceTimersByTimeAsync(5000); recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(3000);
     expect(shownCards).toEqual([]);
   });
 });

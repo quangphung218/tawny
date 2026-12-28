@@ -30,7 +30,7 @@ beforeEach(async () => {
   n = blankNote('Họp'); state.notes.unshift(n);
   await startCapture(n, await getMic());
 });
-afterEach(() => { speechStop(); if (rec.active) recStop({ silentReview: true }); setLocale('en'); });
+afterEach(() => { speechStop(); if (rec.active) recStop('user', { silentReview: true }); setLocale('en'); });
 
 it('whisper: đoạn sau khi đổi giao diện vẫn xin tiếng Việt', () => {
   expect(h.sink.lang()).toBe('vi'); changeUiLang('en'); expect(h.sink.lang()).toBe('vi');

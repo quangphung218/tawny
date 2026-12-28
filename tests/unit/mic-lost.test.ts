@@ -80,7 +80,7 @@ beforeEach(async () => {
   await listMics(); perm.known = new Set(perm.devices.map((d: any) => d.deviceId));
 });
 afterEach(async () => {
-  if (rec.active) recStop({ silentReview: true });
+  if (rec.active) recStop('user', { silentReview: true });
   closeModal(true); await tick(3000); delete (window as any).tawny; history.replaceState(null, '', '#/'); vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 });
 
@@ -90,7 +90,7 @@ describe('hai nguồn: micro bị ngắt thì ghi tiếp người khác', () => 
     await unplug(); await tick(10_000);
     expect(rec).toMatchObject({ active: true, noteId: n.id, other: 'on', micGone: 'warn' }); expect(modalTitle()).toBeNull(); expect(rec.seconds).toBe(at + 10);
     expect(FakeMediaRecorder.instances.at(-1)).toBe(r); expect(r.state).toBe('recording'); expect(api.stop).not.toHaveBeenCalled();
-    recStop({ silentReview: true }); await tick(50);
+    recStop('user', { silentReview: true }); await tick(50);
     expect(n.audio).toMatchObject({ duration: at + 10, channels: 'mic+system' }); expect(n.audio.micOnly).toBeUndefined();
     // Mỗi giây một mẩu 1 KB, cả trước và sau lúc ngắt
     expect(n.audio.size).toBeGreaterThanOrEqual((at + 10) * 1024);
@@ -117,7 +117,7 @@ describe('hai nguồn: micro bị ngắt thì ghi tiếp người khác', () => 
       setFront('front'); await record(); await away(); await unplug(); close();
       expect(gone()).toBeNull(); expect(bar()).toMatchObject({ warn: '', other: 'them' }); expect($('#view [data-only-others]')!.textContent).toBe('Only the other people are recorded'); expect($('#view [data-only-you]')).toBeNull();
       history.replaceState(null, '', '#/home'); render(); expect($('#recbar-root [data-only-others]')).not.toBeNull();
-      recStop({ silentReview: true }); await tick(50);
+      recStop('user', { silentReview: true }); await tick(50);
     }
   });
   it('không báo thêm micro im lặng; cảnh báo im lặng đang hiện thì được thay', async () => {
@@ -159,7 +159,7 @@ describe('micro cắm lại', () => {
   });
   it('dừng ghi trong lúc micro đang mở lại: trả micro, bản ghi sau không bị đụng', async () => {
     await record(); await unplug(); let open = (_: any) => {}; env.getUserMedia.mockImplementationOnce(() => new Promise(r => { open = r; }));
-    await plug(); recStop({ silentReview: true }); await tick(50); await record(); const now = media.stream;
+    await plug(); recStop('user', { silentReview: true }); await tick(50); await record(); const now = media.stream;
     const late = fakeStream('usb', 0.05); open(late); await tick(); expect(late.track.readyState).toBe('ended'); expect(media.stream).toBe(now); expect(now.track.readyState).toBe('live');
   });
   it('micro lại bị rút trong lúc đang mở: không coi là đã nối', async () => {
