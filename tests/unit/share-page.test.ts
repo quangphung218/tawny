@@ -1,16 +1,18 @@
 import { mem, mountApp, modalTitle, toasts } from './helpers/env';
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { replaceState, state } from '../../src/core/state';
+import { replaceState, state, ui } from '../../src/core/state';
 import { AudioDB } from '../../src/data/audio-db';
 import { MediaDB } from '../../src/data/media-db';
 import { fresh } from '../../src/data/store';
-import { openShare, writeShare } from '../../src/export/share-dialog';
+import { exportMenu, openParts, shareNow, writeShare } from '../../src/export/share-dialog';
+import { pushVersion } from '../../src/ai/versions';
+import { shareParts } from '../../src/export/share-parts';
 import { AUDIO, imageKey, shareFileName, shareImageIds, sharePage, shareSize, type ShareOptions } from '../../src/export/share-page';
 import { setLocale } from '../../src/i18n';
 import { closeMenu } from '../../src/overlays/menu';
 import { closeModal } from '../../src/overlays/modal';
-import { exportMenu } from '../../src/screens/editor';
+import { render } from '../../src/router';
 
 /* Trang chia sẻ (#158): nội dung, CSP, chữ độc, ẩn tên, cỡ file; hộp chọn và mặc định của nó */
 const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
@@ -31,7 +33,7 @@ async function build(n: any, o: Partial<ShareOptions> = {}, assets: Record<strin
   return { html, blob, doc: new DOMParser().parseFromString(html, 'text/html') };
 }
 
-beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.name = 'Quang Phùng'; });
+beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); Object.assign(state.settings, { onboarded: true, name: 'Quang Phùng' }); });
 afterEach(() => { closeMenu(false); closeModal(true); setLocale('en'); delete (window as any).tawny; vi.restoreAllMocks(); });
 
 describe('nội dung trang', () => {
@@ -215,89 +217,151 @@ describe('cỡ file', () => {
   });
 });
 
-describe('hộp chọn', () => {
-  const box = (k: string) => document.querySelector<HTMLInputElement>(`.share-options [name="${k}"]`)!;
+/* #350: vùng sáng (shareParts) và file (sharePage) nói cùng một điều ở mọi tổ hợp công tắc */
+describe('vùng sáng khớp với file', () => {
+  const MARK: Record<string, string> = { people: 'Lan Phạm', folder: 'Folder: ', tags: 'kế hoạch', summary: 'Chốt phạm vi', notes: 'Ghi tay', pics: 'alt="bảng"', shots: 'Screenshot 00:12', audio: '<audio', transcript: 'id="lines"' };
+  it.each([['đủ dữ liệu', {}], ['không người dự, nhãn, ảnh chụp', { attendees: [], tags: [], shots: [] }], ['không ghi chú tay, lời thoại', { raw: '', transcript: [] }], ['chưa tóm tắt', { enhanced: null }]] as const)('%s', (_what, over) => {
+    const keys = ['summary', 'transcript', 'notes', 'images', 'audio', 'filed'] as const; const n = note({ folder: state.folders[0]!.id, ...over });
+    for (let bits = 0; bits < 64; bits++) {
+      const o = { ...ALL, ...Object.fromEntries(keys.map((k, i) => [k, !!(bits & (1 << i))])) } as ShareOptions;
+      const html = sharePage(n, o, ASSETS).filter(p => typeof p === 'string').join(''); const parts = shareParts(n, o);
+      for (const [part, mark] of Object.entries(MARK)) expect(parts.includes(part as never), `${part} ${JSON.stringify(o)}`).toBe(html.split('</style>')[1].includes(mark));
+    }
+  });
+  it('ẩn tên thì nhãn không ra file nên không sáng', () => { const o = { ...ALL, redact: true }; expect(shareParts(note(), o)).not.toContain('tags'); expect(sharePage(note(), o, ASSETS).join('')).not.toContain('kế hoạch'); });
+});
+
+describe('Gửi biên bản (#350)', () => {
+  const panel = () => document.querySelector<HTMLElement>('#send-panel:not(.is-leaving)');
+  const box = (k: string) => panel()!.querySelector<HTMLInputElement>(`[name="${k}"]`)!;
   const hint = (k: string) => box(k).closest('label')!.querySelector('[data-hint]')!.textContent;
   const toggle = (k: string) => { const b = box(k); b.checked = !b.checked; b.dispatchEvent(new Event('change', { bubbles: true })); };
+  const go = (kind: 'html' | 'pdf') => panel()!.querySelector<HTMLElement>(`[data-save="${kind}"]`)!;
+  const lit = () => document.documentElement.dataset.send?.split(' ');
   const stub = () => {
     vi.spyOn(AudioDB, 'get').mockImplementation(async id => (id === 'a-1' ? SOUND : undefined) as any);
     vi.spyOn(MediaDB, 'get').mockImplementation(async id => ({ id, blob: PNG, mime: 'image/png' }) as any);
+    if (!Blob.prototype.text) Blob.prototype.text = function () { return text(this); };
   };
   const saved = () => { const got: { name: string; blob: Blob }[] = []; vi.spyOn(URL, 'createObjectURL').mockImplementation(b => { got.push({ name: '', blob: b as Blob }); return 'blob:x'; }); vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { got[got.length - 1].name = this.download; }); return got; };
+  const show = (over: Record<string, unknown> = {}) => { stub(); state.notes.unshift(note(over)); location.hash = '#/note/n-share'; render(); };
+  const open = async (over: Record<string, unknown> = {}) => { show(over); await openParts('n-share'); };
+  const send = () => document.querySelector<HTMLElement>('.toolbar [data-action="open-share"]')!;
+  const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  afterEach(() => { if (panel()) key(panel()!, 'Escape'); ui.noteTab = 'mine'; ui.chatOpen = false; ui.viewVer = {}; });
 
-  it('mặc định ít lộ nhất: chỉ bản tóm tắt bật (#350)', async () => {
-    stub(); state.notes.unshift(note()); await openShare('n-share', 'html');
-    expect(modalTitle()).toBe('Share as a page');
-    expect(Object.fromEntries(['summary', 'transcript', 'notes', 'images', 'audio', 'filed', 'redact'].map(k => [k, box(k).checked]))).toEqual({ summary: true, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false });
-    expect(document.querySelectorAll('.share-options input:disabled').length).toBe(0);
-    expect(hint('redact')).toContain('Names of other people, nicknames and misspelled names can remain.');
+  it('mặc định ít lộ nhất: chỉ bản tóm tắt bật; mở lại thì về mặc định', async () => {
+    await open(); const now = () => Object.fromEntries(['summary', 'transcript', 'notes', 'images', 'audio', 'filed', 'redact'].map(k => [k, box(k).checked]));
+    const first = { summary: true, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false };
+    expect(now()).toEqual(first); expect(document.querySelectorAll('#send-panel input:disabled').length).toBe(0); expect(document.querySelector('#modal-root')!.innerHTML).toBe('');
+    toggle('transcript'); toggle('notes'); key(panel()!, 'Escape'); expect(panel()).toBeNull();
+    await openParts('n-share'); expect(now()).toEqual(first);
   });
-  it.each(['html', 'pdf'] as const)('%s, không đổi gì: file không có lời thoại, thư mục, nhãn; bật thì có (#350)', async kind => {
-    if (!Blob.prototype.text) Blob.prototype.text = function () { return text(this); };
-    const pages: string[] = []; if (kind === 'pdf') (window as any).tawny = { sharePdf: async (h: string) => { pages.push(h); return new Uint8Array([1]); } };
-    stub(); const got = saved(); const folder = state.folders[0]!; state.notes.unshift(note({ folder: folder.id, tags: ['mật'], transcript: [['me', 'Câu riêng tư', 1]] }));
-    const save = async () => { const k = got.length; document.querySelector<HTMLElement>('#share-save')!.click(); await vi.waitFor(() => expect(got.length).toBe(k + 1)); return kind === 'pdf' ? pages.at(-1)! : text(got[k].blob); };
-    await openShare('n-share', kind); const html = await save();
-    for (const s of ['Câu riêng tư', folder.name, 'mật']) expect(html).not.toContain(s);
-    await openShare('n-share', kind); toggle('transcript'); toggle('filed'); const full = await save();
-    for (const s of ['Câu riêng tư', folder.name, 'mật']) expect(full).toContain(s);
+  it('công tắc đổi vùng sáng ngay; đóng thì hết mờ và về tab cũ', async () => {
+    await open(); expect(ui.noteTab).toBe('enhanced'); expect(lit()).toEqual(['head', 'people', 'summary', 'sheet']);
+    toggle('notes'); expect(lit()).toContain('notes'); expect(document.querySelector('.send-extra [data-part="notes"]')!.textContent).toContain('Ghi tay\n[bảng]');
+    toggle('summary'); toggle('notes'); expect(lit()).toEqual(['head', 'people']);
+    key(panel()!, 'Escape'); expect(lit()).toBeUndefined(); expect(ui.noteTab).toBe('mine'); expect(document.querySelector('.send-extra')).toBeNull(); expect(document.activeElement).toBe(send());
+  });
+  it('vẽ lại màn khi bảng đang mở: vùng sáng và bảng còn nguyên', async () => { await open(); toggle('transcript'); render(); expect(lit()).toContain('transcript'); expect(box('transcript').checked).toBe(true); expect(send().getAttribute('aria-expanded')).toBe('true'); });
+  it.each(['menu', 'bảng'])('đổi màn khi %s đang mở: đóng, hết mờ', async what => {
+    if (what === 'menu') { show(); exportMenu('n-share', send()); } else await open();
+    expect(lit()).toBeDefined(); location.hash = '#/home'; render(); expect(lit()).toBeUndefined(); expect(panel()).toBeNull(); expect(document.querySelector('.menu:not(.is-leaving)')).toBeNull();
+  });
+  it('đang xem bản tóm tắt cũ: chuyển sang bản đang dùng (bản sẽ gửi), đóng thì trở lại', () => {
+    show({ versions: [{ id: 'v1', at: 1, provider: 'x', model: 'm', seconds: 1, edited: false, data: { summary: 'Bản cũ', points: [], decisions: [], actions: [], questions: [] } }, { id: 'v2', at: 2, provider: 'x', model: 'm', seconds: 1, edited: false, data: null }], vActive: 'v2' });
+    ui.noteTab = 'enhanced'; ui.viewVer = { 'n-share': 'v1' }; render(); expect(document.querySelector('.enhanced')!.textContent).toContain('Bản cũ');
+    exportMenu('n-share', send()); expect(document.querySelector('.enhanced')!.textContent).toContain('Chốt phạm vi.');
+    closeMenu(true); expect(document.querySelector('.enhanced')!.textContent).toContain('Bản cũ');
+  });
+  it.each(['menu', 'bảng'])('bản tóm tắt mới xong trong lúc %s mở: đóng thì ở lại với bản mới', async what => {
+    show(); ui.noteTab = 'mine'; render(); if (what === 'menu') exportMenu('n-share', send()); else await openParts('n-share');
+    const n = state.notes[0]; pushVersion(n, { summary: 'Bản mới', points: [], decisions: [], actions: [], questions: [] }, { provider: 'x', model: 'm' }); render();
+    if (what === 'menu') closeMenu(true); else key(panel()!, 'Escape');
+    expect(ui.noteTab).toBe('enhanced'); expect(document.querySelector('.enhanced')!.textContent).toContain('Bản mới');
+  });
+  it('mở từ Ghi chú của tôi: ô ghi chú vẫn là node cũ, chỉ ẩn', async () => {
+    show(); const area = document.querySelector<HTMLTextAreaElement>('#notes-area')!; expect(area).not.toBeNull();
+    exportMenu('n-share', send()); expect(area.isConnected && area.hidden).toBe(true); await openParts('n-share'); expect(area.isConnected && area.hidden).toBe(true);
+    key(panel()!, 'Escape'); expect(document.querySelector('#notes-area')).toBe(area); expect(area.hidden).toBe(false);
+  });
+  it('clip màn hình cũng ra file nên cũng sáng', async () => {
+    await open({ shots: [{ id: 'm-2', t: 12 }, { id: 'c-1', t: 20, kind: 'video' }] }); toggle('images');
+    expect([...document.querySelectorAll('.send-extra .media-shot')].map(f => f.getAttribute('data-part'))).toEqual(['shots', 'shots']);
+  });
+  it('bấm mục thứ hai khi PDF đang tạo: nói đang tạo, không có hai file', async () => {
+    let done!: (b: Uint8Array) => void; (window as any).tawny = { sharePdf: () => new Promise(r => { done = r; }) }; const got = saved(); show();
+    const first = shareNow('n-share', 'pdf'); await vi.waitFor(() => expect(done).toBeTypeOf('function')); document.querySelector('#toast-root')!.innerHTML = '';
+    await shareNow('n-share', 'html'); expect(toasts().length).toBe(1); expect(got.length).toBe(0); done(new Uint8Array([1])); await first; expect(got.length).toBe(1);
+  });
+  it('mục trống của bản tóm tắt không ra file nên không sáng', () => {
+    show(); exportMenu('n-share', send());
+    expect([...document.querySelectorAll('.enhanced .enh-section[data-part="summary"] h3')].map(h => h.textContent)).toEqual(['Overview', 'Key points', 'Action items']);
+  });
+  it.each(['html', 'pdf'] as const)('%s từ menu: không hộp thoại, file không có lời thoại, ghi chú tay, thư mục, nhãn', async kind => {
+    const pages: string[] = []; (window as any).tawny = { sharePdf: async (h: string) => { pages.push(h); return new Uint8Array([1]); } };
+    const got = saved(); const folder = state.folders[0]!; show({ folder: folder.id, tags: ['mật'], transcript: [['me', 'Câu riêng tư', 1]] });
+    await shareNow('n-share', kind); const html = kind === 'pdf' ? pages[0] : await text(got[0].blob);
+    expect(got.map(g => g.name)).toEqual([`hop-voi-chi-ha.${kind}`]); expect(html).toContain('Chốt phạm vi.');
+    for (const s of ['Câu riêng tư', 'Ghi tay', folder.name, 'mật']) expect(html).not.toContain(s);
+  });
+  it('PDF từ menu lỗi: báo lỗi, không có file, gửi lại được', async () => {
+    (window as any).tawny = { sharePdf: vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(new Uint8Array([1])) }; vi.spyOn(console, 'error').mockImplementation(() => {});
+    const got = saved(); show(); await shareNow('n-share', 'pdf'); expect(got.length).toBe(0); expect(toasts().join()).toContain('Could not create the file');
+    await shareNow('n-share', 'pdf'); expect(got.length).toBe(1);
   });
   it('ghi chú không có thư mục hay nhãn: mục đó khoá kèm lý do', async () => {
-    stub(); state.notes.unshift(note({ folder: '', tags: [] })); await openShare('n-share', 'html');
-    expect([box('filed').disabled, box('filed').checked, hint('filed')]).toEqual([true, false, 'This note has no folder or tags']);
+    await open({ folder: '', tags: [] }); expect([box('filed').disabled, box('filed').checked, hint('filed')]).toEqual([true, false, 'This note has no folder or tags']);
   });
   it('không có dữ liệu: mục khoá kèm lý do', async () => {
-    stub(); state.notes.unshift(note({ enhanced: null, transcript: [], raw: '', audio: undefined, shots: [] })); await openShare('n-share', 'html');
+    await open({ enhanced: null, transcript: [], raw: '', audio: undefined, shots: [] });
     expect(['summary', 'transcript', 'notes', 'images', 'audio'].map(k => [box(k).disabled, box(k).checked, hint(k)])).toEqual([
       [true, false, 'Not summarized yet'], [true, false, 'No transcript yet'], [true, false, 'No notes yet'], [true, false, 'No images in this note'], [true, false, 'No recording yet']]);
   });
+  it('chưa tóm tắt: công tắc Ghi chú của tôi làm sáng ô ghi chú', async () => { await open({ enhanced: null }); expect(lit()).toEqual(['head', 'people']); toggle('notes'); expect(lit()).toEqual(['head', 'people', 'notes', 'sheet']); expect(document.querySelector('#notes-area')!.getAttribute('data-part')).toBe('notes'); });
   it('file ghi âm không còn trong kho: khoá và nói rõ', async () => {
-    stub(); state.notes.unshift(note({ audio: { id: 'gone', mime: 'audio/webm', size: 1, duration: 1, createdAt: 1 } })); await openShare('n-share', 'html');
-    expect(box('audio').disabled).toBe(true); expect(hint('audio')).not.toBe('');
+    await open({ audio: { id: 'gone', mime: 'audio/webm', size: 1, duration: 1, createdAt: 1 } }); expect(box('audio').disabled).toBe(true); expect(hint('audio')).not.toBe('');
   });
   it('ảnh chỉ có trong ghi chú riêng: khoá tới khi bật Ghi chú của tôi; tắt lại thì ảnh tắt theo', async () => {
-    stub(); state.notes.unshift(note({ shots: [] })); await openShare('n-share', 'html');
-    expect(box('images').disabled).toBe(true); expect(hint('images')).toContain('Turn on My notes first');
+    await open({ shots: [] }); expect(box('images').disabled).toBe(true); expect(hint('images')).toContain('Turn on My notes first');
     toggle('notes'); expect(box('images').disabled).toBe(false); expect(hint('images')).toBe('1 image');
-    toggle('images'); toggle('notes');
-    expect([box('images').disabled, box('images').checked]).toEqual([true, false]);
+    toggle('images'); expect(lit()).toContain('pics'); toggle('notes');
+    expect([box('images').disabled, box('images').checked]).toEqual([true, false]); expect(lit()).not.toContain('pics');
   });
-  it('Lưu: file đúng lựa chọn, tên theo tiêu đề, hộp đóng, có thông báo', async () => {
-    stub(); const got = saved(); state.notes.unshift(note()); await openShare('n-share', 'html');
-    toggle('audio'); toggle('redact');
-    document.querySelector<HTMLElement>('#share-save')!.click();
-    await vi.waitFor(() => expect(got.length).toBe(1));
+  it('Ẩn tên: lời dặn về tên còn sót chỉ hiện khi đã bật', async () => {
+    await open(); const h = () => box('redact').closest('label')!.querySelector<HTMLElement>('[data-hint]')!; expect(h().hidden).toBe(true);
+    toggle('redact'); expect(h().hidden).toBe(false); expect(h().textContent).toContain('Names of other people, nicknames and misspelled names can remain.');
+  });
+  it('Lưu trang: file đúng lựa chọn, tên theo tiêu đề, bảng đóng, có thông báo', async () => {
+    const got = saved(); await open(); toggle('audio'); toggle('redact'); go('html').click();
+    await vi.waitFor(() => expect(got.length).toBe(1)); expect(panel()).toBeNull(); expect(lit()).toBeUndefined();
     expect(got[0].name).toMatch(/^meeting-\d{4}-\d\d-\d\d\.html$/);
     const html = await text(got[0].blob);
     expect(html).toContain('data:audio/webm;base64,AQIDBAU='); expect(html).not.toContain('Ghi tay'); expect(html).not.toContain('Chị Hà');
     expect(toasts().join()).toContain('Downloading the page.');
   });
-  it('PDF: không có mục ghi âm và cỡ file; lỗi thì báo, hộp còn mở để thử lại', async () => {
+  it('bản web chỉ có Lưu trang; bản desktop có thêm Lưu PDF, và ghi rõ file ghi âm chỉ vào trang web', async () => {
+    await open(); expect(go('pdf')).toBeNull(); expect(hint('audio')).toBe('01:10 · 1 KB'); key(panel()!, 'Escape');
+    (window as any).tawny = { sharePdf: async () => new Uint8Array() }; await openParts('n-share'); expect(go('pdf').classList.contains('btn-primary')).toBe(true); expect(hint('audio')).toBe('01:10 · 1 KB, web page only');
+  });
+  it('PDF lỗi: báo, bảng còn mở để thử lại', async () => {
     const sharePdf = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(new Uint8Array([37, 80, 68, 70]));
     (window as any).tawny = { sharePdf }; vi.spyOn(console, 'error').mockImplementation(() => {});
-    if (!Blob.prototype.text) Blob.prototype.text = function () { return text(this); };
-    stub(); const got = saved(); state.notes.unshift(note({ raw: '' })); await openShare('n-share', 'pdf');
-    expect(modalTitle()).toBe('Export PDF'); expect(box('audio')).toBeNull(); expect(document.querySelector('#share-size')).toBeNull();
-    const go = document.querySelector<HTMLElement>('#share-save')!;
-    go.click(); await vi.waitFor(() => expect(toasts().join()).toContain('Could not create the file'));
-    expect(go.getAttribute('aria-disabled')).toBe('false'); expect(box('notes').disabled).toBe(true); expect(box('summary').disabled).toBe(false);
-    go.click(); await vi.waitFor(() => expect(got.length).toBe(1));
-    expect(got[0].name).toBe('hop-voi-chi-ha.pdf'); expect(got[0].blob.type).toBe('application/pdf');
-    expect(sharePdf.mock.calls[1][0]).toMatch(/^<!DOCTYPE html>/);
+    const got = saved(); await open({ raw: '' }); const b = go('pdf');
+    b.click(); await vi.waitFor(() => expect(toasts().join()).toContain('Could not create the file'));
+    expect(b.getAttribute('aria-disabled')).toBe('false'); expect(box('notes').disabled).toBe(true); expect(box('summary').disabled).toBe(false);
+    b.click(); await vi.waitFor(() => expect(got.length).toBe(1));
+    expect(got[0].name).toBe('hop-voi-chi-ha.pdf'); expect(got[0].blob.type).toBe('application/pdf'); expect(sharePdf.mock.calls[1][0]).toMatch(/^<!DOCTYPE html>/);
   });
-  it('đóng hộp trong lúc tạo PDF: không tải file về', async () => {
+  it('đóng bảng trong lúc tạo PDF: không tải file về', async () => {
     let done!: (b: Uint8Array) => void; (window as any).tawny = { sharePdf: () => new Promise(r => { done = r; }) };
-    if (!Blob.prototype.text) Blob.prototype.text = function () { return text(this); };
-    stub(); const got = saved(); state.notes.unshift(note()); await openShare('n-share', 'pdf');
-    document.querySelector<HTMLElement>('#share-save')!.click();
-    await vi.waitFor(() => expect(done).toBeTypeOf('function'));
-    closeModal(true); done(new Uint8Array([1])); await new Promise(r => setTimeout(r, 20));
+    const got = saved(); await open(); go('pdf').click(); await vi.waitFor(() => expect(done).toBeTypeOf('function'));
+    key(panel()!, 'Escape'); done(new Uint8Array([1])); await new Promise(r => setTimeout(r, 20));
     expect(got.length).toBe(0); expect(toasts()).toEqual([]);
   });
-});
-
-describe('menu Xuất file', () => {
-  const labels = () => { state.notes.unshift(note()); const b = document.createElement('button'); document.body.append(b); exportMenu('n-share', b); return [...document.querySelectorAll('.menu .menu-item-text')].map(x => x.textContent); };
-  it('bản web không có mục PDF', () => { const l = labels(); expect(l).toContain('Share as a page (.html)…'); expect(l).not.toContain('PDF (.pdf)…'); });
-  it('bản desktop có mục PDF', () => { (window as any).tawny = { sharePdf: async () => new Uint8Array() }; expect(labels()).toContain('PDF (.pdf)…'); });
+  it('phím một chữ trong bảng không chạy phím tắt của app; bấm ra ngoài thì đóng', async () => {
+    await open(); const heard = vi.fn(); document.addEventListener('keydown', heard);
+    key(go('html'), 'r'); expect(heard).not.toHaveBeenCalled(); document.removeEventListener('keydown', heard);
+    document.querySelector('#sidebar')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); expect(panel()).toBeNull(); expect(lit()).toBeUndefined();
+  });
 });

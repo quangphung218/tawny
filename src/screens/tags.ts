@@ -18,7 +18,7 @@ const SUGGEST_MAX = 6;
 
 /** Cụm nhãn ở .meta-row: từng nhãn kèm nút bỏ, cuối cùng là chip Thêm nhãn hoặc ô nhập đang mở. */
 export function tagClusterHtml(n: Note) {
-  const tags = (n.tags || []).map(tg => `<span class="tag">${esc(tg)}<button class="tag-remove" data-action="remove-tag" data-note="${esc(n.id)}" data-tag="${esc(tg)}" aria-label="${t('tags.removeLabel', { name: esc(tg) })}">${icon('x', 'icon icon-sm')}</button></span>`).join('');
+  const tags = (n.tags || []).map(tg => `<span class="tag" data-part="tags">${esc(tg)}<button class="tag-remove" data-action="remove-tag" data-note="${esc(n.id)}" data-tag="${esc(tg)}" aria-label="${t('tags.removeLabel', { name: esc(tg) })}">${icon('x', 'icon icon-sm')}</button></span>`).join('');
   const tail = ui.tagEdit === n.id ? editHtml(n.id, ui.tagError || '') : `<button class="chip" data-action="add-tag" data-note="${esc(n.id)}">${icon('tag', 'icon icon-sm')}${t('tags.add')}</button>`;
   return `<span class="od-cluster" style="--od-gap:6px">${tags}${tail}</span>`;
 }

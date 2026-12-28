@@ -17,9 +17,9 @@ import { addMedia, addShot, hasPreview, removeShots, IMAGE_TYPES, mediaRefs, med
 /** Khung xem trước: ảnh theo thứ tự trong ghi chú tay, sơ đồ mermaid, rồi ảnh chụp màn hình kèm mốc */
 export function previewHtml(n: Note): string {
   if (!hasPreview(n)) return '';
-  const imgs = mediaRefs(n.raw).map(r => `<figure class="media-fig"><img data-media-id="${esc(r.id)}" alt="${esc(r.caption || t('media.caption.default'))}" loading="lazy"><figcaption class="small muted">${esc(r.caption)}</figcaption></figure>`);
+  const imgs = mediaRefs(n.raw).map(r => `<figure class="media-fig" data-part="pics"><img data-media-id="${esc(r.id)}" alt="${esc(r.caption || t('media.caption.default'))}" loading="lazy"><figcaption class="small muted">${esc(r.caption)}</figcaption></figure>`);
   const dias = mermaidBlocks(n.raw).map((src, i) => `<figure class="media-fig media-diagram" aria-label="${t('media.diagram.label')} ${i + 1}"><div class="mermaid-box" data-mermaid="${esc(src)}"></div></figure>`);
-  const shots = (n.shots || []).map(s => `<figure class="media-fig media-shot${s.kind === 'video' ? ' media-clip' : ''}">${s.kind === 'video'
+  const shots = (n.shots || []).map(s => `<figure class="media-fig media-shot${s.kind === 'video' ? ' media-clip' : ''}" data-part="shots">${s.kind === 'video'
     ? `<video data-media-id="${esc(s.id)}" controls preload="metadata" aria-label="${esc(t('media.clip.open', { time: fmtTimer(s.t) }))}"></video>`
     : `<img data-media-id="${esc(s.id)}" alt="${esc(t('media.shot.open', { time: fmtTimer(s.t) }))}" loading="lazy">`}<figcaption class="small muted">${n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(s.t)}">${icon('play', 'icon icon-xs')}${fmtTimer(s.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(s.t)}</span>`}<button class="btn btn-icon btn-sm btn-ghost" data-action="shot-del" data-note="${esc(n.id)}" data-id="${esc(s.id)}" aria-label="${esc(t(s.kind === 'video' ? 'media.clip.del' : 'media.shot.del', { time: fmtTimer(s.t) }))}">${icon('trash', 'icon icon-sm')}</button></figcaption></figure>`);
   // Ảnh tự chụp (#266): số ảnh và nút xoá hết, không đụng ảnh chụp tay

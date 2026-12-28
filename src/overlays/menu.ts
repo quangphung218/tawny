@@ -28,9 +28,11 @@ export interface MenuItem {
   attrs?: Record<string, string>;
 }
 /** focus: false giữ focus ở nút mở (ô nhập có gợi ý: người dùng vẫn gõ tiếp, ArrowDown mới vào menu) */
-export interface MenuOptions { label: string; subLabel?: string; focus?: boolean; /** class thêm cho menu, ví dụ menu-wide */ cls?: string }
+export interface MenuOptions { label: string; subLabel?: string; focus?: boolean; /** class thêm cho menu, ví dụ menu-wide */ cls?: string;
+  /** Dòng chữ trên đầu menu, chỉ để nhìn: trình đọc màn hình đọc label */ title?: string;
+  /** Chạy một lần khi menu đóng. back: focus về nút mở (Esc, Tab, chọn mục); false là bấm hay focus ra chỗ khác */ onClose?: (back: boolean) => void }
 
-interface Open { trigger: HTMLElement; root: HTMLElement; sub: HTMLElement | null; subOf: HTMLElement | null; items: MenuItem[]; subItems: MenuItem[]; kb: boolean; still: { x: number; y: number } | null }
+interface Open { trigger: HTMLElement; root: HTMLElement; sub: HTMLElement | null; subOf: HTMLElement | null; items: MenuItem[]; subItems: MenuItem[]; kb: boolean; still: { x: number; y: number } | null; onClose?: (back: boolean) => void }
 let cur: Open | null = null;
 /* #237: chỗ con trỏ chuột lần cuối. Menu hiện ra dưới con trỏ đứng yên thì Chromium vẫn gửi mouseover (toạ độ không đổi):
    mục dưới con trỏ không được giật focus khỏi mục đầu tới khi chuột thật sự di chuyển. */
@@ -64,12 +66,13 @@ function build(items: MenuItem[], label: string, level: number) {
 function itemsOf(menu: HTMLElement): HTMLElement[] { return $$(':scope > [role^="menuitem"]', menu); }
 
 /** Mở menu neo dưới nút `trigger`. Đang mở menu khác thì đóng menu đó trước. */
-export function openMenu(trigger: HTMLElement, items: MenuItem[], { label, subLabel = '', focus = true, cls = '' }: MenuOptions) {
+export function openMenu(trigger: HTMLElement, items: MenuItem[], { label, subLabel = '', focus = true, cls = '', title = '', onClose }: MenuOptions) {
   closeMenu(false);
   const root = build(items, label, 0);
+  if (title) root.insertAdjacentHTML('afterbegin', `<div class="menu-title" aria-hidden="true">${esc(title)}</div>`);
   if (cls) root.classList.add(...cls.split(/\s+/).filter(Boolean));
   document.body.append(root);
-  cur = { trigger, root, sub: null, subOf: null, items, subItems: [], kb: usingKeyboard(), still: pointer && { ...pointer } };
+  cur = { trigger, root, sub: null, subOf: null, items, subItems: [], kb: usingKeyboard(), still: pointer && { ...pointer }, onClose };
   trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('aria-controls', root.id);
   if (subLabel) root.dataset.subLabel = subLabel;
   place(root, trigger.getBoundingClientRect(), 'below');
@@ -83,6 +86,7 @@ export function closeMenu(focus = true) {
   closeSub(c);
   c.trigger.removeAttribute('aria-expanded'); c.trigger.removeAttribute('aria-controls');
   leave(c.root);
+  c.onClose?.(focus);
   if (focus) focusBack(c.trigger, c.kb);
 }
 export const menuOpen = () => !!cur;
@@ -114,7 +118,7 @@ function closeSub(c: Open) {
 }
 
 /** Đặt menu dưới nút (below) hoặc bên phải mục cha (right); hết chỗ thì lật lên trên / sang trái, cao quá thì cuộn trong menu. */
-function place(menu: HTMLElement, r: DOMRect, side: 'below' | 'right') {
+export function place(menu: HTMLElement, r: DOMRect, side: 'below' | 'right') {
   const vw = document.documentElement.clientWidth; const vh = window.innerHeight;
   menu.style.maxHeight = 'none'; menu.style.left = '0px'; menu.style.top = '0px';
   const w = menu.offsetWidth; const h = menu.offsetHeight;

@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { replaceState, state } from '../../src/core/state';
 import { copyRich } from '../../src/core/files';
 import { fresh } from '../../src/data/store';
-import { noteMarkdown, slackText, summaryHtml, summaryMarkdown } from '../../src/export';
+import { noteMarkdown, summaryHtml, summaryMarkdown } from '../../src/export';
 import { closeMenu } from '../../src/overlays/menu';
-import { exportMenu } from '../../src/screens/editor';
+import { exportMenu } from '../../src/export/share-dialog';
+import { setLocale } from '../../src/i18n';
+import { render } from '../../src/router';
 
 /* Định dạng xuất ghi chú (src/export) và menu Xuất file */
 const enhanced = () => ({
@@ -20,8 +22,8 @@ const note = (over: Record<string, unknown> = {}): any => ({
   transcript: [['me', 'Bắt đầu nhé'], ['spk2', 'Ok anh']], enhanced: enhanced(), ...over,
 });
 
-beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.name = 'Quang Phùng'; });
-afterEach(() => { closeMenu(false); vi.unstubAllGlobals(); });
+beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); Object.assign(state.settings, { onboarded: true, name: 'Quang Phùng' }); });
+afterEach(() => { closeMenu(false); setLocale('en'); vi.unstubAllGlobals(); });
 
 describe('summaryMarkdown', () => {
   it('có tiêu đề, ngày giờ, người dự và các mục tóm tắt, không kèm lời thoại', () => {
@@ -67,19 +69,6 @@ describe('noteMarkdown', () => {
   });
 });
 
-describe('slackText', () => {
-  it('mrkdwn: *đậm*, • gạch đầu dòng, ☐/☑ cho việc', () => {
-    const t = slackText(note());
-    expect(t.split('\n')[0]).toBe('*Họp P10*');
-    expect(t).toContain('Attendees: Quang Phùng, Ben Carter');
-    expect(t).toContain('*Key points*\n• Âm thanh hệ thống làm trước');
-    expect(t).toContain('☐ Viết helper (Ben Carter)');
-    expect(t).toContain('☑ Gửi biên bản (Chị Hà)');
-    expect(t).not.toContain('Bắt đầu nhé');
-  });
-  it('chưa tóm tắt', () => { expect(slackText(note({ enhanced: null }))).toContain('_Not summarized yet._'); });
-});
-
 describe('summaryHtml', () => {
   it('escape ký tự đặc biệt ở tiêu đề, nội dung và tên người nói', () => {
     const evil = '<img src=x onerror="a()"> & \'x\'';
@@ -121,23 +110,38 @@ describe('copyRich', () => {
   });
 });
 
-describe('menu Xuất file', () => {
-  const open = (n: any) => { state.notes.unshift(n); const b = document.createElement('button'); document.body.append(b); exportMenu(n.id, b); return [...document.querySelectorAll<HTMLElement>('.menu [role="menuitem"]')]; };
-  it('đủ 9 mục, không mở hộp thoại', () => {
-    // #158: thêm "Chia sẻ dạng trang (.html)" sau nhóm bản tóm tắt (mục PDF chỉ bản desktop, share-page.test.ts)
-    // #58: thêm "Markdown kèm ảnh (.zip)" ngay sau Ghi chú đầy đủ
-    const items = open(note({ audio: { id: 'a', mime: 'audio/webm', duration: 60, size: 1000 }, raw: 'Bảng\n![bảng](media:m-1)' }));
-    expect(items.map(b => b.querySelector('.menu-item-text')!.textContent)).toEqual(['Copy for Slack', 'Copy Markdown', 'Download summary (.md)', 'Share as a page (.html)…', 'Full note (.md)', 'Markdown with images (.zip)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording']);
-    expect(items.every(b => b.getAttribute('aria-disabled') !== 'true')).toBe(true);
+describe('menu Gửi biên bản và Xuất file (#350)', () => {
+  const open = (n: any) => { if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (x: string) => x }); vi.stubGlobal('scrollTo', () => {}); state.notes.unshift(n); location.hash = '#/note/' + n.id; render(); const b = document.querySelector<HTMLElement>('.toolbar [data-action="open-share"]')!; exportMenu(n.id, b); return b; };
+  const items = (level = 0) => [...document.querySelectorAll<HTMLElement>(`.menu[data-level="${level}"]:not(.is-leaving) > [role="menuitem"]`)];
+  const labels = (level = 0) => items(level).map(b => b.querySelector('.menu-item-text')!.textContent);
+  const hint = (b: HTMLElement) => b.querySelector('.menu-item-hint')?.textContent;
+  const FILES = ['Download summary (.md)', 'Full note (.md)', 'Markdown with images (.zip)', 'Transcript (.txt)', 'Subtitles (.srt)', 'Recording'];
+  const files = () => { items().find(b => b.textContent === 'Other files')!.click(); return items(1); };
+  it('đã tóm tắt: nút chính Gửi biên bản, menu ngắn, sáu kiểu file còn lại ở File khác, không mở hộp thoại', () => {
+    const b = open(note({ audio: { id: 'a', mime: 'audio/webm', duration: 60, size: 1000 }, raw: 'Bảng\n![bảng](media:m-1)' }));
+    expect(b.textContent).toBe('Send minutes'); expect(b.classList.contains('btn-primary')).toBe(true);
+    expect(document.querySelector('.menu-title')!.textContent).toBe('Send the bright part');
+    expect(labels()).toEqual(['Web page', 'Copy to paste', 'Choose the parts…', 'Other files']);
+    expect(files().every(x => x.getAttribute('aria-disabled') !== 'true')).toBe(true); expect(labels(1)).toEqual(FILES);
     expect(document.querySelector('#modal-root')!.innerHTML).toBe('');
   });
-  it('mục chưa dùng được thì khoá kèm lý do', () => {
-    const items = open(note({ enhanced: null, transcript: [] }));
-    const hint = (i: number) => items[i].querySelector('.menu-item-hint')?.textContent;
-    [0, 1, 2].forEach(i => { expect(items[i].getAttribute('aria-disabled')).toBe('true'); expect(hint(i)).toBe('Not summarized yet'); });
-    [3, 4].forEach(i => expect(items[i].getAttribute('aria-disabled')).toBeNull());
-    expect(items[5].getAttribute('aria-disabled')).toBe('true'); expect(hint(5)).toBe('No images in this note');
-    [6, 7].forEach(i => expect(hint(i)).toBe('No transcript yet'));
-    expect(hint(8)).toBe('No recording yet');
+  it('bản desktop có PDF, là mục đầu', () => { (window as any).tawny = { sharePdf: async () => new Uint8Array() }; open(note()); expect(labels()[0]).toBe('PDF'); delete (window as any).tawny; });
+  it('File khác: mục chưa dùng được thì khoá kèm lý do', () => {
+    open(note({ transcript: [] })); const f = files();
+    expect(f.map(hint)).toEqual([undefined, undefined, 'No images in this note', 'No transcript yet', 'No transcript yet', 'No recording yet']);
+    expect(f.map(b => b.getAttribute('aria-disabled'))).toEqual([null, null, 'true', 'true', 'true', 'true']);
+  });
+  it('chưa tóm tắt: nút Xuất file, đủ các file, mục cần bản tóm tắt thì khoá kèm lý do; không có vùng sáng', () => {
+    const b = open(note({ enhanced: null, transcript: [] }));
+    expect(b.textContent).toBe('Export'); expect(b.classList.contains('btn-primary')).toBe(false);
+    expect(labels()).toEqual(['Copy to paste', 'Web page…', ...FILES]);
+    expect(items().map(hint)).toEqual(['Not summarized yet', undefined, 'Not summarized yet', undefined, 'No images in this note', 'No transcript yet', 'No transcript yet', 'No recording yet']);
+    expect(document.documentElement.dataset.send).toBeUndefined();
+  });
+  it('tên menu cho VoiceOver kê các mục có nội dung, đúng thứ tự', () => {
+    setLocale('vi'); const e = { ...enhanced(), summary: 'S', points: ['P'], decisions: ['D'], questions: ['Q'] };
+    open(note({ enhanced: e })); expect(document.querySelector('.menu')!.getAttribute('aria-label')).toBe('Gửi biên bản, gồm: đã chốt, ai làm gì, tóm tắt, chi tiết, còn để ngỏ');
+    closeMenu(false); state.notes.shift();
+    open(note({ enhanced: { ...e, decisions: [], questions: [' '] } })); expect(document.querySelector('.menu:not(.is-leaving)')!.getAttribute('aria-label')).toBe('Gửi biên bản, gồm: ai làm gì, tóm tắt, chi tiết');
   });
 });

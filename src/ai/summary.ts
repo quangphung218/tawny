@@ -111,7 +111,7 @@ export function toEnhanced(j, n) {
   const l = meetingLang(n); const extra = a => { const due = parseDue(a.han, n.date, l); return { ...(due ? { due } : {}), ...ownerFor(n, a.nguoi) }; };
   const acts = Array.isArray(j.viec_can_lam) ? j.viec_can_lam : [];
   return attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions: arr(j.quyet_dinh),
-    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', done: false } : { text: a.han ? p(l, 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), done: false, ...extra(a) }).filter(a => a.text),
+    actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', noOwner: true, done: false } : { text: a.han ? p(l, 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), done: false, ...extra(a) }).filter(a => a.text),
     questions: arr(j.cau_hoi) });
 }
 export const CHUNK_CHARS = 6000;

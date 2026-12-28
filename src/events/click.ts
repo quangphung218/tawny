@@ -54,10 +54,10 @@ import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, rest
 import { acceptNoteFolderSuggest, dismissNoteFolderSuggest } from '../screens/folder-suggest';
 import { folderMenu, menuNewFolder, removeFolder, startFolderEdit } from '../screens/folders';
 import {
-  exportMenu, focusTLine, tScrollBehavior, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt, versionMenu,
+  focusTLine, tScrollBehavior, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt, versionMenu,
 } from '../screens/editor';
-import { allNotesFileName, noteMarkdown, slackText, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
-import { openShare } from '../export/share-dialog';
+import { allNotesFileName, noteMarkdown, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
+import { exportMenu, openParts, shareNow } from '../export/share-dialog';
 import { NOTES_PAGE } from '../screens/notes';
 import { TASKS_PAGE } from '../screens/tasks';
 import { obName, obPolicyModal, obSetup, holdDownload, resetOnboarding } from '../screens/onboarding';
@@ -383,9 +383,9 @@ export function onClick(e) {
       break; }
     case 'copy-link': copyText(btn.dataset.link, t('events.copy.link')); break;
     case 'copy-transcript': { const c = anyNote(noteId); if (c) copyText(c.transcript.map(x => `${whoName(c, x[0])}: ${x[1]}`).join('\n'), t('events.copy.transcript')); break; }
-    case 'copy-slack': copyRich(summaryHtml(n), slackText(n), t('events.copy.slack')); break;
-    case 'copy-summary-md': copyText(summaryMarkdown(n), t('events.copy.summaryMd')); break;
-    case 'share-page': case 'share-pdf': void openShare(noteId, btn.dataset.action === 'share-pdf' ? 'pdf' : 'html'); break;
+    case 'copy-minutes': copyRich(summaryHtml(n), summaryMarkdown(n), t('events.copy.minutes')); break;
+    case 'share-page': case 'share-pdf': void shareNow(noteId, btn.dataset.action === 'share-pdf' ? 'pdf' : 'html'); break;
+    case 'share-parts': void openParts(noteId); break;
     case 'export-summary-md': download(summaryFileName(slug(n.title)), summaryMarkdown(n)); toast(t('events.export.summaryDownloading')); break;
     case 'export-md': download(slug(n.title) + '.md', noteMarkdown(n)); toast(t('events.export.mdDownloading')); break;
     case 'export-all': download(allNotesFileName(), sortedNotes().map(noteMarkdown).join('\n\n---\n\n')); toast(t('events.export.allDownloading', { count: state.notes.length })); break;

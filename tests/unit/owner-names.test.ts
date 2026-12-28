@@ -8,7 +8,7 @@ import { moveTasks, personKey, personPage, tasksLeft } from '../../src/data/peop
 import { allActions, blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { ActionItem, Note } from '../../src/data/types';
-import { noteMarkdown, slackText } from '../../src/export';
+import { noteMarkdown, summaryHtml } from '../../src/export';
 import { AUDIO, sharePage, type ShareOptions } from '../../src/export/share-page';
 import { setLocale } from '../../src/i18n';
 import { carryReminders } from '../../src/reminders/link';
@@ -71,7 +71,7 @@ describe('việc của nhiều người (#356)', () => {
   const tasks = (name: string) => personPage(personKey(name))?.tasks.map(x => x.action.text);
   it('mọi kiểu xuất và Hỏi đáp ghi đủ các tên', () => {
     const n = shared('Carlos Vega và Nguyễn Lan'); const want = '(Carlos Vega và Nguyễn Lan)';
-    for (const s of [noteMarkdown(n), slackText(n), sharePage(n, ALL, {}).join(''), packContext(rankNotes([n], 'việc', '2026-10-02'), 'việc', 4000, 'vi').ctx]) expect(s).toContain(want);
+    for (const s of [noteMarkdown(n), summaryHtml(n), sharePage(n, ALL, {}).join(''), packContext(rankNotes([n], 'việc', '2026-10-02'), 'việc', 4000, 'vi').ctx]) expect(s).toContain(want);
   });
   it('trang của từng người có việc chung; việc có người dùng vẫn ở màn Việc cần làm', () => {
     shared('Carlos Vega và Nguyễn Lan', 'anh Minh, chị Lan', 'An Vũ và Carlos Vega');
