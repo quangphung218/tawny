@@ -331,7 +331,14 @@ Tawny reads the macOS Calendar app. This includes Google or Outlook accounts tha
 
 Today's and tomorrow's meetings show as notes on Home and in Notes. Tawny skips all-day events.
 
-Tawny reads the calendar again when the app opens, when you go back to its window, and every 10 minutes. If an event moves or is cancelled, Tawny never changes or removes the notes that you wrote, recorded, or summarised.
+Tawny reads the calendar again when the app opens, when you go back to its window, and every 10 minutes. The date and the time of a note follow the event:
+
+- **The event moves today or to tomorrow.** The note gets the new date and time. This also applies if you typed text, or added a folder or a tag. Your text stays the same.
+- **The event moves to a later day.** A note with text or a changed title stays on the old day.
+- **You recorded or summarised the meeting.** The note keeps its date and time.
+- **The event is cancelled.** Tawny removes the note only if the note is empty and you did not change the title.
+
+If the calendar moves the end of a meeting to a later time, the recording does not stop at the old end time.
 
 Tawny also keeps these changes:
 

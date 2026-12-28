@@ -367,7 +367,14 @@ Tawny đọc lịch trong app Lịch của Mac, gồm cả tài khoản Google h
 2. Cho phép khi macOS hỏi quyền lịch. Dòng dưới công tắc đổi thành "Đã kết nối · N lịch".
 3. Cuộc họp hôm nay và ngày mai hiện thành ghi chú ở Trang chủ và màn Ghi chú. Sự kiện cả ngày không được đưa vào.
 
-App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Khi sự kiện đổi giờ hay bị huỷ, app không sửa hay xoá ghi chú bạn đã viết, ghi âm hay tóm tắt.
+App đọc lại lịch khi mở app, khi quay lại cửa sổ app và mỗi 10 phút. Ngày và giờ của ghi chú theo sự kiện:
+
+- **Sự kiện đổi giờ trong hôm nay hoặc sang ngày mai**: ghi chú nhận ngày và giờ mới. Ghi chú đã có chữ, thư mục hay nhãn cũng vậy. Chữ bạn gõ giữ nguyên.
+- **Sự kiện dời sang ngày xa hơn**: ghi chú đã có chữ hoặc đã đổi tên ở lại ngày cũ.
+- **Bạn đã ghi âm hay tóm tắt cuộc họp**: ghi chú giữ ngày và giờ cũ.
+- **Sự kiện bị huỷ**: app chỉ xoá ghi chú còn trống và chưa đổi tên.
+
+Nếu lịch dời giờ kết thúc ra sau, bản ghi không tự dừng theo giờ kết thúc cũ.
 
 App cũng giữ các thay đổi sau:
 

@@ -163,6 +163,32 @@ test('đồng bộ khi focus: giữ tên đã gõ, ghi chú đang mở theo gi�
   await expect(page.locator('.today-list')).not.toContainText('Design review');
 });
 
+test('ghi chú đã có chữ theo sự kiện khi đổi giờ và sang ngày mai: một ghi chú, chữ còn nguyên (#359)', async () => {
+  test.setTimeout(90_000);
+  const file = path.join(tmp, 'moved.json');
+  const calendar = (h: number, day = 0) => {
+    const at = (x: number) => { const d = todayAt(x, 50); d.setDate(d.getDate() + day); return d.toISOString(); };
+    writeFileSync(file, JSON.stringify([{ id: 'b', title: 'Budget call', start: at(h), end: at(h + 1), allDay: false, calendar: 'Work', attendees: [] }]));
+  };
+  calendar(14);
+  const { page } = await open('', todayAt(9, 15), { FAKE_EVENTS_FILE: file });
+  await expect(await turnOnMacCalendar(page)).toContainText('Connected · 2 calendars');
+  const [first] = await calNotes(page); const text = 'Agenda: 1. budget 2. hiring';
+  await page.evaluate(id => { location.hash = '#/note/' + id; }, first.id);
+  await page.locator('#notes-area').fill(text);
+
+  const focusBack = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  calendar(15); await focusBack();
+  await expect(page.locator('.meta-when')).toContainText('15:50');
+  await expect(page.locator('#notes-area')).toHaveValue(text);
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await expect(page.locator('#view')).toContainText('15:50');
+  await expect(page.locator('#view')).not.toContainText('14:50');
+
+  calendar(10, 1); await focusBack();
+  await expect.poll(async () => (await calNotes(page)).map((n: any) => [n.id, n.raw, n.start, n.date > first.date])).toEqual([[first.id, text, '10:50', true]]);
+});
+
 test('cuộc họp kết thúc lúc 00:00: Trang chủ hiện đang diễn ra, có nút Ghi âm (#304)', async () => {
   test.setTimeout(90_000);
   const file = path.join(tmp, 'midnight.json');

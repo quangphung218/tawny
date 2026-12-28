@@ -41,11 +41,16 @@ export function isLongEvent(n: Span): boolean { return minutesPastStart(n) - min
 const spansToday = (n: Note) => n.calendar && n.date < todayISO() && minutesPastEnd(n) < 0;
 /** Ghi chú thuộc hôm nay: của ngày hôm nay, hoặc cuộc họp trong lịch từ hôm trước còn đang diễn ra */
 export function inToday(n: Note): boolean { return n.date === todayISO() || spansToday(n); }
-/** Bản ghi đã dài seconds giây của ghi chú gắn lịch: đã quá giờ kết thúc hơn 5 phút. Ghi chú của ngày khác chỉ tính khi bắt đầu ghi
-    trước giờ kết thúc (ghi qua 0 giờ); ghi thêm vào ghi chú cũ thì không. */
+/** Giờ của lịch ở lần đồng bộ gần nhất (calendar/sync.ts). Ghi chú đang ghi hay đã ghi giữ giờ của nó, nên giờ của lịch có thể khác.
+    Chỉ trong bộ nhớ: app mở lại thì đồng bộ ngay */
+const calTimes = new WeakMap<Note, Span>();
+export function setCalendarTimes(n: Note, at: Span) { calTimes.set(n, at); }
+/** Bản ghi đã dài seconds giây của ghi chú gắn lịch: đã quá giờ kết thúc hơn 5 phút. Lịch đã dời giờ kết thúc ra sau thì tính
+    theo lịch (#359). Ghi chú của ngày khác chỉ tính khi bắt đầu ghi trước giờ kết thúc (ghi qua 0 giờ); ghi thêm vào ghi chú cũ thì không. */
 export function recPastCalendarEnd(n: Note, seconds: number): boolean {
   if (!n.calendar || !n.end) return false;
-  const past = minutesPastEnd(n);
+  const at = calTimes.get(n);
+  const past = Math.min(minutesPastEnd(n), at ? minutesPastEnd(at) : Infinity);
   return past > 5 && (n.date === todayISO() || seconds >= past * 60);
 }
 export function dateGroup(iso) {

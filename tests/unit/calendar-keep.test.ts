@@ -25,6 +25,8 @@ const occ = (id: string, origin: string, start: string, end: string) => ev(id, s
 const times = (notes: Note[]) => Object.fromEntries(notes.map(n => [n.id, `${n.date} ${n.start}`]));
 const byStart = (notes: Note[], start: string, date = D1) => notes.find(n => n.start === start && n.date === date)!;
 
+const SAID: Note['transcript'] = [['me', 'Xin chào', 0]];
+
 let fetched: CalendarFetch;
 const sync = async (...events: CalendarEvent[]) => { fetched = { ok: true, calendars: 1, events }; await syncCalendar(); };
 const calNotes = () => state.notes.filter(n => n.id.startsWith('cal-'));
@@ -114,10 +116,10 @@ describe('#309: ghi chú giữ id khi sự kiện đổi giờ', () => {
     expect(r.notes).toHaveLength(1); expect(r.notes[0].id).not.toBe(r.id);
   });
 
-  it('ghi chú đã có nội dung không theo sự kiện sang ngày khác', () => {
+  it('ghi chú đã có lời thoại không theo sự kiện sang ngày khác', () => {
     const notes: Note[] = [];
     upsertEvents(notes, [ev('b', `${D1}T10:00`, `${D1}T11:00`)], DAYS);
-    notes[0].raw = 'đã họp'; const { id } = notes[0];
+    notes[0].transcript = SAID; const { id } = notes[0];
     const moved = [ev('b', `${D2}T10:00`, `${D2}T11:00`)];
     upsertEvents(notes, moved, DAYS);
     expect(notes).toHaveLength(2); expect(times(notes)[id]).toBe(`${D1} 10:00`);
@@ -157,11 +159,11 @@ describe('#309: ghi chú giữ id khi sự kiện đổi giờ', () => {
     expect(calNotes()).toEqual([]);
   });
 
-  it('chuỗi lặp, ghi chú có nội dung, lần hôm nay dời sang ngày mai: ghi chú cũ giữ nguyên, ngày mai có ghi chú mới', () => {
+  it('chuỗi lặp, ghi chú đã có lời thoại, lần hôm nay dời sang ngày mai: ghi chú cũ giữ nguyên, ngày mai có ghi chú mới', () => {
     const notes: Note[] = [];
     const first = occ('x', `${D1}T15:00`, `${D1}T15:00`, `${D1}T15:15`), next = occ('x', `${D2}T15:00`, `${D2}T15:00`, `${D2}T15:15`);
     upsertEvents(notes, [first, next], DAYS);
-    const a = byStart(notes, '15:00'), b = byStart(notes, '15:00', D2); a.raw = 'đã viết'; b.title = 'Tên của lần ngày mai';
+    const a = byStart(notes, '15:00'), b = byStart(notes, '15:00', D2); a.transcript = SAID; b.title = 'Tên của lần ngày mai';
     // Lần của ngày mai bị huỷ, lần hôm nay dời vào đúng giờ đó: không nhận ghi chú của lần kia
     const moved = [occ('x', `${D1}T15:00`, `${D2}T15:00`, `${D2}T15:15`)];
     upsertEvents(notes, moved, DAYS);
@@ -172,7 +174,7 @@ describe('#309: ghi chú giữ id khi sự kiện đổi giờ', () => {
 
   it('lần ngày mai đã xoá rồi bị huỷ, lần hôm nay dời vào đúng giờ đó: vẫn hiện', async () => {
     await sync(occ('x', `${D1}T15:00`, `${D1}T15:00`, `${D1}T15:15`), occ('x', `${D2}T15:00`, `${D2}T15:00`, `${D2}T15:15`));
-    byStart(calNotes(), '15:00').raw = 'đã viết';
+    byStart(calNotes(), '15:00').transcript = SAID;
     const b = byStart(calNotes(), '15:00', D2); state.notes = state.notes.filter(n => n !== b); rememberDeleted([b]);
     for (const h of ['15', '17']) {
       await sync(occ('x', `${D1}T15:00`, `${D2}T${h}:00`, `${D2}T${h}:15`));
@@ -390,9 +392,9 @@ describe('#307: ghi chú lịch đã xoá không quay lại', () => {
 });
 
 describe('sự kiện đơn dời sang ngày khác lần thứ hai, còn ghi chú của ngày đã qua', () => {
-  /** Ghi chú D1 có chữ người dùng gõ nên ở lại; ghi chú D2 là của lần dời thứ nhất. Hôm nay là D2 */
+  /** Ghi chú D1 đã có lời thoại nên ở lại; ghi chú D2 là của lần dời thứ nhất. Hôm nay là D2 */
   const postponed = async () => {
-    await sync(ev('b', `${D1}T16:00`, `${D1}T17:00`)); calNotes()[0].raw = 'chuẩn bị';
+    await sync(ev('b', `${D1}T16:00`, `${D1}T17:00`)); calNotes()[0].transcript = SAID;
     await sync(ev('b', `${D2}T16:00`, `${D2}T17:00`));
     vi.setSystemTime(new Date(`${D2}T08:00`)); await sync(ev('b', `${D2}T16:00`, `${D2}T17:00`));
     return calNotes().find(n => n.date === D2)!;
@@ -415,5 +417,138 @@ describe('sự kiện đơn dời sang ngày khác lần thứ hai, còn ghi ch�
     const { id } = await postponed(); history.replaceState(null, '', '#/note/' + id);
     await again();
     expect(calNotes().filter(x => x.date !== D1).map(x => [x.id, x.date])).toEqual([[id, D3]]);
+  });
+});
+
+describe('#359: ghi chú chưa ghi theo giờ của lịch, kể cả khi đã có chữ', () => {
+  const AGENDA = 'Agenda: 1. budget 2. hiring';
+  const one = (d: string, h: string, extra: Partial<CalendarEvent> = {}) => ev('b', `${d}T${h}:00`, `${d}T${h}:45`, extra);
+  /** Ghi chú của một cuộc họp 14:00 hôm nay, đã có `patch` */
+  const made = (patch: Partial<Note> = {}) => { const notes: Note[] = []; upsertEvents(notes, [one(D1, '14')], DAYS); Object.assign(notes[0], patch); return notes; };
+
+  it('chữ gõ, dời giờ cùng ngày: giờ mới, chữ còn nguyên, Trang chủ hiện giờ mới', async () => {
+    await sync(one(D1, '14')); const { id } = calNotes()[0]; calNotes()[0].raw = AGENDA;
+    await sync(one(D1, '16'));
+    expect(calNotes()).toHaveLength(1);
+    expect(calNotes()[0]).toMatchObject({ id, title: 'Họp b', raw: AGENDA, date: D1, start: '16:00', end: '16:45' });
+    render(); expect(document.querySelector('#view')!.textContent).toContain('16:00');
+    expect(document.querySelector('#view')!.textContent).not.toContain('14:00');
+  });
+
+  it('chữ gõ, sang ngày mai rồi dời về: một ghi chú, một id, chữ còn nguyên', () => {
+    const notes = made({ raw: AGENDA }); const { id } = notes[0];
+    for (const [d, h] of [[D2, '09'], [D2, '11'], [D1, '18']]) {
+      expect(upsertEvents(notes, [one(d, h)], DAYS)).toBe(true);
+      expect(notes.map(n => [n.id, n.raw, n.date, n.start])).toEqual([[id, AGENDA, d, `${h}:00`]]);
+      expect(upsertEvents(notes, [one(d, h)], DAYS)).toBe(false);
+    }
+  });
+
+  it('kết thúc qua 0 giờ: ngày kết thúc cũng theo lịch', () => {
+    const notes = made({ raw: AGENDA });
+    upsertEvents(notes, [ev('b', `${D1}T23:00`, `${D2}T00:30`)], DAYS);
+    expect(notes[0]).toMatchObject({ start: '23:00', end: '00:30', endDate: D2 });
+    upsertEvents(notes, [one(D1, '20')], DAYS);
+    expect(notes[0].endDate).toBeUndefined();
+  });
+
+  it.each<[string, Partial<Note>]>([
+    ['thư mục', { folder: 'f-1' }], ['nhãn', { tags: ['q4'] }], ['dấu', { marks: [{ t: 3 }] }], ['hỏi đáp', { chat: [{ q: 'a' }] }],
+    ['tài liệu', { doc: { tpl: 'doc-minutes', name: 'Biên bản', at: 0, sections: [] } }],
+  ])('chỉ có %s: theo giờ mới, kể cả sang ngày mai', (_n, patch) => {
+    const notes = made(patch); const { id } = notes[0];
+    upsertEvents(notes, [one(D1, '16')], DAYS); expect(times(notes)).toEqual({ [id]: `${D1} 16:00` });
+    upsertEvents(notes, [one(D2, '10')], DAYS); expect(times(notes)).toEqual({ [id]: `${D2} 10:00` });
+    expect(notes[0]).toMatchObject(patch);
+  });
+
+  it.each<[string, Partial<Note>]>([
+    ['file ghi âm', { audio: { id: 'a', mime: 'audio/webm', size: 1, duration: 9, createdAt: 0 } }], ['lời thoại', { transcript: SAID }],
+    ['bản tóm tắt', { enhanced: { summary: 'x', points: [], decisions: [], actions: [], questions: [] } as any }], ['phiên bản tóm tắt', { versions: [{}] }], ['ảnh chụp', { shots: [{ id: 'm', t: 1 }] }],
+    ['file ghi âm đã xoá', { duration: 12 }], ['bản ghi vừa dừng, file chưa lưu xong', { recLang: 'vi' }],
+  ])('đã có %s: giờ không đổi khi dời trong ngày hay sang ngày mai', (_n, patch) => {
+    for (const to of [one(D1, '16'), one(D2, '10')]) {
+      const notes = made({ raw: AGENDA, ...patch }); const { id } = notes[0];
+      upsertEvents(notes, [to], DAYS);
+      expect(notes.find(n => n.id === id)).toMatchObject({ raw: AGENDA, date: D1, start: '14:00', end: '14:45' });
+    }
+  });
+
+  it('chuỗi lặp dời một lần sang ngày mai: ghi chú có chữ đi theo đúng lần của nó', () => {
+    const notes: Note[] = []; const next = occ('x', `${D2}T15:00`, `${D2}T15:00`, `${D2}T15:15`);
+    upsertEvents(notes, [occ('x', `${D1}T15:00`, `${D1}T15:00`, `${D1}T15:15`), next], DAYS);
+    const a = byStart(notes, '15:00'), b = byStart(notes, '15:00', D2); a.raw = AGENDA; b.raw = 'của ngày mai';
+    for (const h of ['10', '15']) {
+      upsertEvents(notes, [occ('x', `${D1}T15:00`, `${D2}T${h}:00`, `${D2}T${h}:15`), h === '15' ? occ('x', `${D2}T15:00`, `${D2}T17:00`, `${D2}T17:15`) : next], DAYS);
+      expect(notes.map(n => [n.id, n.raw, n.date, n.start]).sort()).toEqual([[a.id, AGENDA, D2, `${h}:00`], [b.id, 'của ngày mai', D2, h === '15' ? '17:00' : '15:00']].sort());
+    }
+  });
+
+  it('chuỗi lặp: lần hôm nay (có chữ) bị huỷ, lần mới vào khung: không nhập làm một', () => {
+    const notes: Note[] = []; const day = (d: string) => occ('x', `${d}T15:00`, `${d}T15:00`, `${d}T15:15`);
+    upsertEvents(notes, [day(D1)], DAYS); notes[0].raw = AGENDA; const { id } = notes[0];
+    upsertEvents(notes, [day(D2)], DAYS);
+    expect(notes).toHaveLength(2); expect(notes.find(n => n.id === id)).toMatchObject({ raw: AGENDA, date: D1 });
+  });
+
+  it.each([['sự kiện đơn', false], ['chuỗi lặp', true]])('%s: hai ghi chú trùng có từ bản trước thì giữ cả hai, đứng thứ tự nào cũng vậy', (_n, series) => {
+    const extra = series ? { occurrence: new Date(`${D1}T14:00`).toISOString() } : {};
+    for (const order of [1, -1]) for (const raw of ['', 'chữ ở ghi chú mới']) {
+      const notes: Note[] = []; upsertEvents(notes, [one(D1, '14', extra)], DAYS); notes[0].raw = AGENDA;
+      const twin: Note = { ...notes[0], id: 'cal-moi', raw, date: D2, start: '10:00', end: '10:45' };
+      if (order > 0) notes.push(twin); else notes.unshift(twin);
+      const old = notes.find(n => n !== twin)!; const before = JSON.stringify(notes);
+      upsertEvents(notes, [one(D2, '10', extra)], DAYS); expect(JSON.stringify(notes)).toBe(before);
+      upsertEvents(notes, [one(D2, '12', extra)], DAYS);
+      expect(times(notes)).toEqual({ [old.id]: `${D1} 14:00`, [twin.id]: `${D2} 12:00` });
+    }
+  });
+
+  it('chuỗi lặp: ghi chú hôm nay đã ghi, lần đó dời sang ngày mai rồi dời về: ghi chú mới có chữ đi theo', () => {
+    const notes: Note[] = []; const to = (d: string, h: string) => upsertEvents(notes, [occ('x', `${D1}T14:00`, `${d}T${h}:00`, `${d}T${h}:15`)], DAYS);
+    to(D1, '14'); const a = notes[0]; a.transcript = SAID; to(D2, '10');
+    const b = notes.find(n => n !== a)!; b.raw = AGENDA; to(D1, '18');
+    expect(times(notes)).toEqual({ [a.id]: `${D1} 14:00`, [b.id]: `${D1} 18:00` }); expect(b.raw).toBe(AGENDA);
+  });
+
+  it('tên: đã đổi thì giữ; ghi chú cũ chưa biết tên lịch, đã có chữ thì cũng giữ', async () => {
+    await sync(one(D1, '14')); const n = calNotes()[0]; n.raw = AGENDA; n.title = 'Của tôi';
+    await sync(one(D1, '16', { title: 'Lịch đổi tên' }));
+    expect(calNotes()[0]).toMatchObject({ title: 'Của tôi', start: '16:00' });
+    delete n.calTitle; await sync(one(D1, '17', { title: 'Lịch đổi tên' })); await sync(one(D1, '18', { title: 'Tên nữa' }));
+    expect(calNotes()[0]).toMatchObject({ title: 'Của tôi', start: '18:00', raw: AGENDA });
+  });
+
+  it('tên: ghi chú có chữ giữ tên lúc đó; xoá hết chữ thì tên lại theo lịch, không bị coi là người dùng đã đổi', () => {
+    const notes = made({ raw: AGENDA }); const renamed = [one(D1, '16', { title: 'Lịch đổi tên' })];
+    upsertEvents(notes, renamed, DAYS); expect(notes[0]).toMatchObject({ title: 'Họp b', start: '16:00' });
+    notes[0].raw = ''; upsertEvents(notes, renamed, DAYS); expect(notes[0].title).toBe('Lịch đổi tên');
+  });
+
+  it('sự kiện bị huỷ: ghi chú có chữ ở lại, giờ không đổi', () => {
+    const notes = made({ raw: AGENDA });
+    expect(upsertEvents(notes, [], DAYS)).toBe(false);
+    expect(notes[0]).toMatchObject({ raw: AGENDA, date: D1, start: '14:00' });
+  });
+
+  it('ghi chú có chữ được nhắc ghi ở giờ mới, thẻ của giờ cũ mất', async () => {
+    startCalendarSync(calendarChanged);
+    await sync(ev('b', `${D1}T13:50`, `${D1}T14:30`)); calNotes()[0].raw = AGENDA; detectCheck();
+    const card = { kind: 'cal', noteId: calNotes()[0].id }; expect(det.card).toEqual(card);
+    await sync(ev('b', `${D1}T16:00`, `${D1}T16:30`)); expect(det.card).toBeNull();
+    detectCheck(); expect(det.card).toBeNull();
+    vi.setSystemTime(new Date(`${D1}T15:55`)); detectCheck(); expect(det.card).toEqual(card);
+  });
+
+  it('đang gõ trong ghi chú lúc đồng bộ: chữ, focus và con trỏ còn nguyên, giờ trên đầu ghi chú là giờ mới', async () => {
+    startCalendarSync(calendarChanged);
+    await sync(one(D1, '14')); history.replaceState(null, '', '#/note/' + calNotes()[0].id); render();
+    const area = document.querySelector<HTMLTextAreaElement>('#notes-area')!;
+    area.focus(); area.value = AGENDA; onInput({ target: area }); area.setSelectionRange(3, 3);
+    await sync(one(D1, '16'));
+    expect(document.querySelector('.meta-when')?.textContent).toContain('16:00');
+    const now = document.querySelector<HTMLTextAreaElement>('#notes-area')!;
+    expect(now).toBe(area); expect(document.activeElement).toBe(area);
+    expect([area.value, area.selectionStart, calNotes()[0].raw]).toEqual([AGENDA, 3, AGENDA]);
   });
 });
