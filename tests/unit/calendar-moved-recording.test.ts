@@ -13,8 +13,10 @@ import { media, recStop, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
 
 /* #359: bản ghi không tự dừng theo giờ kết thúc cũ khi sự kiện đã dời ra sau. Đồng hồ giả, ghi thật bằng micro giả không có tiếng. */
+/** Lưu file ghi âm mất chừng này ms; files: id các file đang có trong kho */
+const disk = vi.hoisted(() => ({ ms: 0, files: new Set<string>() }));
 vi.mock('../../src/data/audio-db', () => ({
-  AudioDB: { put: async () => {}, putDurable: async () => {}, putAll: async () => {}, get: async () => undefined, del: async () => {}, delPrefix: async () => {}, clear: async () => {} },
+  AudioDB: { put: async () => {}, putDurable: async (id: string) => { if (disk.ms) await new Promise(r => setTimeout(r, disk.ms)); disk.files.add(id); }, putAll: async () => {}, get: async () => undefined, del: async (id: string) => { disk.files.delete(id); }, delPrefix: async () => {}, clear: async () => {} },
 }));
 const D1 = '2026-10-02', D2 = '2026-10-03';
 const at = (hm: string, d = D1) => vi.setSystemTime(new Date(`${d}T${hm}`));
@@ -32,6 +34,7 @@ const stop = async () => { recStop({ silentReview: true }); await vi.advanceTime
 const toasts = () => document.querySelector('#toast-root')?.textContent || document.body.textContent || '';
 
 beforeEach(async () => {
+  disk.ms = 0; disk.files.clear();
   freezeTime(); mem.clear(); mountApp(); history.replaceState(null, '', '#/home');
   replaceState(fresh()); Object.assign(state.settings, { onboarded: true, autoEnhance: false }); state.notes = [];
   state.settings.calendars = { google: false, outlook: false, macos: true };
@@ -101,5 +104,26 @@ describe('#359: tự dừng theo giờ kết thúc của lịch', () => {
     at('14:01'); await record(n); await quiet(0.2);
     recStop({ silentReview: true }); delete n.audio;
     await sync(ev('10:00', '10:30', D2)); expect(n).toMatchObject({ date: D1, start: '14:00' });
+  });
+});
+
+/* Đã dừng, file ghi âm đang lưu: ghi chú trống chưa có audio. Đồng bộ xoá nó thì saveStopped xoá luôn file ghi âm. Không đặt raw: có chữ thì
+   hasContent che lỗi. */
+describe('#359: đồng bộ trong lúc lưu file ghi âm, ghi chú không có chữ', () => {
+  const series = { occurrence: new Date(`${D1}T14:00`).toISOString() };
+  it.each<[string, Partial<CalendarEvent>, CalendarEvent[], boolean]>([
+    ['sự kiện đơn sang ngày mai', {}, [ev('10:00', '10:30', D2)], false],
+    ['một lần của chuỗi lặp sang ngày mai', series, [ev('10:00', '10:30', D2, series)], false],
+    ['sự kiện bị huỷ', {}, [], false],
+    ['sang ngày mai, đã đồng bộ một lần trong lúc ghi', {}, [ev('10:00', '10:30', D2)], true],
+  ])('%s: ghi chú và file ghi âm còn nguyên', async (_n, extra, after, during) => {
+    await sync(ev('14:00', '14:30', D1, extra)); const n = calNotes()[0];
+    at('14:01'); await record(n); await quiet(0.2); if (during) await sync(...after);
+    disk.ms = 800; recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(100);
+    expect(n.audio).toBeUndefined(); expect(n.raw).toBe(''); expect(n.transcript).toEqual([]);
+    await sync(...after); await vi.advanceTimersByTimeAsync(3000);
+    expect(state.notes).toContain(n); expect(n).toMatchObject({ date: D1, start: '14:00' });
+    expect(n.audio && [...disk.files]).toEqual([n.audio?.id]);
+    await sync(...after); expect(state.notes).toContain(n);
   });
 });

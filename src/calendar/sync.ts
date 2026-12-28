@@ -62,7 +62,7 @@ export function forgetDeleted(id: string) {
 /**
  * Đưa sự kiện vào ghi chú. `days`: các ngày (YYYY-MM-DD) đã lấy đủ sự kiện. Bỏ sự kiện cả ngày và sự kiện bắt đầu ngoài `days`.
  * Ghi chú có rồi (calendar/match.ts): giữ id. Ngày và giờ theo lịch khi chưa held và không đang ghi (`keep`); tên theo lịch khi chưa có nội dung
- * và người dùng chưa đổi tên. Sự kiện không còn: xoá ghi chú chưa có nội dung và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ.
+ * và người dùng chưa đổi tên. Sự kiện không còn: xoá ghi chú chưa có nội dung, chưa held và chưa đổi tên. `moved` nhận id các ghi chú đã đổi giờ.
  * `deleted`: các lần họp đã xoá, không tạo lại; mục của ngày đã qua bị bỏ khỏi mảng này.
  * `taken`: id của ghi chú trong thùng rác, ghi chú mới không dùng lại.
  * `open`: ghi chú đang mở, sự kiện không còn trong `days` thì chưa xoá; lần đồng bộ sau khi rời ghi chú mới xoá. Trả true khi có thay đổi.
@@ -128,9 +128,10 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
     seen.add(id);
     changed = true;
   }
+  // held: vừa dừng ghi, file chưa lưu xong thì ghi chú chưa có audio nên hasContent chưa đúng. Xoá nó là mất luôn file ghi âm (recStop)
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i];
-    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !titleEdited(n) && !keep(n.id) && n.id !== open) { notes.splice(i, 1); changed = true; }
+    if (n.calendar && n.id.startsWith('cal-') && days.includes(n.date) && !seen.has(n.id) && !hasContent(n) && !held(n) && !titleEdited(n) && !keep(n.id) && n.id !== open) { notes.splice(i, 1); changed = true; }
   }
   return changed;
 }
