@@ -22,9 +22,9 @@ test.beforeAll(async () => {
   run = await launchApp(); ({ app, page } = run);
   await waitBooted(page);
   await editStore(page, s => {
-    s.notes.unshift({ id: ID, title: 'Họp với Chị Hà', date: '2026-10-02', start: '09:00', end: '', calendar: false, attendees: ['me', 'spk2'], folder: '', tags: [], template: 'general', duration: 60, raw: 'Ghi chú riêng của tôi',
+    s.notes.unshift({ id: ID, title: 'Họp với Chị Hà', date: '2026-10-02', start: '09:00', end: '', calendar: false, attendees: ['me', 'spk2', 'Nguyễn Lan'], folder: '', tags: [], template: 'general', duration: 60, raw: 'Ghi chú riêng của tôi',
       speakers: { spk2: 'Chị Hà' }, tsource: 'whisper-local', transcript: Array.from({ length: COUNT }, (_, i) => [i % 2 ? 'spk2' : 'me', line(i), i * 3]),
-      enhanced: { summary: 'Chốt phương án hai.', points: ['<img src=x onerror=alert(1)>'], decisions: [], actions: [{ text: 'Gửi biên bản', owner: 'spk2', done: false }], questions: [] } });
+      enhanced: { summary: 'Chốt phương án hai. Nguyễn Lan trình bày tiến độ.', points: ['<img src=x onerror=alert(1)>'], decisions: [], actions: [{ text: 'Gửi biên bản', owner: 'spk2', done: false }], questions: [] } });
   });
   await page.evaluate(() => { (window as any).__tawnyReloading = true; }); await page.reload(); await waitBooted(page);
   // File tải về đi thẳng vào thư mục tạm, không mở hộp Lưu của hệ điều hành
@@ -76,6 +76,7 @@ test('PDF của cuộc họp một giờ: đủ mọi dòng, khổ A4, không ch
   const whole = (i: number) => texts.filter(x => x.includes(flat(`Câu ${i} mở đầu,`)) && x.includes(flat(`hết câu ${i}.`))).length;
   expect(Array.from({ length: COUNT }, (_, i) => i).filter(i => whole(i) !== 1)).toEqual([]);
   expect(all).toContain(flat('Chốt phương án hai.')); expect(all).toContain(flat('<img src=x onerror=alert(1)>'));
+  expect(all).toContain(flat('Person 3 trình bày tiến độ.')); expect(all).not.toContain(flat('Nguyễn Lan')); // #357
   expect(all).not.toContain(flat('Chị Hà')); expect(all).not.toContain(flat('Ghi chú riêng của tôi'));
 });
 

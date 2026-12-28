@@ -1,4 +1,6 @@
-import type { Enhanced, Note } from '../data/types';
+import type { ActionItem, Enhanced, Note } from '../data/types';
+import { mentionedNames } from '../data/owner-names';
+import { ownerFor } from '../data/people';
 import { whoName } from '../data/query';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
 
@@ -32,8 +34,8 @@ const FILLER = /(?<![\p{L}\p{N}])(?:ừ+|ừm+|ờ+|à+|ạ|ok|oke|okay|vâng|d�
 // Câu chào kết (#234): xoá các cụm này rồi xoá tiếng đệm, còn dưới 2 từ thì là câu đệm. Câu có việc thật ("Thanks everyone,
 // Linda will send the slides Friday.") vẫn còn đủ chữ nên giữ. Đuôi chỉ thời gian ("next week", "tuần sau") đi liền sau cụm chào.
 const CLOSING = /(?<![\p{L}\p{N}])(?:see you|talk (?:to you )?(?:soon|later|tomorrow)|catch you|thanks?(?: you)?(?: (?:so|very) much)?(?: for (?:joining|coming|your time))?|bye(?: bye)?|goodbye|have a (?:good|nice|great) (?:day|weekend|week|one)|hẹn gặp lại|cảm ơn(?: (?:mọi người|cả nhà|các bạn|anh chị))?(?: (?:đã|vì) (?:tham gia|đến|dành thời gian))?|tạm biệt)(?:,? (?:all|guys|everyone|team|soon|later|then|tomorrow|again|next (?:week|time|month|monday|tuesday|wednesday|thursday|friday)|on (?:monday|tuesday|wednesday|thursday|friday)|mọi người|cả nhà|các bạn|anh chị|nhé|lần sau|tuần sau|ngày mai|buổi sau))*(?![\p{L}\p{N}])/giu;
-/** Regex khớp nguyên từ (tên người dự trong câu) */
-const wholeWord = (w: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu');
+/** Regex khớp nguyên từ, đúng chữ hoa thường (tên người dự trong câu) */
+const wholeWord = (w: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u');
 
 const MIN_WORDS = 4;
 const MAX = { summary: 2, points: 5, decisions: 5, actions: 8, questions: 5 };
@@ -99,13 +101,15 @@ function itemsOf(n: Pick<Note, 'raw' | 'transcript'>): Item[] {
   return out;
 }
 
-/** Người được giao: tên người dự có trong câu, không thì người nói (nếu là người dự), cuối cùng là chính mình. */
-function ownerOf(n: Note, it: Item) {
-  const lower = it.text.toLowerCase();
-  const named = (n.attendees || []).find(id => { const nm = String(whoName(n, id) || '').toLowerCase().trim(); if (!nm) return false; const last = nm.split(/\s+/).pop()!; return lower.includes(nm) || (last.length > 1 && wholeWord(last).test(lower)); });
-  if (named) return named;
-  if (it.speaker && (it.speaker === 'me' || (n.attendees || []).includes(it.speaker))) return it.speaker;
-  return 'me';
+/** Người được giao: tên trong câu ("Lan", "Phạm Lan", "Lan và Minh"; ownerFor gán người dự hay giữ chữ), không thì người nói, cuối cùng là chính mình. */
+function ownerOf(n: Note, it: Item): Pick<ActionItem, 'owner' | 'otherOwner'> {
+  const names = (n.attendees || []).map(id => ({ id, name: String(whoName(n, id) || '').toLowerCase().trim() })).filter(x => x.name);
+  const said = mentionedNames(it.text, names.map(x => x.name)); if (said) return ownerFor(n, said);
+  // Ghi chú gõ toàn chữ thường: "lan gửi báo giá". Tên viết hoa đã xét ở trên, nên chỉ so chữ thường
+  const named = names.find(({ name }) => { const last = name.split(/\s+/).pop()!; return it.text.includes(name) || (last.length > 1 && wholeWord(last).test(it.text)); });
+  if (named) return { owner: named.id };
+  if (it.speaker && (it.speaker === 'me' || (n.attendees || []).includes(it.speaker))) return { owner: it.speaker };
+  return { owner: 'me', ...(it.speaker ? { otherOwner: String(whoName(n, it.speaker)) } : {}) };
 }
 
 /** Có đủ chữ để tóm tắt nhanh không (ít nhất một câu không phải câu đệm). */
@@ -134,7 +138,7 @@ export function localSummary(n: Note, now = Date.now()): Enhanced {
     summary: top.map(it => it.text).join(' '),
     points: points.map(it => it.text),
     decisions: decisions.map(it => it.text),
-    actions: actions.map(it => { const owner = ownerOf(n, it); return { text: it.text, owner, done: false, ...(owner === 'me' && it.speaker && it.speaker !== 'me' ? { otherOwner: whoName(n, it.speaker) } : {}) }; }),
+    actions: actions.map(it => ({ text: it.text, done: false, ...ownerOf(n, it) })),
     questions: questions.map(it => it.text),
   };
   attachTimes(n, e);

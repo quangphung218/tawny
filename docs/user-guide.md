@@ -545,7 +545,7 @@ This feature is in the Mac app and is off by default. Tawny sends only the tasks
 2. Turn on **Send my tasks to Reminders** and allow access.
 3. To use a different list, select it in **Reminders list**.
 
-- **New tasks:** Tawny sends the tasks of new summaries automatically. To send an earlier task, click **Send to Reminders** next to it in **Action items**.
+- **New tasks:** Tawny sends the tasks of new summaries automatically. To send an earlier task, click **Send to Reminders** next to it in **Action items**. If you share a task with another person, send it in the same way.
 - **New summary of the same meeting:** if an earlier task is no longer in the summary, Tawny does not send the new tasks automatically. This prevents duplicates. Send them from **Action items**.
 - **Completion:** tick a task in Tawny or in Reminders to complete it in both.
 - **Text and due date:** a change in Tawny goes to Reminders. A change in Reminders stays only in Reminders.
@@ -721,13 +721,13 @@ Tawny stores all notes, transcripts, and recordings only on this computer.
 
 Unavailable items are grey and show the reason.
 
-Each task in the summary shows the person who must do it. The AI can give a task to a person who is not an attendee. The file then shows the name of that person.
+Each task in the summary shows the person who must do it. The AI can give a task to two or more people, or to a person who is not an attendee. The file then shows the names that the AI gave.
 
 **Share a meeting with a person who does not use Tawny:**
 
 1. Click **Export** › **Share as a page (.html)…**. For a PDF, click **PDF (.pdf)…**.
 2. Select what to include: summary, transcript, My notes, images, recording, and folder and tags. Only the summary is on at first.
-3. To replace the names of speakers, attendees, and task owners with "Person 1", "Person 2", turn on **Hide names**. Tawny leaves out tags and image captions. In the title and folder name, a one-word name is replaced when it starts with a capital letter, when it is written exactly as you typed the name, or when it is the whole title or folder name. The AI can give a task to a person who is not an attendee. Tawny also replaces the name of that person in the text, with or without accents. Other names typed in the title or text can remain. Read the file before you send it.
+3. To replace the names of speakers, attendees, and task owners with "Person 1", "Person 2", turn on **Hide names**. Tawny replaces these names in the title, the summary, the notes, and the transcript. Tawny leaves out tags and image captions. In the text, a one-word name is replaced only when it starts with a capital letter. In the title and folder name, a one-word name is also replaced when it is written exactly as you typed it. Names of other people, nicknames, and misspelled names can remain. Read the file before you send it.
 4. Click **Save page** or **Save PDF**.
 
 The page is one file. It opens in a browser without Tawny and without the internet. The reader can search the transcript. If you include the recording, the reader can click a time to play from that point.
