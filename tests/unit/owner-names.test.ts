@@ -89,6 +89,16 @@ describe('việc của nhiều người (#356)', () => {
     undo = moveTasks(n, [{ from: lan, to: { id: 'spk3', name: 'Hoa' } }], true); expect(a.otherOwner).toBe('Hoa'); undo();
     undo = moveTasks(n, [{ from: lan, to: { id: 'me', name: 'An Vũ' } }], true); expect(a).toMatchObject({ owner: 'me', otherOwner: 'chị An Vũ và Hoa' }); undo(); expect(a.otherOwner).toBe('chị Lan và Hoa');
   });
+  it.each([
+    ['John', 'John Smith', 'John Carter and Anna'], ['Lan', 'Nguyễn Lan', 'Phạm Lan và Hoa'], ['Trần Minh', 'Lê Tú', 'Trần Văn Minh và Hoa'], ['Lan', 'Hoa', 'Phạm Lan, Nguyễn Lan, Hoa'],
+  ])('người nói "%s" đổi thành "%s": "%s" là người khác, giữ nguyên chữ; gộp cũng vậy', (was, now, raw) => {
+    const n = note([], { speakers: { spk2: was, spk3: 'Tú' }, transcript: [['spk2', 'a', 1], ['spk3', 'b', 2]], enhanced: sum([act('Việc 0', 'me', { otherOwner: raw }), act('Việc 1', 'me', { otherOwner: `${was} và Bình` })]) });
+    const owners = () => n.enhanced!.actions.map(a => a.otherOwner || a.owner); const from = { id: 'spk2', name: was }; expect(tasksLeft(n, from)).toBe(1);
+    n.speakers!.spk2 = now; moveTasks(n, [{ from, to: { id: 'spk2', name: now } }]); expect(owners()).toEqual([raw, `${now} và Bình`]);
+    n.speakers!.spk2 = was; moveTasks(n, [{ from: { id: 'spk2', name: now }, to: from }]); expect(owners()[1]).toBe(`${was} và Bình`);
+    if (raw.includes(now)) return; expect(owners()[0]).toBe(raw);
+    const undo = moveTasks(n, [{ from, to: { id: 'spk3', name: 'Tú' } }], true); expect(owners()).toEqual([raw, 'Tú và Bình']); undo(); expect(owners()).toEqual([raw, `${was} và Bình`]);
+  });
   it('tóm tắt lại: lời nhắc của người dùng không sang việc gần giống của riêng người khác; sang việc chung có người dùng', () => {
     const key = 'r' + 'a'.repeat(32); const mine = () => act('Gửi báo giá mới cho khách hàng', 'me', { reminderId: key }); const n = note(PEOPLE);
     const carry = (otherOwner?: string) => { const a = act('Gửi báo giá cho khách hàng', 'me', otherOwner ? { otherOwner } : {}); carryReminders(n, [mine()], [a]); return a.reminderId; };
@@ -110,6 +120,12 @@ describe('tóm tắt nhanh gán người theo tên trong câu', () => {
     ['Phạm Lan sẽ gửi báo giá trước thứ sáu.', '? Phạm Lan'], ['Nhờ Lan gửi báo giá trước thứ sáu.', 'Nguyễn Lan'], ['Lan sẽ gửi báo giá cho Minh.', 'Nguyễn Lan'], ['Chị Lan sẽ gửi báo giá.', 'Nguyễn Lan'],
     ['Nguyễn Lan và Trần Văn Minh sẽ gửi báo giá.', '? Nguyễn Lan và Trần Văn Minh'], ['Carlos Vega và Lan sẽ gửi báo giá.', '? Carlos Vega và Lan'], ['lan sẽ gửi báo giá trước thứ sáu.', 'Nguyễn Lan'], ['Lan, Minh sẽ gửi báo giá.', '? Lan, Minh'], ['Thứ Hai, Lan sẽ gửi báo giá.', 'Nguyễn Lan'], ['Giao Phạm Lan gửi báo giá.', '? Phạm Lan'], ['Lan Anh sẽ gửi báo giá mới.', '? Lan Anh'], ['Cần gửi báo giá trước thứ sáu.', 'me'], ['An toàn lao động cần kiểm tra lại.', 'me'],
   ])('"%s": %s', (text, want) => { expect(owner(text)).toBe(want); });
+  // Từ đầu câu và thứ, tháng viết hoa không thuộc tên
+  it.each(['Cần Lan', 'Vậy Lan', 'Nhưng Lan', 'Chắc Lan', 'Còn Lan', 'Rồi Lan', 'Thứ Hai Lan', 'Sáng thứ Hai Lan', 'Sáng Thứ Hai Lan', 'Chủ Nhật Lan', 'Tháng Ba Lan', 'Monday Lan', 'Cần Nguyễn Lan', 'Cần Chị Lan', 'Đề nghị Lan', 'Tuần này Lan', 'Đến Thứ Hai Lan', 'Lan Thứ Hai'])('"%s sẽ gửi báo giá": Nguyễn Lan', s => { expect(owner(`${s} sẽ gửi báo giá mới cho khách.`)).toBe('Nguyễn Lan'); });
+  it.each([
+    ['Kiều Lan', LAN], ['Thu Lan', LAN], ['Hoàng Lan', LAN], ['Anna Smith', LAN], ['José Smith', LAN], ['June Smith', LAN], ['Phạm Lan', LAN], ['Kiều Thị Lan', ['Nguyễn Thị Lan']],
+  ])('"%s sẽ gửi báo giá", người dự %j: người khác, giữ chữ', (s, people) => { expect(owner(`${s} sẽ gửi báo giá mới cho khách.`, people)).toBe(`? ${s}`); });
+  it.each<[string, string[], string]>([['Perhaps John will send the new quote.', LAN, 'John Smith'], ['Cần Lan và Minh gửi báo giá mới.', ['Nguyễn Lan', 'Trần Minh'], '? Lan và Minh'], ['Thứ Hai Lan sẽ gửi báo giá mới.', ['Lê Hai', 'Nguyễn Lan'], 'Nguyễn Lan']])('"%s", người dự %j: %s', (s, people, want) => { expect(owner(s, people)).toBe(want); });
   it('câu có tên người dùng, người khác nói: việc của người dùng, không ghi tên người nói', () => { expect(owner('An sẽ gửi báo giá trước thứ sáu.', ['Nguyễn Lan'], 'Nguyễn Lan')).toBe('me'); });
 });
 
@@ -139,6 +155,10 @@ describe('ẩn tên trong mọi câu chữ (#357)', () => {
     ['Dana O’Brien ký', ["Dana O'Brien"], 'Person 2 ký'], ['Nguyễn Lan'.normalize('NFD') + ' ký', ['Nguyễn Lan'], 'Person 2 ký'],
     // Tên trong lịch kèm nơi làm, họ viết trước
     ['John Smith ký, gửi Smith, John', ['Smith, John'], 'Person 2 ký, gửi Person 2'], ['Nguyễn Lan ký, Lan trả', ['Nguyễn Lan - Acme'], 'Person 2 ký, Person 2 trả'], ['Nguyễn Lan ký', ['[NTQ] Nguyễn Lan'], 'Person 2 ký'], ['Nguyễn Lan ký', ['Nguyễn Lan/Acme'], 'Person 2 ký'],
+    // Bỏ tên đệm; đứng cạnh thứ, tháng, buổi
+    ['Theo Phạm Thu Hoa thì ổn. Phạm Hoa ký', ['Phạm Thị Thu Hoa'], 'Theo Person 2 thì ổn. Person 2 ký'], ['Phạm Thu Hoa ký, nhờ Thị Hoa gửi', ['Phạm Thị Thu Hoa'], 'Person 2 ký, nhờ Person 2 gửi'],
+    ['Đến Thứ Hai Lan gửi báo giá, hẹn Lan Thứ Ba', LAN, 'Đến Thứ Hai Person 2 gửi báo giá, hẹn Person 2 Thứ Ba'], ['On Monday Lan replies. In June Lan ships', LAN, 'On Monday Person 2 replies. In June Person 2 ships'], ['Hẹn Tháng Mười Hai Lan ký, đến Chiều Lan gửi', LAN, 'Hẹn Tháng Mười Hai Person 2 ký, đến Chiều Person 2 gửi'],
+    ['Nhờ June Lan gửi, đến Thứ Hai ký', ['Nguyễn Lan', 'Lê Hai'], 'Nhờ June Lan gửi, đến Thứ Hai ký'],
     // Từ thường giữ nguyên
     ['Hương thơm lan tỏa', ['Nguyễn Lan'], 'Hương thơm lan tỏa'], ['Lan tỏa thông điệp', ['Nguyễn Lan'], 'Lan tỏa thông điệp'], ['Hai bên thống nhất', ['Nguyễn Hải', 'Hai Nguyen'], 'Hai bên thống nhất'], ['Đã thanh toán. Thanh toán đủ', ['Lê Thanh'], 'Đã thanh toán. Thanh toán đủ'],
     ['Phương án hai. Thành công. An toàn là chính. Lý do: Công ty', ['Lê Phương', 'Trần Thành', 'Lý Công'], 'Phương án hai. Thành công. An toàn là chính. Lý do: Công ty'], ['Văn phòng mới, hẹn sáng mai', ['Trần Văn Minh', 'Lê Mai'], 'Văn phòng mới, hẹn sáng mai'], ['Will we ship? Will Reed ships.', ['Will Reed'], 'Will we ship? Person 2 ships.'],

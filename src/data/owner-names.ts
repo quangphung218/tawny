@@ -160,6 +160,10 @@ export function knownCalls(raw: string): Call[] {
     if (words.length < 2) { if (words[0]) one(words[0], true); continue; }
     const first = words[0]!; const last = words[words.length - 1]!; const turned = [[last, ...words.slice(0, -1)], [...words.slice(1), first], [last, first], [first, last]];
     out.push(...phrases(words), ...turned.filter(x => !isTitle(x[0]!)).map(x => ({ words: x, full: false })));
+    // Bỏ bớt từ ở giữa hay ở đầu, giữ thứ tự: "Phạm Thu Hoa" của Phạm Thị Thu Hoa (luật gán cũng coi là cùng người)
+    if (words.length > 2 && words.length < 8) for (let bits = 1; bits < 1 << (words.length - 1); bits++) {
+      const some = words.filter((_, i) => i === words.length - 1 || bits & (1 << i)); if (!isTitle(some[0]!) && !PARTICLES.has(some[0]!)) out.push({ words: some, full: false });
+    }
     callWords(words).forEach(w => one(w, false));
   }
   return out;
@@ -200,8 +204,9 @@ function whoIs(text: string, words: string[], sex: string, people: Form[]): stri
 }
 
 /** Một người trong chuỗi người làm. id: người đã biết. text: cách viết trong chuỗi, kèm xưng hô khi chỉ có tên gọi. named: là tên người.
-    at, end: vị trí của tên (không kể xưng hô) trong chuỗi NFC; from: vị trí tính cả xưng hô. */
-export interface OwnerPart { id?: string; text: string; main: string; named: boolean; from: number; at: number; end: number }
+    within: mọi từ trong chuỗi đều có trong tên đã biết ("chị Lan" của Nguyễn Lan). "John Carter" khớp người tên "John" nhưng dài hơn: có thể gán,
+    không được ghi đè. at, end: vị trí của tên (không kể xưng hô) trong chuỗi NFC; from: vị trí tính cả xưng hô. */
+export interface OwnerPart { id?: string; within: boolean; text: string; main: string; named: boolean; from: number; at: number; end: number }
 /** Từng người trong chuỗi người làm model trả (#355, #356). Nhãn chung ("khách hàng") bị bỏ. Chữ trong ngoặc chỉ tính khi là người đã biết hay đủ họ tên:
     "Lan (Acme)" là một người. Phần không hiểu ("gấp") vẫn là một mục không có id, để nơi gọi giữ nguyên chữ. */
 export function splitOwner(raw: string, people: Known[]): OwnerPart[] {
@@ -217,23 +222,50 @@ export function splitOwner(raw: string, people: Known[]): OwnerPart[] {
     const text = o && o.count === 1 && titled !== first ? `${titled.text} ${main}` : main;
     const id = mine ? 'me' : whoIs(whole, words, sexOf(o ? o.title : ''), forms) || (o ? forms.find(f => f.key === personKey(text))?.id : undefined);
     if (!id && (label || (seg.paren && !(o && o.count > 1 && isCap(o.main))))) return [];
-    return [{ ...(id ? { id } : {}), text, main, named: !!o || !!seg.auto, from: titled.at, at: first.at, end: stop.at + stop.text.length }];
+    const known = forms.find(f => f.id === id);
+    const within = !!id && (mine || [whole, text].some(x => personKey(x) === known?.key) || !!known?.names.some(x => words.length > 0 && words.length <= x.length && RULES.some(rule => rule(words, x))));
+    return [{ ...(id ? { id } : {}), within, text, main, named: !!o || !!seg.auto, from: titled.at, at: first.at, end: stop.at + stop.text.length }];
   });
 }
 
+/** Thứ, tháng, quý viết hoa đứng cạnh tên không thuộc tên đó: "Thứ Hai Lan sẽ gửi", "On Monday Lan replies". April, May, June cũng là tên
+    người, nên tháng tiếng Anh chỉ tính khi có giới từ đứng trước. */
+const NUM = 'một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười(?:\\s+(?:một|hai))?|\\d+';
+const DATES = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:thứ\\s+(?:hai|ba|tư|năm|sáu|bảy)|chủ\\s+nhật|tháng\\s+(?:giêng|chạp|${NUM})|quý\\s+(?:${NUM})|t[2-7]|cn|q[1-4]|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|(?<=(?:in|on|by|since|until|till|before|after|from|last|next|this|early|mid|late)\\s+)(?:january|february|march|april|may|june|july|august|september|october|november|december))(?![\\p{L}\\p{M}\\p{N}])`, 'giu');
+/** Buổi viết hoa. Cũng là tên người ("Sáng"), nên chỉ dùng khi xét từ đứng cạnh một tên khác */
+const DAYPARTS = new Set('sáng trưa chiều tối morning afternoon evening'.split(' '));
+/** Từ này thuộc một cụm chỉ thứ, tháng, quý trong câu s không */
+function datesIn(s: string): (w: Word) => boolean {
+  let at: [number, number][] | null = null;
+  return w => (at ||= [...s.matchAll(DATES)].map(m => [m.index, m.index + m[0].length])).some(([a, b]) => w.at >= a && w.at < b);
+}
+/** Họ và tên đệm hay đứng đầu một tên, ngoài FAMILY: "Kiều Lan", "Thu Lan" là một người khác Nguyễn Lan. Không ghi từ hay mở đầu câu. */
+const FIRSTS = new Set('kiều lâm tống hà phùng quách châu lưu nghiêm vương triệu đàm bạch chu doãn khổng mạc thạch giang minh thu ngọc phương hồng kim thanh tuyết bích mỹ xuân tú tuấn đức quang hữu văn thị thuý thúy thuỳ thùy hải bảo gia khánh diệu mộng ánh yến trúc tường'.split(' '));
 /** Từ viết hoa đầu câu đứng trước tên mà không thuộc tên: "Nhờ Lan gửi…" */
-const OPENERS = new Set('nhờ giao gặp gọi hỏi gửi báo nhắc mời cho để và với của thì theo hôm nay mai sáng chiều tối tuần ask call email remind tell meet let have assign ping then and but so if when maybe'.split(' '));
+const OPENERS = new Set('cần còn có là rồi vậy chắc nếu khi sau need can could should would please also next now today tomorrow okay ok yes well nhờ giao gặp gọi hỏi gửi báo nhắc mời cho để và với của thì theo hôm nay mai sáng chiều tối tuần ask call email remind tell meet let have assign ping then and but so if when maybe'.split(' '));
 /** Người đầu tiên trong câu được gọi bằng một từ của `people`, lấy cả cụm tên viết hoa quanh từ đó và các tên nối bằng "và", "and", "&":
     "Phạm Lan sẽ gửi" là "Phạm Lan", không phải "Lan". Không có ai thì ''. */
 export function mentionedNames(raw: string, people: string[]): string {
-  const s = raw.normalize('NFC'); const ws = wordsOf(s); const calls = new Set(people.flatMap(p => { return formOf({ id: '', name: p }).names.flatMap(x => [...callWords(x), ...x.slice(x.length > 2 ? 1 : 0)]); }).map(personKey));
+  const s = raw.normalize('NFC'); const ws = wordsOf(s); const names = people.flatMap(p => formOf({ id: '', name: p }).names); const date = datesIn(s);
+  const calls = new Set(names.flatMap(x => [...callWords(x), ...x.slice(x.length > 2 ? 1 : 0)]).map(personKey)); const known = (i: number) => calls.has(personKey(ws[i]!.text));
+  const family = (i: number) => FAMILY.has(ws[i]!.text.toLowerCase());
+  // Họ kiểu phương Tây ("Smith" của John Smith): từ đứng trước không có chữ riêng của tiếng Việt là tên của một người khác ("Anna Smith", "José Smith")
+  const surnames = new Set(names.filter(x => x.length > 1 && callWords(x).length > 1).map(x => personKey(x[x.length - 1]!)));
   const gap = (i: number) => s.slice(ws[i]!.at + ws[i]!.text.length, ws[i + 1]!.at); const near = (i: number) => i >= 0 && i + 1 < ws.length && /^\s+$/.test(gap(i));
   const starts = (i: number) => i === 0 || /[.!?:…]\s*["“(]*$/.test(gap(i - 1));
   const compound = (i: number) => near(i) && isCompound(ws[i]!.text, ws[i + 1]!.text);
+  // Từ đầu câu luôn viết hoa ("Cần Lan gửi"), nên chỉ là một phần của tên khi có dấu hiệu khác
+  const opener = (a: number, b: number) => {
+    const w = ws[a]!.text; if (isTitle(w) || known(a) || family(a) || FIRSTS.has(w.toLowerCase())) return false;
+    if (isTitle(ws[a + 1]!.text)) return true;
+    if (family(a + 1)) return b > a + 1;
+    if (b === a + 1 && /^[\u0000-\u00ff]+$/.test(w) && surnames.has(personKey(ws[b]!.text))) return false;
+    return ws.slice(a + 1, b + 1).every((_, k) => known(a + 1 + k));
+  };
   const run = (i: number): [number, number] => {
-    let a = i; let b = i; while (near(a - 1) && isCap(ws[a - 1]!.text)) a--; while (near(b) && isCap(ws[b + 1]!.text) && !compound(b + 1)) b++;
+    let a = i; let b = i; while (near(a - 1) && isCap(ws[a - 1]!.text) && !date(ws[a - 1]!)) a--; while (near(b) && isCap(ws[b + 1]!.text) && !compound(b + 1) && !date(ws[b + 1]!)) b++;
     while (a < b && starts(a) && OPENERS.has(ws[a]!.text.toLowerCase())) a++;
-    return [a, b];
+    return [a < b && starts(a) && opener(a, b) ? a + 1 : a, b];
   };
   // Tên nối liền ở bên trái (step -1) hay bên phải (1); không có thì null
   const joined = (i: number, step: 1 | -1): [number, number] | null => {
@@ -245,7 +277,7 @@ export function mentionedNames(raw: string, people: string[]): string {
     return ws[k] && near(Math.min(i, j)) && near(Math.min(j, k)) && /^(?:và|and)$/i.test(ws[j]!.text) && isCap(ws[k]!.text) && !compound(k) ? run(k) : null;
   };
   for (let i = 0; i < ws.length; i++) {
-    if (!isCap(ws[i]!.text) || !calls.has(personKey(ws[i]!.text)) || compound(i)) continue;
+    if (!isCap(ws[i]!.text) || !known(i) || compound(i) || date(ws[i]!)) continue;
     let [a, b] = run(i); if (i < a || b - a > 4) continue;
     for (let l = joined(a, -1); l; l = joined(a, -1)) a = l[0];
     for (let r = joined(b, 1); r; r = joined(b, 1)) b = r[1];
@@ -276,9 +308,10 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
     const s = raw.normalize('NFC'); const ws = wordsOf(s); let out = ''; let end = 0;
     const gap = (i: number) => s.slice(ws[i]!.at + ws[i]!.text.length, ws[i + 1]!.at);
     const near = (i: number) => /^\s+$/.test(gap(i));
-    // Từ viết hoa đứng cạnh thuộc một tên khác, trừ từ đầu câu ("Gặp Văn Minh")
-    const capBefore = (i: number) => i > 1 && isCap(ws[i - 1]!.text) && !isTitle(ws[i - 1]!.text) && !isLabel(ws[i - 1]!.text) && near(i - 1) && near(i - 2);
-    const capAfter = (i: number) => i + 1 < ws.length && isCap(ws[i + 1]!.text) && !isLabel(ws[i + 1]!.text) && near(i);
+    // Từ viết hoa đứng cạnh thuộc một tên khác, trừ từ đầu câu ("Gặp Văn Minh") và thứ, tháng, buổi ("Đến Thứ Hai Lan gửi")
+    const date = datesIn(s); const other = (j: number, i: number) => isCap(ws[j]!.text) && !isLabel(ws[j]!.text) && !DAYPARTS.has(ws[j]!.text.toLowerCase()) && (!date(ws[j]!) || date(ws[i]!));
+    const capBefore = (i: number) => i > 1 && other(i - 1, i) && !isTitle(ws[i - 1]!.text) && near(i - 1) && near(i - 2);
+    const capAfter = (i: number) => i + 1 < ws.length && other(i + 1, i) && near(i);
     // Câu viết toàn chữ hoa thì chữ hoa bên cạnh không cho biết gì: thà ẩn dư
     const shout = s === s.toUpperCase();
     const compound = (i: number, run: number) => run < 3 && i + 1 < ws.length && near(i) && isCompound(ws[i]!.text, ws[i + 1]!.text);

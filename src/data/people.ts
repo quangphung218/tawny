@@ -166,7 +166,8 @@ function newShared(n: Note, moves: Move[]): (a: ActionItem) => { text: string; o
   const byName = new Map(moves.map(m => [personKey(m.from.name), m]));
   // Nhận người theo tên trước khi đổi: hàm này chạy sau khi n.speakers đã có tên mới. "chị Lan" là người nói Nguyễn Lan
   const moved = new Set(moves.map(m => m.from.id)); const people = [...moves.map(m => m.from), ...knownIn(n).filter(k => !moved.has(k.id))];
-  const nameOf = (p: OwnerPart) => people.find(k => k.id === p.id)?.name || p.text;
+  // Chỉ ghi đè chữ là tên cũ hay dạng ngắn của tên cũ. "John Carter" không phải người nói "John" vừa đổi tên: giữ nguyên
+  const nameOf = (p: OwnerPart) => (p.within && people.find(k => k.id === p.id)?.name) || p.text;
   return a => {
     const hits = sharedBy(n, a, people).map(p => ({ p, whole: byName.get(personKey(p.text)), m: byName.get(personKey(p.text)) || byName.get(personKey(p.main)) || byName.get(personKey(nameOf(p))) }));
     if (!hits.some(h => h.m)) return undefined;
