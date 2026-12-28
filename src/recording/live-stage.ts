@@ -17,6 +17,7 @@ import { overlayState } from '../overlays/focus';
 import type { Who } from '../platform/bridge';
 import { route } from '../router';
 import { focusTLine } from '../screens/editor';
+import { armMotion, beforeDraw } from '../screens/strip-motion';
 import { usesBundled } from '../transcript/whisper';
 import { lineTime } from '../transcript/times';
 import { ensureLine, followTail, measureWindow, winMode } from '../transcript/window';
@@ -87,9 +88,11 @@ export function stageStart(id: string) {
   // Màn này không vẽ ô đang gõ: rời ô để chữ được lưu như khi bấm ra ngoài, rồi gõ tiếp ở ô ghi chú (syncStage). Mất focus thì m, n, r thành phím tắt
   const el = lostField(); if (el) { stage.typing = true; el.blur(); }
 }
+/** Người dùng bấm Dừng ghi (recording/capture.ts recStop, trước khi rec đổi): đang mở màn này thì nó chuyển dần sang dải cuộc họp */
+export function stageStopped() { if (stageOn() && root()) armMotion(rec.noteId); }
 /** Trước khi vẽ (router/index.ts): dải biểu tượng thay thanh bên, cửa sổ dòng bám cuối */
 export function stageBefore() {
-  const on = stageOn(); document.documentElement.classList.toggle('is-rec-live', on); winMode.tail = on;
+  const on = stageOn(); const r = route(); beforeDraw(!on && r.name === 'note' ? r.arg.split('?')[0]! : ''); document.documentElement.classList.toggle('is-rec-live', on); winMode.tail = on;
   if (!on) { setReading(false); stopTick(); return; }
   // Dừng ghi (kể cả tự dừng) lúc đang gõ thì vẫn ở tab Ghi chú của tôi, ô đang gõ còn nguyên
   ui.noteTab = 'mine'; ui.tabNote = rec.noteId; ui.chatOpen = false;

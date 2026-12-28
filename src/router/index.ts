@@ -13,6 +13,7 @@ import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
 import { createNote, fillAudio, focusTLine, renderEditor } from '../screens/editor';
 import { drawStrip, isMeeting } from '../screens/note-strip';
+import { afterDraw } from '../screens/strip-motion';
 import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
@@ -144,7 +145,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
     // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc.
     // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
-    pinPanes(isMeeting(n)); syncStage(); drawStrip();
+    pinPanes(isMeeting(n)); syncStage(); drawStrip(); afterDraw();
     // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
     if (qs && /(?:^|&)q=/.test(qs)) {
       history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;

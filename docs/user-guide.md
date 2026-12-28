@@ -488,6 +488,8 @@ To see all notes with a recording, click the **With recording** (*Có ghi âm*) 
 
 The meeting strip is the sound wave of the full meeting. It is below the title of the note. Each person has one color.
 
+When you click **Stop recording**, the wave of the recording screen moves up and becomes this strip. You can click and type during this time. If **Reduce motion** is on, the strip shows in place immediately.
+
 - **Bars**: a high bar means that people said more at that point. The row of dots is silence.
 - **Color areas** below the wave show who spoke most in that part. **Discussion** shows a part where two or more people took turns.
 - **Flags with a number** are decisions. The minutes use the same numbers.

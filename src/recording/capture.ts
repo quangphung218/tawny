@@ -44,7 +44,7 @@ import { openSystemSound, stopSysAudio, sysAudioNode, type SysAudioSession } fro
 import { closeSysSheet, endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, sysSheetDue } from './sys-perm';
 import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep, OTHER_RMS } from './other-silence';
 import type { OtherState } from './sources';
-import { stage, stageStart } from './live-stage';
+import { stage, stageStart, stageStopped } from './live-stage';
 import { meetingAppOn } from '../detect';
 import { comp, companionStopped, type StopReason } from '../detect/companion';
 import { precheckModal } from './precheck';
@@ -519,7 +519,7 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
 export function recStop(reason: StopReason, opts: { silentReview?: boolean; discard?: boolean; toTrash?: boolean } = {}) {
   const n = noteById(rec.noteId); const seconds = rec.seconds; const mode = rec.mode;
   const micOnly = rec.other === 'off' || rec.other === 'wait';
-  autoShotRecStopped();
+  autoShotRecStopped(); if (reason === 'user' && !opts.discard && !opts.toTrash) stageStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); stopLevels();
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false, micGone: '' });
   companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null, reason);

@@ -522,12 +522,13 @@ Ghi chú có lời thoại, file ghi âm hoặc biên bản dùng màn cuộc h�
 - `src/screens/note-strip.ts` dựng dải và thanh mỏng. `drawStrip()` chạy cuối mỗi lần vẽ màn và chỉ thay HTML khi HTML khác đi.
 - `stripTick()` chạy theo sự kiện `timeupdate` của `#note-audio`. Hàm này chỉ dời kim và đổi chữ. Khi dừng phát, app không vẽ khung hình nào.
 - `renderMeeting()` ở `src/screens/editor.ts` dựng hai cột. CSS ở `src/styles/screen-strip.css`, nạp sau cùng.
+- `src/screens/strip-motion.ts` chạy chuyển động từ màn đang ghi sang dải, một lần sau khi người dùng bấm Dừng ghi. `stageBefore()` chụp màn đang ghi trước khi vẽ, `afterRender()` chạy chuyển động sau `drawStrip()`. Màn mới đã ở trạng thái cuối ngay từ đầu, nên kết thúc sớm chỉ là bỏ animation.
 - Trình phát cũ, thanh phiên bản và tab Phân tích không còn trên màn này. Các việc đó nằm trong menu ⋯.
 
 Khi sửa màn này:
 
 - Dùng `scrollToLine()` để đưa một câu ra trước mắt. `scrollIntoView` cuộn cả trang và đẩy biên bản đi.
-- Giữ `data-keep` ở `#strip-box` và `#strip-bar`. Thiếu thuộc tính này thì `morph` xoá dải.
+- Giữ `data-keep` ở `#strip-box`, `#strip-bar` và `#strip-ghost`. Thiếu thuộc tính này thì `morph` xoá dải, hoặc xoá bản sao của màn đang ghi giữa lúc chuyển động.
 - Tắt transition ở phần tử mà code đổi kích thước rồi đo ngay. Khi bật Giảm chuyển động, `overrides.css` làm mọi thuộc tính đổi trễ một khung hình.
 
 ### Cửa sổ nổi đi cùng cuộc họp

@@ -525,6 +525,8 @@ Nút **Dùng iCloud Drive** chỉ có trên máy Mac có iCloud Drive. Trên Win
 
 Dải cuộc họp là sóng âm của cả cuộc họp, nằm ngay dưới tên ghi chú. Mỗi người có một màu.
 
+Khi bạn bấm **Dừng ghi**, sóng của màn đang ghi dời lên và thành dải này. Trong lúc đó bạn vẫn bấm và gõ được. Nếu máy bật **Giảm chuyển động**, dải hiện ngay tại chỗ.
+
 - **Cột** càng cao thì đoạn đó nói càng nhiều. Hàng chấm là lúc im lặng.
 - **Vùng màu** dưới sóng cho biết ai nói lâu nhất ở đoạn đó. Vùng **Trao đổi** là lúc nhiều người nói xen nhau.
 - **Lá cờ có số** là một quyết định. Số trên cờ giống số trong biên bản.

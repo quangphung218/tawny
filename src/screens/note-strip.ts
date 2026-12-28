@@ -20,6 +20,7 @@ import { bars, type Bar, chapters, flagLabel, flags, readTalk, type Talk } from 
 import { decisionTimes, lineTime } from '../transcript/times';
 import { ensureLine, lineAt, markPlaying, scrollToLine } from '../transcript/window';
 import { viewedSummary } from './editor';
+import { landStrip } from './strip-motion';
 
 /* =====================================================================
    DẢI CUỘC HỌP trên ghi chú đã xong (#351): sóng của cả cuộc họp, vùng màu theo người, cờ quyết định, ngôi sao, ảnh chụp.
@@ -220,6 +221,7 @@ export function drawStrip() {
   // Chiều cao khung lời thoại: từ dưới dải tới đáy cửa sổ (screen-strip.css)
   const grid = $('.is-meet > .editor-grid') as HTMLElement | null; const top = grid ? Math.round(grid.getBoundingClientRect().top + scrollPos()) : 0;
   if (grid) { gridTop = `--mt-top: ${top}px;`; if (grid.getAttribute('style') !== gridTop) grid.setAttribute('style', gridTop); }
+  if (a) landStrip();
   if (a || b) { stripTick(true); void fillMedia(); }
   watch(el, W);
 }
@@ -364,5 +366,5 @@ if (typeof document !== 'undefined') { document.addEventListener('pointermove', 
 
 /** Khung của dải trong màn ghi chú; drawStrip điền sau khi vẽ */
 export function stripHtml(n: Note): string {
-  return `<div class="strip" id="strip" data-part="audio" data-note="${esc(n.id)}">${canPlay(n) ? `<audio id="note-audio" preload="metadata" data-audio-id="${esc(n.audio.id)}"></audio>` : ''}<div id="strip-box" data-keep></div></div><div class="strip-bar" id="strip-bar" data-keep inert></div><div class="strip-now" id="strip-now" data-keep hidden aria-hidden="true"><span></span><strong></strong></div>`;
+  return `<div class="strip-ghost" id="strip-ghost" data-keep hidden inert aria-hidden="true"></div><div class="strip" id="strip" data-part="audio" data-note="${esc(n.id)}">${canPlay(n) ? `<audio id="note-audio" preload="metadata" data-audio-id="${esc(n.audio.id)}"></audio>` : ''}<div id="strip-box" data-keep></div></div><div class="strip-bar" id="strip-bar" data-keep inert></div><div class="strip-now" id="strip-now" data-keep hidden aria-hidden="true"><span></span><strong></strong></div>`;
 }
