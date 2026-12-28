@@ -451,7 +451,7 @@ export function otherWarnClose() { if (media.otherSilence) otherSilenceClose(med
 function otherEnded() {
   if (rec.other !== 'on' && rec.other !== 'wait') return;
   if (rec.micGone) { stopLost('both'); return; }
-  rec.other = rec.other === 'wait' ? 'off' : 'ended'; rec.otherWarn = false;
+  rec.other = rec.other === 'wait' ? 'off' : 'ended'; rec.otherEndedAt = rec.seconds; rec.otherWarn = false;
   toast(sysAudioEndedText(), 'info', 4000); render();
 }
 function setMicWarn(w: string) { if ((rec.micWarn || '') === w) return; rec.micWarn = w; render(); }
@@ -525,8 +525,9 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
   autoShotRecStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); stopLevels();
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false, micGone: '' });
-  syncTranslate();
   companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null, reason);
+  // Sau companionStopped: huỷ câu đang dịch làm cửa sổ nổi vẽ lại, lúc đó nó phải biết đã sang bước viết biên bản
+  syncTranslate();
   const next = () => {
     // Đã Hoàn tác trước khi file lưu xong: không còn ai gọi hàng chờ cho ghi chú này
     if (opts.toTrash) { if (n && noteById(n.id) === n) void drainQueue(); return; }

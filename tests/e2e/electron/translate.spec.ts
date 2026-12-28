@@ -74,8 +74,20 @@ test('bật lần đầu: hỏi, tải có phần trăm, rồi dịch; câu gố
 test('không có mạng và huỷ tải: ghi và chép lời vẫn chạy, không có server dịch; có mạng lại bật thì dịch được', async () => {
   test.setTimeout(120_000); cut = true;
   const page = await record(); await agree(page); await expect(page.locator('#transcript-list .t-line, .rl.has-said').first()).toBeAttached({ timeout: 40_000 }); expect(log()).toEqual([]);
+  // Cửa sổ vừa: đang tải hay mất mạng thì nút vẫn có chữ, để không giống lúc đang dịch
+  const size = (w: number) => run!.app.evaluate(({ BrowserWindow }, width) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.setContentSize(width, 760); }, w);
+  await expect(button(page)).toHaveText('Offline', { timeout: 60_000 }); await size(900); await expect.poll(() => page.evaluate(() => innerWidth)).toBe(900); await expect(button(page).locator('.rec-translate-text')).toBeVisible(); await page.screenshot({ path: test.info().outputPath('offline-900.png') }); await size(1280);
   await button(page).click(); await expect(button(page)).toHaveAttribute('aria-pressed', 'false'); cut = false; await button(page).click(); if (await page.locator('[data-action="confirm-ok"]').isVisible()) await page.locator('[data-action="confirm-ok"]').click();
   await expect(translated(page).first()).toBeAttached({ timeout: 40_000 }); await stop(page);
+});
+
+test('Model AI: thẻ Dịch trực tiếp thẳng lề với thẻ khác, không tràn ngang ở 360 px', async () => {
+  test.setTimeout(90_000); const page = await record(); await stop(page); await page.keyboard.press('Escape'); await page.evaluate(() => { location.hash = '#/settings/ai'; }); const card = page.locator('section[aria-labelledby="ai-tr-title"]'); await expect(card).toBeVisible();
+  for (const width of [1280, 360]) {
+    await run!.app.evaluate(({ BrowserWindow }, w) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.setContentSize(w, 760); }, width); await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width);
+    const b = (await card.boundingBox())!; const h = (await page.locator('#ai-tr-title').boundingBox())!; const grid = (await page.locator('.ai-grid').boundingBox())!;
+    expect(h.x - b.x).toBeLessThan(40); expect(b.y - (grid.y + grid.height)).toBeGreaterThanOrEqual(12); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); await page.screenshot({ path: test.info().outputPath(`ai-${width}.png`) });
+  }
 });
 
 test('server dịch thoát giữa chừng: câu đó giữ câu gốc, câu sau dịch lại được, bản ghi không dừng', async () => {

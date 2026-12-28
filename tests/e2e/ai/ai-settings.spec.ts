@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LMSTUDIO_MODELS, OLLAMA_MODELS, SHORT_ID, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, settingsOf, toastWith } from './helpers';
+import { LMSTUDIO_MODELS, OLLAMA_MODELS, SHORT_ID, chatCalls, enhancedTab, fakeServers, modal, noteOf, openApp, openNote, settingsOf, toastWith, expectVersion } from './helpers';
 
 // 10.9 Màn Model AI, khối Tóm tắt và hỏi đáp (slot llm). Sau onboarding: Ollama, chưa chọn model.
 // Không có model mặc định: ô Chọn model chỉ mở sau khi Kết nối được và lấy được danh sách model thật.
@@ -136,7 +136,7 @@ test('AI-06 Lưu và dùng LM Studio: chọn model rồi lưu, thông báo "Đan
   await summarize(page);
   const calls = chatCalls(srv);
   expect(calls.map(c => [c.server, c.path, c.model])).toEqual([['lmstudio', '/v1/chat/completions', LMSTUDIO_MODELS[0]]]);
-  await expect(page.locator('.ver-pick')).toContainText(`LM Studio · ${LMSTUDIO_MODELS[0]}`);
+  await expectVersion(page, `LM Studio · ${LMSTUDIO_MODELS[0]}`);
 });
 
 test('Model AI bản web,nhà cung cấp đám mây: Kết nối tắt kèm lý do Cần bản desktop; ô key che, Xoá key qua hộp xác nhận', async ({ page }) => {

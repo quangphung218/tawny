@@ -159,8 +159,8 @@ test('đồng bộ khi focus: giữ tên đã gõ, ghi chú đang mở theo gi�
   await expect.poll(async () => (await calNotes(page)).map((n: any) => [n.id, n.title, n.start]).sort()).toEqual([[weekly, 'Weekly sync - agree sprint 12 scope', '18:30'], [budget, 'Budget call', '20:30']].sort());
   await page.reload();
   await page.evaluate(() => { location.hash = '#/home'; });
-  await expect(page.locator('.today-list')).toContainText('Weekly sync - agree sprint 12 scope');
-  await expect(page.locator('.today-list')).not.toContainText('Design review');
+  await expect(page.locator('#day-list a[title*="Weekly sync - agree sprint 12 scope"]')).toHaveCount(1);
+  await expect(page.locator('#day-list a[title*="Design review"]')).toHaveCount(0);
 });
 
 test('ghi chú đã có chữ theo sự kiện khi đổi giờ và sang ngày mai: một ghi chú, chữ còn nguyên (#359)', async () => {
@@ -197,7 +197,7 @@ test('cuộc họp kết thúc lúc 00:00: Trang chủ hiện đang diễn ra, c
   const { page } = await open('', todayAt(22, 33), { FAKE_EVENTS_FILE: file });
   await expect(await turnOnMacCalendar(page)).toContainText('Connected · 2 calendars');
   await page.evaluate(() => { location.hash = '#/home'; });
-  const strip = page.locator('.next-strip');
+  const strip = page.locator('.home-hero');
   await expect(strip).toHaveAttribute('data-status', 'ongoing');
   await expect(strip).toContainText('US client call');
   await expect(strip.locator('a[href*="?rec=1"]')).toBeVisible();

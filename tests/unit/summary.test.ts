@@ -9,7 +9,9 @@ import { chatReal } from '../../src/ai/chat';
 import { llmChat, NUM_CTX_MAX, NUM_CTX_MIN, numCtxFor, PROMPT_CHARS_MAX, promptTokens, REPLY_TOKENS } from '../../src/ai/llm';
 import { useFor } from '../../src/ai/providers';
 import { CHUNK_CHARS, enhancePair, enhanceReal, groupParts, meetingContext, runSummary, sumSchema, transcriptChunks } from '../../src/ai/summary';
-import { MAX_VERSIONS, pushVersion, versionsOf } from '../../src/ai/versions';
+import { MAX_VERSIONS, pushVersion, verMeta, versionsOf } from '../../src/ai/versions';
+import { closeMenu } from '../../src/overlays/menu';
+import { noteMenu } from '../../src/screens/editor';
 
 /** Ghi chú có `lines` dòng lời thoại, mỗi dòng `len` ký tự (dòng đã định dạng dài hơn khoảng 20 ký tự). */
 function noteWith(lines: number, len = 400) {
@@ -80,7 +82,7 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
     expect(modalTitle()).toBeNull();
     expect(n.enhanced.by).toMatchObject({ provider: 'ollama', model: 'qwen2.5:7b' });
     expect(ui.noteTab).toBe('enhanced');
-    expect(document.querySelector('#view')!.textContent).toContain('Ollama · qwen2.5:7b');
+    expect(verMeta(versionsOf(n)[0]).who).toBe('Ollama · qwen2.5:7b');
     expect(toasts().some(t => t.includes('Ollama · qwen2.5:7b finished the summary') && !t.includes('parts)'))).toBe(true);
   });
 
@@ -458,7 +460,8 @@ describe('pushVersion: phiên bản tóm tắt', () => {
     n.enhanced.actions[0].done = true;
     stubChat(() => ollamaStream(sumJSON('2')));
     await enhanceReal(n, null);
-    expect(document.querySelector('.ver-pick')!.textContent).toContain('Version 2/2');
+    const b = document.createElement('button'); document.body.append(b); noteMenu(n.id, b);
+    expect(document.querySelector('.menu')!.textContent).toContain('Version 2/2'); closeMenu(false);
     expect(n.enhanced.actions[0]).toMatchObject({ text: 'Gửi kế hoạch chi tiết', done: true });
   });
 

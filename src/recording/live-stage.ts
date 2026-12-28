@@ -25,7 +25,7 @@ import { media } from './capture';
 import { liveOn } from './live-tap';
 import { translating } from './live-translate';
 import { isRecorded, pushMark } from './live';
-import { lineName, type LineVoice, lineVoice, twoVoices, voiceLabel } from './line-voice';
+import { lineName, type LineVoice, lineVoice, twoVoices, twoVoicesAt, voiceLabel } from './line-voice';
 import { Wave } from './wave';
 
 /* =====================================================================
@@ -95,7 +95,7 @@ export function stageBefore() {
   const on = stageOn(); document.documentElement.classList.toggle('is-rec-live', on); winMode.tail = on;
   if (!on) { setReading(false); stopTick(); return; }
   // Dừng ghi (kể cả tự dừng) lúc đang gõ thì vẫn ở tab Ghi chú của tôi, ô đang gõ còn nguyên
-  ui.noteTab = 'mine'; ui.chatOpen = false;
+  ui.noteTab = 'mine'; ui.tabNote = rec.noteId; ui.chatOpen = false;
   // Cửa sổ hẹp: bắt đầu ở tab Lời thoại, trừ khi đang gõ
   if (stage.fresh) { stage.fresh = false; ui.editorPane = stage.typing || document.activeElement?.closest('.pane-notes') ? 'notes' : 'side'; }
 }
@@ -150,8 +150,10 @@ function say(n: Note, fresh: boolean) {
   const words = line ? tr?.tr || line[1] : rec.paused ? t('editor.t.paused') : wordsLater(n) || t('editor.t.listeningNow'); const name = line ? lineName(n, line) : '';
   setText($('.rl-who', el), name); setText($('.rl-time', el), line ? fmtTimer(lineTime(line, n.transcript.lastIndexOf(line))) : '');
   setText($('.rl-strip-who', el), name && `${name}:`); setText($('.rl-strip-text', el), line ? words : '');
-  if (text.textContent === words && p.dataset.fit) return;
-  setText(text, words); fit();
+  // Kênh máy vừa có tiếng: phải chừa hàng chấm, đo lại dù chữ như cũ
+  const two = `${twoVoices()}`;
+  if (text.textContent === words && p.dataset.fit && p.dataset.two === two) return;
+  const same = text.textContent === words; p.dataset.two = two; setText(text, words); fit(); if (same) return;
   if (fresh && !still()) text.animate?.([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
 }
 /** Nền theo người nói câu đang hiện. move: màu mới phủ dần từ hàng chấm xuống trên màu cũ (một lớp, một transform) */
@@ -163,7 +165,7 @@ function paint(el: HTMLElement, move: boolean) {
 /** Các lượt chưa có chữ, lượt nói trước ở trên. Hết chỗ hay quá MAX_TURNS hàng thì phần còn lại là một con số. Node có sẵn, chỉ ẩn hiện */
 function turns() {
   const box = $('.rl .rl-turns') as HTMLElement | null; if (!box) return;
-  const all = (twoVoices() && media.live?.session.turns) || []; const show = Math.min(all.length, stage.rows);
+  const all = (twoVoices() && media.live?.session.turns.filter(x => twoVoicesAt(x.from))) || []; const show = Math.min(all.length, stage.rows);
   const hide = (x: HTMLElement, on: boolean) => { if (x.hidden !== on) x.hidden = on; };
   ($$('.rl-turn', box) as HTMLElement[]).forEach((row, i) => {
     const x = i < show ? all[i] : undefined; hide(row, !x); if (!x) return;

@@ -29,6 +29,11 @@ export function fmtDate(iso: string, withWeekday = true, withYear = false) {
   if (withYear) o.year = 'numeric';
   return dateFmt(intlLocale(), withWeekday ? { ...o, weekday: 'long' } : o).format(d);
 }
+/** Thứ viết tắt và ngày: en "Tue, Dec 22", vi "T3 22/12" */
+export function fmtDayShort(iso: string) {
+  const vi = intlLocale() === 'vi-VN'; const day = dateFmt(intlLocale(), { weekday: vi ? 'narrow' : 'short' }).format(new Date(iso + 'T00:00:00'));
+  return `${day}${vi ? ' ' : ', '}${fmtDate(iso, false)}`;
+}
 /** Giờ và ngày ngắn: en "14:05 Dec 2", vi "14:05 2/12" */
 export function fmtTimeDate(d: Date) { return `${pad(d.getHours())}:${pad(d.getMinutes())} ${fmtDate(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, false)}`; }
 /** Số theo ngôn ngữ giao diện, giữ đúng `digits` chữ số thập phân */

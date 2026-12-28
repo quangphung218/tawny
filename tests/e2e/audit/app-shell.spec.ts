@@ -55,6 +55,7 @@ test('Thư mục: chọn ở thanh bên lọc đúng ghi chú; đổi thư mục
 
   await openNote(page, SHORT_ID);
   await page.locator('#folder-select').selectOption('khach-hang');
+  await page.goto('/#/notes'); // #351: màn ghi chú cuộc họp chỉ có dải biểu tượng, số đếm xem ở màn Ghi chú
   await expect(folderBtn.locator('.small')).toHaveText(String(before + 1));
   await expectLayoutSane(page, errs);
 });
@@ -136,7 +137,9 @@ test('Khổ 390px: mọi màn không cuộn ngang, có thanh dưới; hộp tho�
   for (const hash of SCREENS) {
     await page.goto('/' + hash);
     await expect(page.locator('#view h1, #view .title-input').first()).toBeVisible();
-    await expect(page.locator('#bottom-nav')).toBeVisible();
+    // #351: màn ghi chú cuộc họp ẩn thanh dưới như lúc đang ghi; đường về là nút Quay lại
+    if (await page.locator('.editor.is-meet').count()) { await expect(page.locator('#bottom-nav')).toBeHidden(); await expect(page.locator('.note-back')).toBeVisible(); }
+    else await expect(page.locator('#bottom-nav')).toBeVisible();
     await expectLayoutSane(page);
   }
   // Menu … của ghi chú là menu sổ cạnh nút (T113), phải nằm trọn trong màn

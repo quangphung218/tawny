@@ -16,7 +16,7 @@ async function openNote(page: Page, countdown = false) {
   await page.reload(); await page.goto('/#/note/' + ID); await expect(page.locator('#note-title-input')).toHaveValue('Họp nhóm');
 }
 /** Bắt đầu ghi mà focus vẫn ở ô đang gõ, như menu của app, menubar và phím tắt toàn máy trên bản desktop */
-const startKeepingFocus = (page: Page) => page.locator('#view [data-action="rec-start"]').first().dispatchEvent('click');
+const startKeepingFocus = (page: Page) => page.evaluate(id => { const b = document.createElement('button'); b.dataset.action = 'rec-start'; b.dataset.note = id; document.querySelector('#view .screen')!.append(b); b.click(); b.remove(); }, ID);
 /** Bản ghi vẫn chạy, không có dấu, vẫn ở ghi chú này */
 async function stillRecording(page: Page) {
   await expect(page.locator('.editor.rl')).toBeVisible(); expect(await page.locator('#marks-row .mark-line').count()).toBe(0); expect(page.url()).toContain(ID);
@@ -29,7 +29,7 @@ const FIELDS: { name: string; open: (page: Page) => Promise<void>; kept: (page: 
   },
   {
     name: 'Tóm tắt',
-    open: async page => { await page.locator('.pane-notes [role="tab"]').filter({ hasText: 'Summary' }).click(); await page.locator('[data-enh="summary"]').click(); await page.keyboard.press('End'); await page.keyboard.type(' Thêm chữ.'); },
+    open: async page => { await page.locator('[data-enh="summary"]').click(); await page.keyboard.press('End'); await page.keyboard.type(' Thêm chữ.'); },
     kept: async page => { expect((await noteOf(page, ID)).enhanced.summary).toBe('Tóm tắt cũ. Thêm chữ.'); },
   },
   {
@@ -53,7 +53,7 @@ test('360×560: đang gõ câu hỏi thì bắt đầu ghi: sang tab ghi chú, g
   await startKeepingFocus(page); await waitRecording(page); await expect(page.locator('#notes-area')).toBeVisible(); await expect(page.locator('#notes-area')).toBeFocused();
 });
 test('đang gõ ghi chú tay thì bắt đầu ghi: con trỏ ở nguyên chỗ', async ({ page }) => {
-  await openNote(page); const area = page.locator('#notes-area'); await area.click(); await page.keyboard.press('ControlOrMeta+Home'); await area.evaluate((a: HTMLTextAreaElement) => a.setSelectionRange(3, 3));
+  await openNote(page); await page.locator('.pane-notes [data-value="mine"]').click(); const area = page.locator('#notes-area'); await area.click(); await page.keyboard.press('ControlOrMeta+Home'); await area.evaluate((a: HTMLTextAreaElement) => a.setSelectionRange(3, 3));
   await startKeepingFocus(page); await waitRecording(page); await expect(area).toBeFocused(); await page.keyboard.type('X'); await expect(area).toHaveValue('GhiX chú tay.');
 });
 test('câu hỏi gửi rồi thì không hiện lại', async ({ page }) => {

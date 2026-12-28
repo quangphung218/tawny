@@ -61,18 +61,17 @@ describe('fitWindow', () => {
 describe('Lời thoại dài render theo cửa sổ', () => {
   beforeEach(() => { state.notes.unshift(longNote(1800)); open('#/note/' + LONG); });
 
-  it('mở ghi chú 1.800 đoạn: chỉ render T_WIN dòng cuối, có posinset/setsize, padding thay phần chưa render', () => {
+  it('mở ghi chú 1.800 đoạn: chỉ render T_WIN dòng đầu (#351: mở ở đầu lời thoại), có posinset/setsize, padding thay phần chưa render', () => {
     const list = $('#transcript-list')!;
     expect(tLines()).toHaveLength(T_WIN);
-    expect(idx(tLines()[0])).toBe(1600);
-    expect(tLines()[0].getAttribute('aria-posinset')).toBe('1601');
+    expect(idx(tLines()[0])).toBe(0);
+    expect(tLines()[0].getAttribute('aria-posinset')).toBe('1');
     expect(tLines()[0].getAttribute('aria-setsize')).toBe('1800');
     expect(list.getAttribute('role')).toBe('list');
     expect(list.hasAttribute('data-win')).toBe(true);
-    expect(list.style.paddingTop).not.toBe('');
-    expect(list.style.paddingBottom).toBe('');
-    // Dòng đang đứng mặc định là đoạn 1 (ngoài cửa sổ) nên dòng đầu cửa sổ nhận Tab
-    expect($$('#transcript-list .t-line[tabindex="0"]').map(idx)).toEqual([1600]);
+    expect(list.style.paddingTop).toBe('');
+    expect(list.style.paddingBottom).not.toBe('');
+    expect($$('#transcript-list .t-line[tabindex="0"]').map(idx)).toEqual([0]);
   });
 
   it('vẽ lại cùng ghi chú giữ cửa sổ đang xem; Ctrl+J vào đoạn 1 như trước và báo đúng vị trí', () => {
@@ -99,11 +98,11 @@ describe('Lời thoại dài render theo cửa sổ', () => {
     expect($('#transcript-list')!.dataset.cur).toBe('0');
   });
 
-  it('bấm mốc thời gian tới dòng ngoài cửa sổ: dòng đó được render và nhận focus', () => {
+  it('bấm mốc thời gian tới dòng ngoài cửa sổ: dòng đó được render, focus ở lại chỗ bấm (#351)', () => {
     const b = document.createElement('button'); b.dataset.action = 'seek-line'; b.dataset.t = String(40 * 4); b.dataset.note = LONG; document.body.append(b);
-    click(b);
-    expect(idx(document.activeElement)).toBe(40);
-    expect(document.activeElement!.classList.contains('t-line')).toBe(true);
+    b.dataset.t = String(900 * 4); b.focus(); click(b);
+    const line = $('#transcript-list .t-line[data-i="900"]')!; expect(line).not.toBeNull();
+    expect(document.activeElement).toBe(b);
   });
 
   it('lời thoại bị thay bằng bản ngắn hơn (tạo lại bằng whisper): cửa sổ kẹp lại, render đủ, dòng đang đứng hợp lệ', () => {

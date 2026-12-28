@@ -98,7 +98,7 @@ test('#233 ghi chú trống: gõ "hello world", ⌘Z một lần thì trống; n
 test('#236 1280×820: tab Phân tích hiện đủ khi có nút chọn phiên bản; tiêu đề không bị cắt ở 360 px', async () => {
   await editStore(page, s => {
     const n = s.notes.find((x: any) => x.id === 'n-standup-0210');
-    n.title = 'Falcon weekly planning!';
+    n.title = 'Falcon weekly planning with the design team!';
     n.versions = [{ id: 'v1', at: 0, provider: null, model: '', seconds: 0, sample: true, edited: false, data: null }, { id: 'v2', at: Date.now(), provider: 'local', model: '', seconds: 1, sample: false, edited: false, data: null }];
     n.vActive = 'v2';
   });
@@ -108,21 +108,20 @@ test('#236 1280×820: tab Phân tích hiện đủ khi có nút chọn phiên b�
   await sizeWindow(1280, 820);
   await openNote('n-standup-0210');
   await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
-  await expect(page.locator('.ver-pick')).toBeVisible();
   const tabs = await page.evaluate(() => {
-    const row = document.querySelector('.pane-notes .tabs') as HTMLElement; const a = row.querySelector('[data-value="analysis"]') as HTMLElement;
-    const r = row.getBoundingClientRect(); const b = a.getBoundingClientRect(); const p = (document.querySelector('.ver-pick') as HTMLElement).getBoundingClientRect();
-    return { clipped: row.scrollWidth > row.clientWidth + 1 || b.right > r.right + 1, overlap: p.top < b.bottom - 1 && p.left < b.right - 1 };
+    const row = document.querySelector('.pane-notes .tabs') as HTMLElement; const a = row.lastElementChild as HTMLElement;
+    const r = row.getBoundingClientRect(); const b = a.getBoundingClientRect();
+    return { clipped: row.scrollWidth > row.clientWidth + 1 || b.right > r.right + 1 };
   });
-  expect(tabs).toEqual({ clipped: false, overlap: false });
+  expect(tabs).toEqual({ clipped: false });
 
   await sizeWindow(360, 560);
-  await page.locator('[data-action="note-tab"][data-value="mine"]').click();
+  await page.locator('[data-action="mt-tab"][data-value="mine"]').click();
   const title = await page.evaluate(() => {
     const t = document.querySelector('#note-title-input') as HTMLTextAreaElement;
     // Chromium tính scrollHeight của textarea thêm phần đệm (80 so với clientHeight 76 khi chữ vừa khít): so với offsetHeight
     return { value: t.value, tag: t.tagName, clippedX: t.scrollWidth > t.clientWidth + 1, clippedY: t.scrollHeight > t.offsetHeight, lines: Math.round(t.clientHeight / parseFloat(getComputedStyle(t).lineHeight)) };
   });
-  expect(title).toMatchObject({ value: 'Falcon weekly planning!', tag: 'TEXTAREA', clippedX: false, clippedY: false });
+  expect(title).toMatchObject({ value: 'Falcon weekly planning with the design team!', tag: 'TEXTAREA', clippedX: false, clippedY: false });
   expect(title.lines).toBeGreaterThanOrEqual(2);
 });

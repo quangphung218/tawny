@@ -1,7 +1,7 @@
 import { finishWelcome } from '../onboard-steps';
 import { expect, test, type Page } from '@playwright/test';
 import { PROVIDERS, aiChatCalls, connectPickSave, fakeCloudDesktop, fakeModelEndpoints, isCloud, llmSlot } from '../ai/frame';
-import { LLM_READY, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, freshStart, openApp, openNote, settingsOf, toastWith } from '../ai/helpers';
+import { LLM_READY, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, freshStart, openApp, openNote, settingsOf, toastWith, expectVersion } from '../ai/helpers';
 import { expectLayoutSane, watchConsole } from './guard';
 
 // T104 · Model AI (AI-02, AI-04, AI-07, AI-10…AI-14 theo CSV), mỗi nhà cung cấp chạy hết luồng Lưu → Tóm tắt → Hỏi đáp, Onboarding OB-03, OB-06.
@@ -166,8 +166,7 @@ for (const p of PROVIDERS) {
     await openNote(page, SHORT_ID);
     await page.locator('.toolbar [data-action="enhance"]').click();
     await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-    await expect(page.locator('.ver-pick')).toContainText(`${p.name} · ${p.model}`);
-    await expect(page.locator('.ver-pick')).not.toContainText('Sample');
+    await expectVersion(page, `${p.name} · ${p.model}`);
     await expectLayoutSane(page);
 
     await page.locator('#side-pane [data-action="toggle-chat"]').click();
@@ -186,7 +185,7 @@ test('OB-03 bỏ trống tên: không báo lỗi; vào app thì gọi "you"', as
   const errs = watchConsole(page);
   await freshStart(page);
   await finishWelcome(page);
-  await expect(page.locator('#home-title')).toHaveText(/, you!?$/);
+  await expect(page.locator('#home-hello')).toHaveText(/, you!/);
   await expect(toastWith(page, 'Welcome, you.')).toBeVisible();
   await expectLayoutSane(page, errs);
 });

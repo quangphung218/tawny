@@ -11,6 +11,11 @@ const ID = 'n-fs-e2e';
 const looseNote = () => ({ id: ID, title: 'Họp với đối tác giao hàng', date: '2026-10-02', start: '14:00', end: '14:30', calendar: false, attendees: ['me', 'minh'], folder: '', tags: [], template: 'general', duration: 30, raw: '- Chốt lịch giao hàng', transcript: [['me', 'Mình chốt lịch giao hàng tuần sau nhé.', 0], ['minh', 'Ok, gửi kế hoạch thứ Tư.', 4]], enhanced: null });
 const strip = (page: Page) => page.locator('.meta-row .folder-suggest');
 const sideCount = (page: Page, name: string) => page.locator('#sidebar .side-section .folder-row', { hasText: name }).locator('[data-action="go-folder"] .small');
+/** #351: màn ghi chú cuộc họp chỉ có dải biểu tượng, số đếm thư mục xem ở màn Ghi chú rồi quay lại */
+async function expectCount(page: Page, name: string, n: string) {
+  await page.evaluate(() => { location.hash = '#/notes'; }); await expect(sideCount(page, name)).toHaveText(n);
+  await page.evaluate(i => { location.hash = '#/note/' + i; }, ID); await expect(page.locator('#note-title-input')).toBeVisible();
+}
 const PROGRESS = 'Summarizing the meeting';
 // Micro giả cho ca ghi rồi tóm tắt nền (launchOptions chỉ đặt được ở cấp file)
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -40,7 +45,7 @@ async function reload(page: Page) { await page.reload(); await expect(page.locat
 
 test('thu_muc trùng thư mục có sẵn khác hoa thường: dải hiện đúng tên, Nhận chuyển vào và số đếm thanh bên tăng, Hoàn tác trả lại', async ({ page }) => {
   await setup(page, { folder: 'cUSTOMERS' });
-  await expect(sideCount(page, 'Customers')).toHaveText('2');
+  await expectCount(page, 'Customers', '2');
   await summarize(page);
   await expect(strip(page)).toBeVisible();
   await expect(strip(page).locator('strong')).toHaveText('Customers');
@@ -50,14 +55,14 @@ test('thu_muc trùng thư mục có sẵn khác hoa thường: dải hiện đú
   await strip(page).locator('[data-action="folder-suggest-accept"]').click();
   await expect(strip(page)).toHaveCount(0);
   await expect(page.locator('#folder-select')).toHaveValue('khach-hang');
-  await expect(sideCount(page, 'Customers')).toHaveText('3');
+  await expectCount(page, 'Customers', '3');
   const t = toastWith(page, 'Moved to folder “Customers”.');
   await expect(t).toBeVisible();
   expect((await noteOf(page, ID)).folder).toBe('khach-hang');
 
   await t.locator('[data-toast-undo]').click();
   await expect(page.locator('#folder-select')).toHaveValue('');
-  await expect(sideCount(page, 'Customers')).toHaveText('2');
+  await expectCount(page, 'Customers', '2');
   await expect(strip(page)).toBeVisible();
   expect((await noteOf(page, ID)).folder).toBe('');
   await expectOnlyProgressModal(page);
@@ -71,7 +76,7 @@ test('thu_muc là tên mới: Nhận tạo thư mục, chuyển ghi chú vào, c
 
   await strip(page).locator('[data-action="folder-suggest-accept"]').click();
   await expect(toastWith(page, 'Created folder “Đối tác giao hàng” and moved the note into it.')).toBeVisible();
-  await expect(sideCount(page, 'Đối tác giao hàng')).toHaveText('1');
+  await expectCount(page, 'Đối tác giao hàng', '1');
   await expect(page.locator('#folder-select option:checked')).toHaveText('Đối tác giao hàng');
   await expect(strip(page)).toHaveCount(0);
   await expectOnlyProgressModal(page);
@@ -199,7 +204,8 @@ test('thư mục gợi ý bị xoá ở thanh bên: mở lại ghi chú, dải h
   await expect(strip(page).locator('strong')).toHaveText('Personal');
   expect((await noteOf(page, ID)).folderSuggest).toMatchObject({ folderId: 'ca-nhan' });
 
-  // Xoá thư mục bằng menu … ở thanh bên: không hộp thoại
+  // Xoá thư mục bằng menu … ở thanh bên (màn Ghi chú, #351): không hộp thoại
+  await page.evaluate(() => { location.hash = '#/notes'; });
   await page.locator('#sidebar .side-section .folder-row', { hasText: 'Personal' }).locator('[data-action="folder-menu"]').click();
   await page.locator('[role="menu"][data-level="0"] [data-action="folder-delete"]').click();
   await expect(toastWith(page, 'Deleted folder “Personal”.')).toBeVisible();
@@ -215,7 +221,7 @@ test('thư mục gợi ý bị xoá ở thanh bên: mở lại ghi chú, dải h
   await expect(toastWith(page, 'Created folder “Personal” and moved the note into it.')).toBeVisible();
   await expect(strip(page)).toHaveCount(0);
   await expect(page.locator('#folder-select option:checked')).toHaveText('Personal');
-  await expect(sideCount(page, 'Personal')).toHaveText('1');
+  await expectCount(page, 'Personal', '1');
   const s = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string), STORE_KEY);
   const f = s.folders.find((x: any) => x.name === 'Personal');
   expect(f).toBeTruthy();

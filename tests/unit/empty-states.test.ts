@@ -19,44 +19,22 @@ beforeEach(() => {
 });
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
-describe('Trang chủ khi không có ghi chú nào', () => {
-  beforeEach(() => { state.notes = []; open('#/home'); });
+describe('Trang chủ khi không có ghi chú nào (#352)', () => {
+  beforeEach(() => { state.settings.name = 'Tuấn Anh'; state.notes = []; open('#/home'); });
 
-  it('Gần đây hiện trạng thái rỗng gọn: không mascot, nút nhỏ Ghi chú mới, ẩn nút Tất cả', () => {
-    const empty = $('.home-grid .empty.empty-sm');
-    expect(empty).not.toBeNull();
-    expect(empty!.querySelector('.mascot')).toBeNull();
-    expect(empty!.querySelector('h3')?.textContent).toBe('No notes yet');
-    expect(empty!.querySelector('p')?.textContent).toBe('Notes from past meetings appear here.');
-    const btn = empty!.querySelector('a.btn.btn-sm[href="#/new"]');
-    expect(btn?.textContent).toBe('New note');
-    expect(empty!.querySelector('[data-action="new-rec"]')).toBeNull();
-    expect($('.home-grid a[href="#/notes"]')).toBeNull();
-    expect($('.home-grid [data-action="go-raw"]')).toBeNull();
-  });
-
-  it('Việc cần làm nói là chưa có việc, không nói "Xong hết việc!"', () => {
-    const side = text('.home-side');
-    expect(side).toContain('No tasks yet');
-    expect(side).toContain('Action items appear here after you summarize a meeting.');
-    expect(side).not.toContain('All done');
-    expect($('.home-side a[href="#/tasks"]')).toBeNull();
-    // Không có ghi chú nào để hỏi: không có dòng gợi ý hỏi qua ⌘K
-    expect($('.home-ask-hint')).toBeNull();
-  });
-
-  it('Hôm nay báo lịch trống, không có dải Cuộc họp tiếp theo; nút Ghi âm ngay vẫn là nút chính duy nhất', () => {
-    expect(text('section[aria-labelledby="today-title"] .empty')).toContain('Nothing on your calendar today');
-    expect($('.next-strip')).toBeNull();
+  it('màn lần đầu: lời chào không có ngày, tên lớn, Ghi âm và Mở file ghi âm, cú, các dòng kẻ trống', () => {
+    expect(text('#home-hello')).toBe('Hello Tuấn Anh!'); expect(text('#home-title')).toBe('Record your first meeting');
     expect(document.querySelectorAll('#view .btn-primary')).toHaveLength(1);
+    expect($('#view .btn-primary')!.dataset.action).toBe('new-rec'); expect(text('#view .btn-primary')).toBe('Record');
+    expect(text('.hero-acts [data-action="import-audio"]')).toBe('Open an audio file');
+    expect($('.hero-owl .mascot')).not.toBeNull(); expect($('.home-paper')!.getAttribute('aria-hidden')).toBe('true');
   });
-});
-
-describe('Trang chủ khi chỉ có ghi chú hôm nay', () => {
-  it('Gần đây không nói "Chưa có ghi chú nào" vì đã có ghi chú', () => {
-    state.notes = [own('n-mine', { date: todayISO() })] as any;
-    open('#/home');
-    expect($('.empty-sm h3')?.textContent).toBe('No notes before today');
+  it('không có đường chấm, kết quả, danh sách việc', () => { for (const s of ['#day-box', '.home-results', '.home-side']) expect($(s), s).toBeNull(); });
+  it('có ghi chú đầu tiên thì về màn thường', () => {
+    state.notes = [own('n-mine', { date: todayISO() })] as any; render();
+    expect($('.home.is-first')).toBeNull(); expect($('#day-box a[href="#/note/n-mine"]')).not.toBeNull();
+    // Chưa có việc nào: không nói "Xong hết việc!"
+    expect(text('.home-side')).toContain('No tasks yet'); expect(text('.home-side')).not.toContain('All done'); expect($('.home-side a[href="#/tasks"]')).toBeNull();
   });
 });
 

@@ -89,6 +89,8 @@ export interface Note {
     stopped?: true };
   /** whisper.cpp chép file ghi âm có id này mà không nghe thấy lời nói nào (#236): khung lời thoại báo không có lời nói */
   noSpeech?: string;
+  /** Lần viết biên bản gần nhất bị lỗi và ghi chú chưa có biên bản nào (#351) */
+  sumFail?: boolean;
   /** Tài liệu viết theo mẫu (#57); thiếu là chưa viết */
   doc?: NoteDoc | null;
   /** SHA-256 của file nhập từ thư mục nhập tự động (#157): file đó được đưa lại thì không tạo ghi chú thứ hai */

@@ -41,7 +41,7 @@ beforeEach(async () => {
     translate: { start: async () => { calls.push('start'); return true; }, line: (a: any) => new Promise<string>(done => { asks.push({ a, done }); }), abort: (id: number) => { calls.push('abort ' + id); }, stop: () => { calls.push('stop'); } },
     popup: { show: (v: any) => { views.push(v); }, hide() {}, live() {}, lines: (l: any[]) => { lines.push(l); }, notify() {}, openMain() {}, onAction() {} } };
   n = blankNote('Họp nhóm'); Object.assign(n, { tsource: 'whisper-pending', attendees: ['me', 'Lan Anh', 'spk3'] }); state.notes.unshift(n); history.replaceState(null, '', '#/note/' + n.id);
-  Object.assign(ui, { current: null, scroll: {}, chatOpen: false, noteTab: 'mine', tBar: null, tEdit: null }); Object.assign(media, { channels: 'mic+system', live: { session: { ok: true } } });
+  Object.assign(ui, { current: null, scroll: {}, chatOpen: false, noteTab: 'mine', tBar: null, tEdit: null }); Object.assign(media, { channels: 'mic+system', live: { session: { ok: true, turns: [] } } });
   Object.assign(rec, { active: true, noteId: n.id, paused: false, mode: 'real', seconds: 30, other: 'on', otherWarn: false, micWarn: '' }); recCfg().vocab = 'Contour\nTawny';
   await loadModels(); newLines(n); stageStart(n.id); startTranslateRec(); render();
 });
@@ -76,9 +76,12 @@ describe('nút Dịch', () => {
     row = { ...ROW, state: 'none' }; await loadModels(); recCfg().translate = true; await (window as any).tawny.whisperModels.download('hy'); progress({ have: 100 }); render(); calls = [];
     click(button()); await tick(); expect(calls).toEqual(['pause hy']); expect(recCfg().translate).toBe(false); click(button()); await tick(); expect(calls).toEqual(['pause hy', 'download hy']); expect($('.modal')).toBeNull();
   });
+  it('lời thoại trực tiếp lỗi giữa chừng: server dừng, nút biến mất', () => {
+    click(button()); expect(calls).toEqual(['start']); media.live!.session = { ok: false, turns: [] } as any; holdTranslate(false); expect(calls).toEqual(['start', 'stop']); expect(button()).toBeNull();
+  });
   it('mất mạng: vẫn chờ tải tiếp, ghi và chép lời không đổi; tải hỏng hẳn thì nút về tắt và nói lý do một lần', async () => {
-    row = { ...ROW, state: 'downloading', have: 100, total: 1000 }; await loadModels(); recCfg().translate = true; progress({ have: 200 }); progress({ state: 'partial', error: 'network' }); expect(recCfg().translate).toBe(true); expect(button()!.textContent).toContain('20%'); expect(toasts()).toEqual([]);
-    say('Still here.', 1); expect(big()).toBe('Still here.'); progress({ state: 'downloading', error: '' }); progress({ state: 'none', error: 'checksum' }); progress({ state: 'none', error: 'checksum' }); expect(recCfg().translate).toBe(false); expect(toasts()).toHaveLength(1); expect(button()!.getAttribute('aria-pressed')).toBe('false');
+    row = { ...ROW, state: 'downloading', have: 100, total: 1000 }; await loadModels(); recCfg().translate = true; progress({ have: 200 }); progress({ state: 'partial', error: 'network' }); expect(recCfg().translate).toBe(true); expect(button()!.textContent).toBe('Offline'); expect(button()!.classList.contains('is-getting')).toBe(true); expect(button()!.getAttribute('aria-label')).toContain('Translate to Vietnamese. '); progress({ state: 'partial', error: 'stalled' }); expect(toasts()).toHaveLength(1);
+    say('Still here.', 1); expect(big()).toBe('Still here.'); progress({ state: 'downloading', error: '' }); progress({ state: 'none', error: 'checksum' }); progress({ state: 'none', error: 'checksum' }); expect(recCfg().translate).toBe(false); expect(toasts()).toHaveLength(2); expect(button()!.getAttribute('aria-pressed')).toBe('false');
   });
   it('cửa sổ hẹp: mục trong menu "+"', () => {
     const w = innerWidth; const labels = () => { recCaptureMenu(n.id, $('.rl [data-action="rec-stop"]')!); const l = [...document.querySelectorAll('.menu [data-action="rec-translate"]')].map(x => x.textContent!.trim()); return l; };

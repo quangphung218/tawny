@@ -86,7 +86,7 @@ test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người b
     ['spk2', 'Hôm nay mình chốt phương án hai.'],
   ]);
   await expect(page.locator('.modal')).toHaveCount(0);
-  await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
+  await expect(whoLines(page)).toHaveText(['You', 'Other side']);
 
   // Menu … › Đặt tên người nói mở hộp Người nói (#153); đổi tên Người bên kia
   await page.locator('[data-action="open-note-menu"]').first().click();
@@ -100,7 +100,7 @@ test('ghi micro và âm thanh của máy: lời thoại chia Tôi và Người b
   await page.locator('.modal [data-action="speakers-save"]').click();
   await expect(page.locator('.modal')).toHaveCount(0);
 
-  await expect(whoLines(page)).toHaveText(['Me', 'Chị Lan']);
+  await expect(whoLines(page)).toHaveText(['You', 'Chị Lan']);
   expect((await noteOf(page, id)).speakers).toEqual(expect.objectContaining({ spk2: 'Chị Lan' }));
 });
 

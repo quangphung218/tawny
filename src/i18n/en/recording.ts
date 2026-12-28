@@ -208,6 +208,7 @@ export default {
   'translate.button': 'Translate',
   'translate.label': 'Translate to Vietnamese',
   'translate.loading': 'Translate to Vietnamese, downloading the model {pct}%',
+  'translate.offline': 'Offline',
   'translate.wait': 'Translating…',
   'translate.getTitle': 'Download the translation model?',
   'translate.getText': 'English sentences from other people get a Vietnamese translation. This needs one download of {size}.',

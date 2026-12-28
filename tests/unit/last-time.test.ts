@@ -154,29 +154,42 @@ describe('Trang chủ: "Còn mở từ lần trước"', () => {
   const items = Array.from({ length: 7 }, (_, i) => act(`Việc ${i + 1}`, i === 1));
   beforeEach(() => {
     history.replaceState(null, '', '#/home');
-    state.notes = [note('last', { enhanced: summary(items) }), note('next', { date: '2026-10-02', start: '15:00', end: '15:30' })];
+    state.notes = [note('last', { enhanced: summary(structuredClone(items)) }), note('next', { date: '2026-10-02', start: '15:00', end: '15:30' })];
   });
-  const box = () => document.querySelector('.next-strip .last-open');
-  it('hiện tối đa 5 việc còn mở, số việc, link tới ghi chú cũ', () => {
+  const box = () => document.querySelector('.home-hero .last-open');
+  it('hiện tối đa 3 việc còn mở, người làm, link tới ghi chú cũ', () => {
     render();
-    expect(box()?.querySelector('h3')?.textContent).toBe('Open from last time (6)');
-    expect([...box()!.querySelectorAll('.check-text-main')].map(x => x.textContent)).toEqual(['Việc 1', 'Việc 3', 'Việc 4', 'Việc 5', 'Việc 6']);
-    expect(box()!.querySelector('.last-open-head a')?.getAttribute('href')).toBe('#/note/last');
-    expect(box()!.querySelector('.action-more')?.textContent).toBe('+ 1 more item');
+    expect(box()?.querySelector('h2')?.textContent).toBe('Still open from last time');
+    expect([...box()!.querySelectorAll('.check-text-main')].map(x => x.textContent)).toEqual(['Việc 1', 'Việc 3', 'Việc 4']);
+    expect(box()!.querySelector('h2 a')?.getAttribute('href')).toBe('#/note/last');
+    expect(box()!.querySelector('.hero-link')?.textContent).toBe('+ 3 more tasks');
+    expect(box()!.querySelector('small')?.textContent).toBe('You');
   });
-  it('tích ở Trang chủ: việc trong ghi chú cũ xong, số giảm, ô cùng việc ở cột Việc cần làm cũng được tích', () => {
+  it('tích ở Trang chủ: việc trong ghi chú cũ xong, ô cùng việc ở Việc còn mở cũng được tích', () => {
     render();
     const cb = box()!.querySelector<HTMLInputElement>('input[data-index="0"]')!;
     cb.checked = true; onChange({ target: cb });
     expect(state.notes[0].enhanced!.actions[0].done).toBe(true);
-    expect(box()?.querySelector('h3')?.textContent).toBe('Open from last time (5)');
+    expect(box()?.querySelector('h2')?.textContent).toBe('Still open from last time');
     const twin = document.querySelector<HTMLInputElement>('.home-side input[data-note="last"][data-index="0"]')!;
     expect(twin.checked).toBe(true);
     expect(twin.closest('.check')?.classList.contains('is-done')).toBe(true);
   });
+  it('việc vừa tích còn trong cả hai danh sách khi màn vẽ lại, focus ở nguyên ô đó; rời Trang chủ rồi về thì hết', () => {
+    render(); const cb = box()!.querySelector<HTMLInputElement>('input[data-index="0"]')!; cb.focus(); cb.checked = true; onChange({ target: cb });
+    render(); expect(document.activeElement).toBe(cb); expect(cb.checked).toBe(true); expect(box()!.contains(cb)).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('.home-side input[data-note="last"][data-index="0"]')?.checked).toBe(true);
+    history.replaceState(null, '', '#/tasks'); render(); history.replaceState(null, '', '#/home'); render();
+    expect(document.querySelector('#view input[data-note="last"][data-index="0"]')).toBeNull();
+  });
+  it('hai việc trùng chữ trong một ghi chú: tích việc này, việc kia đã xong từ trước không hiện lại', () => {
+    state.notes[0].enhanced = summary([act('Gửi báo giá'), act('Gửi báo giá', true), act('Việc khác')]); render();
+    const shown = () => [...document.querySelectorAll<HTMLInputElement>('.home-side input')].map(x => [x.dataset.index, x.checked]); expect(shown()).toEqual([['0', false], ['2', false]]);
+    const cb = document.querySelector<HTMLInputElement>('.home-side input[data-index="0"]')!; cb.checked = true; onChange({ target: cb }); render(); expect(shown()).toEqual([['0', true], ['2', false]]);
+  });
   it('không có buổi trước khớp: không có khối', () => {
     state.notes[0].title = 'Khác'; render();
-    expect(document.querySelector('.next-strip')).not.toBeNull();
+    expect(document.querySelector('.home-hero')).not.toBeNull();
     expect(box()).toBeNull();
   });
   it('buổi trước không còn việc mở: không có khối', () => {

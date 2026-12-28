@@ -35,6 +35,7 @@ test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, �
     const t0 = Date.now();
     const a = await relaunchApp(userData);
     await a.page.evaluate(() => { location.hash = '#/note/n-big-0'; });
+    await a.page.locator('.pane-notes [data-action="note-tab"][data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
     const area = a.page.locator('#notes-area');
     await area.waitFor();
     const openMs = Date.now() - t0;

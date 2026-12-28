@@ -1,8 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import {
   CHAT_ANSWER, DONE_ID, LLM_READY, LMSTUDIO, LONG_ID, LONG_PARTS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote,
-  seedNotes, settingsOf, summaryOf, toastWith, versionMenu, clickSummarize, watchTexts, watched,
-} from '../ai/helpers';
+  seedNotes, settingsOf, summaryOf, toastWith, versionMenu, clickSummarize, watchTexts, watched, expectVersion } from '../ai/helpers';
 import { aiChatCalls, fakeCloudDesktop } from '../ai/frame';
 import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
 
@@ -68,7 +67,7 @@ test('TT-02 nhà cung cấp trên mạng (OpenAI): tóm tắt gọi thật qua t
   await expect(modal(page).locator('.process-step')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   await expect(page.locator('.enh-hint')).not.toContainText('Sample result');
-  await expect(page.locator('.ver-pick')).toContainText(`OpenAI · ${CLOUD_MODEL}`);
+  await expectVersion(page, `OpenAI · ${CLOUD_MODEL}`);
   await expect(page.locator('[data-enh="summary"]')).toContainText(`Bản tóm tắt của ${CLOUD_MODEL}`);
   const calls = await aiChatCalls(page);
   expect(calls).toHaveLength(1);
@@ -114,7 +113,7 @@ test('TT-04 LM Studio, lời thoại ngắn: gọi một lần /v1/chat/completi
   await expect(modal(page).locator('.chunk-steps')).toHaveCount(0);
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
   expect(chatCalls(srv).map(c => [c.server, c.path])).toEqual([['lmstudio', '/v1/chat/completions']]);
-  await expect(page.locator('.ver-pick')).toContainText('LM Studio · qwen2.5-7b-instruct');
+  await expectVersion(page, 'LM Studio · qwen2.5-7b-instruct');
 });
 
 test('TT-07 JSON sai, viết lại được: báo "Finishing the summary…", rồi lưu phiên bản', async ({ page }) => {
@@ -155,7 +154,7 @@ test('TT-10 phiên bản thứ hai: "Phiên bản 2/2", việc đã tick vẫn t
   await task.locator('label.check').click();
   await expect(task.locator('input')).toBeChecked();
   await summarize(page);
-  await expect(page.locator('.ver-pick')).toContainText('Version 2/2');
+  await expectVersion(page, 'Version 2/2');
   await expect(page.locator('.ver-old')).toHaveCount(0);
   await expect(page.locator('.action-row', { hasText: 'Gửi kế hoạch chi tiết' }).locator('input')).toBeChecked();
   await expectLayoutSane(page, errs);
@@ -190,9 +189,9 @@ test('TT-12 + SS-03 Try another model với 1 model rồi dùng lại bản cũ:
   await expect(modal(page).locator('#redo-go')).toHaveText('Run with this model');
   srv.calls.length = 0;
   await modal(page).locator('#redo-go').click();
-  await expect(page.locator('.ver-pick')).toContainText('Version 2/2', { timeout: 10_000 });
+  await expectVersion(page, 'Version 2/2');
   await expect(page.locator('.ver-old')).toHaveCount(0);
-  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${B}`);
+  await expectVersion(page, `Ollama · ${B}`);
   expect(chatCalls(srv).map(c => c.model)).toEqual([B]);
 
   // TT-12: xem bản trước, chỉ xem
@@ -203,9 +202,9 @@ test('TT-12 + SS-03 Try another model với 1 model rồi dùng lại bản cũ:
   await expect(page.locator('.action-row input').first()).toBeDisabled();
   await page.locator('[data-action="ver-use"]').click();
   await expect(toastWith(page, 'Set as the main version.')).toBeVisible();
-  await expect(page.locator('.ver-pick')).toContainText('Version 1/2');
+  await expectVersion(page, 'Version 1/2');
   await expect(page.locator('.ver-old')).toHaveCount(0);
-  await page.locator('#sidebar .nav-item[href="#/tasks"]').click();
+  await page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/tasks"]').click();
   await expect(page.locator('.task-row', { hasText: `Việc riêng của ${A}` })).toHaveCount(1);
   await expect(page.locator('.task-row', { hasText: `Việc riêng của ${B}` })).toHaveCount(0);
   await expectLayoutSane(page, errs);
@@ -253,23 +252,22 @@ test('TT-14 mốc sớm hơn dòng lời thoại đầu tiên: cuộn tới và 
 /* ---------- Chạy 2 model ---------- */
 
 // Theo CSV (prototype luôn hiện nút): chưa Kết nối lần nào thì không có "Try another model"; kết nối rồi thì có.
-test('SS-01 chưa thử kết nối: thanh phiên bản không có nút Try another model', async ({ page }) => {
+test('SS-01 chưa thử kết nối: menu ⋯ không có Try another model', async ({ page }) => {
   await openApp(page);
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
-  await expect(page.locator('.ver-pick')).toContainText('Sample');
-  await page.locator('.ver-pick').click();
-  await expect(page.locator('[role="menu"] [data-action="ver-view"]')).toHaveCount(1);
+  await expectVersion(page, 'Sample');
+  await page.locator('.toolbar [data-action="open-note-menu"]').click(); await expect(page.locator('[role="menu"]')).toBeVisible();
   await expect(page.locator('[data-action="ver-redo"]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expectLayoutSane(page);
 });
 
-test('SS-01 đã thử kết nối: thanh phiên bản có nút Try another model', async ({ page }) => {
+test('SS-01 đã thử kết nối: menu ⋯ có Try another model', async ({ page }) => {
   await openApp(page, { settings: LLM_READY });
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
-  await page.locator('.ver-pick').click();
+  await page.locator('.toolbar [data-action="open-note-menu"]').click();
   await expect(page.locator('[role="menu"] [data-action="ver-redo"]')).toHaveText('Try another model');
 });
 
@@ -403,7 +401,7 @@ test('HD-06 model riêng cho Hỏi đáp: câu trả lời ghi model nhỏ, tóm
   await ask(page, 'Cuộc họp chốt gì?');
   await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`Ollama · ${C}`);
   await summarize(page);
-  await expect(page.locator('.ver-pick')).toContainText(`Ollama · ${A}`);
+  await expectVersion(page, `Ollama · ${A}`);
   expect(chatCalls(srv).map(c => [c.kind, c.model])).toEqual([['chat', C], ['summary', A]]);
 });
 
@@ -439,7 +437,7 @@ test('HD-08 giữ lịch sử hỏi đáp: sang Trang chủ rồi mở lại, v�
     await expect(page.locator('#chat-log .bubble-ai')).toHaveCount(2);
     await expect(page.locator('#chat-log .bubble-ai').last()).toContainText(CHAT_ANSWER);
   };
-  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await page.goto('/#/home');
   await openNote(page, SHORT_ID);
   if (!(await page.locator('#chat-log').count())) await openChat(page);
   await check();

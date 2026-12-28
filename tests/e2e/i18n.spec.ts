@@ -47,7 +47,7 @@ test('đổi Language sang Tiếng Việt: Home, Cài đặt, trình soạn đ�
   expect(await uiLang(page)).toBe('vi');
 
   await page.goto('/#/home');
-  await expect(page.locator('#home-title')).toContainText(/^Chào buổi/);
+  await expect(page.locator('#home-hello')).toContainText(/^Chào buổi/);
   await page.goto('/#/note/n-standup-0210');
   await expect(page.locator('#view')).toContainText('Ghi chú của tôi');
 
@@ -97,7 +97,7 @@ test.describe('máy tiếng Việt (#318)', () => {
     expect(await page.evaluate(() => (window as any).__seen)).toEqual(['Chào bạn, mình là Tawny', 'vi']);
     expect(await langs(page)).toEqual(['vi', 'vi']);
     await page.locator('[data-action="ob-finish"]').click();
-    await expect(page.locator('#home-title')).toContainText(/^Chào buổi/);
+    await expect(page.locator('#home-hello')).toContainText(/^Chào buổi/);
     await page.goto('/#/settings');
     await expect(page.locator('select#lang-select')).toHaveValue('vi');
     await page.goto('/#/note/n-standup-0210');

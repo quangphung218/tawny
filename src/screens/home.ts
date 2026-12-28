@@ -1,142 +1,200 @@
 import { calendarLinked } from '../config/defaults';
 import { isDesktop, macOnlyHidden } from '../config/platform';
-import { nowMinutes, todayISO } from '../core/clock';
-import { esc, icon, MOD_LABEL } from '../core/dom';
-import { fmtDate } from '../core/format';
+import { sentences } from '../ai/local-summary';
+import { dayOffsetISO, nowMinutes, todayISO } from '../core/clock';
+import { esc, icon } from '../core/dom';
+import { fmtDate, fmtDayShort, fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
-import { allActions, greetName, greeting, inToday, isLongEvent, meetingStatus, minutesOf, minutesPastStart, sortedNotes } from '../data/query';
-import type { Note } from '../data/types';
+import { allPeople, ownerName, personKeys, personPath } from '../data/people';
+import { allActions, dateGroup, folderOf, greetName, greeting, inToday, isLongEvent, meetingStatus, minutesOf, minutesPastStart, noteById, sortedNotes, whoName } from '../data/query';
+import type { ActionItem, Note } from '../data/types';
 import { LAST_TIME_MAX, openFromLast } from '../data/last-time';
-import { avatars, mascot, noteRow, statusBadge } from '../shell/widgets';
+import { isBlankNote } from '../docs/templates';
+import { mascot } from '../shell/widgets';
 import { modelStrip, sampleBanner, sampleNotes } from './first-run';
+import { dayHtml, nameOf } from './home-day';
 import { t } from '../i18n';
 
 /* =====================================================================
-   HOME (#188): hôm nay và cuộc họp tiếp theo nằm trên nếp gấp.
-   Thứ tự: dải dữ liệu mẫu, dải model chép lời → hàng đầu (ngày, lời chào, nút chính duy nhất "Ghi âm ngay")
-   → dải "Cuộc họp tiếp theo" → hai cột: Hôm nay + Gần đây | Việc cần làm + gợi ý hỏi qua ⌘K.
-   Bỏ: mascot và eyebrow ở hero, 3 thẻ số liệu, thẻ Mẹo nhanh, khung Hỏi (chuyển sang ⌘K → màn #/ask),
-   nút "Tóm tắt N cuộc họp còn dở" (thành trạng thái "Chưa tóm tắt" ở từng dòng và link ở Gần đây).
+   HOME (#352): một câu trả lời cho mỗi lần mở app.
+   Thứ tự: dải dữ liệu mẫu, dải model chép lời → vùng màu (cuộc họp kế tiếp, nút Ghi âm, thẻ "Còn mở từ lần trước")
+   → đường chấm của ngày → "Vừa họp xong" | "Việc còn mở". Chưa có ghi chú nào: vùng màu lớn và các dòng kẻ trống.
    ===================================================================== */
-/** Số việc đang mở hiện ở cột Việc cần làm của Trang chủ; phần còn lại xem ở #/tasks (#138), như "Gần đây" chỉ 5 dòng. */
+/** Số việc ở "Việc còn mở" và số cuộc họp ở "Vừa họp xong"; phần còn lại xem ở #/tasks (#138) và #/notes. */
 export const HOME_TASKS = 5;
+const HOME_RESULTS = 5;
+/** Số tên người dự hiện ở vùng màu; còn lại gộp thành "và N người" */
+const HOME_NAMES = 4;
 type Status = ReturnType<typeof meetingStatus>;
 
-/** Cuộc họp trong lịch hôm nay cho dải "Cuộc họp tiếp theo": cuộc đang ghi trước, rồi cuộc sớm nhất chưa kết thúc;
-    sự kiện dài từ 24 giờ chỉ khi không còn cuộc nào khác. Không còn thì null. */
+/** Đã ghi hoặc đã có biên bản: cuộc họp coi như đã họp, dù lịch chưa tới giờ kết thúc. Bấm Ghi âm lần nữa sẽ hỏi ghi đè bản ghi. */
+export const recorded = (n: Note): boolean => !!(n.audio || n.transcript.length || n.enhanced) && meetingStatus(n) !== 'live';
+/** Cuộc họp trong lịch hôm nay cho vùng màu: cuộc đang ghi trước, rồi cuộc sớm nhất chưa kết thúc và chưa ghi. Sự kiện dài từ 24 giờ
+    (ca trực, hội thảo) không tính: ghi âm nhanh không ghi vào đó (isLongEvent); mở nó từ đường chấm. Không còn thì null. */
 export function nextMeeting(today: Note[]): { note: Note; status: Status } | null {
   const live = today.find(n => meetingStatus(n) === 'live');
   if (live) return { note: live, status: 'live' };
-  for (const n of [...today.filter(x => !isLongEvent(x)), ...today.filter(isLongEvent)]) { const s = meetingStatus(n); if (s === 'ongoing' || s === 'soon' || s === 'later') return { note: n, status: s }; }
+  for (const n of today) { const s = meetingStatus(n); if (!isLongEvent(n) && !recorded(n) && (s === 'ongoing' || s === 'soon' || s === 'later')) return { note: n, status: s }; }
   return null;
 }
+/** Cuộc họp trong lịch của hôm nay, gồm cả cuộc họp từ hôm trước còn đang diễn ra sau 0 giờ (#304), theo giờ bắt đầu */
+export const todayMeetings = (): Note[] => state.notes.filter(n => n.calendar && inToday(n)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+
+/** Trạng thái của vùng màu. live: đang ghi, kể cả ghi chú ngoài lịch; over: hôm nay có cuộc họp và đã họp hết; free: đã nối lịch, hôm nay
+    không có cuộc họp nào (sự kiện từ 24 giờ không tính là cuộc họp); none: chưa nối lịch; first: chưa có ghi chú nào. */
+export type HomeNow = { kind: 'first' | 'over' | 'free' | 'none'; note: null } | { kind: 'live' | 'ongoing' | 'soon' | 'later'; note: Note };
+export function homeNow(today: Note[] = todayMeetings()): HomeNow {
+  const on = rec.active ? noteById(rec.noteId) : null; if (on) return { kind: 'live', note: on };
+  if (!state.notes.length) return { kind: 'first', note: null };
+  const next = nextMeeting(today); if (next) return { kind: next.status as 'ongoing' | 'soon' | 'later', note: next.note };
+  return { kind: !linked() ? 'none' : today.some(n => !isLongEvent(n)) ? 'over' : 'free', note: null };
+}
+const linked = () => calendarLinked(state.settings.calendars, isDesktop());
+const href = (n: Note) => `#/note/${n.id}`;
 
 export function renderHome() {
-  const TODAY = todayISO();
-  // Gồm cả cuộc họp từ hôm trước còn đang diễn ra sau 0 giờ (#304), đứng trước cuộc họp của hôm nay
-  const today = sortedNotes().filter(n => n.calendar && inToday(n)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-  // Ghi chú tự tạo hôm nay (ghi âm ngay, ghi chú mới) không thuộc lịch và không vào "Gần đây", nên phải hiện trong khối Hôm nay
-  const todayOwn = sortedNotes().filter(n => n.date === TODAY && !n.calendar);
-  const recent = sortedNotes().filter(n => !inToday(n)).slice(0, 5);
-  const all = allActions(); const acts = all.filter(x => !x.action.done); const shownActs = acts.slice(0, HOME_TASKS);
-  // "Xong hết việc!" chỉ đúng khi đã từng có việc; chưa có việc nào thì dùng câu mời
-  const noActions = !all.length;
-  const rawCount = state.notes.filter(n => !n.enhanced && (n.raw.trim() || n.transcript.length)).length;
-  const fr = state.settings.firstRun;
-  const next = nextMeeting(today);
-  // Lịch chỉ có trên bản macOS (tawny-helper); Linux và Windows không có gì để kết nối (#215)
-  const calLink = macOnlyHidden() || calendarLinked(state.settings.calendars, isDesktop()) ? '' : `<a class="link-btn" href="#/settings#detect">${t('home.connectCalendar')}</a>`;
+  const now = homeNow(); const fr = state.settings.firstRun;
+  const strips = `${fr && sampleNotes().length ? sampleBanner() : ''}${modelStrip()}`;
+  if (now.kind === 'first') return `<section class="screen home is-first" aria-labelledby="home-title">${strips}${firstUse()}</section>`;
   return `<section class="screen home" aria-labelledby="home-title">
-    ${fr && sampleNotes().length ? sampleBanner() : ''}${modelStrip()}
-    <div class="home-head">
-      <div class="od-stack" style="--od-gap:4px"><p class="home-date">${fmtDate(TODAY)}</p><h1 id="home-title">${t('home.greeting', { greeting: greeting(), name: esc(greetName()) })}</h1></div>
-      <button class="btn btn-primary" data-action="new-rec" ${rec.active ? `aria-disabled="true" title="${t('home.otherActive')}"` : ''}>${icon('mic')}${t('home.recordNow')}</button>
-    </div>
-    ${next ? nextStrip(next.note, next.status) : ''}
-    <div class="home-grid">
-      <div class="home-main">
-        <section aria-labelledby="today-title">
-          <div class="section-title"><h2 id="today-title">${t('home.today')}</h2><span class="od-cluster" style="--od-gap:16px">${today.length ? `<span class="home-count">${t('home.meetingCount', { count: today.length })}</span>` : ''}${calLink}</span></div>
-          ${today.length || todayOwn.length ? `<ul class="card today-list stagger">${today.map(n => todayRow(n, meetingStatus(n), next?.note.id === n.id)).join('')}${todayOwn.map(n => todayRow(n, ownStatus(n), false)).join('')}</ul>`
-            : `<div class="empty">${mascot('sleep')}<h3>${t('home.emptyToday.title')}</h3><p>${t('home.emptyToday.body')}</p></div>`}
-        </section>
-        <section class="section-gap" aria-labelledby="recent-title">
-          <div class="section-title"><h2 id="recent-title">${t('home.recent')}</h2><span class="od-cluster" style="--od-gap:16px">${rawCount ? `<button type="button" class="link-btn" data-action="go-raw">${t('home.rawLink', { count: rawCount })}</button>` : ''}${recent.length ? `<a class="link-btn" href="#/notes">${t('home.allNotes')}</a>` : ''}</span></div>
-          ${recent.length ? `<div class="list stagger">${recent.map(noteRow).join('')}</div>` : recentEmpty()}
-        </section>
-      </div>
-      <section class="home-side" aria-labelledby="todo-title">
-        <div class="section-title"><h2 id="todo-title">${t('home.tasks')}</h2>${noActions ? '' : `<a class="link-btn" href="#/tasks">${t('home.all')}</a>`}</div>
-        ${acts.length ? `<ul class="action-list">${shownActs.map(({ note, action, index }) => actionCheck(note, action, index, true)).join('')}</ul>${acts.length > shownActs.length ? `<a class="btn btn-sm btn-ghost action-more" href="#/tasks">${t('home.moreTasks', { count: acts.length - shownActs.length })}</a>` : ''}`
-          : noActions ? `<div class="od-stack home-tasks-empty" style="--od-gap:8px"><strong>${t('home.noTasks.title')}</strong><span class="muted small">${t('home.noTasks.body')}</span></div>`
-          : `<div class="od-stack home-tasks-empty" style="--od-gap:8px">${mascot('done')}<strong>${t('home.allDone.title')}</strong><span class="muted small">${t('home.allDone.body')}</span></div>`}
-        ${state.notes.length ? `<p class="home-ask-hint">${t('home.askHint', { mod: MOD_LABEL })}</p>` : ''}
-      </section>
-    </div>
+    ${strips}${hero(now)}
+    <div class="home-paper"><div class="home-cols">${results()}${tasks()}</div></div>
   </section>`;
-}
-/* "Gần đây" chỉ lấy ghi chú trước hôm nay, nên khi đã có ghi chú hôm nay thì không được nói là chưa có ghi chú nào. */
-function recentEmpty() {
-  const title = state.notes.length ? t('home.recentEmpty.beforeToday') : t('home.recentEmpty.none');
-  return `<div class="empty empty-sm"><h3>${title}</h3><p>${t('home.recentEmpty.body')}</p><a class="btn btn-sm" href="#/new">${icon('plus', 'icon icon-sm')}${t('home.newNote')}</a></div>`;
 }
 
-/** Dải "Cuộc họp tiếp theo": chữ thời gian theo trạng thái, nút phụ (không phải nút chính thứ hai). */
-function nextStrip(n: Note, s: Status) {
-  const busy = rec.active && rec.noteId !== n.id;
-  const when = s === 'live' ? t('home.next.live', { time: n.start })
-    : s === 'ongoing' ? t('home.next.ongoing', { time: n.start, count: Math.max(0, minutesPastStart(n)) })
-    : s === 'soon' ? t('home.next.soon', { time: n.start, count: Math.max(0, minutesOf(n.start) - nowMinutes()) })
-    : t('home.next.later', { time: n.start });
-  const cta = s === 'live' ? `<a class="btn" href="#/note/${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('home.card.resume')}</a>`
-    : s === 'soon' || s === 'ongoing' ? `<a class="btn" href="#/note/${esc(n.id)}?rec=1"${busy ? ` aria-disabled="true" title="${t('home.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}${t('home.card.record')}</a>`
-    : `<a class="btn" href="#/note/${esc(n.id)}">${icon('edit', 'icon icon-sm')}${t('home.card.prepare')}</a>`;
-  return `<section class="next-strip${s === 'live' ? ' is-live' : ''}" aria-labelledby="next-title" data-status="${esc(s)}">
-    <div class="od-stack od-fill" style="--od-gap:2px"><p class="next-when">${when}</p><h2 id="next-title"><a href="#/note/${esc(n.id)}">${esc(n.title)}</a></h2></div>
-    ${avatars(n.attendees)}${cta}${lastOpen(n)}
-  </section>`;
+/* ---------- Vùng màu ---------- */
+/** Dòng lời chào có ngày */
+export const helloText = () => t('home.hello', { greeting: greeting(), name: greetName(), date: fmtDate(todayISO()) });
+/** Dòng thời gian phía trên tên cuộc họp ('live' có đồng hồ riêng, cập nhật mỗi giây từ recording/capture.ts) */
+export function whenText({ kind, note }: HomeNow): string {
+  return kind === 'soon' ? t('home.when.in', { count: Math.max(0, minutesOf(note.start) - nowMinutes()) })
+    : kind === 'ongoing' ? t('home.when.ongoing', { count: Math.max(0, minutesPastStart(note)) })
+    : kind === 'later' ? t('home.when.at', { time: note.start })
+    : kind === 'live' ? t(rec.paused ? 'home.when.paused' : 'home.when.recording')
+    : kind === 'over' ? t('home.over.when') : kind === 'free' ? t('home.free.when') : '';
 }
-/** Việc còn mở của buổi trước cùng cuộc họp (#276), cuối dải "Cuộc họp tiếp theo". Không có buổi trước hay không còn việc mở: rỗng. */
-function lastOpen(n: Note) {
-  const o = openFromLast(n); if (!o) return '';
-  const shown = o.items.slice(0, LAST_TIME_MAX);
-  return `<div class="last-open" role="group" aria-labelledby="last-open-title" data-prev="${esc(o.prev.id)}">
-    <div class="last-open-head"><h3 id="last-open-title">${t('home.lastOpen.title', { count: o.items.length })}</h3><a class="link-btn" href="#/note/${esc(o.prev.id)}">${t('home.lastOpen.link', { date: fmtDate(o.prev.date, false) })}</a></div>
-    <ul class="action-list">${shown.map(({ action, index }) => actionCheck(o.prev, action, index, false)).join('')}</ul>
-    ${o.items.length > shown.length ? `<a class="btn btn-sm btn-ghost action-more" href="#/note/${esc(o.prev.id)}">${t('home.lastOpen.more', { count: o.items.length - shown.length })}</a>` : ''}
+/** Cỡ chữ của tên cuộc họp theo độ dài: tên dài dùng chữ nhỏ hơn, vùng màu tự cao thêm, không cắt chữ */
+const sizeOf = (s: string) => (s.length <= 24 ? 'l' : s.length <= 32 ? 'm' : 's');
+
+function hero(now: HomeNow) {
+  const { kind, note: n } = now;
+  const title = n ? nameOf(n) : t(kind === 'over' ? 'home.over.title' : 'home.none.title'); const when = whenText(now);
+  // Tên cuộc họp mở ghi chú bằng chuột; bằng phím thì cuộc họp có trong danh sách của ngày, để Tab đầu tiên vào nút Ghi âm
+  return `<div class="home-hero is-${kind === 'live' ? 'blue' : kind === 'soon' || kind === 'ongoing' ? 'sun' : 'calm'}" data-status="${esc(kind)}">
+    <div class="hero-main">
+      <p class="hero-hello" id="home-hello">${esc(helloText())}</p>
+      ${when ? `<p class="hero-when" id="home-when">${kind === 'live' ? `<span class="rec-dot${rec.paused ? ' is-paused' : ''}" aria-hidden="true"></span>` : ''}<span id="home-when-text">${esc(when)}</span>${kind === 'live' ? ` <span data-rec-timer>${fmtTimer(rec.seconds)}</span>` : ''}</p>` : ''}
+      <h1 id="home-title" data-size="${esc(sizeOf(title))}">${n ? `<a href="${esc(href(n))}" tabindex="-1">${esc(title)}</a>` : title}</h1>
+      <div class="hero-acts">${heroActs(now)}</div>
+      ${n ? meta(n, kind === 'live') : kind === 'over' || kind === 'free' ? nextDay() : ''}
+    </div>${n ? lastOpen(n) : ''}${dayHtml()}
   </div>`;
 }
-/** Sau khi tích một việc ở Trang chủ (events/forms.ts toggle-action), không vẽ lại màn: việc đó có thể hiện ở cả cột Việc cần làm
-    và khối "Còn mở từ lần trước", nên tích luôn ô kia; cập nhật số việc còn mở của buổi trước. */
+function heroActs({ kind, note: n }: HomeNow) {
+  const link = (to: string, text: string, ic = '') => `<a class="hero-link" href="${esc(to)}">${ic ? icon(ic, 'icon icon-sm') : ''}${text}</a>`;
+  // Lịch chỉ có trên bản macOS (tawny-helper); Linux và Windows không có gì để kết nối (#215)
+  const cal = macOnlyHidden() || linked() ? '' : link('#/settings#detect', t('home.connectCalendar'));
+  if (kind === 'live') {
+    const next = nextMeeting(todayMeetings().filter(x => x !== n)); const other = next && next.status !== 'later';
+    return `<a class="btn btn-primary" href="${esc(href(n))}">${icon('back')}${t('home.backToMeeting')}</a>${other ? `<button type="button" class="hero-link" data-action="new-rec" aria-disabled="true" title="${t('home.otherActive')}">${t('home.recordOther')}</button>` : ''}${cal}`;
+  }
+  if (!n) return `${newRec()}${cal}`;
+  return `<a class="btn btn-primary" href="${esc(href(n))}?rec=1">${icon('mic')}${t('home.record')}</a><button type="button" class="hero-link" data-action="new-rec">${t('home.recordOther')}</button>${kind === 'later' ? link(href(n), t('home.prepare')) : ''}${cal}`;
+}
+/** Nút chính ghi vào ghi chú mới */
+const newRec = () => `<button type="button" class="btn btn-primary" data-action="new-rec">${icon('mic')}${t('home.record')}</button>`;
+
+/** "15:00 đến 15:45, Trần Quốc Dũng, Lê Hà và 2 người". Người có trang riêng (đã từng họp chung) là link; cửa sổ hẹp chỉ hiện tên đầu. */
+function meta(n: Note, live: boolean) {
+  // Cửa sổ hẹp chỉ hiện giờ bắt đầu (.span-end ẩn)
+  const span = live || !n.start ? '' : `${esc(n.start)}${n.end ? `<span class="span-end"> ${esc(t('home.range', { to: n.end }))}</span>` : ''}`;
+  const ids = n.attendees.filter(id => id !== 'me'); let who = '';
+  if (ids.length) {
+    const key = personKeys(); const known = new Set(allPeople().map(p => p.key));
+    const names = ids.slice(0, HOME_NAMES).map(id => { const name = String(whoName(n, id)); const k = key(name); return known.has(k) ? `<a href="#/${esc(personPath(k))}">${esc(name)}</a>` : `<span>${esc(name)}</span>`; });
+    const more = (count: number, cls: string) => (count > 0 ? `<span class="${esc(cls)}"> ${t('home.who.and')} <a href="${esc(href(n))}">${t('home.who.more', { count })}</a></span>` : '');
+    who = `${names[0]}${names.slice(1).map(x => `<span class="who-wide">, ${x}</span>`).join('')}${more(ids.length - names.length, 'who-wide')}${more(ids.length - 1, 'who-narrow')}`;
+  }
+  return span || who ? `<p class="hero-meta">${span}${span && who ? ', ' : ''}${who}</p>` : '';
+}
+/** Hết lịch hôm nay: cuộc họp sớm nhất của những ngày sau (lịch đồng bộ cả ngày mai) */
+function nextDay() {
+  const day = todayISO(); const at = (x: Note) => x.date + (x.start || '');
+  const n = state.notes.filter(x => x.calendar && x.date > day).reduce<Note | null>((best, x) => (!best || at(x) < at(best) ? x : best), null);
+  return n ? `<p class="hero-meta"><a href="${esc(href(n))}">${esc(t('home.over.next', { date: fmtDate(n.date), time: n.start, title: nameOf(n) }))}</a></p>` : '';
+}
+/** Việc còn mở của buổi trước cùng cuộc họp (#276): thẻ ở vùng màu. Không có buổi trước hay không còn việc mở: rỗng. */
+function lastOpen(n: Note) {
+  const o = openFromLast(n, state.notes, justTicked); if (!o) return '';
+  const shown = o.items.slice(0, LAST_TIME_MAX); const more = o.items.length - shown.length;
+  return `<div class="hero-side"><aside class="last-open" aria-labelledby="last-open-title" data-prev="${esc(o.prev.id)}">
+    <h2 id="last-open-title"><a href="${esc(href(o.prev))}">${t('home.lastOpen.title')}</a></h2>
+    <ul class="action-list">${shown.map(({ action, index }) => actionCheck(o.prev, action, index, false)).join('')}</ul>
+    ${more ? `<a class="hero-link" href="${esc(href(o.prev))}">${t('home.lastOpen.more', { count: more })}</a>` : ''}
+  </aside></div>`;
+}
+/** Chưa có ghi chú nào */
+function firstUse() {
+  return `<div class="home-hero is-sun is-first" data-status="first">
+    <div class="hero-main">
+      <p class="hero-hello" id="home-hello">${esc(t('home.helloFirst', { name: greetName() }))}</p>
+      <h1 id="home-title">${t('home.first.title')}</h1>
+      <div class="hero-acts">${newRec()}<button type="button" class="hero-link" data-action="import-audio">${t('home.openFile')}</button></div>
+    </div>
+    <div class="hero-owl" aria-hidden="true">${mascot('idle')}</div>
+  </div><div class="home-paper" aria-hidden="true">${'<i></i>'.repeat(6)}</div>`;
+}
+
+/* ---------- Vừa họp xong ---------- */
+/** Cuộc họp đã xong hoặc ghi chú đã có, mới nhất trước, gồm cả cuộc ghi xong trước giờ kết thúc. Không tính cuộc đang ghi, đang diễn ra và chưa tới giờ,
+    và ghi chú trống: cuộc họp không ghi, không có chữ nào hay ghi chú tự tạo chưa gõ gì (vẫn có trên đường chấm). */
+export function finished(): Note[] {
+  const day = todayISO();
+  return sortedNotes().filter(n => recorded(n) || n.date <= day && !isBlankNote(n) && !['live', 'ongoing', 'soon', 'later'].includes(meetingStatus(n)));
+}
+const STAMP = /^\s*\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/;
+/** Dòng kết quả của một cuộc họp: quyết định đầu tiên, không có thì câu đầu của tóm tắt, rồi điểm chính, rồi việc đầu tiên. '' khi chưa có biên bản. */
+export function outcome(n: Note): string {
+  const e = n.enhanced; if (!e) return '';
+  const first = (xs?: string[]) => (xs || []).map(x => String(x || '').replace(STAMP, '').trim()).find(Boolean) || '';
+  return first(e.decisions) || sentences(e.summary || '')[0] || first(e.points) || first((e.actions || []).map(a => a.text));
+}
+function results() {
+  const list = finished().slice(0, HOME_RESULTS); const day = todayISO();
+  const row = (n: Note) => {
+    const text = outcome(n); const f = folderOf(n.folder); const at = n.date === day ? n.start : n.date === dayOffsetISO(-1) ? dateGroup(n.date) : fmtDayShort(n.date);
+    return `<li><a class="result" href="${esc(href(n))}"><span class="result-head"><i class="result-dot"${f ? ` style="background:${esc(f.color)}"` : ''} aria-hidden="true"></i>${at ? `<span class="result-at">${esc(at)}</span>` : ''}<strong>${esc(nameOf(n))}</strong></span>
+      <span class="result-text${text ? '' : ' is-none'}"${text ? ` title="${esc(text)}"` : ''}>${text ? esc(text) : t('home.noMinutes')}</span></a></li>`;
+  };
+  return `<section class="home-results" aria-labelledby="results-title">
+    <div class="home-h"><h2 id="results-title">${t('home.results')}</h2>${list.length ? `<a class="link-btn" href="#/notes">${t('home.allNotes')}</a>` : ''}</div>
+    ${list.length ? `<ul>${list.map(row).join('')}</ul>` : `<div class="home-none"><strong>${t('home.results.empty.title')}</strong><span>${t('home.results.empty.body')}</span></div>`}
+  </section>`;
+}
+
+/* ---------- Việc còn mở ---------- */
+function tasks() {
+  const all = allActions(); const open = all.filter(x => !x.action.done || justTicked(x.note, x.action)); const shown = open.slice(0, HOME_TASKS); const more = open.length - shown.length;
+  // "Xong hết việc!" chỉ đúng khi đã từng có việc; chưa có việc nào thì dùng câu mời
+  const none = (kind: 'noTasks' | 'allDone') => `<div class="home-none">${kind === 'allDone' ? mascot('done') : ''}<strong>${t(`home.${kind}.title`)}</strong><span>${t(`home.${kind}.body`)}</span></div>`;
+  return `<section class="home-side" aria-labelledby="todo-title">
+    <div class="home-h"><h2 id="todo-title">${t('home.tasks')}</h2>${all.length ? `<a class="link-btn" href="#/tasks">${t('home.allTasks')}</a>` : ''}</div>
+    ${open.length ? `<ul class="action-list">${shown.map(({ note, action, index }) => actionCheck(note, action, index, true)).join('')}</ul>${more ? `<a class="link-btn action-more" href="#/tasks">${t('home.moreTasks', { count: more })}</a>` : ''}` : none(all.length ? 'allDone' : 'noTasks')}
+  </section>`;
+}
+/** Việc vừa tích, giữ theo chính object: hai việc trong một ghi chú có thể trùng chữ */
+let ticked = new WeakSet<ActionItem>(); const justTicked = (_n: Note, a: ActionItem) => ticked.has(a);
+/** Rời Trang chủ (screens/home-day.ts): lần vào sau chỉ còn việc chưa xong */
+export function homeLeft() { ticked = new WeakSet(); }
+/** Người làm để hiện ở Trang chủ: "Bạn", tên, hoặc "Chưa giao" */
+const doer = (n: Note, a: ActionItem) => ownerName(n, a, id => (id === 'me' && !n.speakers?.me ? t('home.you') : String(whoName(n, id)))) || t('exporter.page.noOwner');
+function actionCheck(note: Note, a: ActionItem, index: number, withNote: boolean) {
+  return `<li><label class="check ${a.done ? 'is-done' : ''}"><input type="checkbox" data-action="toggle-action" data-note="${esc(note.id)}" data-index="${esc(index)}" ${a.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(a.text)}</span><small>${esc(doer(note, a))}${withNote ? ` · ${esc(nameOf(note))}` : ''}</small></span></label></li>`;
+}
+/** Sau khi tích một việc ở Trang chủ (events/forms.ts toggle-action), không vẽ lại màn: việc đó có thể hiện ở cả "Việc còn mở"
+    và thẻ "Còn mở từ lần trước", nên tích luôn ô kia. Màn có thể vẽ lại vì sang phút hay lịch đồng bộ: việc vừa tích ở lại tới khi rời Trang chủ. */
 export function homeTicked(el: HTMLInputElement) {
+  const act = noteById(el.dataset.note)?.enhanced?.actions[Number(el.dataset.index)]; if (act) ticked.add(act);
   const sel = `input[data-action="toggle-action"][data-note="${CSS.escape(el.dataset.note || '')}"][data-index="${CSS.escape(el.dataset.index || '')}"]`;
   document.querySelectorAll<HTMLInputElement>(sel).forEach(x => { if (x === el) return; x.checked = el.checked; x.closest('.check')?.classList.toggle('is-done', el.checked); });
-  lastOpenCount();
-}
-function lastOpenCount() {
-  const box = document.querySelector<HTMLElement>('.last-open[data-prev]'); const el = document.getElementById('last-open-title'); if (!box || !el) return;
-  const prev = state.notes.find(x => x.id === box.dataset.prev);
-  el.textContent = t('home.lastOpen.title', { count: (prev?.enhanced?.actions || []).filter(a => !a.done).length });
-}
-/* Ghi chú tự ghi hôm nay: meetingStatus không xét file ghi âm và trạng thái đang ghi của ghi chú ngoài lịch, nên tự tính ở đây. */
-function ownStatus(n: Note): Status {
-  return rec.active && rec.noteId === n.id ? 'live'
-    : n.enhanced ? 'done'
-    : n.raw.trim() || n.transcript.length || n.audio ? 'raw' : 'empty';
-}
-/** Một dòng gọn của khối Hôm nay: giờ, tiêu đề, chấm trạng thái, avatar. Cả dòng là link mở ghi chú. */
-function todayRow(n: Note, s: Status, isNext: boolean) {
-  const meta = s === 'done' && n.enhanced ? `<span class="today-meta">${t('home.card.tasksCount', { count: n.enhanced.actions.length })}</span>`
-    : s === 'soon' ? `<span class="today-meta">${t('home.card.startsIn', { count: Math.max(0, minutesOf(n.start) - nowMinutes()) })}</span>`
-    : !n.calendar && n.duration ? `<span class="today-meta">${t('home.card.duration', { count: n.duration })}</span>` : '';
-  // Giờ đã ở cột trái nên cuộc họp chưa tới giờ ghi "Chưa bắt đầu" (dòng của cuộc họp tiếp theo: "Sau N phút") thay cho "Lúc 10:30"
-  const badge = s === 'later' ? `<span class="badge ${isNext ? 'badge-next' : 'badge-later'}">${isNext ? t('home.card.inMinutes', { count: Math.max(0, minutesOf(n.start) - nowMinutes()) }) : t('home.card.notStarted')}</span>` : statusBadge(n, s);
-  return `<li><a class="today-row${isNext ? ' is-next' : ''}${s === 'live' ? ' is-live' : ''}" href="#/note/${esc(n.id)}">
-    <span class="today-time">${esc(n.start || '')}</span>
-    <span class="od-field od-fill"><strong class="od-truncate">${esc(n.title)}</strong><span class="today-status">${badge}${meta}</span></span>
-    ${n.attendees.length ? avatars(n.attendees) : ''}
-  </a></li>`;
-}
-function actionCheck(note, a, index, withNote) {
-  return `<li><label class="check ${a.done ? 'is-done' : ''}"><input type="checkbox" data-action="toggle-action" data-note="${esc(note.id)}" data-index="${esc(index)}" ${a.done ? 'checked' : ''}><span class="box">${icon('check')}</span><span class="check-text"><span class="check-text-main">${esc(a.text)}</span>${withNote ? `<small>${esc(note.title)}</small>` : ''}</span></label></li>`;
 }

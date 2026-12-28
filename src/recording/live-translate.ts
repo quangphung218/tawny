@@ -56,24 +56,29 @@ export function translateNew(n: Note, line: TranscriptLine, track?: Track, lang?
   now.t.add(line, linesBefore(n.transcript, line, l => lineVoice(l) === 'them'), namesIn(line[1], parts)); shown(line);
 }
 /** Whisper bắt đầu hay xong một đoạn: nhường GPU */
-export function holdTranslate(busy: boolean) { now?.t.hold(busy); }
+export function holdTranslate(busy: boolean) {
+  // Lời thoại trực tiếp đã lỗi: không còn câu nào để dịch, tắt server thay vì để chạy tới hết bản ghi
+  if (now && !media.live?.session.ok) { syncTranslate(); render(); return; }
+  now?.t.hold(busy);
+}
 
 /* ---------- Nút ---------- */
 function face() {
   const s = translateState(); const r = row();
+  if (s === 'loading' && r && retrying(r)) return { on: true, loading: true, text: t('recording.translate.offline'), label: `${t('recording.translate.label')}. ${modelErrText(r.error!)}` };
   const p = s === 'loading' && r ? pct(r.have, rowTotal(r)) : 0; const label = s === 'loading' ? t('recording.translate.loading', { pct: p }) : t('recording.translate.label');
-  return { on: s !== 'off', text: s === 'loading' ? `${p}%` : t('recording.translate.button'), label };
+  return { on: s !== 'off', loading: s === 'loading', text: s === 'loading' ? `${p}%` : t('recording.translate.button'), label };
 }
 export function translateButtonHtml(n: Note) {
   if (!canTranslate(n)) return '';
   const f = face();
-  return `<button class="btn btn-sm btn-ghost rec-translate" id="rec-translate" data-action="rec-translate" aria-pressed="${esc(f.on)}" aria-label="${esc(f.label)}" title="${esc(f.label)}">${icon('globe', 'icon icon-sm')}<span class="rec-translate-text">${esc(f.text)}</span></button>`;
+  return `<button class="btn btn-sm btn-ghost rec-translate${f.loading ? ' is-getting' : ''}" id="rec-translate" data-action="rec-translate" aria-pressed="${esc(f.on)}" aria-label="${esc(f.label)}" title="${esc(f.label)}">${icon('globe', 'icon icon-sm')}<span class="rec-translate-text">${esc(f.text)}</span></button>`;
 }
 /** Mục trong menu "+" khi cửa sổ hẹp không có chỗ cho nút */
 export const translateMenuItem = () => { const f = face(); return { label: f.label, checked: f.on, action: 'rec-translate' }; };
 function paintButton() {
   const b = $('#rec-translate') as HTMLElement | null; if (!b) return;
-  const f = face(); setText($('.rec-translate-text', b), f.text);
+  const f = face(); setText($('.rec-translate-text', b), f.text); b.classList.toggle('is-getting', f.loading);
   for (const [k, v] of [['aria-pressed', String(f.on)], ['aria-label', f.label], ['title', f.label]] as const) if (b.getAttribute(k) !== v) b.setAttribute(k, v);
 }
 function set(on: boolean) { recCfg().translate = on; save(); syncTranslate(); render(); syncCompanion(); }
@@ -90,10 +95,14 @@ export function toggleTranslate() {
   confirmModal({ title: t('recording.translate.getTitle'), text: t('recording.translate.getText', { size: sizeText(r.sizeMB * 1e6) }), okLabel: t('recording.translate.getOk'), onOk() { void get(r); } });
 }
 let was = '';
+/** Đã nói về lần mất mạng của lượt tải này. Trình tải tự thử lại nên lỗi có thể tới nhiều lần. */
+let toldOffline = false;
 onModels(() => {
   const r = row(); const s = translateState();
   // Tải hỏng mà không tự thử lại (sai file, hết chỗ, máy chủ từ chối): nút về tắt và nói lý do một lần
   if (r?.error && was === 'loading' && s === 'off' && recCfg().translate) { recCfg().translate = false; save(); toast(modelErrText(r.error), 'error', 6000); }
+  if (s !== 'loading') toldOffline = false;
+  else if (r && retrying(r) && rec.active && !toldOffline) { toldOffline = true; toast(modelErrText(r.error!), 'error', 6000); }
   if (s !== was) { was = s; syncTranslate(); }
   paintButton();
 });

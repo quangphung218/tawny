@@ -99,7 +99,7 @@ test('app tiếng Anh ghi cuộc họp tiếng Việt, whisper chưa chạy đư
   }
   await page.locator('[data-action="note-lang"]').click();
   await expect(page.locator('[data-lang-wait]')).toHaveCount(0);
-  await expect(page.locator('.audio-strip [data-action="whisper-run"]')).toBeFocused();
+  await expect(page.locator('#side-pane [data-action="whisper-run"]')).toBeFocused();
   w.down = false;
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 15_000 }).toBe('whisper-local');

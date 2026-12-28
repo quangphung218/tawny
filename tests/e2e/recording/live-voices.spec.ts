@@ -90,3 +90,10 @@ for (const uiLang of ['en', 'vi'] as const) for (const theme of ['light', 'dark'
   });
   expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
 });
+
+test('người khác nói lần đầu lúc câu rất dài đang hiện: câu được đo lại, hàng chấm không đè lên chữ', async ({ page }) => {
+  test.setTimeout(60_000); await page.setViewportSize({ width: 1280, height: 820 }); const v = await startTwo(page); await page.evaluate(() => { (window as any).__loud('sys', false); });
+  v.me.push('Một câu rất dài để lấp đầy vùng chữ lớn của màn đang ghi. '.repeat(13).trim()); await talk(page, 'mic'); await expect.poll(async () => (await stage(page)).text!.length).toBeGreaterThan(600);
+  v.held = true; await loud(page, 'sys', true); await expect.poll(async () => (await rows(page)).length).toBe(1);
+  expect(await page.evaluate(() => document.querySelector('.rl-turns')!.getBoundingClientRect().top - document.querySelector('.rl-say')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0); await loud(page, 'sys', false); v.held = false; v.release();
+});

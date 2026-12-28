@@ -1,6 +1,6 @@
 import { freezeTime, mem, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { replaceState, state } from '../../src/core/state';
+import { replaceState, state, ui } from '../../src/core/state';
 import { AudioDB } from '../../src/data/audio-db';
 import { flushSave, save, SAVE_IDLE_MS } from '../../src/data/save';
 import { clearStoreIssue, DRAFT_KEY, fresh, load, STORE_KEY, storeIssue } from '../../src/data/store';
@@ -15,7 +15,7 @@ const A = 'n-standup-0210';
 const B = 'n-1on1-minh';
 const draft = () => (mem.has(DRAFT_KEY) ? JSON.parse(mem.get(DRAFT_KEY)!) : null);
 const note = (s: any, id: string) => s.notes.find((n: any) => n.id === id);
-function open(id: string) { history.replaceState(null, '', `#/note/${id}`); render(); }
+function open(id: string) { history.replaceState(null, '', `#/note/${id}`); render(); ui.noteTab = 'mine'; render(); }
 function type(sel: string, text: string) {
   const el = document.querySelector<HTMLInputElement>(sel)!;
   for (const ch of text) { el.value += ch; onInput({ target: el }); }

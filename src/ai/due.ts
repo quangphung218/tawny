@@ -131,4 +131,6 @@ export function dueTail(text: string): string | null { const m = DUE_TAIL.exec(t
 export function tailDue(text: string, date: string): string {
   const m = DUE_TAIL.exec(text.normalize('NFC')); return m ? parseDue(m[2], date, m[1].toLowerCase() === 'due' ? 'en' : 'vi') : '';
 }
+/** Đúng đoạn chữ ghi hạn ở cuối, kèm khoảng trắng đứng trước; '' khi không có */
+export function rawDueTail(text: string): string { return DUE_TAIL.exec(text.normalize('NFC'))?.[0] || ''; }
 export function withoutDueTail(text: string): string { return text.normalize('NFC').replace(DUE_TAIL, '').trim(); }

@@ -99,10 +99,11 @@ test('mở cuộc họp 2 giờ: không long task > 100 ms, số dòng lời tho
   console.log(`long note: longtasks=${JSON.stringify(lt)} t-line=${lines}`);
   expect(Math.max(0, ...lt)).toBeLessThanOrEqual(100);
   expect(lines).toBeLessThanOrEqual(200);
-  const last = page.locator('#transcript-list .t-line[data-i="1799"]');
-  expect(await inBody(page, 1799)).toBe(true);
-  await expect(last).toHaveAttribute('aria-setsize', '1800');
-  await expect(last).toHaveAttribute('aria-posinset', '1800');
+  // #351: ghi chú cuộc họp mở lời thoại ở đầu
+  const first = page.locator('#transcript-list .t-line[data-i="0"]');
+  expect(await inBody(page, 0)).toBe(true);
+  await expect(first).toHaveAttribute('aria-setsize', '1800');
+  await expect(first).toHaveAttribute('aria-posinset', '1');
 });
 
 test('phím trong lời thoại dài: Ctrl+J vào đoạn 1, ↓ qua mép cửa sổ, End, Home; focus không rơi khỏi dòng', async ({ page }) => {
@@ -133,6 +134,7 @@ test('bấm mốc thời gian tới dòng đầu khi đang ở cuối: dòng đ�
   await openHeavy(page);
   await page.evaluate(h => { location.hash = h; }, '#/note/' + LONG);
   await page.locator('#transcript-list .t-line').first().waitFor();
+  await page.locator('#transcript-body').evaluate(b => { b.scrollTop = b.scrollHeight; }); await expect.poll(() => inBody(page, 1799)).toBe(true);
   await page.evaluate(id => { const b = document.createElement('button'); b.id = 'probe-seek'; b.dataset.action = 'seek-line'; b.dataset.note = id; b.dataset.t = '0'; b.textContent = '00:00'; document.querySelector('.pane-notes')!.prepend(b); }, LONG);
   await page.locator('#probe-seek').click();
   await expect.poll(() => activeIndex(page)).toBe(0);
@@ -157,8 +159,8 @@ test('cuộn giữa lời thoại: dòng ở giữa được render đúng chỗ
   expect(mid).toBeLessThan(1200);
   const top = await body.evaluate(b => b.scrollTop);
   // Vẽ lại cả màn (đổi tab ghi chú): cửa sổ và vị trí cuộn giữ nguyên
-  await page.locator('[data-action="note-tab"][data-value="analysis"]').click();
-  await expect(page.locator('.analysis')).toBeVisible();
+  await page.locator('[data-action="note-tab"][data-value="mine"]').click();
+  await expect(page.locator('#notes-area')).toBeVisible();
   expect(Math.abs((await body.evaluate(b => b.scrollTop)) - top)).toBeLessThanOrEqual(2);
   expect(await visible()).toBe(mid);
 });
@@ -223,7 +225,7 @@ test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N vi�
   await expect(page.locator('#view .action-list .check-text-main')).toHaveText(firstSix.slice(0, 5));
   // #188: Trang chủ không còn thẻ số liệu; tổng số việc mở đọc từ dòng "+ N việc nữa"
   const more = page.locator('#view a.action-more');
-  await expect(more).toHaveText(/^\+ [\d,.]+ more action items$/);
+  await expect(more).toHaveText(/^\+ [\d,.]+ more tasks$/);
   expect(Number((await more.textContent())!.replace(/\D/g, ''))).toBe(total - 5);
   await expect(more).toHaveAttribute('href', '#/tasks');
   // Tick một việc: việc đó mờ đi, lần vẽ sau có việc khác vào chỗ, vẫn chỉ 5 dòng

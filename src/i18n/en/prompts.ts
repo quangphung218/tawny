@@ -4,7 +4,7 @@
 export default {
   default: 'You are a meeting note assistant. From the handwritten notes and the transcript, write: a 3-sentence overview, key points, decisions, action items with due dates, and open questions. Be concise and do not make anything up.',
   outputLang: 'Write everything in English.',
-  timeRule: 'Start every item in diem_chinh, quyet_dinh, cau_hoi and the viec field with the [mm:ss] timestamp of the matching transcript line, for example "[12:40] Go with option two". If the timestamp is unclear, leave out the [mm:ss] part.',
+  timeRule: 'Start every item in diem_chinh, quyet_dinh, cau_hoi and the viec field with the [mm:ss] timestamp of the matching transcript line, for example "[12:40] Go with option two". If the timestamp is unclear, leave out the [mm:ss] part. Write each decision in quyet_dinh as one short sentence that states what was decided, 15 words at most; keep every number, name and date. Split a decision with several parts into several items and drop none of them.',
   jsonOnly: 'Reply with a single valid JSON object in exactly this structure, with no other text:',
   schema: '{"tong_quan":"3 sentences","diem_chinh":["..."],"quyet_dinh":["..."],"viec_can_lam":[{"viec":"...","nguoi":"name or empty","han":"due date or empty"}],"cau_hoi":["..."],"thu_muc":"folder name or empty"}',
   rewriteJson: 'Rewrite using ONLY valid JSON in the structure {schema}',

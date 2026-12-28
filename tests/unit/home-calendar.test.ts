@@ -5,9 +5,9 @@ import { replaceState, state } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { render } from '../../src/router';
 
-/* Nút "Kết nối lịch" ở mục Hôm nay của Trang chủ (src/screens/home.ts, calendarLinked ở src/config/defaults.ts).
+/* Nút "Kết nối lịch" ở vùng màu của Trang chủ (src/screens/home.ts, calendarLinked ở src/config/defaults.ts).
    Bản desktop chỉ có Lịch trên máy Mac; bản web còn Google/Outlook mô phỏng. */
-const cta = () => document.querySelector<HTMLAnchorElement>('.section-title a[href^="#/settings#detect"]');
+const cta = () => document.querySelector<HTMLAnchorElement>('.hero-acts a[href^="#/settings#detect"]');
 function home(calendars: Record<string, boolean>) {
   state.settings.calendars = calendars;
   history.replaceState(null, '', '#/home'); render();
@@ -89,7 +89,7 @@ describe('Trang chủ, nút Kết nối lịch', () => {
       it('chưa bật lịch nào, hay dữ liệu cũ có macos/google bật: không hiện nút Kết nối lịch', () => {
         for (const c of <Record<string, boolean>[]>[{}, { google: false, outlook: false }, { google: true, outlook: true }, { macos: true }]) {
           home(c);
-          expect(document.querySelector('#today-title')).not.toBeNull();
+          expect(document.querySelector('#home-title')).not.toBeNull();
           expect(cta()).toBeNull();
           expect(document.querySelector('#view')!.textContent).not.toContain('Connect calendar');
         }

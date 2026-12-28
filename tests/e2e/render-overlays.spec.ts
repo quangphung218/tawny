@@ -43,7 +43,7 @@ test('onboarding: vẽ lại giữ ô tên đang gõ, focus, mascot; sang bướ
   expect(await anims(page)).toEqual([]);
   // #190: một màn chào, không còn bước. Bấm Bắt đầu thì tên đang gõ được lưu
   await page.locator('[data-action="ob-finish"]').click();
-  await expect(page.locator('#home-title')).toContainText('Tuấn Anh');
+  await expect(page.locator('#home-hello')).toContainText('Tuấn Anh');
 });
 
 test('hộp thoại: "Running 2 models" chuyển sang "Compare" tại chỗ; đổi bản ở #cmp-body giữ ô chọn, focus và chỗ cuộn', async ({ page }) => {

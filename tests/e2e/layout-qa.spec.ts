@@ -20,7 +20,7 @@ async function openApp(page: Page, hash: string, viewport = { width: 1280, heigh
 }
 
 test('avatar trong chồng không che chữ viết tắt của avatar trước', async ({ page }) => {
-  await openApp(page, '#/note/n-standup-0210');
+  await openApp(page, '#/note/n-interview-lananh'); // Chồng avatar còn ở ghi chú chưa họp; cuộc họp đã xong ghi số người bằng chữ (#351), Trang chủ ghi tên (#352)
   const clipped = await page.evaluate(() => {
     const out: string[] = [];
     document.querySelectorAll('.avatar-stack').forEach(stack => {
@@ -38,13 +38,13 @@ test('avatar trong chồng không che chữ viết tắt của avatar trước',
 });
 
 for (const width of [1024, 1280, 1920]) {
-  test(`tab của trình soạn một dòng, đủ cả ba ở ${width}px`, async ({ page }) => {
+  test(`tab của tờ biên bản một dòng, đủ cả hai ở ${width}px`, async ({ page }) => {
     await openApp(page, '#/note/n-standup-0210', { width, height: 820 });
     const m = await page.evaluate(() => {
       const bar = document.querySelector<HTMLElement>('.pane-head-tabs .tabs')!;
       return { heights: Array.from(bar.querySelectorAll<HTMLElement>('.tab')).map(t => Math.round(t.getBoundingClientRect().height)), overflow: bar.scrollWidth - bar.clientWidth };
     });
-    expect(m.heights.length).toBeGreaterThanOrEqual(3);
+    expect(m.heights.length).toBe(2); // #351: Phân tích nằm trong ⋯
     for (const h of m.heights) expect(h).toBeLessThanOrEqual(48);
     expect(m.overflow).toBeLessThanOrEqual(0);
   });

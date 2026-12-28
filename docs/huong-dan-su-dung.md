@@ -8,9 +8,11 @@ Tawny ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thà
 - [Mở lần đầu](#mở-lần-đầu)
 - [Cấp quyền micro và âm thanh của máy](#cấp-quyền-micro-và-âm-thanh-của-máy)
 - [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)
+- [Màn Trang chủ](#màn-trang-chủ)
 - [Ghi âm cuộc họp](#ghi-âm-cuộc-họp)
 - [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm)
 - [Tải file ghi âm có sẵn lên](#tải-file-ghi-âm-có-sẵn-lên)
+- [Dải cuộc họp](#dải-cuộc-họp)
 - [Lời thoại](#lời-thoại)
 - [Bản tóm tắt](#bản-tóm-tắt)
 - [Việc cần làm](#việc-cần-làm)
@@ -38,7 +40,7 @@ Apple chưa xác nhận Tawny, nên macOS chặn lần mở đầu. Nếu bạn 
 
 ## Mở lần đầu
 
-![Trang chủ: cuộc họp hôm nay, ghi chú gần đây và việc cần làm](media/vi-home.png)
+![Trang chủ: cuộc họp kế tiếp, đường chấm của ngày, kết quả mới nhất và việc còn mở](media/vi-home.png)
 
 Mở `Tawny` trong thư mục Ứng dụng. Lần đầu, app theo ngôn ngữ của máy Mac. Nếu máy dùng tiếng Việt, giao diện và ngôn ngữ cuộc họp là tiếng Việt. Nếu máy dùng ngôn ngữ khác, cả hai là tiếng Anh. Để đổi sau này, xem [Cài đặt](#cài-đặt).
 
@@ -216,15 +218,34 @@ Mở **Nâng cao** trong khối Tóm tắt và hỏi đáp:
 - **Độ sáng tạo**: thấp thì bám sát lời thoại, cao thì diễn đạt tự do hơn.
 - **Câu lệnh tóm tắt**: lời dặn gửi cho model. Bấm **Điền lại câu lệnh gốc** để quay về mặc định.
 
+## Màn Trang chủ
+
+Trang chủ hiện cuộc họp kế tiếp trước tiên. Màu của vùng trên cùng cho biết trạng thái:
+
+| Màu | Trạng thái |
+| --- | --- |
+| Vàng (tím mận ở giao diện tối) | Còn 20 phút trở xuống là tới giờ họp, hoặc cuộc họp đang diễn ra |
+| Xanh | Tawny đang ghi |
+| Tím nhạt (tím mận ở giao diện tối) | Cuộc họp kế tiếp còn lâu, hoặc không có cuộc họp |
+
+Đường chấm bên dưới là ngày hôm nay:
+
+- Sóng nhỏ là cuộc họp đã xong. Khung có chấm là cuộc họp đã xong mà lời thoại không có mốc giờ.
+- Khung trống là cuộc họp chưa xong.
+- Con cú đứng ở giờ hiện tại. Khi mọi cuộc họp hôm nay đã xong, cú ngủ.
+- Bấm vào sóng hoặc khung để mở ghi chú. Rê chuột lên để xem tên cuộc họp.
+
+**Vừa họp xong** hiện quyết định đầu tiên của mỗi cuộc họp đã xong. Nếu quyết định dài, rê chuột lên để đọc đủ. Cuộc họp có ghi âm, lời thoại hoặc ghi chú mà chưa tóm tắt thì hiện **Chưa có biên bản**. Cuộc họp không có nội dung chỉ hiện trên đường chấm.
+
 ## Ghi âm cuộc họp
 
 ### Bắt đầu ghi
 
 Có nhiều cách:
 
-- Trang chủ: bấm **Ghi âm ngay**. App tạo một ghi chú mới và ghi vào đó.
+- Trang chủ: bấm **Ghi âm**. Nếu lịch còn cuộc họp hôm nay, app ghi vào ghi chú của cuộc họp kế tiếp. Nếu không, app tạo ghi chú mới.
+- Trang chủ: bấm **Ghi cuộc họp khác**. App tạo ghi chú mới và ghi vào đó.
 - Trong một ghi chú: bấm **Ghi âm** trên thanh công cụ, hoặc nhấn phím R.
-- Thẻ cuộc họp sắp diễn ra ở Trang chủ: bấm **Ghi âm**.
 - Thẻ nổi khi vào họp (bản desktop trên Mac): bấm **Ghi lại**. Xem [Thẻ nổi khi vào họp](#thẻ-nổi-khi-vào-họp).
 - Icon Tawny trên menubar: chọn **Bắt đầu ghi**. Xem [Icon trên menubar](#icon-trên-menubar).
 
@@ -515,23 +536,44 @@ Khi file đã đủ, Tawny tạo ghi chú mang đúng ngày giờ ghi. Sau đó 
 
 Nút **Dùng iCloud Drive** chỉ có trên máy Mac có iCloud Drive. Trên Windows và Linux, chọn một thư mục mà điện thoại đồng bộ được.
 
-Để xem mọi ghi chú có file ghi âm, ở màn **Ghi chú** bấm bộ lọc **Có ghi âm**. Trong một ghi chú, dải ghi âm có: nghe lại, **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file**, **Xoá ghi âm**. Xoá ghi âm không xoá lời thoại và ghi chú.
+Để xem mọi ghi chú có file ghi âm, ở màn **Ghi chú** bấm bộ lọc **Có ghi âm**. Trong một ghi chú, nghe lại bằng [dải cuộc họp](#dải-cuộc-họp). Menu ⋯ có **Tạo lời thoại** (hoặc **Tạo lại lời thoại**), **Tải file ghi âm** và **Xoá ghi âm**. Xoá ghi âm không xoá lời thoại và ghi chú.
+
+## Dải cuộc họp
+
+Dải cuộc họp là sóng âm của cả cuộc họp, nằm ngay dưới tên ghi chú. Mỗi người có một màu.
+
+- **Cột** càng cao thì đoạn đó nói càng nhiều. Hàng chấm là lúc im lặng.
+- **Vùng màu** dưới sóng cho biết ai nói lâu nhất ở đoạn đó. Vùng **Trao đổi** là lúc nhiều người nói xen nhau.
+- **Lá cờ có số** là một quyết định. Số trên cờ giống số trong biên bản.
+- **Ngôi sao** là chỗ bạn đã đánh dấu. **Ảnh nhỏ** là ảnh chụp màn hình trong lúc họp.
+
+Để dùng dải:
+
+1. Bấm vào dải, lá cờ, ngôi sao hay ảnh để nghe từ chỗ đó. Lời thoại cuộn tới câu đang nói.
+2. Bấm nút tròn ở đầu dải để phát hoặc tạm dừng.
+3. Trỏ chuột vào dải để xem ai nói câu gì lúc đó.
+4. Bấm tên một người để chỉ xem các đoạn của người đó. Bấm lại để xem đủ mọi người.
+
+Khi bạn cuộn xuống, dải thu lại thành một thanh mỏng ở đầu cửa sổ. Thanh này vẫn phát và tua được.
+
+Nếu ghi chú không có file ghi âm, dải không có nút phát. Khi đó, bấm vào dải thì lời thoại cuộn tới câu gốc. File chữ không có mốc thời gian chỉ có hàng chấm.
 
 ## Lời thoại
 
 ![Ghi chú có lời thoại bên phải, mỗi dòng một người nói](media/vi-transcript.png)
 
-Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp, bấm nút **Lời thoại** ở trên để chuyển khung.
+Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp, bấm tab **Lời thoại** cạnh tab **Biên bản**.
 
 - Mỗi đoạn có tên người nói và mốc thời gian. Nếu có file ghi âm, bấm mốc thời gian để nghe lại từ đó.
 - Dùng phím mũi tên lên, xuống để đi từng đoạn. Nhấn Enter để nghe đoạn đang chọn.
 - Dòng trên lời thoại cho biết lời thoại tạo bằng gì. Khi whisper.cpp chép xong file ghi âm, dòng này ghi "Đã chép lời".
-- **Tạo lại lời thoại**: chạy whisper.cpp lại trên file ghi âm.
+- Để chạy whisper.cpp lại trên file ghi âm, bấm ⋯ › **Tạo lại lời thoại**.
 - Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu bạn và người khác nói hai thứ tiếng, dòng này ghi cả hai.
 - Nếu bạn chưa tự chọn ngôn ngữ cuộc họp, app chỉ tự nhận ngôn ngữ của người khác. Khi họ nói quá ít hoặc nói thứ tiếng thứ ba, app dùng ngôn ngữ cuộc họp.
-- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm **Chép lại bằng tiếng Anh** hoặc **Chép lại bằng tiếng Việt**.
+- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm ⋯ rồi chọn **Chép lại bằng tiếng Anh** hoặc **Chép lại bằng tiếng Việt**.
 - Khi app ghi cả hai bên, hai nút trên dùng một ngôn ngữ cho cả hai bên. Để quay lại, bấm **Tự nhận lại ngôn ngữ**.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
+- **Tốc độ phát**: chọn 1×, 1,25×, 1,5× hoặc 2×.
 - **Tải file ghi âm**: lưu file về máy.
 - Nút sao chép cạnh tiêu đề khung: sao chép toàn bộ lời thoại.
 
@@ -561,25 +603,26 @@ Nếu ghi chỉ bằng micro (họp trực tiếp), app không chia được ng�
 
 Trong ghi chú, bấm **Tóm tắt cuộc họp** (hoặc ⌘ Enter). Nút chỉ bấm được khi có ghi chú tay hoặc lời thoại, và app không đang ghi.
 
-Kết quả hiện ở tab **Bản tóm tắt**, gồm: Tổng quan, Điểm chính, Quyết định, Việc cần làm, Câu hỏi còn mở.
+Kết quả hiện ở tab **Biên bản**, theo thứ tự: quyết định, việc cần làm, tóm tắt, điểm chính, câu hỏi còn mở. Nếu cuộc họp không có quyết định, tóm tắt lên đầu.
+
+Trong lúc model viết, ghi chú hiện **Đang viết biên bản…** và nút **Huỷ**. Bạn vẫn gõ ghi chú được. Nếu viết lỗi, bấm **Thử lại**, hoặc **Tóm tắt nhanh** để lấy các câu chính từ lời thoại.
 
 - Bấm vào chữ để sửa.
+- Bấm số của quyết định để nghe đoạn chốt quyết định đó. Số có viền là quyết định chưa có mốc thời gian.
 - Bấm mốc thời gian cạnh một ý để nghe lại hoặc xem đoạn lời thoại gốc.
+- Bấm tên dưới một việc để đổi người làm, hoặc chọn **Chưa giao**. Bấm hạn cạnh tên để sửa hạn. Xoá hết chữ thì việc không có hạn.
 - Bản tóm tắt ghi "Kết quả mẫu, chưa dùng model thật." là bản có sẵn trong dữ liệu mẫu. Model của bạn không viết bản này. Bấm **Tóm tắt cuộc họp** để model đang chọn viết bản thật.
 
-Mỗi lần tóm tắt, app tạo một phiên bản mới. Thanh phiên bản ở đầu tab có các nút:
+Mỗi lần tóm tắt, app tạo một phiên bản mới. Bấm ⋯ › **Phiên bản tóm tắt** để:
 
-- Mũi tên trái, phải: xem phiên bản trước, sau. Bản cũ chỉ xem, không sửa.
+- Mở một phiên bản cũ. Bản cũ chỉ xem, không sửa.
 - **Dùng bản này**: chọn phiên bản đang xem làm bản chính.
 - **So sánh**: đặt hai phiên bản cạnh nhau.
-- **Thử model khác**: chọn 1 model để chạy lại. Hoặc chọn 2 model để chạy song song rồi so sánh (**Chạy 2 model và so sánh**). Bản đang dùng giữ nguyên.
+- **Thử model khác** (trong ⋯): chọn 1 model để chạy lại. Hoặc chọn 2 model để chạy song song rồi so sánh (**Chạy 2 model và so sánh**). Bản đang dùng giữ nguyên.
 
-Hai tab khác trong ghi chú:
+Tab **Ghi chú của tôi** có ghi chú tay bạn gõ. Bấm ⋯ › **Phân tích** để xem số đoạn, số từ, tốc độ nói, ai nói nhiều nhất và từ khoá. App tính ngay trên máy, không gửi tới model nào.
 
-- **Ghi chú của tôi**: ghi chú tay bạn gõ.
-- **Phân tích**: số đoạn, số từ, tốc độ nói, ai nói nhiều nhất, từ khoá. App tính ngay trên máy, không gửi tới model nào.
-
-Nếu còn ghi chú chưa tóm tắt, Trang chủ và màn Việc cần làm có nút **Tóm tắt N cuộc họp còn dở**.
+Nếu còn ghi chú chưa tóm tắt, màn Việc cần làm có nút **Tóm tắt N cuộc họp còn dở**.
 
 ## Việc cần làm
 
@@ -590,9 +633,9 @@ Mỗi bản tóm tắt rút ra việc cần làm. Màn **Việc cần làm** gom
 - Tích ô để đánh dấu xong.
 - Lọc **Đang mở**, **Đã xong**, **Tất cả**.
 - Bấm biểu tượng thùng rác để xoá một việc. Nếu lỡ xoá, bấm **Hoàn tác** trên thông báo vừa hiện, hoặc nhấn ⌘Z.
-- Để thêm việc, bấm **Thêm việc** trong tab Bản tóm tắt.
+- Để thêm việc, bấm **Thêm việc** trong tab **Biên bản**.
 
-Trang chủ hiện các việc còn mở ở cột bên phải.
+Trang chủ hiện tối đa 5 việc còn mở, kèm tên người làm.
 
 ### Trang của một người
 
@@ -611,11 +654,11 @@ Tawny nhận ra một người theo tên, không phân biệt chữ hoa và kho�
 
 Cuộc họp có thể lặp lại, ví dụ họp tuần. Tawny tìm ghi chú đã tóm tắt gần nhất của cùng cuộc họp. Ghi chú khớp khi cùng sự kiện trong lịch, hoặc cùng tiêu đề và phần lớn người dự trùng nhau.
 
-- Trước giờ họp, dải cuộc họp tiếp theo ở Trang chủ hiện **Còn mở từ lần trước (N)**. Dải hiện tối đa 5 việc còn mở và link tới ghi chú cũ.
+- Trước giờ họp, Trang chủ hiện thẻ **Còn mở từ lần trước** với tối đa 3 việc. Bấm tên thẻ để mở ghi chú cũ.
 - Tích một việc ở Trang chủ để đánh dấu xong việc đó trong ghi chú cũ.
 - Khi bắt đầu ghi cuộc họp này, Tawny thêm các việc còn mở vào ghi chú mới, dưới mục **Từ lần trước**. Việc của người khác kèm tên người đó. Tawny chỉ thêm một lần.
 
-Nếu không có ghi chú khớp, hoặc ghi chú cũ không còn việc mở, Trang chủ không hiện gì.
+Nếu không có ghi chú khớp, hoặc ghi chú cũ không còn việc mở, Trang chủ không hiện thẻ này.
 
 ### Gửi việc sang Lời nhắc của Apple
 
@@ -764,7 +807,7 @@ Dữ liệu mẫu có bốn thư mục riêng (Sản phẩm, Tuyển dụng, Kh�
 **Mẫu ghi chú.** Mẫu là bộ mục có sẵn để gõ nhanh khi họp, ví dụ "Standup hằng ngày".
 
 - **Cài đặt** › **Mẫu ghi chú** có các nút: **Tạo mẫu**, **Sửa**, **Xoá** (với mẫu tự tạo), **Đặt mặc định**.
-- Trong ghi chú, bấm **Mẫu** để chèn các mục của một mẫu vào ghi chú.
+- Trong ghi chú, bấm **Mẫu** để chèn các mục của một mẫu vào ghi chú. Nếu ghi chú đã có lời thoại hay biên bản, bấm ⋯ › **Mẫu**.
 
 Khi tạo ghi chú mới, app chọn mẫu theo thứ tự sau:
 
@@ -796,6 +839,9 @@ Nhấn `?` để xem bảng phím tắt bất cứ lúc nào.
 | Tóm tắt cuộc họp | ⌘ Enter |
 | Mở hỏi đáp | C |
 | Nhảy giữa ô ghi chú và Lời thoại | ⌘ J |
+| Trên dải cuộc họp: lùi, tới 5 giây | ← → |
+| Trên dải cuộc họp: tới quyết định trước, sau | Shift ← → |
+| Trên dải cuộc họp: phát, tạm dừng | Space |
 | Hoàn tác lần xoá gần nhất | ⌘ Z |
 | Về trang chủ | G rồi H |
 | Danh sách ghi chú | G rồi N |
@@ -827,7 +873,7 @@ Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
 
 Mục chưa dùng được thì mờ đi và ghi lý do. Lý do là **Chưa tóm tắt**, **Chưa có lời thoại** hay **Chưa có file ghi âm**.
 
-Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao việc cho nhiều người, hoặc cho người không có trong danh sách người dự. Khi đó file ghi đúng các tên mà AI trả về. Nếu AI không nêu tên ai, file ghi **Chưa giao**. Việc đó vẫn nằm trong **Việc cần làm** của bạn.
+Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao việc cho nhiều người, hoặc cho người không có trong danh sách người dự. Khi đó file ghi đúng các tên mà AI trả về. Nếu AI không nêu tên ai, file ghi **Chưa giao**. Việc đó vẫn nằm trong **Việc cần làm** của bạn. Để giao việc, bấm **Chưa giao** dưới việc đó trong tab **Biên bản** rồi chọn một người.
 
 **Chọn phần gửi đi.**
 

@@ -94,7 +94,7 @@ test('rảnh quá giờ: tiến trình thoát; Tạo lại lời thoại từ fi
       .observe(document.getElementById('modal-root') as HTMLElement, { childList: true, subtree: true, characterData: true });
   });
   await page.evaluate(id => { location.hash = '#/note/' + id; }, lastId);
-  await page.locator('[data-action="whisper-run"]').first().click();
+  await page.locator('.toolbar [data-action="open-note-menu"]').click(); await page.locator('.menu [data-action="whisper-run"]:not([data-lang])').click();
   await page.locator('#modal-root [data-action="confirm-ok"]').click();
   await expect.poll(async () => (await noteOf(page, lastId)).whisper?.live, { timeout: 30_000 }).toBeUndefined();
   await expect.poll(async () => (await noteOf(page, lastId)).transcript.length, { timeout: 30_000 }).toBe(2);

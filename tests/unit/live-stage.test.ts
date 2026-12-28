@@ -196,6 +196,10 @@ describe('màu và tên của người nói (#329)', () => {
     live([T('them', 6)]); from('me', 'Một.', 3); expect(rows()).toEqual([['them', 'Others', '00:06']]); expect(more()).toBe(''); live([]); vi.advanceTimersByTime(250); expect($('.rl-turns')!.hidden).toBe(true); expect([...$('.rl-turns')!.querySelectorAll('*')]).toEqual(nodes);
   });
   it.each(['off', 'wait', ''])('chỉ nghe được một nguồn âm thanh (%s): không có hàng chấm', other => { rec.other = other; live([T('me', 3)]); vi.advanceTimersByTime(250); expect(rows()).toEqual([]); });
+  it('kênh máy bị ngắt giữa chừng: câu nói trước đó giữ tên dù chữ tới sau; câu và lượt nói sau đó trung tính, không tên', () => {
+    (rec as any).otherEndedAt = 20; rec.other = 'ended'; live([T('me', 18), T('me', 25)]); vi.advanceTimersByTime(250); expect(rows()).toEqual([['me', 'You', '00:18']]);
+    from('them', 'Trước lúc ngắt.', 12); expect(now()).toEqual(['them', 'Others', '00:12', 'Trước lúc ngắt.']); vi.advanceTimersByTime(STAY_MS); from('me', 'Sau lúc ngắt.', 25); expect(now()).toEqual(['', '', '00:25', 'Sau lúc ngắt.']);
+  });
   it('hai người nói cùng một chữ: màu, tên và giờ vẫn đổi', () => { from('me', 'Vâng.', 5); vi.advanceTimersByTime(STAY_MS); from('them', 'Vâng.', 8); expect(now()).toEqual(['them', 'Others', '00:08', 'Vâng.']); });
   it('tạm dừng khi còn lượt đang chép: chữ tới thì hàng vẫn biến mất', () => {
     live([T('them', 6)]); vi.advanceTimersByTime(250); rec.paused = true; render(); expect(rows()).toHaveLength(1); live([], false); vi.advanceTimersByTime(250); expect(rows()).toEqual([]);

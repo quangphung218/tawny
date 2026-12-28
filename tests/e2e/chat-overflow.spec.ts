@@ -131,7 +131,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.setViewportSize(vp);
       await openNote(page, 'n-standup-0210');
       await expectNoHorizontalScroll(page);
-      await page.locator('.pane-notes [data-action="note-tab"][data-value="enhanced"]').click();
+      await page.locator('[data-value="enhanced"]:visible').click();
       await expect(page.locator('.enhanced')).toBeVisible();
       await expectNoHorizontalScroll(page);
       await expectWithin(page, '.enhanced', '.pane-notes');
