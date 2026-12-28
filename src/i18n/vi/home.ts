@@ -18,6 +18,7 @@ const vi: AreaShape<'home'> = {
   'when.paused': 'Đang tạm dừng',
   'over.when': 'Hôm nay hết lịch',
   'over.title': 'Hẹn gặp lại sáng mai',
+  'over.titleLater': 'Hẹn gặp lại',
   'over.next': 'Sắp tới: {date}, {time}, {title}',
   'free.when': 'Hôm nay lịch trống',
   'none.title': 'Ghi cuộc họp tiếp theo',

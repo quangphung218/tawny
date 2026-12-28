@@ -78,7 +78,7 @@ const sizeOf = (s: string) => (s.length <= 24 ? 'l' : s.length <= 32 ? 'm' : 's'
 
 function hero(now: HomeNow) {
   const { kind, note: n } = now;
-  const title = n ? nameOf(n) : t(kind === 'over' ? 'home.over.title' : 'home.none.title'); const when = whenText(now);
+  const title = n ? nameOf(n) : t(kind === 'over' ? (meetsTomorrow() ? 'home.over.title' : 'home.over.titleLater') : 'home.none.title'); const when = whenText(now);
   // Tên cuộc họp mở ghi chú bằng chuột; bằng phím thì cuộc họp có trong danh sách của ngày, để Tab đầu tiên vào nút Ghi âm
   return `<div class="home-hero is-${kind === 'live' ? 'blue' : kind === 'soon' || kind === 'ongoing' ? 'sun' : 'calm'}" data-status="${esc(kind)}">
     <div class="hero-main">
@@ -117,6 +117,8 @@ function meta(n: Note, live: boolean) {
   }
   return span || who ? `<p class="hero-meta">${span}${span && who ? ', ' : ''}${who}</p>` : '';
 }
+/** Lịch ngày mai có cuộc họp. Sự kiện từ 24 giờ không tính, như homeNow */
+const meetsTomorrow = () => { const day = dayOffsetISO(1); return state.notes.some(x => x.calendar && x.date === day && !isLongEvent(x)); };
 /** Hết lịch hôm nay: cuộc họp sớm nhất của những ngày sau (lịch đồng bộ cả ngày mai) */
 function nextDay() {
   const day = todayISO(); const at = (x: Note) => x.date + (x.start || '');
