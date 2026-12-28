@@ -93,6 +93,29 @@ test('quyết định dài: hai dòng, dừng ở cuối từ, không có dấu 
   expect(r.lines).toBeCloseTo(2, 1); expect(r).toMatchObject({ cut: true, dots: 'clip', title: true });
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`tương phản (${theme}): chữ trên mỗi màu nền từ 4.5, sóng và đường chấm từ 3 trên cả vùng màu và nền giấy`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' }); await openApp(page); await seed(page, DAY); await expect(page.locator('#day-list path').first()).toBeAttached();
+    await page.addStyleTag({ content: '*, *::before { transition: none !important; }' }); // đang chuyển màu thì getComputedStyle trả màu cũ
+    const r = await page.evaluate(() => {
+      const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const lum = (c: string) => { g.clearRect(0, 0, 1, 1); g.fillStyle = c; g.fillRect(0, 0, 1, 1); const [R, G, B] = [...g.getImageData(0, 0, 1, 1).data].map(v => { const x = v / 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * R! + .7152 * G! + .0722 * B!; };
+      const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return Math.round((x! + .05) / (y! + .05) * 10) / 10; };
+      const css = (q: string) => getComputedStyle(document.querySelector(q)!); const hero = document.querySelector('.home-hero')!; const paper = css('.home-paper').backgroundColor; const out: Record<string, number> = {};
+      for (const k of ['sun', 'blue', 'calm']) {
+        hero.className = `home-hero is-${k}`; const bg = css('.home-hero').backgroundColor;
+        out[`${k} title`] = ratio(css('#home-title a').color, bg); out[`${k} text`] = ratio(css('#home-hello').color, bg); out[`${k} link`] = ratio(css('.hero-acts .hero-link').color, bg);
+        out[`${k} wave`] = ratio(css('#day-list path').stroke, bg); out[`${k} line`] = ratio(css('#day-list .is-open') && getComputedStyle(document.querySelector('#day-list .is-open')!, '::before').borderTopColor, bg);
+      }
+      out['paper wave'] = ratio(css('#day-list path').stroke, paper); out['paper line'] = ratio(getComputedStyle(document.querySelector('#day-list .is-open')!, '::before').borderTopColor, paper); out['paper time'] = ratio(css('.day-time').color, paper);
+      return out;
+    });
+    console.log(`contrast ${theme}:`, JSON.stringify(r));
+    expect(r['sun title']).not.toBe(r['calm title']);
+    for (const [k, v] of Object.entries(r)) expect(v, k).toBeGreaterThanOrEqual(/wave|line/.test(k) ? 3 : 4.5);
+  });
+}
+
 test('Giảm chuyển động: sang phút mới cú ở ngay chỗ mới; bình thường thì đi tới', async ({ page }) => {
   await openApp(page); await seed(page, DAY.filter(n => n.id !== 'd-next'));
   const shift = async (motion: 'reduce' | 'no-preference') => {
