@@ -1,6 +1,6 @@
 import { foldVi, hasDiacritics } from '../core/fold';
 import { state } from '../core/state';
-import { type Known, type OwnerPart, personKey, splitOwner } from './owner-names';
+import { cutOwner, type Known, otherSex, type OwnerPart, personKey, splitOwner } from './owner-names';
 import { minutesPastStart, sortedNotes, whoName } from './query';
 import { cleanName, isSpeakerId, placeholderTest } from './speaker-names';
 import type { ActionItem, Note } from './types';
@@ -67,8 +67,8 @@ export function ownerFor(n: Note, raw: unknown): Pick<ActionItem, 'owner' | 'oth
   const text = String(raw || '').trim(); if (!/[\p{L}\p{N}]/u.test(text)) return { owner: 'me' };
   const people: Known[] = [...new Set([...(n.attendees || []), 'me'])].map(id => ({ id, name: String(whoName(n, id)) }));
   const same = people.find(p => personKey(p.name) === personKey(text)); if (same) return { owner: same.id };
-  const ids = new Set(splitOwner(text, people).map(p => p.id)); const [id] = ids;
-  return ids.size === 1 && id ? { owner: id } : { owner: 'me', otherOwner: text };
+  const parts = splitOwner(text, people); const ids = new Set(parts.map(p => p.id)); const [id] = ids;
+  return ids.size === 1 && id && !parts.some(p => otherSex(p, parts[0]!)) ? { owner: id } : { owner: 'me', otherOwner: text };
 }
 /** Người đã biết trong ghi chú: người dự, người nói, người dùng */
 const knownIn = (n: Note): Known[] => [...new Set([...(n.attendees || []), 'me', ...Object.keys(n.speakers || {})])].map(id => ({ id, name: String(whoName(n, id)) }));
@@ -161,7 +161,7 @@ function newOwner(n: Note, moves: Move[], byId: boolean): (a: ActionItem) => Mov
   };
 }
 /** Việc của nhiều người có ai trong `moves` thì trả chuỗi người làm mới: chỉ thay tên người đó, phần còn lại giữ nguyên chữ. Sau khi đổi mà
-    mọi tên là một người thì chỉ còn người đó (one). */
+    người đó đã có trong chuỗi thì bỏ lần ghi sau; chuỗi không còn chữ nào khác thì chỉ còn người đó (one). */
 function newShared(n: Note, moves: Move[]): (a: ActionItem) => { text: string; one?: Who } | undefined {
   const byName = new Map(moves.map(m => [personKey(m.from.name), m]));
   // Nhận người theo tên trước khi đổi: hàm này chạy sau khi n.speakers đã có tên mới. "chị Lan" là người nói Nguyễn Lan
@@ -171,11 +171,16 @@ function newShared(n: Note, moves: Move[]): (a: ActionItem) => { text: string; o
   return a => {
     const hits = sharedBy(n, a, people).map(p => ({ p, whole: byName.get(personKey(p.text)), m: byName.get(personKey(p.text)) || byName.get(personKey(p.main)) || byName.get(personKey(nameOf(p))) }));
     if (!hits.some(h => h.m)) return undefined;
-    const names = hits.map(h => (h.m ? h.m.to.name : h.p.text)); const keys = hits.map(h => personKey(h.m ? h.m.to.name : nameOf(h.p))); const only = new Set(keys);
-    if (only.size === 1) return { text: names[0]!, one: hits.find(h => h.m)!.m!.to };
-    if (only.size < keys.length) return { text: names.filter((_, i) => keys.indexOf(keys[i]!) === i).join(', ') };
-    let text = outsideOwner(a).normalize('NFC');
-    for (const { p, whole, m } of [...hits].reverse()) if (m) text = text.slice(0, whole ? p.from : p.at) + m.to.name + text.slice(p.end);
+    const keys = hits.map(h => personKey(h.m ? h.m.to.name : nameOf(h.p)));
+    const again = hits.map((h, i) => hits.some((x, j) => j < i && keys[j] === keys[i] && (h.m || x.m) && !otherSex(h.p, x.p)));
+    // Từ phải sang trái, nên vị trí của các phần chưa xét vẫn đúng. rest: chữ không thuộc tên nào
+    let text = outsideOwner(a).normalize('NFC'); let rest = text;
+    hits.map((h, i) => ({ ...h, i })).reverse().forEach(({ p, whole, m, i }) => {
+      if (again[i]) { text = cutOwner(text, p.from, p.end); rest = cutOwner(rest, p.from, p.end); return; }
+      if (m) text = text.slice(0, whole ? p.from : p.at) + m.to.name + text.slice(p.end);
+      rest = rest.slice(0, p.from) + rest.slice(p.end);
+    });
+    if (again.filter(x => !x).length === 1 && !/[\p{L}\p{N}]/u.test(rest)) return { text, one: hits.find(h => h.m)!.m!.to };
     return { text };
   };
 }

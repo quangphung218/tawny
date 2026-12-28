@@ -206,7 +206,7 @@ function whoIs(text: string, words: string[], sex: string, people: Form[]): stri
 /** Một người trong chuỗi người làm. id: người đã biết. text: cách viết trong chuỗi, kèm xưng hô khi chỉ có tên gọi. named: là tên người.
     within: mọi từ trong chuỗi đều có trong tên đã biết ("chị Lan" của Nguyễn Lan). "John Carter" khớp người tên "John" nhưng dài hơn: có thể gán,
     không được ghi đè. at, end: vị trí của tên (không kể xưng hô) trong chuỗi NFC; from: vị trí tính cả xưng hô. */
-export interface OwnerPart { id?: string; within: boolean; text: string; main: string; named: boolean; from: number; at: number; end: number }
+export interface OwnerPart { id?: string; within: boolean; text: string; main: string; /** 'm', 'f' theo xưng hô, '' khi không biết */ sex: string; named: boolean; from: number; at: number; end: number }
 /** Từng người trong chuỗi người làm model trả (#355, #356). Nhãn chung ("khách hàng") bị bỏ. Chữ trong ngoặc chỉ tính khi là người đã biết hay đủ họ tên:
     "Lan (Acme)" là một người. Phần không hiểu ("gấp") vẫn là một mục không có id, để nơi gọi giữ nguyên chữ. */
 export function splitOwner(raw: string, people: Known[]): OwnerPart[] {
@@ -224,8 +224,17 @@ export function splitOwner(raw: string, people: Known[]): OwnerPart[] {
     if (!id && (label || (seg.paren && !(o && o.count > 1 && isCap(o.main))))) return [];
     const known = forms.find(f => f.id === id);
     const within = !!id && (mine || [whole, text].some(x => personKey(x) === known?.key) || !!known?.names.some(x => words.length > 0 && words.length <= x.length && RULES.some(rule => rule(words, x))));
-    return [{ ...(id ? { id } : {}), within, text, main, named: !!o || !!seg.auto, from: titled.at, at: first.at, end: stop.at + stop.text.length }];
+    return [{ ...(id ? { id } : {}), within, text, main, sex: sexOf(o ? o.title : ''), named: !!o || !!seg.auto, from: titled.at, at: first.at, end: stop.at + stop.text.length }];
   });
+}
+
+/** "anh Minh" và "chị Minh" là hai người, dù tên giống nhau */
+export const otherSex = (a: OwnerPart, b: OwnerPart) => !!a.sex && !!b.sex && a.sex !== b.sex;
+/** Bỏ đoạn [from, end) khỏi chuỗi người làm cùng một dấu nối cạnh nó, phần còn lại giữ nguyên chữ: "Lan, Hoa và khách hàng" bỏ Hoa còn "Lan và khách hàng" */
+export function cutOwner(s: string, from: number, end: number): string {
+  const word = `\\s+(?:${[...JOINS].join('|')})\\s+`; const sep = `(?:\\s*[,;/&+\\n-]\\s*(?:(?:${[...JOINS].join('|')})\\s+)?|${word})`;
+  const a = s.slice(0, from); const b = s.slice(end); const left = a.replace(new RegExp(`${sep}$`, 'iu'), '');
+  return (left !== a ? left + b : a + b.replace(new RegExp(`^${sep}`, 'iu'), '')).replace(/\s*\(\s*\)/g, '').trim();
 }
 
 /** Thứ, tháng, quý viết hoa đứng cạnh tên không thuộc tên đó: "Thứ Hai Lan sẽ gửi", "On Monday Lan replies". April, May, June cũng là tên
@@ -240,7 +249,7 @@ function datesIn(s: string): (w: Word) => boolean {
   return w => (at ||= [...s.matchAll(DATES)].map(m => [m.index, m.index + m[0].length])).some(([a, b]) => w.at >= a && w.at < b);
 }
 /** Họ và tên đệm hay đứng đầu một tên, ngoài FAMILY: "Kiều Lan", "Thu Lan" là một người khác Nguyễn Lan. Không ghi từ hay mở đầu câu. */
-const FIRSTS = new Set('kiều lâm tống hà phùng quách châu lưu nghiêm vương triệu đàm bạch chu doãn khổng mạc thạch giang minh thu ngọc phương hồng kim thanh tuyết bích mỹ xuân tú tuấn đức quang hữu văn thị thuý thúy thuỳ thùy hải bảo gia khánh diệu mộng ánh yến trúc tường'.split(' '));
+const FIRSTS = new Set('kiều lâm tống hà phùng quách châu lưu nghiêm vương triệu đàm bạch chu doãn khổng mạc thạch giang minh thu ngọc phương hồng kim thanh tuyết bích mỹ xuân tú tuấn đức quang hữu văn thị thuý thúy thuỳ thùy hải bảo gia khánh diệu mộng ánh yến trúc tường nhật quỳnh quốc công duy trí tiến đăng bình thảo linh hoài cẩm khôi trung thành việt hùng mạnh trọng đình thái thiên vân lệ khắc nguyên phúc vĩnh trâm hạnh nhã'.split(' '));
 /** Từ viết hoa đầu câu đứng trước tên mà không thuộc tên: "Nhờ Lan gửi…" */
 const OPENERS = new Set('cần còn có là rồi vậy chắc nếu khi sau need can could should would please also next now today tomorrow okay ok yes well nhờ giao gặp gọi hỏi gửi báo nhắc mời cho để và với của thì theo hôm nay mai sáng chiều tối tuần ask call email remind tell meet let have assign ping then and but so if when maybe'.split(' '));
 /** Người đầu tiên trong câu được gọi bằng một từ của `people`, lấy cả cụm tên viết hoa quanh từ đó và các tên nối bằng "và", "and", "&":
@@ -307,11 +316,14 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
   return raw => {
     const s = raw.normalize('NFC'); const ws = wordsOf(s); let out = ''; let end = 0;
     const gap = (i: number) => s.slice(ws[i]!.at + ws[i]!.text.length, ws[i + 1]!.at);
-    const near = (i: number) => /^\s+$/.test(gap(i));
+    // Xuống dòng thì không còn là đứng cạnh: danh sách người dự hay ghi mỗi dòng một tên
+    const near = (i: number) => /^[^\S\n]+$/.test(gap(i));
     // Từ viết hoa đứng cạnh thuộc một tên khác, trừ từ đầu câu ("Gặp Văn Minh") và thứ, tháng, buổi ("Đến Thứ Hai Lan gửi")
     const date = datesIn(s); const other = (j: number, i: number) => isCap(ws[j]!.text) && !isLabel(ws[j]!.text) && !DAYPARTS.has(ws[j]!.text.toLowerCase()) && (!date(ws[j]!) || date(ws[i]!));
     const capBefore = (i: number) => i > 1 && other(i - 1, i) && !isTitle(ws[i - 1]!.text) && near(i - 1) && near(i - 2);
     const capAfter = (i: number) => i + 1 < ws.length && other(i + 1, i) && near(i);
+    // Tên gọi một từ: chỉ họ hay tên đệm đứng cạnh mới cho biết đó là người khác. "Ở Hà Nội Lan ký", "Họp Zoom Lan trình bày" vẫn là Lan
+    const kin = (j: number) => { const w = ws[j]!.text.toLowerCase(); return FAMILY.has(w) || FIRSTS.has(w) || w === 'anh'; };
     // Câu viết toàn chữ hoa thì chữ hoa bên cạnh không cho biết gì: thà ẩn dư
     const shout = s === s.toUpperCase();
     const compound = (i: number, run: number) => run < 3 && i + 1 < ws.length && near(i) && isCompound(ws[i]!.text, ws[i + 1]!.text);
@@ -319,8 +331,9 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
       if (!starts.has(foldVi(straight(ws[i]!.text)))) continue;
       let run = 1; while (run < longest && i + run < ws.length && /^(?:\s+|-|\.\s*)$/.test(gap(i + run - 1))) run++;
       for (; run > 0; run--) {
-        if (compound(i, run)) break;
-        const last = i + run - 1; const got = find(ws.slice(i, last + 1).map(w => w.text), !(shout && run === 1) && (capBefore(i) || capAfter(last))); if (!got) continue;
+        // "Thứ Hai" không phải người tên Hai
+        if (compound(i, run) || (run === 1 && date(ws[i]!))) break;
+        const last = i + run - 1; const got = find(ws.slice(i, last + 1).map(w => w.text), run > 1 ? capBefore(i) || capAfter(last) : !shout && ((capBefore(i) && kin(i - 1)) || (capAfter(i) && kin(i + 1)))); if (!got) continue;
         out += s.slice(end, ws[i]!.at) + got.person; i = last; end = ws[i]!.at + ws[i]!.text.length; break;
       }
     }

@@ -4,6 +4,7 @@ import { fmtTimer } from '../core/format';
 import { isCompound, knownCalls, nameReplacer, nameWord, ownerNames, soleName, splitOwner } from '../data/owner-names';
 import { outsideOwner, ownerName, personKeys } from '../data/people';
 import { folderOf, personName, whoName } from '../data/query';
+import { isSpeakerId } from '../data/speaker-names';
 import type { ActionItem, Note } from '../data/types';
 import { allLocales, getLocale, t } from '../i18n';
 import { baseMime, IMAGE_TYPES, MEDIA_RE, mediaRefs } from '../media/store';
@@ -120,8 +121,8 @@ function names(n: Note, redact: boolean): Names {
   const personOf = (name: string) => { const k = same(name); if (!byName.has(k)) byName.set(k, t('exporter.share.person', { n: byName.size + 1 })); return byName.get(k)!; };
   for (const id of ids) {
     const name = String(whoName(n, id)); const person = personOf(name); byId.set(id, person); learn(name, person); meet(name, person);
-    // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị) cũng là tên thật
-    const base = String(personName(id)); if (base !== id) { learn(base, person); meet(base, person); }
+    // Đã đổi tên trong ghi chú này: tên gốc (người trong danh bạ, Tên hiển thị, hay chính id là tên trong lịch) cũng là tên thật
+    const base = String(personName(id)); if (base !== name && !isSpeakerId(base)) { learn(base, person); meet(base, person); }
   }
   // Chuỗi chỉ có một người thì đánh số theo tên người đó: "Mr. Carlos Vega" và "Carlos Vega" là một; người dự "Anh Minh" và "Minh" cũng vậy.
   // "Anh Minh" và "Chị Minh" là hai người.

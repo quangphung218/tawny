@@ -62,7 +62,7 @@ describe('việc của nhiều người (#356)', () => {
   it.each([
     'Carlos Vega và Nguyễn Lan', 'Nguyễn Lan và Trần Văn Minh', 'An Vũ và Carlos Vega', // bảng của issue
     'Nguyễn Lan, Trần Văn Minh', 'Nguyễn Lan/Trần Văn Minh', 'Nguyễn Lan and Trần Văn Minh', 'Nguyễn Lan & Trần Văn Minh', 'Nguyễn Lan; Trần Văn Minh', 'Nguyễn Lan hoặc Trần Văn Minh', 'Nguyễn Lan cùng Trần Văn Minh', 'Nguyễn Lan - Trần Văn Minh', 'Nguyễn Lan-Carlos Vega', 'Nguyễn Lan\nTrần Văn Minh', 'NGUYỄN LAN VÀ CARLOS VEGA',
-    'anh Minh và chị Lan', 'Lan, Minh', 'lan và minh', 'Tôi và Lan', 'Me and Carlos', 'An, Lan', 'An Vũ, Nguyễn Lan, Carlos Vega', 'Nguyễn Lan (Carlos Vega)', 'Nguyễn Lan (Minh)', 'Nguyễn Lan và carlos',
+    'anh Minh và chị Lan', 'Lan, Minh', 'lan và minh', 'Tôi và Lan', 'Me and Carlos', 'An, Lan', 'An Vũ, Nguyễn Lan, Carlos Vega', 'Nguyễn Lan (Carlos Vega)', 'Nguyễn Lan (Minh)', 'Nguyễn Lan và carlos', 'anh Minh và chị Minh', 'Anh Lan, chị Lan',
   ])('"%s": giữ nguyên chữ model trả', raw => { expect(stored(raw, PEOPLE)).toBe(`? ${raw}`); });
   it.each([['Nguyễn Lan, Lan', 'Nguyễn Lan'], ['Lan (Nguyễn Lan)', 'Nguyễn Lan'], ['An Vũ (tôi)', 'me'], ['Tôi (An)', 'me']])('một người ghi hai lần "%s": %s', (raw, want) => { expect(stored(raw, PEOPLE)).toBe(want); });
   it('mảng tên cũng là nhiều người', () => { expect(stored(['Nguyễn Lan', 'Carlos Vega'], PEOPLE)).toBe('? Nguyễn Lan,Carlos Vega'); });
@@ -99,6 +99,16 @@ describe('việc của nhiều người (#356)', () => {
     if (raw.includes(now)) return; expect(owners()[0]).toBe(raw);
     const undo = moveTasks(n, [{ from, to: { id: 'spk3', name: 'Tú' } }], true); expect(owners()).toEqual([raw, 'Tú và Bình']); undo(); expect(owners()).toEqual([raw, `${was} và Bình`]);
   });
+  // Gộp hay đặt trùng tên: bỏ đúng tên bị trùng, nhãn chung và chữ khác ở lại
+  it.each([
+    ['Lan', 'Hoa', 'Lan, Hoa và khách hàng', 'Hoa và khách hàng'], ['Lan', 'Hoa', 'Lan, Hoa và team Marketing', 'Hoa và team Marketing'], ['Lan', 'Hoa', 'Lan và Hoa (trước thứ Sáu)', 'Hoa (trước thứ Sáu)'],
+    ['Lan', 'Hoa', 'khách hàng, Hoa và chị Lan', 'khách hàng, Hoa'], ['Lan', 'Hoa', 'Hoa (Lan)', 'Hoa'], ['Lan', 'Hoa', 'Lan\nHoa\nBình', 'Hoa\nBình'], ['Lan', 'Hoa', 'Lan, Bình, và Hoa', 'Hoa, Bình'], ['Lan', 'Hoa', 'Lan và Hoa', 'Hoa'],
+    ['Minh', 'Tú', 'anh Minh và chị Minh', 'anh Tú và chị Tú'], ['Smith', 'Jones', 'Mr. Smith and Mrs. Smith', 'Mr. Jones and Mrs. Jones'],
+  ])('"%s" thành "%s" trong "%s": "%s"', (was, now, raw, want) => {
+    const n = note([], { speakers: { spk2: was, spk3: 'Hoa' }, transcript: [['spk2', 'a', 1], ['spk3', 'b', 2]], enhanced: sum([act('Việc 0', 'me', { otherOwner: raw })]) });
+    const a = n.enhanced!.actions[0]!; const from = { id: 'spk2', name: was }; n.speakers!.spk2 = now; const undo = moveTasks(n, [{ from, to: { id: 'spk2', name: now } }]); expect(a.otherOwner).toBe(want); undo(); expect(a.otherOwner).toBe(raw);
+    n.speakers!.spk2 = was; if (now === 'Hoa') { moveTasks(n, [{ from, to: { id: 'spk3', name: 'Hoa' } }], true); expect(a.otherOwner).toBe(want); }
+  });
   it('tóm tắt lại: lời nhắc của người dùng không sang việc gần giống của riêng người khác; sang việc chung có người dùng', () => {
     const key = 'r' + 'a'.repeat(32); const mine = () => act('Gửi báo giá mới cho khách hàng', 'me', { reminderId: key }); const n = note(PEOPLE);
     const carry = (otherOwner?: string) => { const a = act('Gửi báo giá cho khách hàng', 'me', otherOwner ? { otherOwner } : {}); carryReminders(n, [mine()], [a]); return a.reminderId; };
@@ -123,7 +133,7 @@ describe('tóm tắt nhanh gán người theo tên trong câu', () => {
   // Từ đầu câu và thứ, tháng viết hoa không thuộc tên
   it.each(['Cần Lan', 'Vậy Lan', 'Nhưng Lan', 'Nhưng Nguyễn Lan', 'Nhưng Chị Lan', 'Chắc Lan', 'Còn Lan', 'Rồi Lan', 'Thứ Hai Lan', 'Sáng thứ Hai Lan', 'Sáng Thứ Hai Lan', 'Chủ Nhật Lan', 'Tháng Ba Lan', 'Monday Lan', 'Cần Nguyễn Lan', 'Cần Chị Lan', 'Đề nghị Lan', 'Tuần này Lan', 'Đến Thứ Hai Lan', 'Lan Thứ Hai'])('"%s sẽ gửi báo giá": Nguyễn Lan', s => { expect(owner(`${s} sẽ gửi báo giá mới cho khách.`)).toBe('Nguyễn Lan'); });
   it.each([
-    ['Kiều Lan', LAN], ['Thu Lan', LAN], ['Hoàng Lan', LAN], ['Anna Smith', LAN], ['José Smith', LAN], ['June Smith', LAN], ['Phạm Lan', LAN], ['Kiều Thị Lan', ['Nguyễn Thị Lan']],
+    ['Kiều Lan', LAN], ['Thu Lan', LAN], ['Hoàng Lan', LAN], ['Anna Smith', LAN], ['José Smith', LAN], ['June Smith', LAN], ['Phạm Lan', LAN], ['Kiều Thị Lan', ['Nguyễn Thị Lan']], ['Quỳnh Lan', LAN], ['Thảo Lan', LAN], ['Nhật Minh', ['Trần Minh']], ['Quốc Minh', ['Trần Minh']],
   ])('"%s sẽ gửi báo giá", người dự %j: người khác, giữ chữ', (s, people) => { expect(owner(`${s} sẽ gửi báo giá mới cho khách.`, people)).toBe(`? ${s}`); });
   it.each<[string, string[], string]>([['Nhưng Phạm Lan sẽ gửi báo giá mới.', LAN, '? Phạm Lan'], ['Perhaps John will send the new quote.', LAN, 'John Smith'], ['Cần Lan và Minh gửi báo giá mới.', ['Nguyễn Lan', 'Trần Minh'], '? Lan và Minh'], ['Thứ Hai Lan sẽ gửi báo giá mới.', ['Lê Hai', 'Nguyễn Lan'], 'Nguyễn Lan']])('"%s", người dự %j: %s', (s, people, want) => { expect(owner(s, people)).toBe(want); });
   it('câu có tên người dùng, người khác nói: việc của người dùng, không ghi tên người nói', () => { expect(owner('An sẽ gửi báo giá trước thứ sáu.', ['Nguyễn Lan'], 'Nguyễn Lan')).toBe('me'); });
@@ -158,7 +168,11 @@ describe('ẩn tên trong mọi câu chữ (#357)', () => {
     // Bỏ tên đệm; đứng cạnh thứ, tháng, buổi
     ['Theo Phạm Thu Hoa thì ổn. Phạm Hoa ký', ['Phạm Thị Thu Hoa'], 'Theo Person 2 thì ổn. Person 2 ký'], ['Phạm Thu Hoa ký, nhờ Thị Hoa gửi', ['Phạm Thị Thu Hoa'], 'Person 2 ký, nhờ Person 2 gửi'],
     ['Đến Thứ Hai Lan gửi báo giá, hẹn Lan Thứ Ba', LAN, 'Đến Thứ Hai Person 2 gửi báo giá, hẹn Person 2 Thứ Ba'], ['On Monday Lan replies. In June Lan ships', LAN, 'On Monday Person 2 replies. In June Person 2 ships'], ['Hẹn Tháng Mười Hai Lan ký, đến Chiều Lan gửi', LAN, 'Hẹn Tháng Mười Hai Person 2 ký, đến Chiều Person 2 gửi'],
-    ['Nhờ June Lan gửi, đến Thứ Hai ký', ['Nguyễn Lan', 'Lê Hai'], 'Nhờ June Lan gửi, đến Thứ Hai ký'],
+    ['Nhờ June Lan gửi, đến Thứ Hai ký', ['Nguyễn Lan', 'Lê Hai'], 'Nhờ June Person 2 gửi, đến Thứ Hai ký'],
+    // Mỗi dòng một tên; đứng cạnh địa danh, tên sản phẩm
+    ['Người dự:\nLan\nMinh\nHoa', ['Nguyễn Lan', 'Trần Minh', 'Lê Hoa'], 'Người dự:\nPerson 2\nPerson 3\nPerson 4'], ['Gửi Lan\nMinh ký', ['Nguyễn Lan', 'Trần Minh'], 'Gửi Person 2\nPerson 3 ký'],
+    ['Ở Hà Nội Lan ký. Họp Zoom Lan trình bày. Gửi Lan Excel', LAN, 'Ở Hà Nội Person 2 ký. Họp Zoom Person 2 trình bày. Gửi Person 2 Excel'], ['Nhờ Phạm Lan ký, hỏi Thu Lan và Lan Anh', ['Nguyễn Lan'], 'Nhờ Phạm Lan ký, hỏi Thu Lan và Lan Anh'],
+    ['HỌP VỚI LAN VÀ MINH', ['Nguyễn Lan', 'Trần Minh'], 'HỌP VỚI Person 2 VÀ Person 3'],
     // Từ thường giữ nguyên
     ['Hương thơm lan tỏa', ['Nguyễn Lan'], 'Hương thơm lan tỏa'], ['Lan tỏa thông điệp', ['Nguyễn Lan'], 'Lan tỏa thông điệp'], ['Hai bên thống nhất', ['Nguyễn Hải', 'Hai Nguyen'], 'Hai bên thống nhất'], ['Đã thanh toán. Thanh toán đủ', ['Lê Thanh'], 'Đã thanh toán. Thanh toán đủ'],
     ['Phương án hai. Thành công. An toàn là chính. Lý do: Công ty', ['Lê Phương', 'Trần Thành', 'Lý Công'], 'Phương án hai. Thành công. An toàn là chính. Lý do: Công ty'], ['Văn phòng mới, hẹn sáng mai', ['Trần Văn Minh', 'Lê Mai'], 'Văn phòng mới, hẹn sáng mai'], ['Will we ship? Will Reed ships.', ['Will Reed'], 'Will we ship? Person 2 ships.'],
@@ -166,6 +180,7 @@ describe('ẩn tên trong mọi câu chữ (#357)', () => {
     ['Nhờ anh Nguyễn Văn Nam ký', ['Nguyễn Văn Minh'], 'Nhờ anh Nguyễn Văn Nam ký'], ['Người dùng hỏi Người nói 1', ['Người nói 1'], 'Người dùng hỏi Người nói 1'],
   ])('"%s", người dự %j', (s, people, want) => { expect(hide(s, people)).toBe(want); });
   it('người dùng không nói, không có trong danh sách người dự: tên vẫn bị thay', () => { expect(hide('An Vũ ký với Nguyễn Lan', [], { attendees: ['Nguyễn Lan'] })).toBe('Person 2 ký với Person 1'); });
+  it('người dự đã đổi tên trong ghi chú: tên gốc trong lịch cũng bị thay', () => { expect(hide('Nguyễn Lan ký, Mai trả', ['Nguyễn Lan'], { speakers: { 'Nguyễn Lan': 'Mai' } })).toBe('Person 2 ký, Person 2 trả'); });
   it('chưa đặt tên hiển thị: "Me", "Tôi" không phải tên', () => { state.settings.name = ''; expect(hide('Tôi gửi. Me too', ['Nguyễn Lan'])).toBe('Tôi gửi. Me too'); });
   it('tên gọi giao cho "anh Minh" cùng số với người dự Trần Minh', () => {
     const n = note(['Trần Minh'], { enhanced: sum([act('T', 'me', { otherOwner: 'anh Minh' }), act('U', 'me', { otherOwner: 'Người nói 1 và Trần Minh' })], { summary: 'Anh Minh ký' }) });
