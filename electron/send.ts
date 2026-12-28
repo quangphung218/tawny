@@ -111,7 +111,8 @@ export function createSender(d: Omit<SendDeps, 'isAppUrl'>) {
       if (!s.confirmed && q.confirm !== true) return { ok: false as const, kind: 'confirm' as const };
       const key = `${id} ${note}`;
       return run(id, key, async o => {
-        if (!s.confirmed) store(id, { ...s, confirmed: true });
+        // Không ghi được ổ đĩa thì vẫn gửi; lần sau hỏi lại
+        if (!s.confirmed) try { store(id, { ...s, confirmed: true }); } catch { /* chưa lưu */ }
         if (id === NOTION) return sendNotion(s.token, { target: s.target, doc, link: q.fresh === true ? null : parseLink(q.link), onLink: l => onLink(note, l) }, fetchImpl, o);
         const messages = slackMessages(doc); const hash = createHash('sha256').update(JSON.stringify(messages)).digest('hex'); const was = partial.get(key);
         const r = await sendSlack(s.url, messages, fetchImpl, { ...o, gapMs: d.call?.gapMs, from: was?.hash === hash ? was.done : 0 });

@@ -66,7 +66,7 @@ export default {
   'done.sent': 'Sent to {place}.',
   'done.updated': 'Updated {place}.',
   'done.kept': '{count, plural, one {# part you edited in Notion was kept.} other {# parts you edited in Notion were kept.}}',
-  'done.keptNames': 'Check them on the page: they can still show names.',
+  'done.keptNames': 'Check the page: parts you edited or moved can still show names.',
   'gone.title': 'Create a new page?',
   'gone.text': 'The Notion page for this note was deleted or is no longer shared with your connection. Tawny can create a new page in {name}.',
   'gone.ok': 'Create a page',

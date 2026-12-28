@@ -73,7 +73,7 @@ export async function sendMinutes(n: Note, o: ShareOptions, p: SendPlace, how: {
   void loadSends();
   if (!('kind' in r)) {
     const url = pageUrl(r.url); const place = placeName(p, anyNote(n.id) || n);
-    toast([t(r.updated ? 'send.done.updated' : 'send.done.sent', { place }), r.kept ? `${t('send.done.kept', { count: r.kept })}${o.redact ? ` ${t('send.done.keptNames')}` : ''}` : '', url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('send.to.open')}</a>` : ''].filter(Boolean).join(' '), 'success', url ? 8000 : 4000);
+    toast([t(r.updated ? 'send.done.updated' : 'send.done.sent', { place }), r.kept ? t('send.done.kept', { count: r.kept }) : '', r.updated && o.redact ? t('send.done.keptNames') : '', url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${t('send.to.open')}</a>` : ''].filter(Boolean).join(' '), 'success', url ? 8000 : 4000);
     return true;
   }
   if (r.kind === 'stopped') return false; // người dùng vừa ngắt nơi nhận hay xoá toàn bộ

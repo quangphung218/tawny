@@ -445,7 +445,7 @@ export interface TawnyBridge {
 }
 
 /* Gửi biên bản (#155): cùng kiểu với electron/send-doc.ts, send-http.ts, send-notion.ts, send.ts (electron/ không import được src/) */
-export interface SendTask { text: string; owner: string; due: string; done: boolean }
+export interface SendTask { same?: string; text: string; owner: string; due: string; done: boolean }
 export type SendSection =
   | { kind: 'text' | 'bullets'; title: string; items: string[] }
   | { kind: 'tasks'; title: string; tasks: SendTask[] }

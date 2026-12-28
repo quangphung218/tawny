@@ -5,6 +5,7 @@ import type { Note } from '../data/types';
 import { MEDIA_RE } from '../media/store';
 import type { SendDoc, SendSection } from '../platform/bridge';
 import { lineTime } from '../transcript/times';
+import { hashText } from './md-folder';
 import { dueDate, meetingTime, pageLang, pageText } from './page-text';
 import { names, type ShareOptions } from './share-page';
 
@@ -25,7 +26,8 @@ export function sendDoc(n: Note, o: ShareOptions): SendDoc {
     const tasks = (e.actions || []).flatMap(a => {
       const raw = String(a.text ?? '').trim(); if (!raw) return [];
       const day = isDay(a.due) ? a.due : ''; const said = day ? '' : dueTail(raw) || '';
-      return [{ text: text(((day || said) && withoutDueTail(raw)) || raw), owner: owner(a).trim() || page('exporter.page.noOwner'), due: day ? dueDate(lang, day, n.date) : text(said), done: !!a.done }];
+      const own = ((day || said) && withoutDueTail(raw)) || raw;
+      return [{ same: hashText(own), text: text(own), owner: owner(a).trim() || page('exporter.page.noOwner'), due: day ? dueDate(lang, day, n.date) : text(said), done: !!a.done }];
     });
     if (tasks.length) sections.push({ kind: 'tasks', title: page('exporter.page.tasks'), tasks });
     add('bullets', page('exporter.page.details'), list(e.points));

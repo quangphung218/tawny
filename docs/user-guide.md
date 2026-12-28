@@ -776,9 +776,9 @@ To send the minutes:
 
 - Tawny does not send images or the recording to Slack or Notion.
 - In Notion, each task is a checkbox with the name of the person.
-- When you send the same note to Notion again, Tawny updates the same page. The text that you added and the tasks that you ticked stay.
+- When you send the same note to Notion again, Tawny updates the same page. The text that you added and the tasks that you ticked stay. If you change the words of a ticked task in Tawny, the old task stays on the page and the new one is not ticked.
 - Tawny also keeps text, colors, columns, and the page title that you changed in Notion. A message then shows the number of parts that Tawny kept.
-- If you turn on **Hide names** after the first send, read the parts that Tawny kept. They can still show names. The Notion page history and the options of the attendees column also keep the old names.
+- If you turn on **Hide names** after the first send, read the page again. Parts that you edited or moved can still show names. The Notion page history and the options of the attendees column also keep the old names.
 - In Slack, each send adds new messages.
 - If a send stops before the end, send again. Tawny sends only the missing parts. For Slack, this works until you quit Tawny.
 - To remove a webhook or token from this computer, click **Disconnect**. The minutes in Slack and Notion stay.

@@ -233,8 +233,8 @@ const decryptKey = (data: Buffer) => safeStorage.decryptString(data);
 const keyState = (id: string) => readStoredKey(readSecrets()[id], safeStorage.isEncryptionAvailable(), decryptKey);
 function storedKey(id: string) { return keyState(id).key; }
 function saveKey(id: string, key: string) {
-  readSecrets()[id] = safeStorage.encryptString(key).toString('base64');
-  writeSecrets();
+  const s = readSecrets(); const was = s[id]; s[id] = safeStorage.encryptString(key).toString('base64');
+  try { writeSecrets(); } catch (e) { if (was === undefined) delete s[id]; else s[id] = was; throw e; }
 }
 
 // Nơi gửi biên bản (#155, electron/send.ts): webhook Slack và token Notion nằm cùng file, renderer không hỏi được qua 'tawny:secret'

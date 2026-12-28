@@ -68,7 +68,7 @@ const vi: AreaShape<'send'> = {
   'done.sent': 'Đã gửi tới {place}.',
   'done.updated': 'Đã cập nhật {place}.',
   'done.kept': 'Giữ lại {count} phần bạn đã sửa trên Notion.',
-  'done.keptNames': 'Hãy xem lại các phần này trên trang vì có thể vẫn còn tên người.',
+  'done.keptNames': 'Hãy xem lại trang: phần bạn đã sửa hay dời chỗ có thể vẫn còn tên người.',
   'gone.title': 'Tạo trang mới?',
   'gone.text': 'Trang Notion của ghi chú này đã bị xoá hoặc không còn chia sẻ với kết nối. Tawny có thể tạo trang mới trong {name}.',
   'gone.ok': 'Tạo trang',

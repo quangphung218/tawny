@@ -1,7 +1,8 @@
 /* Nội dung biên bản gửi tới Slack, Notion (#155). Renderer dựng SendDoc theo lựa chọn của bảng Chọn phần (src/export/send-doc.ts, cùng
    kiểu ở src/platform/bridge.ts); từng nơi đổi nó ra dạng riêng (send-slack.ts, send-notion.ts). Module thuần, không import 'electron'. */
 
-export interface SendTask { text: string; owner: string; due: string; done: boolean }
+/** same: băm chữ gốc của việc, không kèm người làm và hạn. Giữ nguyên khi ẩn tên, để nhận ra đúng việc đó ở lần gửi sau. */
+export interface SendTask { same?: string; text: string; owner: string; due: string; done: boolean }
 export interface SendLine { time: string; who: string; text: string }
 export type SendSection =
   | { kind: 'text' | 'bullets'; title: string; items: string[] }
@@ -21,7 +22,7 @@ function parseSection(s: unknown): SendSection | null {
   if (!obj(s) || !str(s.title)) return null;
   const { title } = s;
   if ((s.kind === 'text' || s.kind === 'bullets') && strs(s.items)) return { kind: s.kind, title, items: s.items.filter(x => x.trim()) };
-  if (s.kind === 'tasks' && Array.isArray(s.tasks) && s.tasks.every(x => obj(x) && str(x.text) && str(x.owner) && str(x.due))) return { kind: 'tasks', title, tasks: s.tasks.map(x => ({ text: x.text, owner: x.owner, due: x.due, done: x.done === true })) };
+  if (s.kind === 'tasks' && Array.isArray(s.tasks) && s.tasks.every(x => obj(x) && str(x.text) && str(x.owner) && str(x.due))) return { kind: 'tasks', title, tasks: s.tasks.map(x => ({ ...(str(x.same) && /^[\w:-]{1,64}$/.test(x.same) ? { same: x.same } : {}), text: x.text, owner: x.owner, due: x.due, done: x.done === true })) };
   if (s.kind === 'lines' && Array.isArray(s.lines) && s.lines.every(x => obj(x) && str(x.time) && str(x.who) && str(x.text))) return { kind: 'lines', title, lines: s.lines.map(x => ({ time: x.time, who: x.who, text: x.text })) };
   return null;
 }

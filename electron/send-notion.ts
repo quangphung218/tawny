@@ -5,7 +5,8 @@
    - Mỗi khối Tawny tạo được ghi lại trong ghi chú (NotionLink.blocks: id và băm của chữ đã gửi). Khối không có trong danh sách là của người dùng, không bao giờ xoá.
    - Khối cũ còn đúng với biên bản mới thì để nguyên, kể cả khi người dùng đã sửa chữ, tick hay thêm khối con.
    - Khối cũ không còn trong biên bản mới: đọc lại ngay trước khi xoá. Người dùng chưa đụng tới thì xoá, đã đụng tới thì giữ và từ đó là khối của người dùng.
-   - Việc đổi chữ (đổi hạn, ẩn tên) thành khối mới: dấu tick của người dùng chuyển sang khối mới.
+   - Việc đổi người làm, đổi hạn hay ẩn tên thành khối mới: dấu tick của người dùng chuyển sang khối mới. Việc khác, dù chữ gần giống, thì không.
+   - Khối người dùng đã dời vào toggle hay cột: để nguyên ở đó, không ghi thêm bản nữa khi nội dung không đổi.
    - Tên trang, cột ngày và cột người dự cũng được cập nhật, trừ khi người dùng đã sửa. Mọi phần giữ lại vì người dùng đã sửa đều tính vào kept.
    Lỗi giữa chừng không sinh trang hay khối trùng:
    - Tạo trang rỗng trước, thêm nội dung theo lô sau. Mất phản hồi lúc tạo trang (page rỗng trong link) thì lần sau tìm trang rỗng cùng tên ở cùng nơi nhận.
@@ -22,12 +23,13 @@ const API = 'https://api.notion.com/v1';
 const BATCH = 100; const BATCH_BYTES = 350_000; const TEXT_MAX = 1900; const RUNS_MAX = 90; const PARA_MAX = 1800;
 
 export interface NotionTarget { id: string; type: 'page' | 'data_source'; title: string }
-/** k: băm loại khối và chữ đã gửi. d: việc đã gửi ở trạng thái đã xong. r: id khối việc cũ mà khối này thay, tới khi khối cũ được xoá. */
-export interface NotionBlock { id: string; k: string; d?: true; r?: string }
-/** Một cột của database, theo id cột. s: băm giá trị đã gửi. g: băm giá trị Notion trả về sau khi ghi. */
-export interface NotionColumn { s: string; g: string }
-/** page rỗng: đã yêu cầu tạo trang mà chưa có phản hồi. title: tên đã gửi lần gần nhất. */
-export interface NotionLink { page: string; url: string; title: string; target: NotionTarget; blocks: NotionBlock[]; pending?: string[]; cols?: Record<string, NotionColumn> }
+/** k: băm loại khối và chữ đã gửi. t: việc nào (SendTask.same). d: việc đã gửi ở trạng thái đã xong. r: id khối việc cũ mà khối này thay, tới khi khối cũ được xoá. */
+export interface NotionBlock { id: string; k: string; t?: string; d?: true; r?: string }
+/** Một cột của database, theo id cột. s: băm giá trị đã gửi. g: băm giá trị Notion trả về sau khi ghi.
+    p: băm giá trị đang ghi mà chưa có phản hồi; lần sau thấy đúng giá trị đó thì là của Tawny. */
+export interface NotionColumn { s: string; g: string; p?: string }
+/** page rỗng: đã yêu cầu tạo trang mà chưa có phản hồi. title: tên đã gửi lần gần nhất. naming: tên đang ghi mà chưa có phản hồi. pending: băm của các khối đang ghi, việc thì kèm t. */
+export interface NotionLink { page: string; url: string; title: string; target: NotionTarget; blocks: NotionBlock[]; naming?: string; pending?: string[]; cols?: Record<string, NotionColumn> }
 
 const ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 const isId = (v: unknown): v is string => typeof v === 'string' && ID.test(v);
@@ -43,10 +45,10 @@ export function parseTarget(raw: unknown): NotionTarget | null {
 export function parseLink(raw: unknown): NotionLink | null {
   const x = raw as Partial<NotionLink> | null; const target = parseTarget(x?.target);
   if (!x || !target || !(x.page === '' || isId(x.page)) || typeof x.title !== 'string') return null;
-  const blocks = (Array.isArray(x.blocks) ? x.blocks : []).filter(b => b && isId(b.id) && typeof b.k === 'string').map(b => ({ id: b.id, k: b.k, ...(b.d ? { d: true as const } : {}), ...(isId(b.r) ? { r: b.r } : {}) }));
-  const cols = Object.entries(x.cols && typeof x.cols === 'object' ? x.cols : {}).filter(([, c]) => typeof c?.s === 'string' && typeof c.g === 'string').map(([id, c]) => [id, { s: c.s, g: c.g }]);
+  const blocks = (Array.isArray(x.blocks) ? x.blocks : []).filter(b => b && isId(b.id) && typeof b.k === 'string').map(b => ({ id: b.id, k: b.k, ...(typeof b.t === 'string' ? { t: b.t } : {}), ...(b.d ? { d: true as const } : {}), ...(isId(b.r) ? { r: b.r } : {}) }));
+  const cols = Object.entries(x.cols && typeof x.cols === 'object' ? x.cols : {}).filter(([, c]) => typeof c?.s === 'string' && typeof c.g === 'string').map(([id, c]) => [id, { s: c.s, g: c.g, ...(typeof c.p === 'string' ? { p: c.p } : {}) }]);
   const pending = (Array.isArray(x.pending) ? x.pending : []).filter(k => typeof k === 'string');
-  return { page: x.page!, url: notionUrl(x.url), title: x.title, target, blocks, ...(pending.length ? { pending } : {}), ...(cols.length ? { cols: Object.fromEntries(cols) } : {}) };
+  return { page: x.page!, url: notionUrl(x.url), title: x.title, target, blocks, ...(typeof x.naming === 'string' ? { naming: x.naming } : {}), ...(pending.length ? { pending } : {}), ...(cols.length ? { cols: Object.fromEntries(cols) } : {}) };
 }
 
 /* ---------- Nội dung ---------- */
@@ -58,13 +60,15 @@ const titleRuns = (s: string) => runs(s).slice(0, RUNS_MAX);
 const block = (type: BlockType, rich_text: Run[], extra: Record<string, unknown> = {}): NewBlock => ({ object: 'block', type, [type]: { rich_text, ...extra } });
 
 /** Các khối của trang. Lời thoại gom nhiều câu một đoạn: họp hai giờ có hàng nghìn câu, mỗi yêu cầu chỉ nhận 100 khối. */
-export function notionBlocks(doc: SendDoc): NewBlock[] {
-  const out: NewBlock[] = [];
-  const add = (type: BlockType, rich: Run[], extra?: Record<string, unknown>) => { for (let i = 0; i < rich.length; i += RUNS_MAX) out.push(block(type, rich.slice(i, i + RUNS_MAX), extra)); };
+export const notionBlocks = (doc: SendDoc): NewBlock[] => layout(doc).map(x => x.b);
+/** t: việc nào, '' khi không phải việc */
+function layout(doc: SendDoc): { b: NewBlock; t: string }[] {
+  const out: { b: NewBlock; t: string }[] = [];
+  const add = (type: BlockType, rich: Run[], extra?: Record<string, unknown>, t = '') => { for (let i = 0; i < rich.length; i += RUNS_MAX) out.push({ b: block(type, rich.slice(i, i + RUNS_MAX), extra), t }); };
   for (const m of doc.meta) add('paragraph', runs(m));
   for (const s of doc.sections) {
     add('heading_2', runs(s.title));
-    if (s.kind === 'tasks') for (const x of s.tasks) add('to_do', [...runs(x.text), ...(x.owner ? [...runs(' · '), ...runs(x.owner, true)] : []), ...(x.due ? runs(` · ${x.due}`) : [])], { checked: x.done });
+    if (s.kind === 'tasks') for (const x of s.tasks) add('to_do', [...runs(x.text), ...(x.owner ? [...runs(' · '), ...runs(x.owner, true)] : []), ...(x.due ? runs(` · ${x.due}`) : [])], { checked: x.done }, x.same || hash(squash(x.text)));
     else if (s.kind === 'lines') {
       let cur: Run[] = []; let used = 0; const flush = () => { if (cur.length) add('paragraph', cur); cur = []; used = 0; };
       for (const x of s.lines) {
@@ -89,25 +93,11 @@ const styled = (b: any): boolean => (b.to_do?.color ?? 'default') !== 'default' 
   const { bold, color = 'default', ...rest } = x?.annotations || {}; return (x?.type ?? 'text') !== 'text' || !!(x.href ?? x.text?.link) || (bold && i === 0) || color !== 'default' || Object.values(rest).some(Boolean);
 });
 
-/* ---------- Việc cũ và việc mới thay nó ---------- */
-/** Chữ của việc, không kèm người làm và hạn: phần trước tên in đậm */
-function taskText(b: any): string {
-  const rich: any[] = b.to_do?.rich_text || []; const at = rich.findIndex(x => x?.annotations?.bold);
-  return squash((at < 0 ? rich : rich.slice(0, at)).map(x => x?.plain_text ?? x?.text?.content ?? '').join('')).replace(/\s*·$/, '');
-}
-const words = (s: string) => s.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-function alike(a: string, b: string): number { const x = words(a); const y = words(b); const left = [...y]; let same = 0; for (const w of x) { const i = left.indexOf(w); if (i >= 0) { left.splice(i, 1); same++; } } return x.length + y.length ? 2 * same / (x.length + y.length) : 0; }
-/** Tên đã ẩn ("Người 2", exporter.share.person) đứng ở chỗ của một tên bất kỳ */
-const HIDDEN = /(?:Người|Person) \d+|参加者\d+/g;
-const hides = (hidden: string, real: string) => hidden.search(HIDDEN) >= 0 && new RegExp(`^${hidden.split(HIDDEN).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.{1,80}?')}$`, 'iu').test(real);
-/** Khối việc mới (vị trí trong next) → id khối việc cũ mà nó thay. Chỉ ghép khi chữ của việc gần như không đổi: ghép nhầm là tick nhầm việc. */
-export function heirs(old: any[], next: { at: number; b: NewBlock }[]): Map<number, string> {
-  const pairs = old.flatMap(o => next.map(n => {
-    const a = taskText(o); const b = taskText(n.b); const near = alike(a, b); const text = a === b ? 1 : hides(a, b) || hides(b, a) ? 0.9 : near >= 0.6 ? near * 0.9 : 0;
-    return { o, n, score: text && text + 0.05 * alike(richText(o), richText(n.b)) };
-  })).filter(p => p.score).sort((x, y) => y.score - x.score);
-  const out = new Map<number, string>(); const used = new Set<string>();
-  for (const { o, n } of pairs) if (!out.has(n.at) && !used.has(o.id)) { out.set(n.at, o.id); used.add(o.id); }
+/** Khối việc mới (vị trí trong next) → id khối việc cũ mà nó thay: cùng một việc (t), chỉ đổi người làm, hạn hay ẩn tên. Không đoán theo chữ gần giống:
+    ghép nhầm là tick nhầm việc. Hai việc cùng chữ thì không biết việc nào thay việc nào, nên không ghép. */
+export function heirs(mine: NotionBlock[], old: NotionBlock[], next: { t: string }[], fresh: (at: number) => boolean): Map<number, string> {
+  const count = (list: { t?: string }[], t: string) => list.filter(x => x.t === t).length; const out = new Map<number, string>();
+  next.forEach(({ t }, at) => { const o = t && fresh(at) && old.find(b => b.t === t); if (o && count(mine, t) === 1 && count(next, t) === 1) out.set(at, o.id); });
   return out;
 }
 
@@ -183,17 +173,20 @@ function columns(schema: any, doc: SendDoc): Record<string, unknown> {
 function sentColumns(sent: Record<string, any>, answer: any): Record<string, NotionColumn> {
   return Object.fromEntries(Object.entries(answer || {}).filter(([name, p]: [string, any]) => sent[name] && p?.type !== 'title' && typeof p?.id === 'string').map(([name, p]: [string, any]) => [p.id, { s: hash(columnText(p.type, sent[name])), g: hash(columnText(p.type, p)) }]));
 }
-/** Cột cần ghi lại khi gửi lại. edited: số cột mà nội dung đã đổi nhưng người dùng đã sửa cột, nên giữ. ours: trang vừa được nhận lại, chưa ai viết gì. */
-function columnChanges(properties: any, doc: SendDoc, known: Record<string, NotionColumn>, ours: boolean): { patch: Record<string, any>; edited: number } {
-  const patch: Record<string, any> = {}; let edited = 0;
+/** Cột cần ghi lại khi gửi lại. cols: những gì đã biết về các cột sau khi đọc trang. edited: số cột mà nội dung đã đổi nhưng người dùng đã sửa cột, nên giữ. ours: trang vừa được nhận lại, chưa ai viết gì. */
+function columnChanges(properties: any, doc: SendDoc, known: Record<string, NotionColumn>, ours: boolean): { patch: Record<string, any>; cols: Record<string, NotionColumn>; edited: number } {
+  const patch: Record<string, any> = {}; const cols: Record<string, NotionColumn> = {}; let edited = 0;
   for (const [name, p] of Object.entries<any>(properties || {})) {
-    const was = known[p?.id]; if (p?.type === 'title' || !(was || isOurs(name, p?.type))) continue;
+    const had = known[p?.id]; if (p?.type === 'title' || !(had || isOurs(name, p?.type))) continue;
+    const now = columnText(p.type, p); const h = hash(now);
+    // Lần ghi trước mất phản hồi: Notion có thể đã ghi hoặc chưa
+    const was = had?.p === undefined ? had : had.p === h ? { s: h, g: h } : had.s ? { s: had.s, g: had.g } : undefined; if (was) cols[p.id] = was;
     const want = columnValue(p.type, doc); if (!want) { if (was) edited++; continue; } // người dùng đã đổi loại cột
-    const text = columnText(p.type, want); const now = columnText(p.type, p);
-    if (was?.s === hash(text) || (!was && text === now)) continue;
-    if (was ? hash(now) === was.g || now === text : ours || !now) patch[name] = want; else if (was) edited++;
+    const text = columnText(p.type, want); if (was?.s === hash(text)) continue;
+    if (!was && text === now) { if (now) cols[p.id] = { s: h, g: h }; continue; }
+    if (was ? h === was.g || now === text : ours || !now) patch[name] = want; else if (was) edited++;
   }
-  return { patch, edited };
+  return { patch, cols, edited };
 }
 const atTarget = (r: SendFail): SendFail => (r.kind === 'missing' ? { ...r, kind: 'target' } : r);
 async function createPage(a: Api, target: NotionTarget, doc: SendDoc): Promise<{ ok: true; json: any; cols: Record<string, NotionColumn> } | SendFail> {
@@ -260,25 +253,39 @@ async function push(token: string, job: NotionJob, fetchImpl: FetchImpl, o: Call
     const p = await a('GET', `/pages/${link.page}`); if ('kind' in p) return p.kind === 'missing' ? { ...p, kind: 'page' } : p;
     if (p.json?.in_trash === true || p.json?.is_archived === true) return { ok: false, kind: 'page' };
     link.url = notionUrl(p.json?.url) || link.url;
-    const { patch, edited: kept } = columnChanges(p.json?.properties, doc, link.cols || {}, found); const cells = { ...patch }; edited += kept;
+    const { patch, cols, edited: kept } = columnChanges(p.json?.properties, doc, link.cols || {}, found); const cells = { ...patch }; edited += kept;
     // Người dùng đã đổi tên trang trên Notion thì giữ tên đó
-    const prop = titleProp(p.json?.properties); const name = prop ? plain(prop[1].title) : ''; const renamed = !!prop && title !== link.title && name !== link.title && name !== title;
+    const prop = titleProp(p.json?.properties); const name = prop ? plain(prop[1].title) : ''; if (link.naming !== undefined && name === link.naming) link.title = name; delete link.naming; const renamed = !!prop && title !== link.title && name !== link.title && name !== title;
     if (renamed) edited++; else if (prop && name !== title && title !== link.title) patch[prop[0]] = { title: titleRuns(title) };
-    if (Object.keys(patch).length) { const r = await a('PATCH', `/pages/${link.page}`, { properties: patch }, true); if ('kind' in r) return r; link.cols = { ...link.cols, ...sentColumns(cells, r.json?.properties) }; }
+    if (Object.keys(patch).length) {
+      // Ghi lại giá trị sắp gửi: mất phản hồi thì lần sau vẫn biết giá trị đó là của Tawny, không phải của người dùng
+      const going = Object.entries<any>(cells).map(([n, v]) => { const { id, type } = p.json.properties[n]; return [id, { ...(cols[id] || { s: '', g: '' }), p: hash(columnText(type, v)) }]; });
+      await onLink({ ...link, cols: { ...cols, ...Object.fromEntries(going) }, ...(prop && patch[prop[0]] ? { naming: title } : {}) });
+      const r = await a('PATCH', `/pages/${link.page}`, { properties: patch }, true); if ('kind' in r) return r; Object.assign(cols, sentColumns(cells, r.json?.properties));
+    }
+    if (Object.keys(cols).length) link.cols = cols; else delete link.cols;
     if (!renamed) link.title = title;
     if (Object.keys(patch).length) await onLink(link);
     const kids = await children(a, link.page); if ('kind' in kids) return kids; remote = kids.list.filter(b => b && isId(b.id) && b.in_trash !== true);
     // Khối của lô lần trước mất phản hồi: nhận lại theo băm, chỉ khối do chính tích hợp tạo
     const known = new Set(link.blocks.map(b => b.id)); const waiting = [...(link.pending || [])]; bots.add(p.json?.created_by?.id);
-    for (const b of remote) { const k = blockKey(b); const at = waiting.indexOf(k); if (at < 0 || known.has(b.id) || !bots.has(b.created_by?.id)) continue; waiting.splice(at, 1); link.blocks.push({ id: b.id, k, ...(b.to_do?.checked ? { d: true as const } : {}) }); }
+    for (const b of remote) { const k = blockKey(b); const at = waiting.findIndex(w => w.split(' ')[0] === k); if (at < 0 || known.has(b.id) || !bots.has(b.created_by?.id)) continue; const t = waiting.splice(at, 1)[0].split(' ')[1]; link.blocks.push({ id: b.id, k, ...(t ? { t } : {}), ...(b.to_do?.checked ? { d: true as const } : {}) }); }
     delete link.pending;
   }
 
-  const l = link; const next = notionBlocks(doc); const keys = next.map(b => blockKey(b));
+  const l = link; const plan = layout(doc); const next = plan.map(x => x.b); const keys = next.map(b => blockKey(b));
   const at = new Map(remote.map((b, i) => [b.id as string, i])); const mine = l.blocks.filter(b => at.has(b.id)).sort((x, y) => at.get(x.id)! - at.get(y.id)!);
   const pairs = keep(mine.map(b => b.k), keys); const stay = new Map(pairs.map(([i, j]) => [j, mine[i]])); const kept = new Set(pairs.map(([i]) => mine[i].id));
-  const old = mine.filter(b => !kept.has(b.id)); l.blocks = [...mine];
-  const replaces = heirs(old.map(b => remote[at.get(b.id)!]).filter(b => b.type === 'to_do'), next.flatMap((b, i) => (b.type === 'to_do' && !stay.has(i) ? [{ at: i, b }] : [])));
+  const old = mine.filter(b => !kept.has(b.id));
+  // Khối không còn ở cấp đầu của trang: đã xoá, hoặc người dùng đã dời vào toggle hay cột. Đã dời thì để nguyên tại đó.
+  const moved: NotionBlock[] = [];
+  for (const b of l.blocks.filter(x => !at.has(x.id))) {
+    const g = await a('GET', `/blocks/${b.id}`); if ('kind' in g) { if (g.kind === 'missing') continue; return g; }
+    if (g.json?.in_trash === true) continue; const j = keys.findIndex((k, i) => k === b.k && !stay.has(i)); if (j < 0) { edited++; continue; }
+    stay.set(j, b); moved.push(b);
+  }
+  l.blocks = [...mine, ...moved];
+  const replaces = heirs(l.blocks, old, plan, i => !stay.has(i));
   const fail = async (r: SendFail): Promise<SendFail> => { await job.onLink(l); return { ...r, ...(l.blocks.length ? { partial: true as const } : {}) }; };
 
   // Chỗ chèn: sau khối ngay trước khối đầu tiên của Tawny; Tawny chưa có khối nào thì cuối trang
@@ -288,17 +295,17 @@ async function push(token: string, job: NotionJob, fetchImpl: FetchImpl, o: Call
     if (same) {
       // Việc đổi trạng thái trong Tawny thì đổi theo; không đổi thì để nguyên dấu tick của người dùng
       if (next[j].type === 'to_do' && isDone(next[j]) !== !!same.d) { const r = await a('PATCH', `/blocks/${same.id}`, { to_do: { checked: isDone(next[j]) } }, true); if ('kind' in r) return fail(r); if (isDone(next[j])) same.d = true; else delete same.d; }
-      after = same.id; j++; continue;
+      if (at.has(same.id)) after = same.id; j++; continue;
     }
     let end = j; while (end < next.length && !stay.has(end)) end++;
     for (const batch of batches(next.slice(j, end))) {
-      const ks = keys.slice(j, j + batch.length); l.pending = ks; await onLink(l);
+      const ks = keys.slice(j, j + batch.length); l.pending = ks.map((k, i) => (plan[j + i].t ? `${k} ${plan[j + i].t}` : k)); await onLink(l);
       const position = after === 'start' || after === 'end' ? { type: after } : { type: 'after_block', after_block: { id: after } };
       const r = await a('PATCH', `/blocks/${l.page}/children`, { children: batch, position }); if ('kind' in r) return fail(r);
       const ids = (Array.isArray(r.json?.results) ? r.json.results : []).map((b: any) => b?.id);
       // Phản hồi không khớp lô: giữ pending để lần sau nhận lại theo băm
       if (ids.length !== batch.length || !ids.every(isId)) return fail({ ok: false, kind: 'unsure' });
-      l.blocks.push(...batch.map((b, i) => ({ id: ids[i], k: ks[i], ...(isDone(b) ? { d: true as const } : {}), ...(replaces.has(j + i) ? { r: replaces.get(j + i)! } : {}) }))); delete l.pending; await onLink(l);
+      l.blocks.push(...batch.map((b, i) => ({ id: ids[i], k: ks[i], ...(plan[j + i].t ? { t: plan[j + i].t } : {}), ...(isDone(b) ? { d: true as const } : {}), ...(replaces.has(j + i) ? { r: replaces.get(j + i)! } : {}) }))); delete l.pending; await onLink(l);
       after = ids.at(-1); j += batch.length;
     }
   }

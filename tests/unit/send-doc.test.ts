@@ -4,6 +4,7 @@ import { replaceState, state } from '../../src/core/state';
 import { makeBackup } from '../../src/data/backup';
 import { fresh } from '../../src/data/store';
 import { summaryMarkdown } from '../../src/export';
+import { parseSendDoc } from '../../electron/send-doc';
 import { sendDoc } from '../../src/export/send-doc';
 import { failText, initSends, loadSends, pageUrl, sendMinutes, sends, sendToHtml } from '../../src/export/send-to';
 import type { ShareOptions } from '../../src/export/share-page';
@@ -20,7 +21,7 @@ const o = (x: Partial<ShareOptions> = {}): ShareOptions => ({ summary: true, tra
 const note = (over = {}): any => ({
   id: 'n-1', title: 'Họp với Chị Hà', date: '2026-10-12', start: '09:30', end: '10:15', attendees: ['me', 'Lan Phạm'], folder: '', tags: ['kế hoạch'], raw: 'Ghi tay\n![ảnh của Hà](media:m-1)', speakers: { spk2: 'Chị Hà' },
   transcript: [['me', 'Bắt đầu nhé', 1.5], ['spk2', 'Lan Phạm gửi nhé', 65]],
-  enhanced: { summary: 'Chốt phạm vi với Lan Phạm.', points: ['Ý một', ' '], decisions: ['Quyết một'], actions: [{ text: 'Gửi báo giá (hạn: thứ Sáu)', owner: 'Lan Phạm', done: false }, { text: 'Đặt phòng', owner: 'me', noOwner: true, done: true, due: '2026-10-15' }, { text: 'Gọi khách', owner: 'me', otherOwner: 'Carlos', done: false }], questions: ['Còn gì?'] }, ...over });
+  enhanced: { summary: 'Chốt phạm vi với Lan Phạm.', points: ['Ý một', ' '], decisions: ['Quyết một'], actions: [{ text: 'Gửi báo giá (hạn: thứ Sáu)', owner: 'Lan Phạm', done: false }, { same: expect.any(String), text: 'Đặt phòng', owner: 'me', noOwner: true, done: true, due: '2026-10-15' }, { same: expect.any(String), text: 'Gọi khách', owner: 'me', otherOwner: 'Carlos', done: false }], questions: ['Còn gì?'] }, ...over });
 const slack: SendPlace = { id: 'send:slack:1', kind: 'slack', name: '#chung', confirmed: false };
 const notion: SendPlace = { id: 'send:notion', kind: 'notion', name: 'Acme', target: { id: 'p', type: 'page', title: 'Team <b>' }, confirmed: true };
 function bridgeWith(places: SendPlace[], run: any = async () => ({ ok: true })) {
@@ -35,7 +36,7 @@ describe('sendDoc', () => {
     const n = note(); const d = sendDoc(n, o()); const all = JSON.stringify(d);
     expect(d.sections.map(s => s.title)).toEqual(['Tóm tắt', 'Đã chốt', 'Ai làm gì', 'Chi tiết', 'Còn để ngỏ']);
     const md = summaryMarkdown(n); for (const x of ['Chốt phạm vi với Lan Phạm.', 'Ý một', 'Quyết một', 'Còn gì?', 'Gửi báo giá', 'Đặt phòng', 'Gọi khách', 'Lan Phạm', 'Carlos']) { expect(md).toContain(x); expect(all).toContain(x); }
-    expect(d.sections[2]).toEqual({ kind: 'tasks', title: 'Ai làm gì', tasks: [{ text: 'Gửi báo giá', owner: 'Lan Phạm', due: 'thứ Sáu', done: false }, { text: 'Đặt phòng', owner: 'Chưa giao', due: '15/10', done: true }, { text: 'Gọi khách', owner: 'Carlos', due: '', done: false }] });
+    expect(d.sections[2]).toEqual({ kind: 'tasks', title: 'Ai làm gì', tasks: [{ same: expect.any(String), text: 'Gửi báo giá', owner: 'Lan Phạm', due: 'thứ Sáu', done: false }, { same: expect.any(String), text: 'Đặt phòng', owner: 'Chưa giao', due: '15/10', done: true }, { same: expect.any(String), text: 'Gọi khách', owner: 'Carlos', due: '', done: false }] });
     expect(d.when).toMatchObject({ start: '2026-10-12T09:30:00', end: '2026-10-12T10:15:00' }); for (const x of ['Ghi tay', 'Bắt đầu nhé', 'kế hoạch']) expect(all).not.toContain(x);
   });
   it('bật phần nào thì có phần đó; ảnh còn lại chú thích', () => {
@@ -44,6 +45,10 @@ describe('sendDoc', () => {
   });
   it('ẩn tên: không còn tên nào ở mọi phần, bỏ nhãn và chú thích ảnh', () => {
     const all = JSON.stringify(sendDoc(note(), o({ transcript: true, notes: true, filed: true, redact: true }))); for (const x of ['Lan', 'Hà', 'Carlos', 'Quang', 'kế hoạch']) expect(all).not.toContain(x); expect(all).toContain('Người 1');
+  });
+  it('ẩn tên hay đổi hạn thì vẫn nhận ra đúng việc (same); việc khác thì khác', () => {
+    const same = (n: ReturnType<typeof note>, p = {}) => (parseSendDoc(sendDoc(n, o(p)))!.sections.find(s => s.kind === 'tasks') as any).tasks.map((x: any) => x.same); const a = same(note()); expect(new Set(a).size).toBe(3); expect(same(note(), { redact: true })).toEqual(a);
+    const n = note(); n.enhanced!.actions[1].due = '2026-11-01'; expect(same(n)).toEqual(a); n.enhanced!.actions[1].text = 'Huỷ phòng'; expect(same(n)[1]).not.toBe(a[1]);
   });
   it('ẩn tên: chú thích ảnh có tên mà app không biết cũng không được gửi', () => {
     const n = note({ raw: '![Bác Tư ký hợp đồng](media:m-1)' }); expect(JSON.stringify(sendDoc(n, o({ notes: true })))).toContain('Bác Tư'); expect(JSON.stringify(sendDoc(n, o({ notes: true, redact: true })))).not.toContain('Bác Tư');

@@ -108,6 +108,18 @@ describe('Notion: gửi lại, từng trường', () => {
     await push(first(), { target: db }); fake.faults.push({ method: 'PATCH', path: /pages/, lost: true, times: 9 }); expect(await push(hidden())).toMatchObject({ ok: false }); fake.faults = [];
     expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(await push(changed())).toMatchObject({ ok: true, kept: 0 }); expect(people()).toEqual(['Lan', 'Hoa']); expect(page().title).toBe('Họp quý với Lan');
   });
+  it('trang tạo mất phản hồi, gửi lại không đổi gì, rồi Ẩn tên: cột cũng được ẩn', async () => {
+    fake.faults.push({ method: 'POST', path: /pages$/, lost: true }); await push(first(), { target: db }); await push(first(), { target: db }); expect(fake.made).toHaveLength(1); expect(people()).toEqual(['Lan', 'Minh']);
+    expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(people()).toEqual(['Người 1', 'Người 2']); expect(page().title).toBe('Họp với Người 1');
+  });
+  it.each([['Notion đã ghi', { lost: true }], ['Notion chưa ghi', { status: 500 }]])('bản có tên mất phản hồi (%s), gửi lại bản ẩn tên: cột và tên trang được ẩn', async (_n, fault) => {
+    await push(hidden(), { target: db }); fake.faults.push({ method: 'PATCH', path: /pages/, times: 9, ...fault }); expect(await push(first())).toMatchObject({ ok: false }); fake.faults = []; link = parseLink(JSON.parse(JSON.stringify(link)));
+    expect(await push(hidden())).toMatchObject({ ok: true, kept: 0 }); expect(people()).toEqual(['Người 1', 'Người 2']); expect(page().title).toBe('Họp với Người 1'); expect(JSON.stringify(link)).not.toMatch(/"p"|naming/);
+  });
+  it('cột người dùng sửa sau lần ghi mất phản hồi: vẫn là của người dùng', async () => {
+    await push(hidden(), { target: db }); fake.faults.push({ method: 'PATCH', path: /pages/, lost: true, times: 9 }); await push(first()); fake.faults = []; page().props.Attendees = { multi_select: [{ name: 'Khách' }] };
+    expect(await push(changed())).toMatchObject({ ok: true, kept: 1 }); expect(people()).toEqual(['Khách']);
+  });
   it('trang tạo mất phản hồi rồi gửi lại với Ẩn tên: cột cũng được ẩn', async () => {
     fake.faults.push({ method: 'POST', path: /pages$/, lost: true }); await push(doc(), { target: db }); expect(people()).toEqual(['Lan', 'Minh']); expect(await push({ ...hidden(), title: 'Họp tuần' })).toMatchObject({ ok: true }); expect(fake.made).toHaveLength(1); expect(people()).toEqual(['Người 1', 'Người 2']);
   });
@@ -133,9 +145,32 @@ describe('Notion: gửi lại, từng trường', () => {
   });
   const tasks = (...list: any[]) => doc({ sections: [{ kind: 'tasks', title: 'Ai làm gì', tasks: list }] }); const state = () => fake.made[0].kids.map(k => fake.blocks.get(k)!).filter(b => b.type === 'to_do').map(b => `${b.body.checked ? 'x' : '-'} ${fake.text(b.id)}`);
   it('dấu tick chỉ sang đúng việc: tên trong chữ việc bị ẩn thì vẫn nhận ra; việc khác hẳn thì giữ việc cũ', async () => {
-    await push(tasks(task('Gọi Lan', 'Minh'), task('Gửi hợp đồng cho Lan', 'Minh'))); fake.touch(fake.find('Gọi Lan')!.id, { checked: true });
-    expect(await push(tasks(task('Gọi Người 2', 'Người 1'), task('Gửi hợp đồng cho Người 2', 'Người 1')))).toMatchObject({ kept: 0 }); expect(state()).toEqual(['x Gọi Người 2 · Người 1 · 24/12', '- Gửi hợp đồng cho Người 2 · Người 1 · 24/12']);
+    const as = (same: string, text: string, who = 'Người 1') => ({ ...task(text, who), same }); await push(tasks(as('a', 'Gọi Lan', 'Minh'), as('b', 'Gửi hợp đồng cho Lan', 'Minh'))); fake.touch(fake.find('Gọi Lan')!.id, { checked: true });
+    expect(await push(tasks(as('a', 'Gọi Người 2'), as('b', 'Gửi hợp đồng cho Người 2')))).toMatchObject({ kept: 0 }); expect(state()).toEqual(['x Gọi Người 2 · Người 1 · 24/12', '- Gửi hợp đồng cho Người 2 · Người 1 · 24/12']);
     expect(await push(tasks(task('Thuê hội trường', 'Người 1')))).toMatchObject({ kept: 1 }); expect(state()).toEqual(expect.arrayContaining(['- Thuê hội trường · Người 1 · 24/12', 'x Gọi Người 2 · Người 1 · 24/12'])); expect(state()).toHaveLength(2);
+  });
+  it.each([['Gửi báo giá cho khách A', 'Gửi báo giá cho khách B'], ['Đặt phòng họp tầng 3', 'Huỷ phòng họp tầng 3'], ['Chuẩn bị báo cáo tháng 11', 'Chuẩn bị báo cáo tháng 12'], ['Gửi báo giá', 'Không gửi báo giá'], ['Send the contract to Acme', 'Send the contract to Globex'], ['Gọi Lan', 'Gọi Người 2']])('"%s" đã tick, đổi thành "%s": việc mới chưa xong, việc cũ còn nguyên', async (was, now) => {
+    await push(tasks(task(was))); fake.touch(fake.find(was)!.id, { checked: true });
+    expect(await push(tasks(task(now)))).toMatchObject({ ok: true, kept: 1 }); expect(state().sort()).toEqual([`- ${now} · Lan · 24/12`, `x ${was} · Lan · 24/12`]);
+  });
+  it('việc vừa được tick vừa được sửa chữ trên Notion: giữ và báo', async () => {
+    await push(tasks(task('Gọi khách'))); const { id } = fake.find('Gọi khách')!; fake.edit(id, 'Gọi khách lúc 9h'); fake.touch(id, { checked: true });
+    expect(await push(tasks(task('Gọi khách', 'Hoa')))).toMatchObject({ kept: 1 }); expect(state().sort()).toEqual(['- Gọi khách · Hoa · 24/12', 'x Gọi khách lúc 9h']);
+  });
+  it('lô mất phản hồi: gửi lại vẫn nhớ việc nào, nên dấu tick theo đúng việc', async () => {
+    fake.faults.push({ method: 'PATCH', path: /children/, lost: true }); expect(await push(tasks(task('Gọi khách')))).toMatchObject({ ok: false }); link = parseLink(JSON.parse(JSON.stringify(link))); await push(tasks(task('Gọi khách')));
+    fake.touch(fake.find('Gọi khách')!.id, { checked: true }); expect(await push(tasks(task('Gọi khách', 'Hoa')))).toMatchObject({ kept: 0 }); expect(state()).toEqual(['x Gọi khách · Hoa · 24/12']);
+  });
+  /** Người dùng dời khối vào một toggle ở cuối trang */
+  const moveIn = (id: string) => { const p = fake.made[0]; const box = fake.write(p, p.kids.length, 'Toggle'); p.kids = p.kids.filter(k => k !== id); fake.blocks.get(box)!.kids.push(id); };
+  it('khối dời vào toggle: nội dung không đổi thì không ghi thêm bản nữa; đổi thì giữ khối đó và báo', async () => {
+    await push(first()); const { id } = fake.find('Gửi báo giá')!; moveIn(id); fake.log = []; const before = fake.lines();
+    expect(await push(first())).toMatchObject({ ok: true, kept: 0 }); expect(fake.lines()).toEqual(before); expect(fake.log.filter(r => r.method !== 'GET')).toEqual([]);
+    expect(await push(hidden())).toMatchObject({ ok: true, kept: 1 }); expect(fake.text(id)).toBe('Gửi báo giá · Lan · 24/12'); expect(fake.lines()).toContain('Gửi báo giá · Người 1 · 24/12');
+  });
+  it('khối người dùng đã xoá: gửi lại thì ghi lại, không báo giữ', async () => {
+    await push(first()); const { id } = fake.find('Gửi báo giá')!; fake.blocks.get(id)!.trash = true; fake.made[0].kids = fake.made[0].kids.filter(k => k !== id);
+    expect(await push(first())).toMatchObject({ ok: true, kept: 0 }); expect(fake.lines().filter(x => x.startsWith('Gửi báo giá'))).toHaveLength(1);
   });
   it('việc khác mà trùng vài từ: không nhận dấu tick của việc cũ', async () => {
     await push(tasks(task('Gửi hợp đồng cho Lan'))); fake.touch(fake.find('Gửi hợp đồng')!.id, { checked: true });
@@ -217,11 +252,11 @@ describe('Slack', () => {
   });
 });
 
-/** Mục mà ổ đĩa không cho xoá */ const stuck = new Set<string>();
+/** Ổ đĩa đầy */ let full = false; /** Mục mà ổ đĩa không cho xoá */ const stuck = new Set<string>();
 /** Kho bí mật giả: giữ chữ thường để test soi được */
 function sender(f: any = fake.fetch, available = true) {
   const kept: Record<string, string> = {};
-  const s = createSender({ fetch: f, call: FAST, secrets: { available: () => available, ids: () => Object.keys(kept), read: id => ({ key: kept[id] === 'hỏng' ? '' : kept[id] || '', unreadable: kept[id] === 'hỏng' }), save: (id, v) => { kept[id] = v; }, drop: id => { if (stuck.has(id)) throw new Error('EACCES'); delete kept[id]; } } });
+  const s = createSender({ fetch: f, call: FAST, secrets: { available: () => available, ids: () => Object.keys(kept), read: id => ({ key: kept[id] === 'hỏng' ? '' : kept[id] || '', unreadable: kept[id] === 'hỏng' }), save: (id, v) => { if (full) throw new Error('ENOSPC'); kept[id] = v; }, drop: id => { if (stuck.has(id)) throw new Error('EACCES'); delete kept[id]; } } });
   return { s, kept };
 }
 describe('IPC: nối, gửi thử, gửi, ngắt', () => {
@@ -243,6 +278,9 @@ describe('IPC: nối, gửi thử, gửi, ngắt', () => {
     const r = await s.searchNotion('') as any; expect(r.found.map((x: any) => [x.type, x.title])).toEqual([['page', 'Team notes'], ['data_source', 'Meetings']]); s.setTarget(r.found[0]);
     expect(await s.test('send:notion', doc())).toEqual({ ok: true }); expect(fake.made).toHaveLength(0);
     await s.send(job('send:notion'), quiet); expect(s.state().places[0]).toMatchObject({ confirmed: true, name: 'Acme' }); s.setTarget(r.found[1]); expect(s.state().places[0].confirmed).toBe(false);
+  });
+  it('ổ đĩa không ghi được lúc xác nhận lần đầu: vẫn gửi Slack, không báo sai là Slack chưa trả lời', async () => {
+    const { s } = sender(); const { id } = s.addSlack(HOOK, 'a') as any; full = true; try { expect(await s.send(job(id), quiet)).toMatchObject({ ok: true }); } finally { full = false; } expect(fake.slack).toHaveLength(1); expect(s.state().places[0].confirmed).toBe(false);
   });
   it('ổ đĩa không ghi được: ngắt và Xoá toàn bộ trả false, vẫn xoá các mục còn lại', async () => {
     const { s, kept } = sender(); const { id } = s.addSlack(HOOK, 'a') as any; const { id: b } = s.addSlack(`${HOOK}2`, 'b') as any; stuck.add(id);

@@ -11,7 +11,7 @@ export type SendFailKind = typeof SEND_FAIL_KINDS[number];
 export interface SendFail { ok: false; kind: SendFailKind; status?: number; /** nơi nhận đã có một phần nội dung */ partial?: true; /** Slack: số tin đã nhận trên tổng số */ done?: number; total?: number }
 
 export interface CallOpts { signal?: AbortSignal; timeoutMs?: number; /** chờ tối đa mỗi lần, tổng cộng của một lời gọi */ capMs?: number; totalMs?: number; baseMs?: number }
-const TIMEOUT_MS = 30_000; const CAP_MS = 30_000; const TOTAL_MS = 60_000; const BASE_MS = 1000;
+const TIMEOUT_MS = 30_000; const CAP_MS = 60_000; const TOTAL_MS = 120_000; const BASE_MS = 1000;
 
 // Lỗi trước khi có kết nối: chưa byte nào của yêu cầu tới máy chủ. Mọi lỗi khác thì không chắc.
 const NOT_SENT = /ERR_(INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NAME_RESOLUTION_FAILED|CONNECTION_REFUSED|CONNECTION_FAILED|CONNECTION_TIMED_OUT|ADDRESS_UNREACHABLE|PROXY_CONNECTION_FAILED|CERT_|SSL_)|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH/;

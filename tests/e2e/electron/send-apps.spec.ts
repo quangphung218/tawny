@@ -66,6 +66,15 @@ test('chưa bấm gửi thì không gọi mạng; nối, gửi thử, gửi đú
   expect(secretIds()).toEqual([]);
 });
 
+test('dấu tick trên Notion theo đúng việc khi bật Ẩn tên; việc khác có chữ gần giống thì không được tick', async () => {
+  const { page } = run; const act = (list: string[]) => editStore(page, s => { s.notes.find((n: any) => n.id === 'n-apps').enhanced.actions = list.map(text => ({ text, owner: 'Nguyễn Lan', done: false })); });
+  const todos = () => fake.made[0].kids.map(k => fake.blocks.get(k)!).filter(b => b.type === 'to_do').map(b => `${b.body.checked ? 'x' : '-'} ${fake.text(b.id)}`).sort();
+  await act(['Gọi Nguyễn Lan', 'Gửi báo giá cho khách A']); await page.reload(); await connect(page); await openParts(page); await to(page, /Notion/).click(); await to(page, 'Send').click(); await expect(toast(page)).toContainText('Sent to Notion');
+  for (const x of ['Gọi', 'Gửi báo giá']) fake.touch(fake.find(x)!.id, { checked: true });
+  await act(['Gọi Nguyễn Lan', 'Gửi báo giá cho khách B']); await page.reload(); await openParts(page); await flip(page, 'redact'); await to(page, /Update Notion/).click(); await expect(toast(page)).toContainText('1 part you edited in Notion was kept. Check the page');
+  expect(todos()).toEqual(['- Gửi báo giá cho khách B · Người 2', 'x Gọi Người 2 · Người 2', 'x Gửi báo giá cho khách A · Nguyễn Lan']);
+});
+
 test('mỗi loại lỗi một câu; không bao giờ báo đã gửi; gửi lại sau lỗi thì xong', async () => {
   const { page } = run; await connect(page); await openParts(page); await to(page, /Slack/).click();
   let first = true;
