@@ -44,6 +44,7 @@ const vi: AreaShape<'events'> = {
   'removeKey.text': 'Key sẽ bị xoá, cùng trạng thái kết nối và model đã chọn của {name}.',
   'removeKey.textInUse': 'Key sẽ bị xoá, cùng trạng thái kết nối và model đã chọn của {name}. Tawny đang dùng {name}: muốn dùng tiếp thì dán key mới, bấm Kết nối rồi chọn model.',
   'removeKey.ok': 'Xoá key',
+  'removeKey.failed': 'Tawny chưa xoá được key của {name} nên key vẫn còn. Hãy kiểm tra dung lượng ổ đĩa rồi thử lại.',
   'removeKey.done': 'Đã xoá key của {name}.',
   'prompt.reset': 'Đã điền lại câu lệnh gốc. Bấm Lưu để áp dụng.',
   'folder.moved': 'Đã chuyển vào thư mục “{name}”.',

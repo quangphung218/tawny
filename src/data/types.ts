@@ -1,5 +1,6 @@
 /* Mô hình dữ liệu theo docs/spec/ban-giao-dev.md mục 6. Dữ liệu cũ trong localStorage có thể thiếu
    trường, nên phần lớn trường để tuỳ chọn; các nhóm cấu hình được tạo dần qua recCfg, privCfg, aiCfg, detectCfg. */
+import type { NotionLink } from '../platform/bridge';
 
 export interface Person { name: string; short: string; color: string; role: string }
 /** Thư mục do người dùng tự tạo (data/folders.ts). Dữ liệu mẫu có bốn thư mục riêng của nó (SAMPLE_FOLDERS). */
@@ -99,6 +100,8 @@ export interface Note {
   doc?: NoteDoc | null;
   /** SHA-256 của file nhập từ thư mục nhập tự động (#157): file đó được đưa lại thì không tạo ghi chú thứ hai */
   inbox?: string;
+  /** Trang Notion đã gửi biên bản tới (#155): gửi lại thì cập nhật đúng trang này. Thiếu là chưa gửi */
+  links?: { notion?: NotionLink };
   /** Ảnh chụp và clip quay màn hình trong lúc ghi (#58): id trong kho ảnh (data/media-db.ts), mốc giây của bản ghi;
       kind 'video' là clip WebM (thiếu là ảnh PNG).
       text: chữ đọc được trong ảnh (#265, media/ocr.ts); thiếu là chưa đọc, rỗng là ảnh không có chữ.

@@ -31,7 +31,7 @@ Home → recording → transcript → summary → action items → ask across me
 
 ## Privacy
 
-- **Audio, transcripts, and notes stay on your computer.** Tawny stores them in the app's own data folder. Tawny uploads nothing unless you choose a cloud model.
+- **Audio, transcripts, and notes stay on your computer.** Tawny stores them in the app's own data folder. Tawny uploads nothing unless you choose a cloud model or send minutes to Slack or Notion.
 - **Speech to text runs locally** with whisper.cpp, bundled with the app. It works offline.
 - **Summaries use the model you choose.** With a local model ([Ollama](https://ollama.com) or LM Studio), nothing leaves your machine. With a cloud provider (OpenAI, Anthropic, Google Gemini), Tawny sends the notes, the transcript and the text in screenshots of the meeting to that provider. The provider bills your API key.
 - **API keys** are encrypted with the operating system's secure storage (macOS Keychain). They never reach the app's web page.

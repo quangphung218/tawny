@@ -1,6 +1,8 @@
 import { allNotes } from '../data/trash';
 import { diarizeStatusHtml } from '../desktop/diarize-models';
 import { voicesHtml } from '../desktop/voice-profiles';
+import { sendAvailable } from '../export/send-to';
+import { integrationsHtml } from './integrations';
 import { llmLabel, sttLabel } from '../ai/providers';
 import { cal, type CalState } from '../calendar/sync';
 import { rem, remHint, remindersAvailable, type RemState } from '../reminders/sync';
@@ -67,7 +69,7 @@ export function renderSettings() {
   // #189: 7 mục dùng thường xuyên, rồi nhóm Khác. Model AI và Mẫu ghi chú dời từ thanh bên vào đây; Lời thoại gộp vào Model AI,
   // Lịch gộp với Tự phát hiện. Neo cũ (#/settings#account, #transcript…) chuyển sang mục mới ở router (SETTINGS_ALIASES)
   const noMac = macOnlyHidden();
-  const nav: [string, string][] = [['general', t('settings.nav.general')], ['mic', t('settings.nav.mic')], ['ai', t('common.aiModels')], ['templates', t('templates.title')], ['detect', noMac ? t('settings.nav.detect') : t('settings.nav.detectCalendar')], ['privacy', t('settings.nav.privacy')], ['data', t('settings.nav.data')]];
+  const nav: [string, string][] = [['general', t('settings.nav.general')], ['mic', t('settings.nav.mic')], ['ai', t('common.aiModels')], ['templates', t('templates.title')], ['detect', noMac ? t('settings.nav.detect') : t('settings.nav.detectCalendar')], ...(sendAvailable() ? [['integrations', t('send.nav')] as [string, string]] : []), ['privacy', t('settings.nav.privacy')], ['data', t('settings.nav.data')]];
   const other: [string, string][] = [['shortcuts', t('settings.nav.shortcuts')] as [string, string], ...(hasUpdates() ? [['updates', t('updates.nav')] as [string, string]] : []), ['advanced', t('settings.nav.advanced')]];
   const navLink = ([id, l]: [string, string]) => `<a class="nav-item" href="#/settings#${esc(id)}" data-action="settings-jump" data-target="${esc(id)}"${id === (settingsSection() || nav[0][0]) ? ' aria-current="location"' : ''}>${l}</a>`;
   const advChanged = !rc.noise || !rc.echo || !rc.agc || !rc.precheck || !rc.countdown || rc.silenceMin !== 15 || rc.maxMin !== 180 || !rc.diarize || privCfg().cloudSpeech !== 'ask';
@@ -112,6 +114,7 @@ export function renderSettings() {
           ${detectDismissed().ids.length ? row(t('settings.detect.dismissedTitle'), t('settings.detect.dismissedCount', { count: detectDismissed().ids.length }), `<button class="btn btn-sm btn-ghost" data-action="detect-undismiss">${t('settings.detect.undismiss')}</button>`) : ''}
           <div class="settings-row">${sw('detect.micSwitch', t('settings.detect.micSwitchTitle'), t('settings.detect.micSwitchHint'), d.micSwitch)}</div>
         </section>
+        ${integrationsHtml(row)}
         <section class="card settings-section" id="s-privacy"><h2>${icon('lock-open')}${t('settings.nav.privacy')}</h2>
           <div class="settings-row">${sw('recording.consentAsk', t('settings.privacy.consentAskTitle'), t('settings.privacy.consentAskHint'), rc.consentAsk)}</div>
           <div class="settings-row settings-block"><div class="field od-fill"><label for="consent-text">${t('settings.privacy.consentLabel')}</label><textarea class="input" id="consent-text" rows="3">${esc(consentShown(rc.consentText))}</textarea><div class="settings-block-foot"><span class="hint">${t('settings.privacy.consentHint')}</span><div class="od-cluster" style="--od-gap:8px"><button class="btn btn-sm" data-action="consent-save">${icon('check', 'icon icon-sm')}${t('common.save')}</button><button class="btn btn-sm" data-action="consent-copy">${icon('copy', 'icon icon-sm')}${t('common.copy')}</button><button class="btn btn-sm btn-ghost" data-action="consent-reset">${icon('refresh', 'icon icon-sm')}${t('settings.privacy.consentReset')}</button></div></div></div></div>
@@ -307,6 +310,7 @@ export function policyItems() {
     // Bản desktop chép lời bằng whisper.cpp trên máy, không có nhận dạng qua Google của trình duyệt (#293)
     ...(isDesktop() ? [] : [[t('settings.policy.speechTitle'), p.cloudSpeech === 'always' ? t('settings.policy.speechAlways') : p.cloudSpeech === 'never' ? t('settings.policy.speechNever') : t('settings.policy.speechAsk')]]),
     [t('settings.policy.cloudTitle'), t('settings.policy.cloudBody')],
+    ...(sendAvailable() ? [[t('send.policy.title'), t('send.policy.body')]] : []),
     [t('settings.policy.keyTitle'), keysInKeychain() ? t('settings.policy.keyKeychain') : isDesktop() ? t('settings.policy.keyDesktop') : t('settings.policy.keyWeb')],
     [t('settings.policy.peopleTitle'), t('settings.policy.peopleBody')],
     ...(bridge()?.voices ? [[t('settings.policy.voicesTitle'), t('settings.policy.voicesBody')]] : []),
