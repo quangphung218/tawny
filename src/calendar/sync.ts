@@ -8,7 +8,7 @@ import { trashed } from '../data/trash';
 import type { CalDeleted, Note } from '../data/types';
 import { bridge, type CalendarEvent } from '../platform/bridge';
 import { t } from '../i18n';
-import { calNoteId, matchPlaces, sameMeeting, type Slot } from './match';
+import { calNoteId, matchPlaces, twinPlaces, type Slot } from './match';
 
 /* =====================================================================
    Lịch trên máy Mac (bản desktop, settings.calendars.macos): sự kiện hôm nay và ngày mai thành ghi chú calendar:true.
@@ -105,7 +105,7 @@ export function upsertEvents(notes: Note[], events: CalendarEvent[], days: strin
   const places = [...calNotes, ...deleted];
   // Bản trước để ghi chú có chữ ở ngày cũ và tạo ghi chú thứ hai ở ngày mới (#359): đã có hai ghi chú chưa ghi thì ghi chú có chữ ở yên,
   // không gộp. Ghi chú kia đã ghi thì ghi chú này là của lần dời sau, vẫn theo lịch
-  const twin = (n: Note) => hasContent(n) && calNotes.some(x => x !== n && !held(x) && days.includes(x.date) && sameMeeting(x, n));
+  const twin = (n: Note) => hasContent(n) && calNotes.some(x => x !== n && !held(x) && days.includes(x.date) && twinPlaces(x, n));
   const found = matchPlaces<(typeof items)[number], Note | CalDeleted>(items, places, days, p => gone.has(p) || (!held(p as Note) && !keep(p.id) && !twin(p as Note)));
   // Giờ của lịch cho luật tự dừng (recPastCalendarEnd), cả cho ghi chú đang ghi hay đã ghi, và cuộc họp từ hôm trước còn trong lịch
   const latest = matchPlaces<(typeof items)[number], Note | CalDeleted>(all, places, [...days, ...all.map(x => x.date)], () => true);

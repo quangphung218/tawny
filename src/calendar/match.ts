@@ -31,7 +31,7 @@ const ofEvent = (p: Place, ev: CalendarEvent) => p.series ? seriesKey(p.series) 
   : p.id === calNoteId(ev.id, p.date, p.start) || p.id === oldCalNoteId(ev.id, p.date);
 
 /** Hai chỗ của cùng một lần họp trong chuỗi */
-export const sameMeeting = (a: Place, b: Place) => !!a.occurrence && a.occurrence === b.occurrence && !!a.series && !!b.series && seriesKey(a.series) === seriesKey(b.series);
+export const twinPlaces = (a: Place, b: Place) => !!a.occurrence && a.occurrence === b.occurrence && !!a.series && !!b.series && seriesKey(a.series) === seriesKey(b.series);
 
 /** Không phải hai lần khác nhau của chuỗi. Cả chuỗi đổi giờ thì giờ gốc cũng đổi, nên hai giờ gốc khác nhau trong cùng ngày của sự kiện vẫn
     được; lần từ ngày khác dời tới thì không nhận chỗ của lần vốn ở ngày đó */
