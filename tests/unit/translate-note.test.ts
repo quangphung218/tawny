@@ -10,6 +10,7 @@ import { notesOk } from '../../src/data/note-check';
 import { blankNote } from '../../src/data/query';
 import { save } from '../../src/data/save';
 import { fresh } from '../../src/data/store';
+import { addTerm, keepWords, removeTerm } from '../../src/data/terms';
 import type { TranscriptLine } from '../../src/data/types';
 import { models, setList } from '../../src/desktop/model-status';
 import { onClick, wipeAll } from '../../src/events/click';
@@ -26,7 +27,7 @@ import { readOnly } from '../../src/screens/trash';
 import { assignSpeakers } from '../../src/transcript/diarize';
 import { closeFindBar, commitEdit, findInput, findStep, openFindBar, replaceAll, replaceOne, startEdit } from '../../src/transcript/edit';
 import { mergeTurns } from '../../src/transcript/live';
-import { initNoteTranslate, stopNoteTranslate, translateNote, trState, yieldTranslate } from '../../src/transcript/translate-note';
+import { initNoteTranslate, stopNoteTranslate, termChanged, termDropped, translateNote, trState, yieldTranslate } from '../../src/transcript/translate-note';
 import { differsFromCaption, forModel, lineTranslation, pieces, targetOf, trReady, trView } from '../../src/transcript/translated';
 
 /* #287 mục 3: dịch lời thoại sau cuộc họp. window.tawny giả, câu trả lời do test quyết định; server thật ở translate-server.test.ts, model thật ở tests/wer */
@@ -118,6 +119,13 @@ describe('việc dịch', () => {
     n.transcript = [L('spk2', 'Lan is off on Friday.', 0), L('spk2', 'Good job.', 5)]; auto = () => 'VI cũ'; await run(); n.tr.view = 'tr'; const from = asks.length; row = { ...row, state: 'none', have: 0 }; setList(list()); render();
     click($('[data-action="t-menu"]')); click($('[data-action="terms-open"]')); act(); await tick(5000); expect(asks).toHaveLength(from); expect(trs()).toEqual(['VI cũ', 'VI cũ']); expect($('.t-line .t-text')!.textContent).toBe('VI cũ'); expect(notesOk(JSON.parse(mem.get('tawny-v1')!).notes)).toBe(true);
     auto = () => 'VI mới'; row = { ...row, state: 'ready' }; setList(list()); await tick(5000); expect(asks.slice(from).map(x => x.a.text)).toEqual(['Lan is off on Friday.']); expect(trs()).toEqual(['VI mới', 'VI cũ']); await tick(10_000); expect(asks).toHaveLength(from + 1);
+  });
+  it.each<[string, string[], string, () => void]>([
+    ['bỏ tên', ['Lan'], '[]', () => { const old = keepWords(n); removeTerm(n, 'Lan'); termDropped(n, old); }], ['thêm tên', [], '["Lan"]', () => { addTerm(n, 'Lan'); termChanged(n, 'Lan'); }],
+  ])('%s đúng lúc dòng có tên đó đang được dịch: dòng được dịch lại theo danh sách mới', async (_name, terms, want, change) => {
+    n.attendees = ['me']; n.speakers = {}; n.terms = { add: terms, del: [] }; n.transcript = [L('spk2', 'Lan will test it.', 0), L('spk2', 'We ship on Friday.', 5)]; delete n.tr; auto = null; const from = asks.length; await run(1300);
+    change(); save(); for (let i = from; i < from + 3; i++) { expect(asks[i]).toBeDefined(); asks[i]!.done(`VI ${i - from}`); await tick(); } await tick(5000);
+    const sent = asks.slice(from).filter(x => x.a.text === 'Lan will test it.'); expect(sent).toHaveLength(2); expect(JSON.stringify(sent[1]!.a.names)).toBe(want); expect(asks).toHaveLength(from + 3); expect(n.tr.done).toBe(true);
   });
   it('bỏ tên có trong mọi dòng khi đang xem Bản dịch: công tắc và bản dịch cũ ở lại trong lúc dịch lại', async () => {
     n.transcript = [L('spk2', 'Lan one.', 0), L('spk2', 'Lan two.', 5), L('spk2', 'Lan three.', 10)]; await run(); n.tr.view = 'tr'; render(); auto = null; const from = asks.length;
