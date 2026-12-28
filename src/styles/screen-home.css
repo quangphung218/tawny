@@ -29,7 +29,7 @@
 :root[data-theme="dark"] .home-hero.is-calm { --ground: #3A2E48; --title: #fff; }
 :root[data-theme="dark"] .home-hero.is-blue { --title: #CFE2FC; }
 .hero-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 389px; padding-bottom: 56px; }
-.hero-hello { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.hero-hello { margin: 0; font-size: 16px; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; }
 .hero-when { display: flex; align-items: center; gap: 8px; margin: 26px 0 0; font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .hero-when .rec-dot { flex: none; width: 14px; height: 14px; }
 .hero-when .rec-dot.is-paused { animation: none; opacity: .5; }
