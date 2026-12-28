@@ -323,6 +323,18 @@ Hàng chờ chép lời (`src/transcript/queue.ts`) chạy như sau:
 - Ghi chú đang chờ có nhãn "Chờ lời thoại" và khung tiến độ (`src/transcript/wait.ts`, #321). Lúc vừa ghi xong, nếu khung nằm ngoài màn hình, app mở khung Lời thoại hay cuộn tới khung. Nếu người dùng đang gõ, app chỉ hiện thông báo ngắn. Khung báo một trong bốn trạng thái: đang tải, bị dừng, chưa tải, chờ tới lượt. App chỉ đổi chữ trong khung, không vẽ lại màn, vì người dùng có thể đang gõ ghi chú. Nếu lượt chép bị lỗi hay bị huỷ, ghi chú không còn là đang chờ và có lại nút Tạo lời thoại.
 - Khi model sẵn sàng, app chép lời lần lượt ở nền, ghi chú cũ trước. Model sẵn sàng khi tải xong, khi chọn model, hay khi đã có lúc mở app. Nếu app đang xử lý ghi chú khác, hàng chờ phải chờ. Nếu người dùng đã đổi sang server tự chạy, app để nguyên hàng chờ. Ghi chú mất file ghi âm bị bỏ khỏi hàng chờ.
 - Tự xoá file ghi âm quá hạn bỏ qua ghi chú đang chờ. File đó là bản duy nhất của cuộc họp.
+- Tự xoá cũng bỏ qua file ghi âm chưa được chép, kể cả khi ghi chú không ở trong hàng chờ (`unheard`, `src/transcript/live.ts`).
+
+App tắt trước khi chép lời xong (#358):
+
+1. App lưu `whisperQueue` cùng lần lưu với `n.audio`: khi dừng ghi, khi khôi phục bản ghi và khi nhập file. App bỏ cờ này khi lời thoại đã lưu.
+2. Lần mở sau, hàng chờ chép lại cả file. Các dòng người dùng đã sửa hay đã xoá giữ nguyên. Sau đó app tóm tắt, nếu tự tóm tắt đang bật.
+3. Lời thoại trực tiếp mới có một phần thì ghi chú giữ `tsource: 'whisper-pending'`. Nếu lượt chép bị lỗi, app không lấy phần này làm bản cuối.
+4. Hàng chờ bỏ qua ghi chú đang chép đoạn cuối, đang mở ở Xem lại hay đang được chép. Mỗi file chỉ có một lượt chép.
+5. Hàng chờ tự chạy một ghi chú tối đa 3 lượt (`AUTO_TRIES`), mỗi lần mở app một lượt. Lượt tự chạy bị lỗi thì app hiện thông báo, không mở hộp.
+6. Nếu người dùng huỷ, app ghi `whisperQueue.stopped` và không tự chép nữa. Nếu file không có lời nói, app bỏ cờ.
+
+Ghi chú của bản cũ có file ghi âm, chưa có lời thoại và không có cờ thì app không tự chép. Ghi chú này có nhãn "Chưa có lời thoại" và nút chính là **Tạo lời thoại**.
 - Thẻ Bắt đầu (first-run) có mục "Model chép lời" với nút Tải về và tiến độ. Tiến độ chỉ cập nhật khung đó, không vẽ lại màn chính.
 
 Model tách người nói (`electron/diarize-models.ts`) dùng cùng trình tải (Range, SHA-256, `downloads.json`). Khi bật Tách người nói ở Cài đặt, app tải hai file onnx. Dòng trạng thái dưới công tắc có nút Tải về hay Huỷ. Người đã bật từ bản trước thấy "Chưa tải" kèm nút Tải về. App không tự tải.
@@ -1136,6 +1148,7 @@ Spec ghi thông tin bản ghi dở vào khoá localStorage `tawny-pending-rec`. 
 - **Dữ liệu của 0.3.4**: không có `pending-meta`. App lấy tên và ghi chú từ `tawny-pending-rec` nếu còn. Thời lượng tính 5 giây cho mỗi mẩu.
 - **Thiếu mẩu giữa**: app ghép tới trước chỗ thiếu và báo trong hộp khôi phục.
 - **Lưu file hỏng**: app giữ các mẩu và hỏi lại lần sau.
+- **Sau khi khôi phục**: app chép lời ngay nếu có model. Nếu chưa có, ghi chú vào hàng chờ chép lời (#358).
 
 ## Test tự động
 

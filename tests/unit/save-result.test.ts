@@ -14,7 +14,7 @@ import { getMic, listMics } from '../../src/recording/devices';
 import { reviewModal, reviewSave } from '../../src/recording/review';
 import { storeMeterRow } from '../../src/screens/settings';
 import { stopNoteFiles, useNoteFiles } from '../../src/data/notes-store';
-import { whisperTranscribe } from '../../src/transcript/whisper';
+import { whisperCancel, whisperTranscribe } from '../../src/transcript/whisper';
 import type { WModelRow } from '../../src/platform/bridge';
 
 /* #160 bước 4: bộ nhớ ghi chú đầy (localStorage.setItem ném QuotaExceeded ở khoá chính).
@@ -164,6 +164,8 @@ describe('Dừng ghi khi bộ nhớ đầy', () => {
     installMedia({ 'default': 0.05 });
     await listMics();
   });
+  // Dừng ghi thì hàng chờ bắt đầu chép ở nền (#358): dừng lượt đó trước khi test sau thay trang
+  afterEach(async () => { for (const n of state.notes) await whisperCancel(n.id); });
   async function recordAndStop(): Promise<any> {
     const n: any = blankNote('Họp dài'); state.notes.unshift(n);
     await startCapture(n, (await getMic()) as unknown as FakeStream);

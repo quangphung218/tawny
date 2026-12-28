@@ -24,7 +24,7 @@ import { installEvents } from '../../src/events';
 import { blankNote } from '../../src/data/query';
 import { render } from '../../src/router';
 import { renderSettings } from '../../src/screens/settings';
-import { drainQueue, INBOX_TRIES } from '../../src/transcript/queue';
+import { drainQueue, AUTO_TRIES } from '../../src/transcript/queue';
 
 const EP = 'http://127.0.0.1:17821/' + 'a'.repeat(32);
 const list = (ready: boolean): WModelsList => ({ models: [], bundled: null, free: 1e10, dir: '/tmp/m', ready });
@@ -179,13 +179,13 @@ describe('lỗi', () => {
     await pumpInbox(); await until(() => toasts().some(x => x.includes(' · a'))); await tick();
     expect(modalTitle()).toBe('Đang gõ'); expect(document.querySelector<HTMLInputElement>('#dang-go')!.value).toBe('dở');
   });
-  it('whisper-server tự chạy báo lỗi: toast, không hộp thoại; mỗi lần mở app thử một lần, tối đa INBOX_TRIES', async () => {
+  it('whisper-server tự chạy báo lỗi: toast, không hộp thoại; mỗi lần mở app thử một lần, tối đa AUTO_TRIES', async () => {
     aiCfg().stt.endpoint = 'http://127.0.0.1:9999'; status = 500; queue = [file('a.m4a')];
     await pumpInbox(); await until(() => calls.length === 1 && !proc.noteId); await drainQueue();
     expect(calls).toHaveLength(1); expect(modalTitle()).toBeNull(); expect(mine()[0].whisperQueue!.tries).toBe(1);
     // Ghi chú đã hết lượt: phiên mới (id khác nên chưa thử trong phiên) không chạy nữa
-    Object.assign(mine()[0], { id: 'n-moi' }); mine()[0].whisperQueue!.tries = INBOX_TRIES; await drainQueue(); expect(calls).toHaveLength(1);
-    mine()[0].whisperQueue!.tries = INBOX_TRIES - 1; await drainQueue(); expect(calls).toHaveLength(2);
+    Object.assign(mine()[0], { id: 'n-moi' }); mine()[0].whisperQueue!.tries = AUTO_TRIES; await drainQueue(); expect(calls).toHaveLength(1);
+    mine()[0].whisperQueue!.tries = AUTO_TRIES - 1; await drainQueue(); expect(calls).toHaveLength(2);
   });
   it('tóm tắt bằng model AI xong trong lúc đang gõ ở tab Ghi chú của tôi: tab giữ nguyên', async () => {
     Object.assign(aiCfg().llm, { provider: 'ollama', model: 'qwen', endpoint: 'http://localhost:11434' });

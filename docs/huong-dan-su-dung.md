@@ -346,11 +346,15 @@ Trong lúc ghi, Tawny lưu âm thanh mỗi 5 giây. Nếu app hay máy tắt đ�
 
 Bạn có thể mất tối đa khoảng 5 giây cuối trước khi app tắt.
 
+Sau khi khôi phục, app tự tạo lời thoại rồi tóm tắt.
+
 ### Sau khi dừng
 
 Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Trên bản desktop, app đã chép lời trong lúc họp. Vì vậy app chỉ chép nốt đoạn cuối ("Đang chép đoạn cuối…"). Nếu model bạn chọn chậm hơn lời nói trên máy này, app chép lại cả file sau khi dừng để lời thoại đúng hơn. Các dòng bạn đã sửa vẫn giữ nguyên. Để chép lại cả file, bấm **Tạo lại lời thoại**. Trong lúc chờ, bạn có thể làm việc khác hoặc bấm **Huỷ**.
 
 Nếu chưa chọn model tóm tắt, app hiện hộp "Chưa chọn model tóm tắt" với nút **Mở Model AI**. App vẫn tạo lời thoại.
+
+Nếu bạn thoát Tawny trước khi có đủ lời thoại, app chép tiếp khi bạn mở lại. Nếu bạn bấm **Huỷ**, app không tự chép tiếp. Để có lời thoại, mở ghi chú rồi bấm **Tạo lời thoại**.
 
 Để xem lại trước khi xử lý, tắt **Tự xử lý sau khi ghi** ở **Cài đặt** › **Ghi chú**. Khi đó, sau khi dừng ghi, hộp **Xem lại bản ghi** hiện ra:
 

@@ -307,6 +307,8 @@ Tawny saves the audio every 5 seconds during a recording. If the app or the Mac 
 
 You can lose up to about 5 seconds of audio before the stop.
 
+After you recover the recording, Tawny makes the transcript and the summary automatically.
+
 ### After you stop recording
 
 By default, the app processes the recording. The bottom bar shows "Transcribing", then "Summarising".
@@ -314,6 +316,8 @@ By default, the app processes the recording. The bottom bar shows "Transcribing"
 In the desktop app, Tawny writes the transcript during the meeting, a few seconds after each sentence. If a person speaks without a pause, Tawny writes a part every 6 to 8 seconds. When you stop, the app transcribes only the last part. If your model is slower than the speech on this Mac, Tawny transcribes the full file again after you stop. This makes the transcript more accurate. The lines that you edited stay the same. **Transcribe again** transcribes the full file again.
 
 You can continue to work, or click **Cancel**. If you have no summary model, the app asks you to choose one. The app still makes the transcript.
+
+If you quit Tawny before the transcript is complete, Tawny continues when you open it again. If you click **Cancel**, Tawny does not continue automatically. To make the transcript, open the note and click **Transcribe** (*Tạo lời thoại*).
 
 To review the recording first, turn off **Process after recording** in **Settings › Templates**. Then **Review recording** opens when you stop. Do these steps:
 

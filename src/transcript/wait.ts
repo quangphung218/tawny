@@ -8,6 +8,7 @@ import { models, onModels, pct, rowTotal } from '../desktop/model-status';
 import { t } from '../i18n';
 import type { WModelRow } from '../platform/bridge';
 import { mascot } from '../shell/widgets';
+import { liveTailBusy } from './live';
 import { gaveUp, willRun } from './queue';
 import { usesBundled, usesWhisper, whisperRunning } from './whisper';
 
@@ -22,8 +23,11 @@ export type WaitKind = 'download' | 'stopped' | 'none' | 'turn';
 export interface WaitState { kind: WaitKind; row: WModelRow | null }
 
 /** Ghi chú có đang chờ lời thoại không, và chờ gì. null: không chờ (không có bản ghi, đang chép, đã thử mà lỗi, dùng cách chép khác). */
-export function waitState(n: Note): WaitState | null {
-  if (!n.whisperQueue || !n.audio || n.transcript.length || n.noSpeech === n.audio.id || whisperRunning(n.id) || (rec.active && rec.noteId === n.id) || gaveUp(n)) return null;
+export function waitState(n: Note): WaitState | null { return n.transcript.length ? null : queueState(n); }
+function queueState(n: Note): WaitState | null {
+  if (!n.whisperQueue || !n.audio || n.noSpeech === n.audio.id || whisperRunning(n.id) || (rec.active && rec.noteId === n.id) || gaveUp(n)) return null;
+  // Vừa dừng ghi, đang chép nốt đoạn cuối (recording/capture.ts liveDone)
+  if (liveTailBusy(n.id)) return { kind: 'turn', row: null };
   const l = models.list;
   if (l && !l.ready && usesWhisper() && usesBundled()) {
     const row = l.models.find(r => r.state === 'downloading') || l.models.find(r => r.error) || l.models.find(r => r.state === 'partial') || l.models.find(r => r.recommended) || null;
@@ -32,6 +36,15 @@ export function waitState(n: Note): WaitState | null {
     return { kind: row?.state === 'downloading' ? 'download' : row && (row.error || row.state === 'partial') ? 'stopped' : 'none', row };
   }
   return willRun(n) ? { kind: 'turn', row: null } : null;
+}
+
+/** Lời thoại của file ghi âm chưa đủ (#358). busy: đang chép. waiting: sẽ tự chép. none: không có gì tự chạy, người dùng bấm Tạo lời thoại.
+    silent: đã chép mà không có lời nói. '': không có file ghi âm, hay lời thoại đã xong. */
+export function textState(n: Note): 'busy' | 'waiting' | 'none' | 'silent' | '' {
+  if (liveTailBusy(n.id)) return 'waiting'; // file ghi âm có thể còn đang lưu
+  if (!n.audio || (n.transcript.length && n.tsource !== 'whisper-pending') || (rec.active && rec.noteId === n.id)) return '';
+  if (whisperRunning(n.id)) return 'busy';
+  return queueState(n) ? 'waiting' : n.noSpeech === n.audio.id ? 'silent' : 'none';
 }
 
 function view(n: Note, { kind, row }: WaitState) {
