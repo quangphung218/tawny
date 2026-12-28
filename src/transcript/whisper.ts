@@ -206,14 +206,21 @@ export async function whisperTranscribe(noteId, opts: Record<string, any> = {}) 
   // Bản cài không có model (#56): chưa tải model nào thì ghi chú vào hàng chờ, tải xong tự chạy (transcript/queue.ts).
   // Sau hộp hỏi thay lời thoại cũ: lúc chạy từ hàng chờ không hỏi lại
   if (usesBundled() && (await whisperModelMissing())) { queueTranscript(n, opts); return; }
+  // Hàng chờ và bước sau khi dừng ghi cùng chọn ghi chú này trong lúc chờ ở trên: lượt tới trước chạy
+  if (running.has(n.id)) return;
   // Hàng chờ (#56) bỏ qua ghi chú đang chép ở đây (người dùng bấm Tạo lời thoại khi hàng chờ đang chạy ghi chú khác)
   running.add(n.id); runningAudio.set(n.id, n.audio.id);
-  // App tắt giữa chừng: lần mở sau chép lại (queue.ts) rồi làm tiếp đúng bước sau
-  if (redo) { n.whisperQueue = { ...n.whisperQueue!, ...(opts.then ? { then: String(opts.then) } : {}), ...(opts.drop ? { drop: true } : {}) }; save(); }
+  // App tắt giữa chừng: lần mở sau chép lại (queue.ts) rồi làm tiếp đúng bước sau (#330, #358). Chép lại lời thoại đã xong thì không cần:
+  // lời thoại cũ còn nguyên tới khi có bản mới
+  if (!n.transcript.length) n.tsource = 'whisper-pending';
+  if (redo || n.tsource === 'whisper-pending') {
+    const { stopped: _, ...q } = n.whisperQueue || { at: Date.now() };
+    n.whisperQueue = { ...q, ...(opts.then ? { then: String(opts.then) } : {}), ...(opts.drop ? { drop: true } : {}) }; save();
+  }
   // Panel lời thoại của ghi chú đang mở đổi sang "Đang tạo lời thoại…" (#223); các lần sau chỉ vá chữ tiến độ tại chỗ
   if (n.tsource === 'whisper-pending' && route().name === 'note' && route().arg.split('?')[0] === n.id) render();
   // runs giữ lời hứa xong sau phần dọn (running, runningAudio): whisperCancel đợi lời hứa này rồi mới chạy lượt mới
-  const job = (async () => { try { await runWhisper(n, opts); } finally { running.delete(n.id); runningAudio.delete(n.id); runs.delete(n.id); if (n.whisperQueue) render(); } })();
+  const job = (async () => { try { await runWhisper(n, opts); } finally { running.delete(n.id); runningAudio.delete(n.id); runs.delete(n.id); if (n.whisperQueue || n.tsource === 'whisper-pending') render(); } })();
   runs.set(n.id, job.catch(() => {}));
   await job;
 }
@@ -283,7 +290,8 @@ const spoke = (p: { data: any }) => !!p.data?.segments?.length;
 async function runWhisper(n, opts: Record<string, any>) {
   // Lời thoại chép trong lúc ghi (#330): đoạn âm thanh có dòng người dùng đã sửa, đang mở ô sửa hay đã xoá (held) thì giữ lời thoại
   // trực tiếp, không chép lại (liveChunks). Tính một lần ở đây: trong lúc chép, edit.ts không cho sửa dòng nào khác
-  const redo = needsRedo(n); const keep = redo || n.tsource === 'whisper-pending';
+  // part: lời thoại trực tiếp mới có một phần (dừng vì lỗi, hay app tắt trước khi chép xong): lượt này lỗi thì vẫn còn chờ, không lấy phần đó làm bản cuối
+  const part = n.tsource === 'whisper-pending'; const redo = !part && needsRedo(n); const keep = redo || part;
   const span = (l: TranscriptLine): [number, number] => [l[2] ?? 0, l[3] ?? l[2] ?? 0];
   const has = (l: TranscriptLine) => !!l[4] || editingLine(n, l);
   // Mỗi track chỉ xét dòng của nó. Dòng đã đổi người nói thì không còn biết track nào: giữ ở cả hai
@@ -341,12 +349,13 @@ async function runWhisper(n, opts: Record<string, any>) {
   let post: Record<string, any> | null = null;
   // all: không có gì hỏng, chỉ là không còn đoạn nào phải chép; file ghi âm xoá như đã chọn
   const keepLive = (all = false) => {
-    finish(); delete n.whisperQueue; delete n.tGone;
+    finish(); delete n.whisperQueue; delete n.tGone; n.tsource = 'whisper-local';
     const { drop, ...rest } = opts; const next = all ? opts : rest; post = bg ? { ...next, bg: true } : next;
     if (drop && !all) toast(t('transcript.keptRecording'), 'info', 6000);
   };
   // quietCancel: file ghi âm sắp bị thay hay xoá, không làm tiếp bước nào cho nó
-  const cancelled = () => { if (redo && !stale() && !quietCancel.has(ctrl)) { keepLive(); return; } finish(); if (!quietCancel.has(ctrl)) toast(t('transcript.whisper.cancelled'), 'info', 2000); };
+  // Người dùng huỷ: không tự chép lại ở lần mở sau. Cờ ở lại để Tự xoá không xoá file ghi âm
+  const cancelled = () => { const user = !stale() && !quietCancel.has(ctrl); if (redo && user) { keepLive(); return; } if (user && n.whisperQueue) { n.whisperQueue.stopped = true; save(); } finish(); if (!quietCancel.has(ctrl)) toast(t('transcript.whisper.cancelled'), 'info', 2000); };
   // Ghi chú đã bị xoá, hay file ghi âm đã bị thay giữa chừng: không ghi kết quả vào đó
   const stale = () => !state.notes.includes(n) || n.audio?.id !== audioId;
   let sources: Source[] = [];
@@ -485,7 +494,8 @@ async function runWhisper(n, opts: Record<string, any>) {
     // Lời của người khác gồm cả dòng giữ lại vì người dùng đã sửa
     const others = jobs.flatMap((j, i) => (j.src.track === 'them' ? [...heardLines[i], ...(j.old.held.length ? liveLines(j.plans, linesNow('them')) : [])].sort(byTime) : []));
     const fresh = jobs.flatMap((j, i) => (j.src.track === 'me' ? dropEcho(heardLines[i], others, (a, b) => j.src.echo!.maybe(a, b)) : heardLines[i]));
-    if (redo && !fresh.length) { keepLive(); return; }
+    // Cả file không ra dòng nào mà lời thoại trực tiếp có: giữ lời thoại trực tiếp
+    if (keep && !fresh.length && n.transcript.length) { keepLive(); return; }
     saveOpenEdit(n.id);
     // Lời thoại lúc này, không phải lúc bắt đầu: người dùng có thể vừa hoàn tác một dòng đã xoá. Dòng đã đổi người nói nằm ở cả hai track, chỉ lấy một lần
     const kept = [...new Set(jobs.flatMap(j => (j.old.held.length ? liveLines(j.plans, linesNow(j.src.track)) : [])))];
@@ -494,9 +504,10 @@ async function runWhisper(n, opts: Record<string, any>) {
     finish();
     // Không nghe thấy lời nào (#236): nhớ theo id file ghi âm, để khung lời thoại báo "không có lời nói" thay vì "chưa có lời thoại".
     // File ghi âm đổi (ghi lại, nhập file khác) thì id khác, trạng thái tự hết. Lưu ngay: đường này không qua saveResult.
-    if (!lines.length) { if (n.audio) n.noSpeech = n.audio.id; save(); render(); toast(t('transcript.whisper.noSpeech'), 'info', 4500); notifyDone(n, 'transcriptFail'); return; }
+    // Chép lại cũng vậy nên hết chờ (#358)
+    if (!lines.length) { if (n.audio) n.noSpeech = n.audio.id; delete n.whisperQueue; save(); render(); toast(t('transcript.whisper.noSpeech'), 'info', 4500); notifyDone(n, 'transcriptFail'); return; }
     delete n.noSpeech; delete n.tGone;
-    // Lời thoại đã có: hết chờ. Lỗi, huỷ, không nghe thấy tiếng hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
+    // Lời thoại đã có: hết chờ. Lỗi, huỷ hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
     delete n.whisperQueue;
     n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     // Tên mặc định của người bên kia; tên người dùng đã đặt ở hộp Xem lại thì giữ khi chạy lại whisper

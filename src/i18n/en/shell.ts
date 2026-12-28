@@ -34,6 +34,7 @@ export default {
   'status.later': 'At {time}',
   'status.empty': 'Empty',
   'status.waiting': 'Waiting for transcript',
+  'status.noText': 'No transcript',
   noFolder: 'No folder',
   people: '{count, plural, one {# person} other {# people}}',
 } satisfies Record<string, string>;

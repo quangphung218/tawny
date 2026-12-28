@@ -76,13 +76,15 @@ export interface Note {
   recLang?: string;
   /** Ngôn ngữ riêng của micro (me) và âm thanh của máy (them) trong bản ghi hai kênh (#287, data/meeting-lang.ts). Thiếu: theo ngôn ngữ cuộc họp */
   trackLang?: { me?: LangSpan[]; them?: LangSpan[] };
-  /** Chờ model chép lời (#56): ghi xong khi máy chưa có model whisper; tải xong model thì chạy lại với các lựa chọn này.
-      Ghi chú đang chờ không bị Tự xoá file ghi âm (recording/files.ts purgeOldAudio): đó là bản duy nhất của cuộc họp. */
+  /** File ghi âm chưa có đủ lời thoại (#56, #358): ghi cùng lần lưu với `audio`, bỏ khi lời thoại xong. Model sẵn sàng, hay app mở lại
+      sau khi tắt giữa chừng, thì transcript/queue.ts chép với các lựa chọn này. */
   whisperQueue?: { then?: string; drop?: boolean; at: number;
     /** id file ghi âm: lời thoại trực tiếp đã có, chờ chép lại cả file (#330, transcript/live.ts needsRedo) */
     redo?: string;
     /** Số lượt tự chép đã bắt đầu, chỉ đếm cho ghi chú từ thư mục nhập tự động (transcript/queue.ts INBOX_TRIES) */
-    tries?: number };
+    tries?: number;
+    /** Người dùng đã huỷ lượt chép: không tự chép nữa, chờ người dùng bấm Tạo lời thoại */
+    stopped?: true };
   /** whisper.cpp chép file ghi âm có id này mà không nghe thấy lời nói nào (#236): khung lời thoại báo không có lời nói */
   noSpeech?: string;
   /** Tài liệu viết theo mẫu (#57); thiếu là chưa viết */
