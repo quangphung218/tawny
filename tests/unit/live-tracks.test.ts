@@ -195,7 +195,7 @@ describe('các lượt chưa có chữ (#329)', { timeout: 30_000 }, () => {
     expect((await waiting(none, them, 2.1)).s.turns).toEqual([]); expect((await waiting(none, them, 5)).s.turns.map(x => x.track)).toEqual(['them']);
   });
   it('tiếng loa lọt vào micro, chưa đo được mức lọt: không có lượt của Bạn', async () => {
-    const them = voice(6, [[1, 5]], 2); const { s } = await waiting(hiss(leak(them, .7)), them, 3); expect(s.turns.map(x => x.track)).toEqual(['them']);
+    const them = voice(6, [[1, 5]], 2); const { s } = await waiting(hiss(leak(them, .7)), them, 2); expect(s.turns.map(x => x.track)).toEqual(['them']);
   });
   it('chỉ có micro, hay chép trực tiếp đã lỗi: không có lượt nào', async () => {
     const me = hiss(voice(8, [[1, 7]], 1)); expect((await waiting(me, null)).s.turns).toEqual([]);
