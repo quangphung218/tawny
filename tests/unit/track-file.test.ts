@@ -15,6 +15,7 @@ import { fresh } from '../../src/data/store';
 import type { TranscriptLine } from '../../src/data/types';
 import { media, setRecLang } from '../../src/recording/capture';
 import { recCaptureMenu } from '../../src/screens/editor';
+import { closeModal } from '../../src/overlays/modal';
 import { render } from '../../src/router';
 import { t } from '../../src/i18n';
 import { OTHER_SPEAKER } from '../../src/transcript/channels';
@@ -207,10 +208,10 @@ describe('#363: cài đặt mặc định, chép cả file', { timeout: 60_000 }
     follows('vi'); await run(); line(); expect(document.querySelector<HTMLElement>('.t-lang [data-action="whisper-run"]')!.dataset.lang).toBe('vi');
     sent = []; await run({ lang: 'vi' }); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') })); expect(trackLangAuto(n, 'them')).toBe(false);
   });
-  it('Chép lại bằng một thứ tiếng rồi Tự nhận lại: hai bên về đúng thứ tiếng của mình; huỷ hay lỗi thì giữ lựa chọn cũ', async () => {
+  it('Chép lại bằng một thứ tiếng rồi Tự nhận lại: hai bên về đúng thứ tiếng của mình; lỗi thì giữ lựa chọn cũ, nút Thử lại vẫn tự nhận', async () => {
     const html = () => { location.hash = '#/note/' + n.id; render(); return document.querySelector('.t-lang [data-detect]') as HTMLElement | null; };
-    follows('vi'); await run(); expect(html()).toBeNull(); await run({ lang: 'vi' }); expect(html()?.textContent).toBe(t('editor.lang.redoAuto')); const picked = structuredClone(n.trackLang);
-    const ok = fetch; vi.stubGlobal('fetch', async () => new Response('x', { status: 500 })); await run({ detect: true }); expect(n.trackLang).toEqual(picked); expect(n.whisper.chosen).toBe(true);
+    follows('vi'); await run(); expect(html()).toBeNull(); await run({ lang: 'vi' }); expect(html()).not.toBeNull(); await run(); expect(html()?.textContent).toBe(t('editor.lang.redoAuto')); const picked = structuredClone(n.trackLang);
+    const ok = fetch; vi.stubGlobal('fetch', async () => new Response('x', { status: 500 })); await run({ detect: true, bg: false }); expect(n.trackLang).toEqual(picked); expect(document.querySelector<HTMLElement>('#modal-root [data-action="whisper-run"]')!.dataset.detect).toBe('1'); closeModal(true);
     vi.stubGlobal('fetch', ok); sent = []; await run({ detect: true }); both(); expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['vi', 'en']); expect(n.whisper.chosen).toBeUndefined(); expect(line()).toBe(two('vi', 'en')); expect(html()).toBeNull();
     // Đã tự chọn ngôn ngữ trong Cài đặt: app không tự nhận, nên không có nút
     await run({ lang: 'en' }); state.settings.languageFollowsUi = false; expect(html()).toBeNull();

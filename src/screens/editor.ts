@@ -400,7 +400,7 @@ function tLangHtml(n) {
   const other = two ? me : code === 'vi' ? 'en' : 'vi';
   const can = !!n.audio && !(rec.active && rec.noteId === n.id);
   // Nút Chép lại bằng … dùng một thứ tiếng cho cả hai bên: cho quay lại cách app tự nhận
-  const redetect = !!n.whisper.chosen && n.audio?.channels === 'mic+system' && detects(n, 'them');
+  const redetect = n.audio?.channels === 'mic+system' && detects(n, 'them') && !!usedTrackLang(n, 'them') && !trackLangAuto(n, 'them');
   return `<div class="t-lang" data-lang="${esc(code)}">${icon('globe', 'icon icon-sm')}<span class="od-fill od-truncate">${two ? t('editor.lang.two', { me: esc(t(`editor.lang.name.${me}`)), them: esc(t(`editor.lang.name.${them}`)) }) : t(n.whisper.auto && !n.whisper.chosen ? 'editor.lang.auto' : 'editor.lang.fixed', { lang: t(`editor.lang.name.${code}`) })}</span>${can ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${esc(n.id)}" data-lang="${esc(other)}">${icon('refresh', 'icon icon-sm')}${t(other === 'en' ? 'editor.lang.redoEn' : 'editor.lang.redoVi')}</button>${redetect ? `<button class="btn btn-sm btn-ghost" data-action="whisper-run" data-note="${esc(n.id)}" data-detect="1">${icon('refresh', 'icon icon-sm')}${t('editor.lang.redoAuto')}</button>` : ''}` : ''}</div>`;
 }
 const noAudio = n => !n.audio && n.transcript.length && !(rec.active && rec.noteId === n.id);
