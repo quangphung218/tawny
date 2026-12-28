@@ -29,7 +29,7 @@ import { type MenuItem, openMenu } from '../overlays/menu';
 import { agentsAvailable } from '../agents/view';
 import { openModal } from '../overlays/modal';
 import { audioExt, audioURL } from '../recording/files';
-import { waitHtml, waitState } from '../transcript/wait';
+import { textState, waitHtml, waitState } from '../transcript/wait';
 import { attachTimes, lineTime, TIME_KEYS } from '../transcript/times';
 import { ensureLine, markPlaying, tWindow, windowAttrs, windowLines } from '../transcript/window';
 import { avatar, avatars, mascot, statusBadge } from '../shell/widgets';
@@ -133,11 +133,13 @@ function restToolsHtml(n, canEnhance, otherRec) {
   const recBtn = `<button class="btn ${empty ? 'btn-primary' : 'btn-ghost'}" data-action="rec-start" data-note="${esc(n.id)}" aria-keyshortcuts="R" ${otherRec ? `aria-disabled="true" title="${t('editor.rec.otherActive')}"` : ''}>${icon('mic', 'icon icon-sm')}<span${empty ? '' : ' class="btn-text"'}>${hasRecording ? t('editor.rec.again') : t('editor.rec.start')}</span></button>`;
   // Đang chờ lời thoại (#321): chưa có gì để tóm tắt thì không hiện nút mờ, tóm tắt tự chạy sau khi có lời thoại
   const waits = !!waitState(n);
+  // Bản ghi chưa chép xong và không có gì tự chạy (#358): nút chính là Tạo lời thoại ở khung Lời thoại
+  const noText = n.tsource === 'whisper-pending' && textState(n) === 'none';
   const sumBtn = n.enhanced || empty || (waits && !canEnhance) ? ''
-    : `<button class="btn ${canEnhance ? 'btn-primary' : ''}" data-action="enhance" data-note="${esc(n.id)}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? t('editor.enhance.title', { keys: MOD_LABEL }) : t('editor.enhance.needContent')}">${icon('sparkles', 'icon icon-sm')}<span>${t('editor.enhance.run')}</span>${canEnhance ? '' : `<span class="sr-only">. ${t('editor.enhance.needContent')}</span>`}</button>`;
-  const key = [empty, !!n.enhanced, canEnhance, otherRec, hasRecording, waits].map(Number).join('');
+    : `<button class="btn ${canEnhance && !noText ? 'btn-primary' : ''}" data-action="enhance" data-note="${esc(n.id)}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? t('editor.enhance.title', { keys: MOD_LABEL }) : t('editor.enhance.needContent')}">${icon('sparkles', 'icon icon-sm')}<span>${t('editor.enhance.run')}</span>${canEnhance ? '' : `<span class="sr-only">. ${t('editor.enhance.needContent')}</span>`}</button>`;
+  const key = [empty, !!n.enhanced, canEnhance, otherRec, hasRecording, waits, noText].map(Number).join('');
   return `<div class="toolbar" role="toolbar" aria-label="${t('editor.toolbar')}" data-tools="${esc(key)}">${recBtn}${sumBtn}
-    ${n.enhanced ? `<button class="btn btn-primary" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('send', 'icon icon-sm')}<span>${t('editor.send.button')}</span></button>`
+    ${n.enhanced ? `<button class="btn ${noText ? '' : 'btn-primary'}" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('send', 'icon icon-sm')}<span>${t('editor.send.button')}</span></button>`
     : `<button class="btn btn-ghost" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>`}
     <button class="btn btn-icon btn-ghost" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button></div>`;
 }
@@ -247,6 +249,8 @@ export function transcriptPaneHtml(n) {
     : wait ? waitHtml(n, wait)
     // whisper đã chép file ghi âm này mà không nghe thấy lời nào (#236): nói đúng như vậy và mời chép lại, không mời ghi âm
     : n.audio && n.noSpeech === n.audio.id ? `<div class="listen-state" data-no-speech>${mascot('sleep')}<strong>${t('editor.t.noSpeech')}</strong><span class="small">${t('editor.t.noSpeechHint')}</span>${rec.active ? '' : `<button class="btn btn-primary btn-sm" data-action="whisper-run" data-note="${esc(n.id)}">${icon('refresh', 'icon icon-sm')}${t('editor.audio.retranscribe')}</button>`}</div>`
+    // Có bản ghi mà không có gì tự chép (#358: bản cũ, đã huỷ, bị lỗi): mời tạo lời thoại, không mời ghi âm
+    : textState(n) === 'none' ? `<div class="listen-state" data-no-text>${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.savedHint')}</span><button class="btn btn-primary btn-sm" data-action="whisper-run" data-note="${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('editor.audio.transcribe')}</button></div>`
     : `<div class="listen-state">${mascot('sleep')}<strong>${t('editor.t.none')}</strong><span class="small">${t('editor.t.noneHint')}</span>${rec.active ? '' : `<span class="od-cluster" style="--od-gap:8px;justify-content:center"><button class="btn btn-primary btn-sm" data-action="rec-start" data-note="${esc(n.id)}">${icon('mic', 'icon icon-sm')}${t('editor.t.recordNow')}</button><button class="btn btn-sm" data-action="import-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.t.upload')}</button></span>`}</div>`;
   // Hỏi về cuộc họp ở đầu khung Lời thoại (#186)
   const chat = `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
@@ -379,7 +383,7 @@ function tSourceInfo(n) {
     : n.tsource === 'file' ? [icon('download', 'icon icon-sm'), t('editor.src.file', { file: esc((n.transcriptFile && n.transcriptFile.name) || '') }), '', 'badge-done']
     // #281: không ghi tên bộ chép lời và tên model
     : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.whisperLocal'), '', 'badge-done']
-    : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t('editor.src.whisperPending'), '', 'badge-soon']
+    : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t(({ waiting: 'editor.src.whisperPending', busy: 'transcript.whisper.creating' } as const)[textState(n) as 'waiting' | 'busy'] || 'editor.src.whisperPart'), '', 'badge-soon']
     : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), '', 'badge-done']
     : n.tsource === 'browser' ? [icon('globe', 'icon icon-sm'), t('editor.src.browser'), '', 'badge-raw']
     : n.tsource === 'model-sample' ? [icon('sparkles', 'icon icon-sm'), sttLabel(), t('editor.src.sample'), 'badge-later'] : [icon('notes', 'icon icon-sm'), t('editor.src.builtIn'), '', 'badge-later']; // "Dữ liệu mẫu có sẵn" đã nói là mẫu (#186)
@@ -392,7 +396,7 @@ function tSourceHtml(n) {
   // Đang ghi: nguồn và bộ chép lời nằm ở dòng meta trên đầu trang (#187), panel lời thoại chỉ có dòng trực tiếp
   if (rec.active && rec.noteId === n.id) return '';
   // #186: một dòng meta: số đoạn · nguồn · nơi chạy · chưa có file ghi âm. whisper.cpp (#281): "Đã chép lời", không có "Nguồn:". Không còn nhãn viền, không còn dải "Chưa có file ghi âm" riêng
-  const parts = [n.transcript.length ? `<span class="t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : '', (n.tsource === 'whisper-local' ? esc(s.label) : t('editor.src.line', { src: esc(s.label) })) + (s.live ? ' · ' + t('editor.src.live') : ''), s.where ? `<span class="t-where">${s.where}</span>` : '', noAudio(n) ? t('editor.audio.none') : ''];
+  const parts = [n.transcript.length ? `<span class="t-count">${t('editor.t.count', { count: n.transcript.length })}</span>` : '', (/^whisper/.test(n.tsource || '') ? esc(s.label) : t('editor.src.line', { src: esc(s.label) })) + (s.live ? ' · ' + t('editor.src.live') : ''), s.where ? `<span class="t-where">${s.where}</span>` : '', noAudio(n) ? t('editor.audio.none') : ''];
   return `<div class="t-source">${s.icon}<span class="od-fill od-truncate">${parts.filter(Boolean).join(' · ')}</span></div>${tLangHtml(n)}`;
 }
 /** Ghi chú đang chờ chép (#318): nói sẽ chép bằng tiếng nào khi khác Cài đặt, và cho đổi */
@@ -416,7 +420,7 @@ function tLangHtml(n) {
 const noAudio = n => !n.audio && n.transcript.length && !(rec.active && rec.noteId === n.id);
 function audioStripHtml(n) {
   const waits = !!waitState(n); // #321: đang chờ thì tự chép, không cần nút Tạo lời thoại
-  if (n.audio) return `<div class="audio-strip" data-part="audio"><audio id="note-audio" controls preload="metadata" data-audio-id="${esc(n.audio.id)}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${waits ? '' : `<button class="btn btn-sm" data-action="whisper-run" data-note="${esc(n.id)}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button>`}<button class="btn btn-sm" data-action="download-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button><button class="btn btn-sm btn-ghost" data-action="delete-audio" data-note="${esc(n.id)}" aria-haspopup="dialog" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('trash', 'icon icon-sm')}${t('recordings.delete')}</button></span></div></div>`;
+  if (n.audio) return `<div class="audio-strip" data-part="audio"><audio id="note-audio" controls preload="metadata" data-audio-id="${esc(n.audio.id)}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${waits ? '' : `<button class="btn btn-sm${n.transcript.length && textState(n) === 'none' ? ' btn-primary' : ''}" data-action="whisper-run" data-note="${esc(n.id)}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button>`}<button class="btn btn-sm" data-action="download-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button><button class="btn btn-sm btn-ghost" data-action="delete-audio" data-note="${esc(n.id)}" aria-haspopup="dialog" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('trash', 'icon icon-sm')}${t('recordings.delete')}</button></span></div></div>`;
   return ''; // không có file ghi âm: dòng nguồn ở tSourceHtml ghi luôn (#186)
 }
 export function sidePaneHtml(n) { return `<div class="pane pane-side" id="side-pane">${ui.chatOpen ? chatPaneHtml(n) : transcriptPaneHtml(n)}</div>`; }

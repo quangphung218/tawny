@@ -22,6 +22,7 @@ import { askPersist } from '../screens/settings';
 import { micTestStop } from './sound-test';
 import { resolveSpeech } from '../transcript/pack';
 import { speechStart, speechStop } from '../transcript/speech';
+import { drainQueue, queueEntry } from '../transcript/queue';
 import { usesWhisper, whisperTranscribe } from '../transcript/whisper';
 import { ensureLiveMic, getMic, listMics, micConstraints, micDevice, micErrKind, micPermState, micPlugged, needCheck, perm, stopStream } from './devices';
 import { keepDraft, settleDraft } from './draft';
@@ -265,7 +266,7 @@ function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, mic
 export function beginRec(n, mode) {
   keepDraft(n.id); stampLang(n);
   // Phần còn chờ của bản ghi cũ (#330) không áp cho bản ghi mới: khoảng đã xoá, lượt chép lại và lựa chọn xoá file sau đó
-  newLines(n); stageStart(n.id); delete n.tGone; delete n.trackLang; if (n.whisperQueue?.redo) delete n.whisperQueue;
+  newLines(n); stageStart(n.id); delete n.tGone; delete n.trackLang; delete n.whisperQueue;
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   // micGone (#361): micro đã bị ngắt, chỉ còn ghi người khác. warn: thông báo đang mở; closed: người dùng đã đóng
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false, micGone: mode === 'real' && media.micOff ? 'warn' : '' }); media.micOff = false; media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
@@ -490,10 +491,10 @@ export function recTogglePause() {
 
 /* ---------- Lời thoại trực tiếp sau khi dừng (#61) ----------
    Chép xong mà không lỗi và có ít nhất một dòng: lời thoại đã xong, không chạy lại cả file. Cần tách người nói thì để bước đó
-   (whisper.ts postLive, gọi từ autoProcess hay Xem lại) gộp dòng sau khi tách; không thì gộp ngay.
+   (whisper.ts postLive, gọi từ autoProcess hay Xem lại) gộp dòng sau khi tách; không thì gộp ngay. Xong thì bỏ cờ chờ của recStop (#358).
    Có đoạn do model nhanh chép (r.redo, #330): lời thoại này dùng được ngay, whisperQueue.redo nhớ rằng còn chép lại cả file bằng
    model đang chọn (chưa gộp dòng, để chỗ người dùng sửa giữ đúng từng dòng). File ghi âm không lưu được (hasFile sai) thì bỏ bước đó.
-   Lỗi giữa chừng hay không ra dòng nào: giữ whisper-pending, phần sau dừng ghi chạy cả file như trước (thay các dòng đã có). */
+   Lỗi giữa chừng hay không ra dòng nào: giữ whisper-pending và cờ chờ, phần sau dừng ghi chạy cả file như trước (thay các dòng đã có). */
 export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
   const t0 = Date.now();
   procStart(n, t('transcript.whisper.stage'), t('transcript.live.tail'));
@@ -503,7 +504,7 @@ export async function liveDone(n, tail: Promise<LiveResult>, hasFile = true) {
   if (noteById(n.id) !== n) return;
   if (r.ok && r.lines && n.transcript.length && n.tsource === 'whisper-pending') {
     const redo = !!r.redo && hasFile && !!n.audio;
-    if (redo) n.whisperQueue = { redo: n.audio.id, at: Date.now() }; else delete n.tGone;
+    if (redo) n.whisperQueue = { ...n.whisperQueue, redo: n.audio.id, at: Date.now() }; else { delete n.whisperQueue; delete n.tGone; }
     n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     if (n.transcript.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
     n.whisper = { at: Date.now(), model: '', seconds: Math.round((Date.now() - t0) / 1000), lang: mainLang(n), live: true };
@@ -522,10 +523,12 @@ export function recStop(opts: Record<string, any> = {}) {
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false, micGone: '' });
   companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null, opts.lost);
   const next = () => {
-    if (opts.toTrash) return;
+    // Đã Hoàn tác trước khi file lưu xong: không còn ai gọi hàng chờ cho ghi chú này
+    if (opts.toTrash) { if (n && noteById(n.id) === n) void drainQueue(); return; }
     if (n && mode === 'real' && n.audio) {
       // Chép lại cả file bằng model đang chọn (#330), kể cả khi không mở Xem lại hay người dùng đóng nó mà không lưu
-      const again = () => { if (noteById(n.id) === n && needsRedo(n)) void whisperTranscribe(n.id, { confirmed: true, bg: true }); };
+      // Lời thoại trực tiếp chưa đủ thì hàng chờ chép, với lựa chọn đã lưu trong whisperQueue (#358)
+      const again = () => { if (noteById(n.id) !== n) return; if (needsRedo(n)) void whisperTranscribe(n.id, { confirmed: true, bg: true }); else void drainQueue(); };
       if (opts.silentReview) again(); else if (state.settings.autoEnhance) autoProcess(n); else reviewModal(n, again);
       return;
     }
@@ -577,7 +580,10 @@ export function recStop(opts: Record<string, any> = {}) {
       const gone = () => !!n && !allNotes().includes(n);
       if (n && blob.size) {
         const id = uid('a');
-        try { await AudioDB.putDurable(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) }; if (!privCfg().persistAsked) askPersist(true); }
+        try { await AudioDB.putDurable(id, blob); n.audio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: seconds, createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true } : {}) };
+          // Cùng lần lưu với n.audio (finish): app tắt lúc nào sau đó thì lần mở sau cũng chép tiếp (#358)
+          if (n.tsource === 'whisper-pending') n.whisperQueue = queueEntry();
+          if (!privCfg().persistAsked) askPersist(true); }
         catch (e) { fileLost = true; toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       if (gone()) whenSaved(() => dropGoneAudio(n));

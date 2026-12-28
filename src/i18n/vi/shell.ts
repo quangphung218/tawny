@@ -36,6 +36,7 @@ const vi: AreaShape<'shell'> = {
   'status.later': 'Lúc {time}',
   'status.empty': 'Trống',
   'status.waiting': 'Chờ lời thoại',
+  'status.noText': 'Chưa có lời thoại',
   noFolder: 'Không thư mục',
   people: '{count} người',
 };

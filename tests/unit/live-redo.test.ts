@@ -209,7 +209,7 @@ describe('đường nào cũng chép lại', () => {
     n.trackLang = { them: [{ from: 40, lang: 'en' }] };
     await importAudio(new File(['y'], 'khac.mp3', { type: 'audio/mpeg' }), { target: n.id, batch: true }); document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click();
     await settle(() => n.audio?.name === 'khac.mp3' && !whisperRunning(n.id)); await new Promise(r => setTimeout(r, 50));
-    expect(n.audio.name).toBe('khac.mp3'); expect(n.transcript).toEqual([]); expect(n.enhanced).toBeNull(); expect(n.whisperQueue).toBeUndefined(); expect(n.trackLang).toBeUndefined();
+    expect(n.audio.name).toBe('khac.mp3'); expect(n.transcript).toEqual([]); expect(n.enhanced).toBeNull(); expect(n.whisperQueue).toEqual({ at: expect.any(Number) }); expect(n.trackLang).toBeUndefined();
   });
   it('model đang chọn bị xoá trước lúc chép lại: ghi chú vào hàng chờ, có model thì chép lại rồi mới xoá file', async () => {
     const { models } = await import('../../src/desktop/model-status'); const EP = 'http://127.0.0.1:8/main';

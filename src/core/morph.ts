@@ -55,7 +55,7 @@ function leave(el: HTMLElement) {
   const done = () => el.remove();
   el.addEventListener('animationend', done, { once: true }); setTimeout(done, LEAVE_MS);
 }
-const isTyping = (el: Element) => el === document.activeElement && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio'].includes(el.type)) || (el as HTMLElement).isContentEditable);
+export const isTyping = (el: Element) => el === document.activeElement && (el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio'].includes(el.type)) || (el as HTMLElement).isContentEditable);
 
 /* Chữ người dùng đã gõ mà chưa lưu (#157): màn có thể vẽ lại bất cứ lúc nào vì việc chạy nền (nhập file, chép lời, tóm tắt), nên ô đã
    gõ (value khác defaultValue) giữ chữ kể cả khi không còn focus, miễn là HTML mới vẫn mang giá trị mặc định cũ. HTML mới mang giá trị

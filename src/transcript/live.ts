@@ -167,6 +167,12 @@ export function mergeTurns(lines: TranscriptLine[], gap = 1.5): TranscriptLine[]
     Lời thoại hiện có vẫn dùng được: chép lại không thành thì giữ nó. */
 export function needsRedo(n: Pick<Note, 'audio' | 'whisperQueue' | 'transcript'>) { return !!n.audio && n.whisperQueue?.redo === n.audio.id && n.transcript.length > 0; }
 
+/** File ghi âm của ghi chú chưa được chép xong: chưa có dòng nào, hay lời thoại trực tiếp dừng giữa chừng. File là bản duy nhất của
+    cuộc họp. Đúng cả với ghi chú của bản cũ không có whisperQueue, và bản ghi khôi phục của bản cũ không có tsource (#358). */
+export function unheard(n: Pick<Note, 'audio' | 'noSpeech' | 'transcript' | 'tsource'>) {
+  return !!n.audio && n.noSpeech !== n.audio.id && (n.tsource === 'whisper-pending' || (!!n.audio.recovered && !n.tsource && !n.transcript.length));
+}
+
 /* Ghi chú còn đang chép phần cuối sau khi dừng ghi: chạy lại cả file lúc này sẽ ra dòng trùng (whisper.ts chặn) */
 const tails = new Set<string>();
 export function liveTailBusy(noteId: string) { return tails.has(noteId); }
