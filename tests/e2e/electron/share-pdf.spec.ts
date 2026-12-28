@@ -53,13 +53,13 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await run?.close(); if (tmp) removeTempDir(tmp); });
 
 const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(w => !w.isDestroyed()).map(w => w.webContents.getURL()).filter(u => u.startsWith('tawny-share:')));
-const modal = () => page.locator('#modal-root .modal');
+const panel = () => page.locator('#send-panel');
 async function openDialog(id = ID) {
   await page.evaluate(x => { location.hash = `#/note/${x}`; }, id);
   await expect(page.locator('.toolbar [data-action="open-share"]')).toHaveAttribute('data-note', id);
   await page.locator('.toolbar [data-action="open-share"]').click();
-  await page.getByRole('menuitem', { name: 'PDF (.pdf)…' }).click();
-  await expect(modal().locator('#modal-title')).toHaveText('Export PDF');
+  await page.getByRole('menuitem', { name: 'Choose the parts…' }).click();
+  await expect(panel()).toBeVisible();
 }
 /** Chữ từng trang, khung bao của chữ so với khổ giấy, và chữ nằm trong 17 mm cuối trang (chỗ của chân trang), đọc bằng PDFKit */
 function readPdf(file: string): { pages: { text: string; foot: string; w: number; h: number; box: [number, number, number, number] }[] } {
@@ -84,8 +84,8 @@ function paper(pages: ReturnType<typeof readPdf>['pages'], name: string) {
 }
 /** Lưu PDF từ hộp chọn. ms: từ lúc bấm Lưu tới khi file nằm trên đĩa */
 async function save(id: string, name: string, turnOn: string[] = []) {
-  await openDialog(id); for (const x of turnOn) await modal().locator('label.switch', { has: page.locator(`[name="${x}"]`) }).click();
-  await app.evaluate(() => { (globalThis as any).__saved = ''; }); const from = Date.now(); await modal().locator('#share-save').click(); await expect(page.locator('#modal-root')).toBeEmpty({ timeout: 60_000 });
+  await openDialog(id); for (const x of turnOn) await panel().locator('label.switch', { has: page.locator(`[name="${x}"]`) }).click();
+  await app.evaluate(() => { (globalThis as any).__saved = ''; }); const from = Date.now(); await panel().locator('[data-save="pdf"]').click(); await expect(panel()).toHaveCount(0, { timeout: 60_000 });
   await expect.poll(() => app.evaluate(() => (globalThis as any).__saved)).toBe('completed'); const ms = Date.now() - from; return { pages: readPdf(path.join(tmp, name)).pages, ms };
 }
 
@@ -134,10 +134,9 @@ test('PDF tiếng Nhật: nhãn và ngày tiếng Nhật, đọc lại được 
 
 test('PDF của cuộc họp một giờ: đủ mọi dòng, khổ A4, không chữ nào bị cắt; tên đã ẩn; cửa sổ ẩn đã đóng', async () => {
   await openDialog();
-  await expect(modal().locator('[name="audio"]')).toHaveCount(0);
-  for (const name of ['transcript', 'redact']) await modal().locator('label.switch', { has: page.locator(`[name="${name}"]`) }).click();
-  await modal().locator('#share-save').click();
-  await expect(page.locator('#modal-root')).toBeEmpty({ timeout: 60_000 });
+  for (const name of ['transcript', 'redact']) await panel().locator('label.switch', { has: page.locator(`[name="${name}"]`) }).click();
+  await panel().locator('[data-save="pdf"]').click();
+  await expect(panel()).toHaveCount(0, { timeout: 60_000 });
   const file = path.join(tmp, 'meeting-2026-10-02.pdf');
   await expect.poll(() => app.evaluate(() => (globalThis as any).__saved)).toBe('completed');
   expect(existsSync(file)).toBe(true);
@@ -156,12 +155,22 @@ test('PDF của cuộc họp một giờ: đủ mọi dòng, khổ A4, không ch
   expect(all).not.toContain(flat('Chị Hà')); expect(all).not.toContain(flat('Ghi chú riêng của tôi'));
 });
 
-test('in lỗi: báo lỗi, hộp còn mở, cửa sổ ẩn vẫn đóng', async () => {
+test('PDF sau đúng hai lần bấm: Gửi biên bản, PDF; chỉ có bản tóm tắt, không hộp nào mở (#350)', async () => {
+  await app.evaluate(() => { (globalThis as any).__saved = ''; });
+  await page.locator('.toolbar [data-action="open-share"]').click(); await expect(page.getByRole('menuitem').first()).toHaveText('PDF');
+  await page.getByRole('menuitem', { name: 'PDF', exact: true }).click();
+  await expect.poll(() => app.evaluate(() => (globalThis as any).__saved), { timeout: 60_000 }).toBe('completed');
+  await expect(page.locator('#modal-root')).toBeEmpty(); await expect(panel()).toHaveCount(0);
+  const flat = (s: string) => s.normalize('NFC').replace(/\s+/g, ''); const all = flat(readPdf(path.join(tmp, 'hop-voi-chi-ha.pdf')).pages.map(p => p.text).join(''));
+  expect(all).toContain(flat('Chốt phương án hai.')); expect(all).not.toContain(flat('mở đầu,')); expect(all).not.toContain(flat('Ghi chú riêng của tôi'));
+});
+
+test('in lỗi: báo lỗi, bảng còn mở, cửa sổ ẩn vẫn đóng', async () => {
   await app.evaluate(({ app: a }) => { a.once('web-contents-created', (_e, wc) => { wc.printToPDF = () => Promise.reject(new Error('print failed')); }); });
   await openDialog();
-  await modal().locator('#share-save').click();
+  await panel().locator('[data-save="pdf"]').click();
   await expect(page.locator('#toast-root .toast', { hasText: 'Could not create the file. Try again.' })).toBeVisible();
-  await expect(modal()).toBeVisible();
+  await expect(panel()).toBeVisible();
   expect(await windows()).toEqual([]);
   await page.keyboard.press('Escape');
 });

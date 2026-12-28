@@ -48,7 +48,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     expect(db.get('pending-1')!.size).toBe(5 * 1024);
     expect(meta()).toMatchObject({ secs: [5, 10] });
     expect(db.has('pending')).toBe(false);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
   });
 
   it('lưu một mẩu bị lỗi thì lần sau lưu lại đúng mẩu đó, kèm chunk mới', async () => {
@@ -60,7 +60,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     expect(put).toHaveBeenLastCalledWith([['pending-0', expect.any(Blob)], [PENDING_META, expect.anything()]]);
     expect(db.get('pending-0')!.size).toBe(10 * 1024);
     expect(meta().secs).toEqual([10]);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
   });
 
   it('lần lưu đầu treo quá 5 giây thì lần kế bị bỏ qua; xong rồi lưu tiếp phần còn lại ở mẩu liền kề', async () => {
@@ -93,7 +93,7 @@ describe('Bản ghi dở lưu từng mẩu', () => {
     // Trang đóng giữa chừng: khôi phục ghép đủ 15 chunk theo thứ tự
     await checkRecovery();
     expect(await text(recovery.blob)).toBe(Array.from({ length: 15 }, (_, k) => `c${k};`).join(''));
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
   });
 
   it('khôi phục dữ liệu của 0.3.4: ghép các mẩu theo thứ tự từ mẩu 0', async () => {
@@ -151,7 +151,7 @@ describe('Dừng ghi: giữ bản ghi dở tới khi file cuối đã lưu', () 
     await vi.advanceTimersByTimeAsync(10_000);
     expect(pendingKeys()).toEqual(['pending-0', 'pending-1']);
     const release = holdFinalPut();
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     // Đã ngừng lưu mẩu mới; renderer crash lúc này thì lần mở sau vẫn hỏi khôi phục được 10 giây đã ghi
     expect(media.persist).toBeNull();
     expect(meta()).toMatchObject({ noteId: n.id, secs: [5, 10] });
@@ -170,7 +170,7 @@ describe('Dừng ghi: giữ bản ghi dở tới khi file cuối đã lưu', () 
     const a = newNote(); await startReal(a);
     await vi.advanceTimersByTimeAsync(10_000);
     const release = holdFinalPut();
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     const b = newNote();
     const next = recStart(b.id, { confirmed: true });
     await vi.advanceTimersByTimeAsync(100);
@@ -183,7 +183,7 @@ describe('Dừng ghi: giữ bản ghi dở tới khi file cuối đã lưu', () 
     expect(db.get(a.audio.id)!.size).toBe(11 * 1024);
     expect(rec.active).toBe(true);
     expect(rec.noteId).toBe(b.id);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
   });
 
   it('một mẩu pending đang lưu dở lúc dừng: chờ nó xong rồi mới xoá, không để lại mẩu hay meta', async () => {
@@ -191,7 +191,7 @@ describe('Dừng ghi: giữ bản ghi dở tới khi file cuối đã lưu', () 
     let finishPart!: () => void;
     vi.spyOn(AudioDB, 'putAll').mockImplementationOnce(list => new Promise<void>(r => { finishPart = () => { for (const [id, v] of list) db.set(id, v); r(); }; }));
     await vi.advanceTimersByTimeAsync(5000);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     expect(n.audio).toBeFalsy();
     finishPart(); await vi.advanceTimersByTimeAsync(10);
     expect(n.audio).toMatchObject({ duration: 5 });
@@ -359,7 +359,7 @@ describe('Khôi phục theo các mẩu có thật trên đĩa', () => {
     const dl = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {}); URL.createObjectURL = () => 'blob:x'; URL.revokeObjectURL = () => {};
     const n = newNote(); await startReal(n); await vi.advanceTimersByTimeAsync(10_000);
     vi.spyOn(AudioDB, 'putDurable').mockRejectedValueOnce(new Error('quota'));
-    recStop({ silentReview: true }); await tick();
+    recStop('user', { silentReview: true }); await tick();
     expect(dl).toHaveBeenCalled(); expect(n.audio).toBeFalsy(); expect([...db.keys()]).toEqual(['pending-0', PENDING_META, 'pending-1']);
     void recStart(n.id, { confirmed: true }); await vi.advanceTimersByTimeAsync(3000);
     expect(modalTitle()).toBe('Recover the unfinished recording?'); expect(rec.active).toBe(false);

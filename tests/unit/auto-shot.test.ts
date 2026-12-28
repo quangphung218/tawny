@@ -91,14 +91,14 @@ describe('chọn cửa sổ', () => {
   it('dừng ghi khi play() chưa xong: đóng luồng ngay, không báo lỗi; ghi lại cùng ghi chú thì không dính lần mở cũ', async () => {
     let done: () => void = () => {}; vi.mocked(HTMLVideoElement.prototype.play).mockReturnValueOnce(new Promise<void>(res => { done = res; }));
     const p = start(); await opened();
-    recStop({ silentReview: true }); expect(track.stop).toHaveBeenCalledTimes(1); Object.assign(rec, { active: true, noteId: 'n', mode: 'sample' });
+    recStop('user', { silentReview: true }); expect(track.stop).toHaveBeenCalledTimes(1); Object.assign(rec, { active: true, noteId: 'n', mode: 'sample' });
     done(); await p; expect(autoShotOn()).toBe(false); expect(toasts().join()).not.toContain('Could not capture');
     await start(); expect(autoShotOn()).toBe(true);
   });
   it('dừng ghi rồi ghi lại cùng ghi chú khi getDisplayMedia chưa trả luồng: luồng tới muộn bị đóng', async () => {
     let give: (v: any) => void = () => {}; gdm.mockReturnValueOnce(new Promise(res => { give = res; }));
     const p = start(); await opened();
-    recStop({ silentReview: true }); Object.assign(rec, { active: true, noteId: 'n', mode: 'sample' });
+    recStop('user', { silentReview: true }); Object.assign(rec, { active: true, noteId: 'n', mode: 'sample' });
     give({ getTracks: () => [track], getVideoTracks: () => [track] }); await p; expect(autoShotOn()).toBe(false); expect(track.stop).toHaveBeenCalled();
   });
   it('nhận cả màn hình thay cho cửa sổ thì không chụp', async () => {
@@ -140,7 +140,7 @@ describe('giữ ảnh', () => {
     expect([...db.keys()]).toEqual([shots()[0].id]); expect(ocr).not.toHaveBeenCalled();
     watch.verdicts = [{ do: 'keep' }]; await ticks(1); await settle();
     expect(ocr).toHaveBeenCalledTimes(1); expect(shots().map(s => s.text)).toEqual(['Doanh thu', undefined]);
-    recStop({ silentReview: true }); await settle(); expect(shots().map(s => s.text)).toEqual(['Doanh thu', 'Doanh thu']);
+    recStop('user', { silentReview: true }); await settle(); expect(shots().map(s => s.text)).toEqual(['Doanh thu', 'Doanh thu']);
   });
   it('người dùng đã xoá ảnh của slide đang chiếu: slide đó hiện thêm dòng cũng không lưu lại', async () => {
     await start(); watch.verdicts = [{ do: 'keep' }]; await ticks(1);
@@ -178,13 +178,13 @@ describe('tạm dừng, dừng, cửa sổ đóng hay thu nhỏ', () => {
     rec.paused = false; await ticks(2); expect(watch.pushed).toBe(was + 2);
   });
   it('dừng ghi: dừng luồng hình ngay, không chờ nhịp kế tiếp', async () => {
-    await start(); recStop({ silentReview: true });
+    await start(); recStop('user', { silentReview: true });
     expect(track.stop).toHaveBeenCalled(); expect(autoShotOn()).toBe(false);
   });
   it('dừng ghi trong lúc đang nén ảnh: ảnh đó không được lưu', async () => {
     await start(); let done: (b: Blob) => void = () => {};
     vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(((cb: any) => { done = cb; }) as any);
-    watch.verdicts = [{ do: 'keep' }]; await ticks(1); recStop({ silentReview: true }); done(new Blob(['x'], { type: 'image/jpeg' })); await settle();
+    watch.verdicts = [{ do: 'keep' }]; await ticks(1); recStop('user', { silentReview: true }); done(new Blob(['x'], { type: 'image/jpeg' })); await settle();
     expect(shots()).toEqual([]); expect(db.size).toBe(0);
   });
   it('tắt trong lúc đang nén ảnh rồi bật lại: slide đó được chụp lại', async () => {
@@ -196,7 +196,7 @@ describe('tạm dừng, dừng, cửa sổ đóng hay thu nhỏ', () => {
   it('dừng ghi trong lúc đang ghi ảnh vào kho: ảnh được giữ và được đọc chữ', async () => {
     await start(); let done: () => void = () => {};
     vi.mocked(MediaDB.put).mockImplementationOnce(rec => new Promise<any>(res => { done = () => { db.set(rec.id, rec); res(undefined); }; }));
-    watch.verdicts = [{ do: 'keep' }]; await ticks(1); recStop({ silentReview: true }); done(); await settle();
+    watch.verdicts = [{ do: 'keep' }]; await ticks(1); recStop('user', { silentReview: true }); done(); await settle();
     expect(shots()).toHaveLength(1); expect(ocr).toHaveBeenCalledTimes(1);
   });
   it('cửa sổ đóng hay mất quyền: dừng, báo, không mở lại luồng nào, bản ghi vẫn chạy', async () => {
@@ -227,7 +227,7 @@ describe('tạm dừng, dừng, cửa sổ đóng hay thu nhỏ', () => {
   });
   it('tắt rồi bật lại trong cùng bản ghi: giữ trí nhớ; bản ghi mới thì quên', async () => {
     await start(); await toggleAutoShot('n'); expect(autoShotOn()).toBe(false); await start(); expect(watch.made).toBe(1);
-    recStop({ silentReview: true }); Object.assign(rec, { active: true, noteId: 'n', mode: 'sample' }); await start(); expect(watch.made).toBe(2);
+    recStop('user', { silentReview: true }); Object.assign(rec, { active: true, noteId: 'n', mode: 'sample' }); await start(); expect(watch.made).toBe(2);
   });
 });
 

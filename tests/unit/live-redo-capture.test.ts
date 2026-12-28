@@ -38,7 +38,7 @@ beforeEach(async () => {
   installMedia({ default: 0.05 }); await listMics(); n = blankNote('Họp'); state.notes.unshift(n);
 });
 // Không gọi vi.unstubAllGlobals: nó gỡ cả localStorage giả của helpers/env, mọi lần lưu sau đó hỏng
-afterEach(async () => { if (rec.active) recStop({ silentReview: true }); await media.stopping; closeModal(true); });
+afterEach(async () => { if (rec.active) recStop('user', { silentReview: true }); await media.stopping; closeModal(true); });
 
 describe('dừng ghi', () => {
   it('micro bị rút: không có hộp Xem lại, vẫn chép lại cả file', async () => {
@@ -46,12 +46,12 @@ describe('dừng ghi', () => {
     expect(h.redo.mock.calls).toEqual([again]); expect(needsRedo(n)).toBe(true); expect(modalTitle()).toBe('Microphone disconnected');
   });
   it('đóng hộp Xem lại mà không lưu: chép lại cả file', async () => {
-    await startCapture(n, await getMic()); recStop(); await saved(); await wait(() => !!modalTitle());
+    await startCapture(n, await getMic()); recStop('user'); await saved(); await wait(() => !!modalTitle());
     expect(h.redo).not.toHaveBeenCalled(); closeModal(true); expect(h.redo.mock.calls).toEqual([again]);
   });
   it('file ghi âm không lưu được: không chép lại từ file cũ của ghi chú', async () => {
     n.audio = { id: 'a-cu', mime: 'audio/webm', size: 1, duration: 5, createdAt: 1 }; h.full = true;
-    await startCapture(n, await getMic()); recStop({ silentReview: true }); await wait(() => h.finished > 0 && !media.stopping && n.tsource === 'whisper-local');
+    await startCapture(n, await getMic()); recStop('user', { silentReview: true }); await wait(() => h.finished > 0 && !media.stopping && n.tsource === 'whisper-local');
     expect(needsRedo(n)).toBe(false); expect(n.whisperQueue).toBeUndefined(); expect(h.redo).not.toHaveBeenCalled();
   });
   it('ghi đè bản ghi cũ: khoảng đã xoá và lựa chọn xoá file của bản cũ không áp cho bản mới', async () => {

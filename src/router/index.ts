@@ -15,6 +15,7 @@ import { createNote, fillAudio, focusTLine, renderEditor } from '../screens/edit
 import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
+import { syncSend } from '../export/share-dialog';
 import { renderNotes } from '../screens/notes';
 import { personTitle, renderPerson } from '../screens/person';
 import { renderTrashed, showTrashChip } from '../screens/trash';
@@ -77,6 +78,7 @@ export function render() {
   if (entered) scrollSet(ui.scroll[location.hash] || 0);
   afterRender(r, { entered, moved });
   restoreFocus(focusWas); meterSync();
+  syncSend();
   document.title = docTitle(r);
 }
 window.addEventListener('hashchange', render);

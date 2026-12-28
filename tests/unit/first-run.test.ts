@@ -275,7 +275,7 @@ describe('first-run: lần tóm tắt đầu tiên có thông báo chúc mừng 
   function stopRec(id: string) {
     state.notes.unshift(own(id, { transcript: [['me', 'xin chào']] }) as any);
     Object.assign(rec, { active: true, noteId: id, mode: 'sample', seconds: 30 });
-    recStop();
+    recStop('user');
   }
   const summarized = (id: string) => vi.waitFor(() => expect(state.notes.find(n => n.id === id)!.versions?.length).toBeGreaterThan(0));
 
@@ -315,7 +315,7 @@ describe('first-run: lần tóm tắt đầu tiên có thông báo chúc mừng 
   it('dừng ghi trên ghi chú mẫu không ghi bước', () => {
     const id = state.notes[0].id; state.notes[0].transcript = [['me', 'xin chào']] as any;
     Object.assign(rec, { active: true, noteId: id, mode: 'sample', seconds: 30 });
-    recStop(); vi.advanceTimersByTime(4000);
+    recStop('user'); vi.advanceTimersByTime(4000);
     expect(firstRunDone()).toEqual({ record: false, summary: false, tasks: false });
   });
 });

@@ -325,7 +325,7 @@ export function popupAction(a: PopupAction) {
     case 'always': { const c = det.card; const app = c && (c.app || noteById(c.noteId)?.meetApp); if (app) { setMeetChoice(app, a); if (settingsHome()) render(); } popupAction('rec'); break; }
     case 'keep': keepRecording(); break;
     // Không mở cửa sổ chính: cửa sổ nổi đi tiếp với kết quả
-    case 'stop': if (rec.active) recStop(); break;
+    case 'stop': if (rec.active) recStop('user'); break;
     case 'mark': addMark(); break;
     // Ẩn lúc đang hỏi kết thúc: như Ghi tiếp, không thì câu hỏi còn đó
     case 'hide': if (rec.active && det.end) keepRecording(); companionAction(a); break;

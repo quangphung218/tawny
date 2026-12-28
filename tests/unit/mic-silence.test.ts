@@ -68,7 +68,7 @@ describe('ghi âm: cảnh báo micro im lặng', () => {
     await listMics();
   });
   afterEach(async () => {
-    if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
+    if (rec.active) { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
     closeModal(true); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
   });
 
@@ -140,7 +140,7 @@ describe('ghi âm: cảnh báo micro im lặng', () => {
   it('dừng ghi: xoá cảnh báo và analyser của micro', async () => {
     const s = await record(); s.level = 0;
     await vi.advanceTimersByTimeAsync(4000);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     expect(rec.micWarn).toBe(''); expect(media.micAnalyser).toBeNull();
   });
 

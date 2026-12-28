@@ -39,6 +39,7 @@ import './styles/screen-note.css';
 import './styles/screen-person.css';
 // #211: giấy ghi chú (Cài đặt › Chung › Giấy ghi chú), nạp sau screen-note.css
 import './styles/note-paper.css';
+import './styles/send.css'; // #350: vùng sáng khi gửi biên bản, bảng Chọn phần đưa vào
 import './styles/trash.css';
 // #329: màn đang ghi (câu lớn, hàng chấm, dải biểu tượng). voice.css dùng chung với cửa sổ nổi. Nạp sau cùng.
 import './styles/voice.css';

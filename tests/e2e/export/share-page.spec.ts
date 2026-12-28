@@ -1,9 +1,9 @@
 import { readFileSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { expect, test, type Browser, type BrowserContextOptions, type Page, type Request, type TestInfo } from '@playwright/test';
-import { modal, openApp, openNote, STORE_KEY } from '../ai/helpers';
+import { openApp, openNote, STORE_KEY } from '../ai/helpers';
 
-/* #158: Chia sẻ dạng trang. Lưu file từ hộp chọn rồi mở bằng file:// trong một trình duyệt đã ngắt mạng, như người nhận mở. */
+/* #158, #350: trang web của biên bản. Lưu file từ bảng Chọn phần đưa vào rồi mở bằng file:// trong một trình duyệt đã ngắt mạng, như người nhận mở. */
 const ID = 'n-share-e2e';
 const EVIL = `"'><img src=x onerror="window.__xss=1"></script><script>window.__xss=2</script>`;
 const LINES: [string, string, number][] = [['me', 'Chốt ngân sách quý sau', 2], ['spk2', 'Đồng ý phương án hai', 9], ['me', 'Gửi biên bản trước thứ Tư', 15.5]];
@@ -35,17 +35,18 @@ async function seed(page: Page, over: Record<string, unknown>, sound: Sound = { 
   await page.reload();
   await openNote(page, ID);
 }
-const option = (page: Page, name: string) => modal(page).locator(`[name="${name}"]`);
-const turnOn = (page: Page, name: string) => modal(page).locator('label.switch', { has: page.locator(`[name="${name}"]`) }).click();
+const panel = (page: Page) => page.locator('#send-panel');
+const option = (page: Page, name: string) => panel(page).locator(`[name="${name}"]`);
+const turnOn = (page: Page, name: string) => panel(page).locator('label.switch', { has: page.locator(`[name="${name}"]`) }).click();
 async function openDialog(page: Page) {
   await page.locator('.toolbar [data-action="open-share"]').click();
-  await page.getByRole('menuitem', { name: 'Share as a page (.html)…' }).click();
-  await expect(modal(page).locator('#modal-title')).toHaveText('Share as a page');
+  await page.getByRole('menuitem', { name: 'Choose the parts…' }).click();
+  await expect(panel(page)).toBeVisible();
 }
 async function savePage(page: Page, info: TestInfo) {
-  const [dl] = await Promise.all([page.waitForEvent('download'), modal(page).locator('#share-save').click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), panel(page).locator('[data-save="html"]').click()]);
   const path = info.outputPath(dl.suggestedFilename()); await dl.saveAs(path);
-  await expect(page.locator('#modal-root')).toBeEmpty();
+  await expect(panel(page)).toHaveCount(0);
   return { path, name: dl.suggestedFilename() };
 }
 /** Mở file như người nhận: không mạng. Trả mọi request không phải chính file hay data:, và mọi dòng lỗi ở console */
@@ -67,7 +68,7 @@ test('lưu trang có ghi âm: cỡ khớp, mở được khi mất mạng, bấm
   await openDialog(page);
   for (const [name, on] of [['summary', true], ['transcript', false], ['notes', false], ['images', false], ['audio', false], ['filed', false], ['redact', false]] as const) expect(await option(page, name).isChecked(), name).toBe(on);
   await expect(option(page, 'images')).toBeDisabled();
-  const size = modal(page).locator('#share-size'); const small = await size.textContent();
+  const size = panel(page).locator('#share-size'); const small = await size.textContent();
   await turnOn(page, 'transcript'); await turnOn(page, 'audio');
   await expect(size).not.toHaveText(small!);
   const shown = (await size.textContent())!;
@@ -173,7 +174,7 @@ test('cuộc họp một giờ, ghi âm 64 kbps: cỡ hiện đúng, giao diện
   const lines = Array.from({ length: 1200 }, (_, i) => [i % 2 ? 'spk2' : 'me', `Câu ${i}: phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới.`, i * 3]);
   await seed(page, { transcript: lines }, { junk: 28_800_000 });
   await openDialog(page); await turnOn(page, 'transcript'); await turnOn(page, 'audio');
-  const shown = Number(/([\d.]+) MB/.exec((await modal(page).locator('#share-size').textContent())!)![1]) * 1024 * 1024;
+  const shown = Number(/([\d.]+) MB/.exec((await panel(page).locator('#share-size').textContent())!)![1]) * 1024 * 1024;
   // Khoảng nghỉ dài nhất giữa hai nhịp hẹn giờ trong lúc tạo file
   await page.evaluate(() => { const w = window as any; w.__gap = 0; let last = performance.now(); w.__tick = setInterval(() => { const now = performance.now(); w.__gap = Math.max(w.__gap, now - last); last = now; }, 5); });
   const { path } = await savePage(page, info);

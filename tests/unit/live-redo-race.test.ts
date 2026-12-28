@@ -39,7 +39,7 @@ beforeEach(async () => {
   installMedia({ default: 0.05 }); await listMics(); n = blankNote('Họp'); state.notes.unshift(n);
 });
 // Không gọi vi.unstubAllGlobals: nó gỡ cả localStorage giả của helpers/env, mọi lần lưu sau đó hỏng
-afterEach(async () => { if (rec.active) recStop({ silentReview: true }); await media.stopping; closeModal(true); });
+afterEach(async () => { if (rec.active) recStop('user', { silentReview: true }); await media.stopping; closeModal(true); });
 
 const RATE = 16000; const LEN = 50 * RATE; let undecode = () => {};
 /** Giữ bước giải mã lại tới khi gọi go() */
@@ -60,7 +60,7 @@ it('ghi đè lúc đang giải mã file cũ, mọi đoạn đều giữ lời th
   const job = whisperTranscribe(n.id, { confirmed: true, bg: true, drop: true }); await wait(() => d.count > 0);
   void recStart(n.id); await wait(() => !!document.querySelector('#modal-root [data-action="confirm-ok"]'));
   document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click();
-  await wait(() => rec.active); recStop(); await saved(); await wait(() => !!modalTitle());
+  await wait(() => rec.active); recStop('user'); await saved(); await wait(() => !!modalTitle());
   const id = n.audio.id; expect(id).not.toBe('a-cu'); expect(h.db.has(id)).toBe(true);
   d.go(); await job; await new Promise(r => setTimeout(r, 100));
   expect(n.audio?.id).toBe(id); expect(h.db.has(id)).toBe(true);

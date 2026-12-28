@@ -61,10 +61,9 @@ describe('mỗi kiểu xuất ghi đúng người làm', () => {
     const lines = (await downloaded(action)).split('\n').filter(l => l.startsWith('- [ ]'));
     expect(lines).toEqual(MD);
   });
-  it('copy-summary-md', async () => { expect((await copied('copy-summary-md'))['text/plain'].split('\n').filter(l => l.startsWith('- [ ]'))).toEqual(MD); });
-  it('copy-slack: cả HTML và chữ thường', async () => {
-    const got = await copied('copy-slack');
-    expect(got['text/plain'].split('\n').filter(l => l.startsWith('☐'))).toEqual(BOX);
+  it('copy-minutes: một lần có cả HTML và Markdown (#350)', async () => {
+    const got = await copied('copy-minutes');
+    expect(got['text/plain'].split('\n').filter(l => l.startsWith('- [ ]'))).toEqual(MD);
     expect(pasted(got['text/html'])).toEqual(BOX);
   });
   it.each(['html', 'pdf'] as const)('trang chia sẻ: %s', kind => { expect(pageTasks(share(note(), {}, kind))).toEqual(BOX); });

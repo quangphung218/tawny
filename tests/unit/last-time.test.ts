@@ -207,7 +207,7 @@ describe('Bắt đầu ghi: thêm "Từ lần trước" vào ghi chú mới', ()
     expect(document.querySelector<HTMLTextAreaElement>('#notes-area')!.value).toBe(n.raw);
     recTogglePause(); recTogglePause();
     await vi.advanceTimersByTimeAsync(3000);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     await recStart('next', { sample: true, confirmed: true });
     expect(heads(n.raw)).toBe(1);
     expect(n.fromLast).toBe('last');

@@ -171,7 +171,7 @@ describe('Dừng ghi khi bộ nhớ đầy', () => {
     await startCapture(n, (await getMic()) as unknown as FakeStream);
     await vi.advanceTimersByTimeAsync(6000);
     expect(db.has('pending-0')).toBe(true);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     return n;
   }
   it('đối chứng: lưu được thì xoá bản ghi dở', async () => {
@@ -185,7 +185,7 @@ describe('Dừng ghi khi bộ nhớ đầy', () => {
     await startCapture(n, (await getMic()) as unknown as FakeStream);
     await vi.advanceTimersByTimeAsync(6000);
     full = true;
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     expect(db.has(PENDING_META)).toBe(true);
     expect(db.has('pending-0')).toBe(true);
     expect(errors()).toBeGreaterThanOrEqual(1);

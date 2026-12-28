@@ -1,6 +1,6 @@
 import { dueTail, isDay, withoutDueTail } from '../ai/due';
 import { esc } from '../core/dom';
-import { outsideOwner, personKeys } from '../data/people';
+import { personKeys, unassigned } from '../data/people';
 import type { ActionItem, Note } from '../data/types';
 import { bars, flagLabel, flags, readTalk, type Talk } from '../transcript/strip';
 import { decisionTimes } from '../transcript/times';
@@ -57,7 +57,7 @@ export function taskGroups(actions: ActionItem[], owner: (a: ActionItem) => stri
   const key = personKeys(); const groups = new Map<string, Group>();
   for (const a of actions) {
     const text = String(a.text ?? '').trim(); if (!text) continue;
-    const nobody = a.noOwner && !outsideOwner(a) && (a.owner || 'me') === 'me'; const name = nobody ? '' : owner(a).trim(); const k = name && key(name);
+    const name = unassigned(a) ? '' : owner(a).trim(); const k = name && key(name);
     let g = groups.get(k); if (!g) { g = { name, tasks: [] }; groups.set(k, g); }
     const due = isDay(a.due) ? a.due : ''; const said = due || a.done ? '' : dueTail(text) || '';
     g.tasks.push({ text: ((due || said) && withoutDueTail(text)) || text, due, said, done: !!a.done });

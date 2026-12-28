@@ -259,15 +259,16 @@ for (const theme of ['light', 'dark'] as const) {
    cho mục dưới con trỏ). Rê chuột thật thì focus theo chuột như cũ. Chạy với mọi menu dùng overlays/menu.ts qua hai nút. */
 /** Menu đã đặt chỗ xong và hết chuyển động mở */
 const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))));
-for (const [name, trigger] of [['Export', '.toolbar [data-action="open-share"]'], ['⋯', '.toolbar [data-action="open-note-menu"]']] as const) {
-  test(`#237 menu ${name} mở bằng phím, chuột đứng yên trên mục thứ 4: focus ở mục đầu; rê chuột thì focus theo`, async ({ page }) => {
+// at: mục thứ 4 của menu Gửi biên bản mở menu con khi rê chuột, nên ở đó dùng mục thứ 3
+for (const [name, trigger, at] of [['Send minutes', '.toolbar [data-action="open-share"]', 2], ['⋯', '.toolbar [data-action="open-note-menu"]', 3]] as const) {
+  test(`#237 menu ${name} mở bằng phím, chuột đứng yên trên mục thứ ${at + 1}: focus ở mục đầu; rê chuột thì focus theo`, async ({ page }) => {
     await openApp(page, 'light', NOTE);
     const btn = page.locator(trigger); const items = menu(page).locator('[role^="menuitem"]:not([aria-disabled="true"])');
-    // Mở một lần để biết chỗ mục thứ 4 hiện ra, rồi đóng
+    // Mở một lần để biết chỗ mục đó hiện ra, rồi đóng
     await btn.click();
     await settled(page);
-    const box = (await items.nth(3).boundingBox())!;
-    const label = await items.nth(3).textContent();
+    const box = (await items.nth(at).boundingBox())!;
+    const label = await items.nth(at).textContent();
     await page.keyboard.press('Escape');
     await expect(menu(page)).toHaveCount(0);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -280,8 +281,8 @@ for (const [name, trigger] of [['Export', '.toolbar [data-action="open-share"]']
     await expect(items.first()).toBeFocused();
     // Chuột di chuyển thật trong mục đó: focus theo chuột
     await page.mouse.move(box.x + box.width / 2 + 3, box.y + box.height / 2 + 1);
-    await expect(items.nth(3)).toBeFocused();
-    await expect(items.nth(3)).toHaveText(label!);
+    await expect(items.nth(at)).toBeFocused();
+    await expect(items.nth(at)).toHaveText(label!);
     // Rê sang mục khác: focus theo
     const b2 = (await items.nth(1).boundingBox())!;
     await page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2);

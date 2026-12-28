@@ -10,7 +10,7 @@ import './popup.css';
 
 import { setLocale, t } from '../i18n';
 import { fmtTimer } from '../core/format';
-import type { PopupAction, PopupLine, PopupLive, PopupView } from '../platform/bridge';
+import type { PopupAction, PopupLine, PopupLive, PopupView, StopState } from '../platform/bridge';
 import { Hold, IDLE_MS, STAY_MS } from '../detect/voices';
 import { Wave } from '../recording/wave';
 
@@ -60,6 +60,11 @@ function askHtml(c: Ask) {
   return box('is-ask', t('popup.ask.title'), esc([c.app, c.title].filter(Boolean).join(' · ')), '<div class="s-count" aria-hidden="true"><i></i></div>',
     btn('rec', t('popup.record'), 'btn-primary', 'mic') + btn('dismiss', t('popup.dismiss')) + (c.always ? btn('always', t('popup.always'), 'btn-ghost s-always', '', t('popup.alwaysApp', { app: c.app })) : ''));
 }
+/** Bản ghi tự dừng (#361, #366): một dòng nói lý do */
+const STOPPED = {
+  'lost-mic': 'popup.after.lostMic', 'lost-both': 'popup.after.lostBoth', 'stop-error': 'popup.after.stopError', 'stop-max': 'popup.after.stopMax',
+  'stop-silence': 'popup.after.stopSilence', 'stop-calendar': 'popup.after.stopCalendar', 'stop-sleep': 'popup.after.stopSleep',
+} as const satisfies Record<StopState, string>;
 function afterHtml(c: After, size: Size) {
   // Chấm đầy theo bước thật (lời thoại xong, biên bản xong), không theo giờ
   const steps = `<div class="s-steps" aria-hidden="true">${[0, 1].map(i => `<i${i < c.step ? ' class="is-done"' : ''}></i>`).join('')}</div>`;
@@ -71,9 +76,9 @@ function afterHtml(c: After, size: Size) {
     case 'busy': return box('is-after', t('popup.after.busy'), esc(c.title), steps, '');
     case 'notes': return box('is-after', t('popup.after.notes'), esc(c.line || c.title), steps, open(true) + later);
     case 'transcript': return box('is-after', t('popup.after.transcript'), esc(c.title), steps, open(true) + later);
-    case 'lost-mic': case 'lost-both': return box('is-after is-lost', t(c.state === 'lost-mic' ? 'popup.after.lostMic' : 'popup.after.lostBoth'), kept || esc(c.title), '', open(true) + later);
     case 'saved': return box('is-after', esc(c.title), esc(c.line) || kept, '', open(true) + later);
-    default: return box('is-after is-failed', t('popup.after.failed'), kept || esc(c.title), steps, btn('retry', t('popup.after.retry'), 'btn-primary', 'refresh') + open(false));
+    case 'failed': return box('is-after is-failed', t('popup.after.failed'), kept || esc(c.title), steps, btn('retry', t('popup.after.retry'), 'btn-primary', 'refresh') + open(false));
+    default: return box('is-after is-lost', t(STOPPED[c.state]), kept || esc(c.title), '', open(true) + later);
   }
 }
 const time = () => `<span class="s-dot" aria-hidden="true"></span><span class="s-timer" data-timer>00:00</span>`;

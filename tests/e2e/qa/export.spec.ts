@@ -13,9 +13,12 @@ const DONE_ID = 'n-standup-0210';
 const share = (p: Page) => p.locator('.toolbar [data-action="open-share"]');
 const item = (p: Page, name: string | RegExp) => p.locator('[role="menuitem"]', { hasText: name });
 
+/** Ghi chú đã tóm tắt: các file nằm trong File khác (#350) */
 async function exportItem(p: Page, name: string | RegExp) {
   await share(p).click();
-  await item(p, name).click();
+  await expect(p.locator('.menu:not(.is-leaving)')).toBeVisible();
+  if (await item(p, 'File khác').count()) await item(p, 'File khác').last().click();
+  await item(p, name).last().click();
 }
 async function lastDownload(q: QaApp) {
   await expect.poll(async () => (await q.downloaded()).length, { timeout: 10_000 }).toBeGreaterThan(0);
@@ -51,21 +54,21 @@ test('EX-02 ghi chú mới chưa có gì: mục chưa dùng được mờ đi k�
   const p = q.page;
   await newNote(q, 'Ghi chú trống để xuất');
   await share(p).click();
-  await expect(item(p, 'Sao chép để dán Slack')).toHaveAttribute('aria-disabled', 'true');
-  await expect(item(p, 'Sao chép để dán Slack')).toContainText('Chưa tóm tắt');
+  await expect(item(p, 'Sao chép để dán')).toHaveAttribute('aria-disabled', 'true');
+  await expect(item(p, 'Sao chép để dán')).toContainText('Chưa tóm tắt');
   await expect(item(p, 'Lời thoại (.txt)')).toContainText('Chưa có lời thoại');
   await expect(item(p, 'File ghi âm')).toContainText('Chưa có file ghi âm');
   await expect(item(p, 'Ghi chú đầy đủ (.md)')).not.toHaveAttribute('aria-disabled', 'true');
 });
 
-test('EX-03 "Sao chép để dán Slack": clipboard có bản tóm tắt tiếng Việt, cả HTML và chữ thường', async () => {
+test('EX-03 "Sao chép để dán": clipboard có bản tóm tắt tiếng Việt, cả HTML và chữ thường', async () => {
   q = await QaApp.open();
   const p = q.page;
   const n = await q.note(DONE_ID);
   await q.go('#/note/' + DONE_ID);
   await fakeClipboard(p);
-  await exportItem(p, 'Sao chép để dán Slack');
-  await expect(p.locator('#toast-root')).toContainText('Đã sao chép, dán vào Slack là xong.');
+  await exportItem(p, 'Sao chép để dán');
+  await expect(p.locator('#toast-root')).toContainText('Đã sao chép biên bản.');
   const clip = await p.evaluate(() => (window as any).__clip.at(-1));
   expect(clip['text/plain']).toContain(n.enhanced.summary);
   expect(clip['text/html']).toContain(n.enhanced.summary);

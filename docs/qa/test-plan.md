@@ -102,9 +102,9 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 
 | Mã | Ưu tiên | Mục tiêu | Điều kiện đầu | Bước | Kết quả mong đợi | Tự động |
 | --- | --- | --- | --- | --- | --- | --- |
-| EX-01 | P0 | Tải ghi chú đầy đủ (.md) | Ghi chú có tóm tắt, lời thoại | Xuất file › Ghi chú đầy đủ | File `.md` UTF-8 có tiêu đề có dấu, tóm tắt, ghi chú tay, lời thoại | `export.spec.ts` |
+| EX-01 | P0 | Tải ghi chú đầy đủ (.md) | Ghi chú có tóm tắt, lời thoại | Gửi biên bản › File khác › Ghi chú đầy đủ | File `.md` UTF-8 có tiêu đề có dấu, tóm tắt, ghi chú tay, lời thoại | `export.spec.ts` |
 | EX-02 | P1 | Mục chưa dùng được | Ghi chú mới | Mở Xuất file | Mục mờ kèm lý do "Chưa tóm tắt", "Chưa có lời thoại", "Chưa có file ghi âm" | `export.spec.ts` |
-| EX-03 | P0 | Dán vào Slack | Ghi chú có tóm tắt | Sao chép để dán Slack | Clipboard có tóm tắt, tiếng Việt đúng | `export.spec.ts` |
+| EX-03 | P0 | Sao chép để dán | Ghi chú có tóm tắt | Gửi biên bản › Sao chép để dán | Clipboard có tóm tắt dạng HTML và Markdown, tiếng Việt đúng | `export.spec.ts` |
 | EX-04 | P2 | Tên file khi tiêu đề chỉ có emoji hay chữ không Latin | Tiêu đề "📌 Họp" / "会議" | Tải .md | Tên file có nghĩa, không phải `md.md` | `export.spec.ts` |
 | EX-05 | P1 | Xuất tất cả | Cài đặt › Dữ liệu | Xuất Markdown | Tải về một file gồm mọi ghi chú | `export.spec.ts` |
 | EX-06 | P1 | Tải lời thoại .txt và phụ đề .srt | Ghi chú có lời thoại | Xuất | Mốc thời gian đúng định dạng SRT | `export.spec.ts` |
@@ -116,7 +116,7 @@ Bản đồ nghiệp vụ → kịch bản E2E, viết từ góc nhìn người 
 | KB-01 | P1 | N tạo ghi chú, ⌘K tìm nhanh, G rồi T | Nhấn ở Trang chủ | Mở đúng màn | `shortcuts.spec.ts` |
 | KB-02 | P0 | Gõ chữ "r", "n", "m", "c", "?" trong ô ghi chú, tiêu đề, nhãn, ô tìm | Gõ câu tiếng Việt có các chữ đó | Không bắt đầu ghi, không tạo ghi chú, không mở bảng nào | `shortcuts.spec.ts` |
 | KB-03 | P1 | ⌘R, F5 không tải lại | | Đã có ở `tests/e2e/electron/smoke.spec.ts` | đã có |
-| KB-04 | P1 | Esc đóng menu, focus trở lại nút đã mở | Mở menu Xuất file bằng bàn phím | Esc | Hộp đóng, focus về nút | `shortcuts.spec.ts` |
+| KB-04 | P1 | Esc đóng menu, focus trở lại nút đã mở | Mở menu Gửi biên bản bằng bàn phím | Esc | Hộp đóng, focus về nút | `shortcuts.spec.ts` |
 | KB-05 | P2 | ⌘Enter tóm tắt khi chưa có model | Ghi chú | ⌘Enter | Như TT-Q01 | `shortcuts.spec.ts` |
 
 ## 7. Cài đặt (ST)

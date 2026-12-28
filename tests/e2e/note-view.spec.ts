@@ -45,7 +45,7 @@ function controlsAboveTabs(page: Page) {
 const summaryTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`ghi chú đã tóm tắt: tóm tắt trên y=300, ≤ 5 nút trên tab, không nút chính (${theme})`, async ({ page }) => {
+  test(`ghi chú đã tóm tắt: tóm tắt trên y=300, ≤ 5 nút trên tab, nút chính là Gửi biên bản (${theme})`, async ({ page }) => {
     await open(page, '#/note/' + DONE_ID, '', theme);
     await summaryTab(page).click();
     const first = page.locator('.enhanced [data-enh="summary"]');
@@ -55,7 +55,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(box.y + 20).toBeLessThan(820);
     const ctl = await controlsAboveTabs(page);
     expect(ctl.length, JSON.stringify(ctl)).toBeLessThanOrEqual(5);
-    expect(ctl.filter(c => c.primary)).toEqual([]);
+    expect(ctl.filter(c => c.primary).map(c => c.action)).toEqual(['open-share']); // #350
     expect(ctl.map(c => c.action)).toEqual(['#/notes', 'rec-start', 'open-share', 'open-note-menu']);
     await expect(page.locator('.toolbar [data-action="rec-start"]')).toHaveText('Record again');
     // Nhãn khớp việc nút làm: ghi mới thay bản cũ, hộp xác nhận cùng chữ (recording/capture.ts askReplace)

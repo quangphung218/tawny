@@ -23,7 +23,6 @@ import { detects, langDiffers, noteLang, trackLang, trackLangAuto, usedTrackLang
 import { save } from '../data/save';
 import { noteMarkdown } from '../export';
 import { focusables } from '../overlays/focus';
-import { bridge } from '../platform/bridge';
 import { recHasTracks } from '../recording/capture';
 import type { Note } from '../data/types';
 import { type MenuItem, openMenu } from '../overlays/menu';
@@ -45,7 +44,8 @@ import { t } from '../i18n';
 import { docHtml, docTabButton } from '../docs/view';
 import { autoShotAvailable, autoShotOn } from '../media/auto-shot';
 import { clipActive, clipLabel, previewHtml } from '../media/view';
-import { noteMediaIds } from '../media/export';
+import { MEDIA_RE } from '../media/store';
+import { sumSections } from '../export/share-parts';
 import { asksBeforeDelete } from '../events/trash';
 import { inTrash, trashedById } from '../data/trash';
 
@@ -76,12 +76,12 @@ export function renderEditor(arg) {
         <div class="note-crumb"><a class="btn btn-sm btn-ghost note-back" href="#/notes">${icon('back', 'icon icon-sm')}${t('editor.back')}</a><span class="od-fill"></span>${statusBadge(n)}${restToolsHtml(n, canEnhance, otherRec)}</div>
         <h1 class="sr-only" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
-        <textarea class="title-input" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
+        <textarea class="title-input" data-part="head" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
         <div class="meta-row small">
-          ${avatars(n.attendees, 5)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: n.attendees.length })}<span class="sr-only">: ${esc(people)}</span></span>
-          <span class="meta-folder"><label class="sr-only" for="folder-select">${t('editor.folder')}</label><select class="input select-inline" id="folder-select" data-bind="folder" data-note="${esc(n.id)}"><option value="" ${f ? '' : 'selected'}>${t('editor.noFolder')}</option>${folders().map(x => `<option value="${esc(x.id)}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></span>
+          <span class="meta-who" data-part="people">${avatars(n.attendees, 5)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: n.attendees.length })}<span class="sr-only">: ${esc(people)}</span></span></span>
+          <span class="meta-folder" data-part="folder"><label class="sr-only" for="folder-select">${t('editor.folder')}</label><select class="input select-inline" id="folder-select" data-bind="folder" data-note="${esc(n.id)}"><option value="" ${f ? '' : 'selected'}>${t('editor.noFolder')}</option>${folders().map(x => `<option value="${esc(x.id)}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></span>
           ${folderSuggestHtml(n)}
-          <span class="meta-when">${esc(when)}</span>
+          <span class="meta-when" data-part="head">${esc(when)}</span>
           ${tagClusterHtml(n)}
         </div>
       </div>
@@ -97,13 +97,22 @@ export function renderEditor(arg) {
             <button class="tab" role="tab" aria-selected="${tab === 'analysis'}" tabindex="${tab === 'analysis' ? 0 : -1}" data-action="note-tab" data-value="analysis">${icon('tasks', 'icon icon-sm')}${t('editor.tab.analysis')}</button>
             ${docTabButton(n, tab)}
           </div>${tab === 'enhanced' ? versionPickHtml(n) : ''}</div>
-          ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${tab === 'enhanced' ? t('editor.tab.summary') : tab === 'analysis' ? t('editor.tab.analysis') : t('docs.tab')}</h2>`}
-          <div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? enhancedHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
+          ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${tab === 'enhanced' ? t('editor.tab.summary') : tab === 'analysis' ? t('editor.tab.analysis') : t('docs.tab')}</h2>`}<div class="pane-body" style="padding:0" ${tab === 'mine' ? '' : 'tabindex="0" role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? keptAreaHtml(n) + enhancedHtml(n) + sendExtraHtml(n) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? docHtml(n) : `<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" data-part="notes" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
         </div>
         ${sidePaneHtml(n)}
       </div>
     </div>
   </section>`;
+}
+/** Mở Gửi biên bản từ Ghi chú của tôi thì màn sang tab Tóm tắt; ô ghi chú ở lại trong trang (ẩn) để ⌘Z và con trỏ còn nguyên khi quay về.
+    Trong .pane, h2 và .pane-body phải liền nhau: có khoảng trắng ở giữa thì idiomorph dời .pane-body, và dời ô là mất ⌘Z. */
+const keptAreaHtml = n => (ui.send?.area && ui.send.id === n.id ? `<label hidden for="notes-area"></label><textarea hidden class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}">${esc(n.raw)}</textarea>` : '');
+/** Bảng Chọn phần đưa vào đang mở (export/share-dialog.ts): Ghi chú của tôi và ảnh nằm ở tab khác, nên hiện dưới bản tóm tắt để thấy
+    trước khi gửi. Chỉ để đọc; ô ghi chú vẫn ở tab của nó. */
+function sendExtraHtml(n) {
+  if (!ui.send?.panel || ui.send.id !== n.id) return '';
+  const raw = n.raw.trim().replace(MEDIA_RE, (_m, cap) => `[${cap || t('media.caption.default')}]`); const media = previewHtml(n);
+  return raw || media ? `<div class="send-extra">${raw ? `<section data-part="notes"><h3>${t('exporter.myNotes')}</h3><div class="send-notes">${esc(raw)}</div></section>` : ''}${media}</div>` : '';
 }
 /** Số phút của cuộc họp cho dòng meta: file ghi âm nếu có, không thì thời lượng đã lưu. 0 thì không ghi. */
 export function noteMinutes(n) { return Math.round(n.audio ? n.audio.duration / 60 : n.duration || 0); }
@@ -113,8 +122,8 @@ export function noteHasContent(n) {
   const tp = templateOf(n.template); const heads = new Set(tp ? tp.sections.map(s => s.trim()) : []);
   return n.raw.split('\n').some(l => { const s = l.trim().replace(/^[-*•]\s*/, '').trim(); return s && !heads.has(s); });
 }
-/* #186: lúc nghỉ chỉ còn Ghi âm, Tóm tắt (khi chưa có bản tóm tắt), Xuất, ⋯. Nút chính (sticker) chỉ khi có đúng một bước tiếp:
-   ghi chú trống thì Ghi âm, có nội dung mà chưa tóm tắt thì Tóm tắt. Đã tóm tắt: không nút chính; Tóm tắt lại, Mẫu, Thử model
+/* #186: lúc nghỉ chỉ còn Ghi âm, Tóm tắt (khi chưa có bản tóm tắt), Gửi biên bản hoặc Xuất, ⋯. Nút chính (sticker) chỉ khi có đúng một bước tiếp:
+   ghi chú trống thì Ghi âm, có nội dung mà chưa tóm tắt thì Tóm tắt. Đã tóm tắt: Gửi biên bản là nút chính (#350); Tóm tắt lại, Mẫu, Thử model
    khác nằm trong menu ⋯. Hỏi về cuộc họp ở đầu khung Lời thoại. */
 function restToolsHtml(n, canEnhance, otherRec) {
   // Ghi âm khi đã có bản ghi hoặc lời thoại là ghi mới, thay cái cũ (recording/capture.ts askReplace), nên nhãn cùng chữ với hộp xác nhận (Record again / Ghi âm mới)
@@ -130,7 +139,8 @@ function restToolsHtml(n, canEnhance, otherRec) {
     : `<button class="btn ${canEnhance && !noText ? 'btn-primary' : ''}" data-action="enhance" data-note="${esc(n.id)}" aria-keyshortcuts="${IS_MAC ? 'Meta+Enter' : 'Control+Enter'}" ${canEnhance ? '' : 'aria-disabled="true"'} title="${canEnhance ? t('editor.enhance.title', { keys: MOD_LABEL }) : t('editor.enhance.needContent')}">${icon('sparkles', 'icon icon-sm')}<span>${t('editor.enhance.run')}</span>${canEnhance ? '' : `<span class="sr-only">. ${t('editor.enhance.needContent')}</span>`}</button>`;
   const key = [empty, !!n.enhanced, canEnhance, otherRec, hasRecording, waits, noText].map(Number).join('');
   return `<div class="toolbar" role="toolbar" aria-label="${t('editor.toolbar')}" data-tools="${esc(key)}">${recBtn}${sumBtn}
-    <button class="btn btn-ghost" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>
+    ${n.enhanced ? `<button class="btn ${noText ? '' : 'btn-primary'}" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('send', 'icon icon-sm')}<span>${t('editor.send.button')}</span></button>`
+    : `<button class="btn btn-ghost" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>`}
     <button class="btn btn-icon btn-ghost" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button></div>`;
 }
 /** Gõ vào ô ghi chú: ghi chú trống ↔ có nội dung đổi nút chính (Ghi âm ↔ Tóm tắt), nên vẽ lại riêng thanh công cụ lúc nghỉ.
@@ -232,7 +242,7 @@ export function transcriptPaneHtml(n) {
   const wait = waitState(n);
   // Lời thoại dài chỉ render một cửa sổ dòng quanh chỗ đang xem (transcript/window.ts, #72)
   const w = n.transcript.length ? tWindow(n) : null; const lines = w ? windowLines(n, w) : '';
-  const body = lines ? `<div class="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}</div>`
+  const body = lines ? `<div class="transcript" data-part="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w)}>${lines}</div>`
     // Đang chép lời bằng whisper (#223): báo đang tạo và tiến độ, không báo "Chưa có lời thoại". Tiến độ cập nhật tại chỗ (data-wprogress), không vẽ lại
     : n.tsource === 'whisper-pending' && whisperRunning(n.id) ? `<div class="listen-state">${mascot('processing')}<strong data-wprogress="${esc(n.id)}" aria-live="polite">${whisperProgressText(n.id)}</strong><span class="small">${t('editor.t.creatingHint')}</span><button class="btn btn-sm" data-action="whisper-cancel" data-note="${esc(n.id)}">${t('common.cancel')}</button></div>`
     // Chờ model chép lời hay chờ tới lượt (#321): báo tiến độ, không mời ghi âm
@@ -261,7 +271,7 @@ export function findBarHtml(n) {
   </div>`;
 }
 export function enhancedHtml(n) {
-  const { ver } = viewedVersion(n); const e = (ver && versionData(n, ver)) || n.enhanced; const old = ver && ver.id !== n.vActive; const ce = old ? 'false' : 'true'; const sec = (color, title, inner) => `<section class="enh-section"><h3><span class="dot" style="background:${esc(color)}"></span>${title}</h3>${inner}</section>`;
+  const { ver } = viewedVersion(n); const e = (ver && versionData(n, ver)) || n.enhanced; const old = ver && ver.id !== n.vActive; const ce = old ? 'false' : 'true'; const has = new Set(sumSections(e)); const sec = (key, color, title, inner) => `<section class="enh-section"${has.has(key) ? ' data-part="summary"' : ''}><h3><span class="dot" style="background:${esc(color)}"></span>${title}</h3>${inner}</section>`;
   if (!e.times) attachTimes(n, e);
   const bullets = (arr, key) => arr.length ? `<ul class="bullets">${arr.map((x, i) => `<li><span class="enh-item"><span contenteditable="${esc(ce)}" data-enh="${esc(key)}" data-index="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(x)}</span>${timeBtn(n, e, key, i)}</span></li>`).join('')}</ul>` : `<p class="muted small">${t('editor.enh.empty')}</p>`;
   const owners = Object.keys(PEOPLE).filter(id => n.attendees.includes(id) || id === 'me');
@@ -269,11 +279,11 @@ export function enhancedHtml(n) {
     ${old ? `<p class="enh-local enh-hint ver-old small" role="note">${icon('info', 'icon icon-sm')}<span>${t('editor.enh.hintOld')} ${verMeta(ver).when}</span><button type="button" class="btn btn-sm" data-action="ver-use" data-note="${esc(n.id)}" data-id="${esc(ver.id)}">${icon('check', 'icon icon-sm')}${t('editor.ver.use')}</button></p>` : ''}
     ${!old && summaryStale(n) ? `<p class="enh-local enh-stale small" role="note">${icon('info', 'icon icon-sm')}<span>${t('transcript.edit.stale')}</span><button type="button" class="btn btn-sm btn-ghost" data-action="t-stale-redo" data-note="${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('transcript.edit.staleRedo')}</button></p>` : ''}
     ${isLocalSummary(e) ? `<p class="enh-local small" role="note">${icon('info', 'icon icon-sm')}<span>${t('ai.local.label')}</span>${old ? '' : `<button type="button" class="btn btn-sm btn-ghost" data-action="sum-ai" data-note="${esc(n.id)}">${icon('sparkles', 'icon icon-sm')}${t('ai.local.redo')}</button>`}</p>` : ''}
-    ${sec('var(--sun)', t('editor.enh.overview'), `<p contenteditable="${esc(ce)}" data-enh="summary" data-note="${esc(n.id)}" spellcheck="false">${esc(e.summary)}</p>`)}
-    ${sec('var(--c-sky)', t('editor.enh.points'), bullets(e.points, 'points'))}
-    ${sec('var(--accent)', t('editor.enh.decisions'), bullets(e.decisions, 'decisions'))}
-    ${sec('var(--brand)', t('editor.enh.actions'), `${e.actions.length ? `<ul class="action-list">${e.actions.map((a, i) => `<li class="action-row ${a.done ? 'is-done' : ''}"><label class="check"><input type="checkbox" aria-label="${t('editor.enh.markDone', { text: esc(a.text) })}" data-action="toggle-action" data-note="${esc(n.id)}" data-index="${esc(i)}" ${a.done ? 'checked' : ''} ${old ? 'disabled' : ''}><span class="box">${icon('check')}</span></label><span class="check-text"><span class="check-text-main" contenteditable="${esc(ce)}" data-enh="actions" data-index="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(a.text)}</span>${timeBtn(n, e, 'actions', i)}</span>${old ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${esc(n.id)}" data-index="${esc(i)}" aria-label="${t('editor.enh.removeAction', { text: esc(a.text) })}">${icon('trash', 'icon icon-sm')}</button>`}</li>`).join('')}</ul>` : `<p class="muted small">${t('editor.enh.noActions')}</p>`}${old ? '' : `<div><button class="btn btn-sm" data-action="add-action" data-note="${esc(n.id)}">${icon('plus', 'icon icon-sm')}${t('editor.enh.addAction')}</button></div>`}`)}
-    ${sec('var(--c-pink)', t('editor.enh.questions'), bullets(e.questions, 'questions'))}
+    ${sec('summary', 'var(--sun)', t('editor.enh.overview'), `<p contenteditable="${esc(ce)}" data-enh="summary" data-note="${esc(n.id)}" spellcheck="false">${esc(e.summary)}</p>`)}
+    ${sec('points', 'var(--c-sky)', t('editor.enh.points'), bullets(e.points, 'points'))}
+    ${sec('decisions', 'var(--accent)', t('editor.enh.decisions'), bullets(e.decisions, 'decisions'))}
+    ${sec('actions', 'var(--brand)', t('editor.enh.actions'), `${e.actions.length ? `<ul class="action-list">${e.actions.map((a, i) => `<li class="action-row ${a.done ? 'is-done' : ''}"><label class="check"><input type="checkbox" aria-label="${t('editor.enh.markDone', { text: esc(a.text) })}" data-action="toggle-action" data-note="${esc(n.id)}" data-index="${esc(i)}" ${a.done ? 'checked' : ''} ${old ? 'disabled' : ''}><span class="box">${icon('check')}</span></label><span class="check-text"><span class="check-text-main" contenteditable="${esc(ce)}" data-enh="actions" data-index="${esc(i)}" data-note="${esc(n.id)}" spellcheck="false">${esc(a.text)}</span>${timeBtn(n, e, 'actions', i)}</span>${old ? '' : `<button class="btn btn-icon btn-sm btn-ghost" data-action="remove-action" data-note="${esc(n.id)}" data-index="${esc(i)}" aria-label="${t('editor.enh.removeAction', { text: esc(a.text) })}">${icon('trash', 'icon icon-sm')}</button>`}</li>`).join('')}</ul>` : `<p class="muted small">${t('editor.enh.noActions')}</p>`}${old ? '' : `<div><button class="btn btn-sm" data-action="add-action" data-note="${esc(n.id)}">${icon('plus', 'icon icon-sm')}${t('editor.enh.addAction')}</button></div>`}`)}
+    ${sec('questions', 'var(--c-pink)', t('editor.enh.questions'), bullets(e.questions, 'questions'))}
     ${old || inTrash(n) || !showEnhHint(n) ? '' : `<p class="small muted enh-hint" role="note">${[t('editor.enh.hintEdit'), e.by ? '' : t('editor.enh.hintSample'), (e.times && TIME_KEYS.some(k => (e.times[k] || []).some(x => x !== null && x !== undefined))) ? (n.audio ? t('editor.enh.hintSeekPlay') : t('editor.enh.hintSeekView')) : ''].filter(Boolean).join(' ')}</p>`}
   </div>`;
 }
@@ -410,7 +420,7 @@ function tLangHtml(n) {
 const noAudio = n => !n.audio && n.transcript.length && !(rec.active && rec.noteId === n.id);
 function audioStripHtml(n) {
   const waits = !!waitState(n); // #321: đang chờ thì tự chép, không cần nút Tạo lời thoại
-  if (n.audio) return `<div class="audio-strip"><audio id="note-audio" controls preload="metadata" data-audio-id="${esc(n.audio.id)}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${waits ? '' : `<button class="btn btn-sm${n.transcript.length && textState(n) === 'none' ? ' btn-primary' : ''}" data-action="whisper-run" data-note="${esc(n.id)}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button>`}<button class="btn btn-sm" data-action="download-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button><button class="btn btn-sm btn-ghost" data-action="delete-audio" data-note="${esc(n.id)}" aria-haspopup="dialog" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('trash', 'icon icon-sm')}${t('recordings.delete')}</button></span></div></div>`;
+  if (n.audio) return `<div class="audio-strip" data-part="audio"><audio id="note-audio" controls preload="metadata" data-audio-id="${esc(n.audio.id)}" aria-label="${t('editor.audio.label', { title: esc(n.title) })}"></audio><div class="audio-meta"><span class="small muted od-nowrap">${fmtTimer(n.audio.duration)} · ${fmtBytes(n.audio.size)} · .${audioExt(n.audio.mime)}</span><span class="od-cluster" style="--od-gap:8px">${waits ? '' : `<button class="btn btn-sm${n.transcript.length && textState(n) === 'none' ? ' btn-primary' : ''}" data-action="whisper-run" data-note="${esc(n.id)}" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('sparkles', 'icon icon-sm')}${n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe')}</button>`}<button class="btn btn-sm" data-action="download-audio" data-note="${esc(n.id)}">${icon('download', 'icon icon-sm')}${t('editor.audio.download')}</button><button class="btn btn-sm btn-ghost" data-action="delete-audio" data-note="${esc(n.id)}" aria-haspopup="dialog" ${rec.active && rec.noteId === n.id ? 'aria-disabled="true"' : ''}>${icon('trash', 'icon icon-sm')}${t('recordings.delete')}</button></span></div></div>`;
   return ''; // không có file ghi âm: dòng nguồn ở tSourceHtml ghi luôn (#186)
 }
 export function sidePaneHtml(n) { return `<div class="pane pane-side" id="side-pane">${ui.chatOpen ? chatPaneHtml(n) : transcriptPaneHtml(n)}</div>`; }
@@ -442,24 +452,6 @@ export function transcriptSrt(n) {
     if (end <= t) end = t + 0.5; // hai đoạn cùng mốc bắt đầu (dữ liệu cũ đã làm tròn giây): vẫn hiện nửa giây
     return `${i + 1}\n${srtTime(t)} --> ${srtTime(end)}\n${whoName(n, l[0])}: ${l[1]}\n`;
   }).join('\n');
-}
-
-/* ---------- Xuất file: menu sổ cạnh nút, mục chưa dùng được thì khoá kèm lý do ---------- */
-export function exportMenu(noteId, btn: HTMLElement) {
-  const n = noteById(noteId); const data = { note: n.id };
-  const noSum = n.enhanced ? '' : t('editor.exp.noSummary'); const noT = n.transcript.length ? '' : t('editor.exp.noTranscript');
-  openMenu(btn, [
-    { label: t('editor.exp.slack'), icon: 'copy', action: 'copy-slack', data, disabled: !!noSum, hint: noSum },
-    { label: t('editor.exp.copyMd'), icon: 'copy', action: 'copy-summary-md', data, disabled: !!noSum, hint: noSum },
-    { label: t('editor.exp.summaryMd'), icon: 'download', action: 'export-summary-md', data, disabled: !!noSum, hint: noSum },
-    { label: t('exporter.share.menuPage'), icon: 'globe', action: 'share-page', data, sepBefore: true, dialog: true },
-    ...(bridge()?.sharePdf ? [{ label: t('exporter.share.menuPdf'), icon: 'download', action: 'share-pdf', data, dialog: true }] : []),
-    { label: t('editor.exp.fullMd'), icon: 'notes', action: 'export-md', data, sepBefore: true },
-    { label: t('media.export.zip'), icon: 'download', action: 'export-zip', data, disabled: !noteMediaIds(n).length, hint: noteMediaIds(n).length ? '' : t('media.export.noImages') },
-    { label: t('editor.exp.txt'), icon: 'notes', action: 'export-txt', data, disabled: !!noT, hint: noT },
-    { label: t('editor.exp.srt'), icon: 'clock', action: 'export-srt', data, disabled: !!noT, hint: noT },
-    { label: t('editor.exp.audio'), icon: 'mic', action: 'download-audio', data, disabled: !n.audio, hint: n.audio ? '' : t('editor.exp.noAudio') },
-  ], { label: t('editor.export') });
 }
 
 /* ---------- Phân tích ---------- */
