@@ -295,6 +295,36 @@ Với model lớn, một request có thể lâu hơn lời nói (#330). Khi đó
 
 Khi chép lại, app chia file thành các đoạn tối đa 30 giây. Đoạn nào có dòng người dùng đã sửa, đã đổi người nói, đang mở ô sửa hay đã xoá (`tGone`) thì app giữ nguyên lời thoại trực tiếp của cả đoạn đó (`liveChunks`). App không cắt âm thanh theo mốc của dòng đã sửa, vì whisper bỏ mất chữ khi âm thanh bị cắt giữa câu. Dòng nằm trên ranh giới của hai đoạn thì app giữ cả hai đoạn. Nếu chép lại bị lỗi, bị huỷ hay không ra dòng nào, app giữ lời thoại trực tiếp rồi làm tiếp các bước sau.
 
+### Dịch trực tiếp
+
+App dịch câu tiếng Anh của "Người khác" sang tiếng Việt trong lúc ghi (#287, #328, #329). Mặc định tắt (`recording.translate`). Model là Hy-MT3 1.8B (GGUF, Apache-2.0, 1,35 GB), chạy bằng `llama-server` của llama.cpp. Không có chữ nào ra khỏi máy.
+
+1. `LiveSession` chép xong một câu. Câu gốc hiện ngay.
+2. `src/recording/live-translate.ts` chọn câu cần dịch: track "Người khác" và ngôn ngữ đã dùng để chép là `en`.
+3. `Translator` (`src/transcript/translate.ts`) xếp hàng và gửi một request một lúc. Câu mới nhất đi trước. Request kèm 4 câu trước và các tên có trong câu (người dự, từ điển riêng).
+4. `electron/translate.ts` soạn đề bài (`translate-text.ts`) và gọi `llama-server`. Câu trả về rỗng, quá dài hay mất tên thì app bỏ.
+5. Bản dịch thay chỗ câu gốc ở màn đang ghi và cửa sổ nổi. App chỉ giữ bản dịch trong bộ nhớ, không ghi vào ghi chú.
+
+Các luật của hàng đợi:
+
+- Câu chưa có bản dịch sau 8 giây kể từ lúc câu gốc hiện thì app bỏ (`LATE_MS`).
+- Whisper đang chép một đoạn thì app huỷ request dịch và gửi lại sau. Mỗi câu nhường một lần. Mỗi lượt bận nhường tối đa 2,5 giây (`HOLD_MS`).
+- Lỗi dịch không hiện thông báo và không đụng tới phần ghi hay chép lời.
+
+`llama-server` chỉ chạy khi đang ghi và có bật dịch:
+
+- Server nghe ở 127.0.0.1, cổng trống bất kỳ. Mỗi lần chạy có key mới, truyền qua biến môi trường `LLAMA_API_KEY`.
+- Tham số giới hạn tài nguyên (`llamaArgs`): ngữ cảnh 2048 token, một slot, tối đa 4 luồng CPU, không giữ prompt trong RAM (`--cache-ram 0`).
+- Khi dừng ghi, tắt dịch, renderer thoát hay thoát app, tiến trình chính dừng server. Tiến trình chính tự theo trạng thái ghi, không chờ renderer báo.
+- Server thoát giữa chừng thì câu sau chạy lại server, tối đa 3 lần trong một lượt.
+- Log ở `<userData>/logs/llama-server.log`. Log không có lời thoại.
+
+Model tải bằng trình tải của model whisper (`electron/whisper-download.ts`, `TRANSLATE_MODEL`) vào `<userData>/models/translate`. Xoá toàn bộ dữ liệu dừng server và làm rỗng log, nhưng giữ model đã tải (như model whisper).
+
+Để build server lúc dev, chạy `bash scripts/fetch-llama.sh`. Không có binary thì app không hiện nút **Dịch**. `scripts/whisper-bundle.mjs` chép và kiểm binary cho bản đóng gói (`Contents/Resources/llama/bin`).
+
+Đo với model thật: `TRANSLATE_MODEL=<file .gguf> npm run test:translate-latency`. Kết quả ở [reports/live-translation-2026-12-28.md](reports/live-translation-2026-12-28.md).
+
 ## Model whisper tải thêm
 
 Bản cài không có model whisper hay model tách người nói (#56). Spec viết cho bản có model đóng gói. Bản desktop khác spec ở chỗ này.
@@ -632,7 +662,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:tray-action` | chính → cửa sổ chính | mục đã bấm trong menu: `'start'`, `'stop'`, `'pause'`, `'resume'` và các nút của cửa sổ nổi | `window.tawny.tray.onAction` |
 | `tawny:popup-show` | cửa sổ chính → chính | `{ kind: 'card', app, title, always }`, `{ kind: 'bar', title, live, other, quiet, remind, end, warn }` hoặc `{ kind: 'after', state, title, line, kept, step }`, kèm `theme` | `window.tawny.popup.show` |
 | `tawny:popup-live` | cửa sổ chính → chính → popup | `{ seconds, paused, mic, sys, who, writing }`, đo 10 lần mỗi giây, chỉ gửi khi đổi | `window.tawny.popup.live`, `window.tawnyPopup.onLive` |
-| `tawny:popup-lines` | cửa sổ chính → chính → popup | 200 câu cuối `{ id, text, t, who, tr }`, chỉ gửi khi đổi | `window.tawny.popup.lines`, `window.tawnyPopup.onLines` |
+| `tawny:popup-lines` | cửa sổ chính → chính → popup | 200 câu cuối `{ id, text, t, voice, who, tr, wait }`, chỉ gửi khi đổi | `window.tawny.popup.lines`, `window.tawnyPopup.onLines` |
 | `tawny:popup-notice`, `tawny:popup-main` | cửa sổ chính → chính | chữ của thông báo macOS; hiện cửa sổ chính | `window.tawny.popup.notify`, `openMain` |
 | `tawny:popup-hide` | cửa sổ chính → chính | | `window.tawny.popup.hide` |
 | `tawny:popup-show`, `tawny:popup-place`, `tawny:popup-leave` | chính → popup | nội dung cần vẽ; góc và chiều cao tấm cao; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onPlace`, `onLeave` |
@@ -642,6 +672,8 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
 | `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
 | `tawny:inbox-file` | chính → cửa sổ chính | trạng thái thư mục: `dir`, `status`, số file chờ nhập, file lỗi | `window.tawny.inbox.onChange` |
+| `tawny:send` | cửa sổ chính → chính | `state`, `slack-add`, `notion-connect`, `notion-search`, `notion-target`, `remove`, `test`, `send`, `reset` (#155). Không lệnh nào trả webhook hay token. | `window.tawny.send` |
+| `tawny:send-link`, `tawny:send-linked` | chính → cửa sổ chính → chính | link trang Notion của ghi chú, trước và sau mỗi lô. Tiến trình chính chờ link ghi xong xuống đĩa rồi mới gửi tiếp. Sau 10 giây không có trả lời thì dừng gửi. | `window.tawny.send.onLink` |
 | `tawny:share-pdf` | cửa sổ chính → chính | HTML tự chứa của trang chia sẻ (#158); trả byte của file PDF. Chân trang (tên, ngày, số trang) lấy từ `<title>` và `<meta name="footer">` của trang; thiếu thẻ meta thì không có chân trang. Trang nạp trong cửa sổ ẩn có sandbox, tắt JavaScript, session trong bộ nhớ chặn mọi request; cửa sổ đóng cả khi lỗi, hạn 120 giây | `window.tawny.sharePdf` |
 
 Tiến trình chính kiểm nơi gửi. `rec-state` và các tin popup của cửa sổ chính chỉ nhận từ trang `app://tawny` không phải popup. Tin của popup chỉ nhận từ đúng `webContents` của popup. Nội dung được kiểm kiểu và cắt độ dài (`parsePopupView`).
@@ -757,6 +789,16 @@ App ghi tóm tắt lỗi vào `pstatus` của nhà cung cấp, trừ lỗi nội
 - Nếu máy không mã hoá được (`safeStorage` không dùng được), key được giữ trong cấu hình của app như bản web.
 - Kết quả và lỗi không chứa key hay nội dung trả về thô của nhà cung cấp.
 
+### Webhook Slack và token Notion (#155)
+
+- Webhook và token nằm trong `secrets.json` cùng API key, id bắt đầu bằng `send:`. Lệnh `tawny:secret` không nhận các id này.
+- Nếu máy không mã hoá được, app không cho nối Slack và Notion. Webhook và token không bao giờ nằm trong cấu hình của app.
+- Tiến trình chính gọi Slack và Notion (`electron/send*.ts`), chỉ khi người dùng bấm nút. Câu lỗi không chứa nội dung trả về của hai dịch vụ.
+- Link trang Notion và id các khối đã gửi nằm trong ghi chú (`links.notion`), có trong bản sao lưu.
+- Khi gửi lại, app chỉ xoá khối do app tạo và chưa bị sửa. App đọc lại từng khối ngay trước khi xoá. Khối khác trên trang được giữ.
+- Tên trang, cột ngày và cột người dự được cập nhật khi gửi lại, trừ khi người dùng đã sửa. Dấu tick chuyển sang việc mới khi chữ của việc gần như không đổi.
+- App chỉ báo đã ngắt kết nối hay đã xoá key khi `secrets.json` trên ổ đĩa đã đổi.
+
 ### Lỗi và cách xử lý
 
 | Tình huống | Thông báo | Cách xử lý |
@@ -797,6 +839,7 @@ Các biến môi trường sau dùng khi thử hoặc test, chỉ khi chạy t�
 
 - `TAWNY_WHISPER_BIN`: đường dẫn whisper-server khác. Đặt `off` để không chạy server.
 - `TAWNY_WHISPER_MODEL`: đường dẫn file model.
+- `TAWNY_LLAMA_BIN`, `TAWNY_LLAMA_MODEL`: `llama-server` và model dịch khác. Đặt `TAWNY_LLAMA_BIN=off` để không có phần dịch.
 
 ## Chạy dev với whisper.cpp trên máy
 

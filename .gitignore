@@ -20,3 +20,6 @@ resources/diarize
 resources/diarize-src
 test-results-qa
 playwright-report-qa
+# llama.cpp build và bản chép để đóng gói, cho phần dịch trực tiếp (scripts/fetch-llama.sh, scripts/whisper-bundle.mjs)
+resources/llama
+resources/llama-bundle

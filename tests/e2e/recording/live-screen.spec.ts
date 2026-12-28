@@ -75,6 +75,15 @@ for (const [w, h] of [[1280, 820], [900, 700], [360, 560]] as const) {
     await wheel(page, -400); await expect(reading(page)).toBeVisible(); await wheel(page, 4000); await expect(reading(page)).toHaveCount(0);
   });
 
+  test(`${w}×${h}: đang đọc lại mà bản dịch tới cho các dòng phía trên khung: dòng đang nhìn không dời (#287)`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h }); await startLive(page); await say(page, ...LONG.slice(0, 60)); await page.waitForTimeout(STAY);
+    // Ghi hai kênh cần bản desktop: thêm đúng phần tử mà tLine vẽ, rồi điền chữ như stageTranslated
+    await page.evaluate(() => document.querySelectorAll('#transcript-list .t-line .t-text').forEach(x => { const s = document.createElement('span'); s.className = 't-tr'; x.after(s); }));
+    await wheel(page, -300); await expect(reading(page)).toBeVisible(); await wheel(page, -500); await page.waitForTimeout(300); const was = await firstSeen(page);
+    const filled = await page.evaluate(() => { const top = document.querySelector('#transcript-body')!.getBoundingClientRect().top; const l = [...document.querySelectorAll('#transcript-list .t-line')].filter(x => x.getBoundingClientRect().bottom < top && x.querySelector('.t-tr')); l.slice(-5).forEach(x => { x.querySelector('.t-tr')!.textContent = 'Bản dịch vừa tới của câu này.'; }); return l.slice(-5).map(x => (x.querySelector('.t-tr') as HTMLElement).offsetHeight); });
+    expect(filled).toHaveLength(5); expect(Math.min(...filled)).toBeGreaterThan(10); await page.waitForTimeout(200); expect(await firstSeen(page)).toEqual(was);
+  });
+
   test(`${w}×${h}: không cuộn ngang, không nút nào bị cắt; thông báo và thẻ họp không che nút Dừng`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h }); await startLive(page, { both: true }); await say(page, 'Một câu.');
     await page.evaluate(() => { const d = document.querySelector('.detect-root')!; d.innerHTML = '<div class="detect-card"><strong>Meeting</strong><p>Zoom</p></div>'; });

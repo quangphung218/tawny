@@ -126,16 +126,18 @@ export function applyConnect(p, r, prevModel = ''): string {
   return model;
 }
 /** Xoá key của nhà cung cấp: xoá khỏi Keychain/hồ sơ, xoá trạng thái kết nối và model đã chọn.
-    Đang dùng nhà cung cấp này thì model của slot thành rỗng. Người gọi tự save(). */
-export function removeKey(pid) {
+    Đang dùng nhà cung cấp này thì model của slot thành rỗng. Người gọi tự save().
+    Trả false và giữ nguyên cấu hình khi key vẫn còn trên đĩa. */
+export function removeKey(pid): boolean {
   const a = aiCfg();
-  deleteKey(a.profiles, pid);
+  if (!deleteKey(a.profiles, pid)) return false;
   delete a.pstatus[pid];
   if (a.profiles[pid]) delete a.profiles[pid].model;
   for (const slot of ['stt', 'llm']) {
     const c = a[slot];
     if (c.provider === pid) { c.model = ''; c.key = ''; a.status[slot] = null; }
   }
+  return true;
 }
 
 /** Câu báo khi câu trả lời của model trên máy dừng giữa chừng (llmChat ném kind 'stream', 'incomplete', 'length', 'filtered', #85).

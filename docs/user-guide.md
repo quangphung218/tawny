@@ -255,6 +255,7 @@ To control the recording:
 - To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
 - When Tawny records both sides, it detects the language of the other people from their first 30 seconds of speech. Your voice uses the meeting language. If you selected a meeting language yourself, Tawny uses it for both sides.
 - To change a language during the recording, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
+- To translate the other people, click **Translate**. See [Live translation](#live-translation).
 - **Ask**, **Send minutes** (or **Export**), **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
 - If the other side has no sound for 1 minute, Tawny tells you one time. Check the speaker or the meeting app.
@@ -398,6 +399,22 @@ While the card shows, you can also use the keyboard:
 The card closes after 10 seconds, unless the pointer is on it.
 
 The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, and browsers. Tawny does not know which browser tab uses the microphone. Thus, the card shows "Google Meet" only if the calendar meeting has a Google Meet link. If not, the card shows the browser name and has no **Always record** button.
+
+### Live translation
+
+Tawny can translate the English sentences of the other people to Vietnamese during a recording. The translation runs on your computer. Tawny does not send the text to a server.
+
+1. Start a recording that has your microphone and the other people.
+2. Click **Translate** (*Dịch*) in the recording bar. In a narrow window, click **+**, then **Translate to Vietnamese**.
+3. The first time, Tawny asks to download the translation model (about 1.3 GB). Click **Download and turn on**. The button shows the progress.
+
+The English sentence shows first. When the translation is ready, it replaces the sentence, and the English text moves above it in small letters. If a translation takes more than 8 seconds, Tawny keeps only the English sentence.
+
+- To stop the translation, click **Translate** again. If you click it during the download, the download pauses. Click it again to continue.
+- Tawny translates only the sentences that come after you turn it on.
+- The note keeps the English transcript. Tawny does not save the translation.
+- To cancel the download or to delete the model, open **Settings** › **AI models** › **Live translation**.
+- The button does not show if Tawny records only your microphone, or if there is no speech model.
 
 ### Live transcript window
 
@@ -767,7 +784,7 @@ To see the shortcuts, press `?` at any time.
 
 ## Export and delete data
 
-Tawny stores all notes, transcripts, and recordings only on this computer.
+Tawny stores all notes, transcripts, and recordings on this computer.
 
 **Send the minutes:** When a note has a summary, click **Send minutes**. The parts that go to the file stay bright. The rest of the window becomes dim. At first, only the title, the date, the attendees, and the summary go to the file. Choose one of these options:
 
@@ -804,9 +821,39 @@ The page is one file. It opens in a browser without Tawny and without the intern
 - Safari cannot play some recordings, for example recordings longer than about 100 minutes. The page then shows a message. Open the file in Chrome or Firefox to listen.
 - A PDF does not include the recording.
 
+**Send minutes to Slack or Notion (desktop):** Tawny sends nothing until you click a send button.
+
+To connect Slack:
+
+1. In Slack, create an app and turn on **Incoming Webhooks**. Select a channel and copy its webhook URL.
+2. In Tawny, open **Settings › Integrations** and click **Connect Slack**.
+3. Enter a channel name, paste the URL, and click **Connect Slack**. Each webhook sends to one channel.
+
+To connect Notion:
+
+1. In Notion, create an internal connection that can read, insert, and update content. Copy its token.
+2. In Notion, open the page or database for your minutes. Select **••• › Connections** and add your connection.
+3. In Tawny, open **Settings › Integrations** and click **Connect Notion**. Paste the token, then select the page or database.
+
+To make sure that a connection works, click **Send a test**. In Slack, a short message shows in the channel. In Notion, Tawny creates a test page and moves it to the trash.
+
+To send the minutes:
+
+1. Click **Send minutes** › **Choose the parts…** and turn on the parts to send.
+2. Click **Send to Slack** or **Send to Notion**. The first time, Tawny shows what it will send and who can see it. To continue, click **Send**.
+
+- Tawny does not send images or the recording to Slack or Notion.
+- In Notion, each task is a checkbox with the name of the person.
+- When you send the same note to Notion again, Tawny updates the same page. The text that you added and the tasks that you ticked stay. If you change the words of a ticked task in Tawny, the old task stays on the page and the new one is not ticked.
+- Tawny also keeps text, colors, columns, and the page title that you changed in Notion. A message then shows the number of parts that Tawny kept.
+- If you turn on **Hide names** after the first send, read the page again. Parts that you edited or moved can still show names. The Notion page history and the options of the attendees column also keep the old names.
+- In Slack, each send adds new messages.
+- If a send stops before the end, send again. Tawny sends only the missing parts. For Slack, this works until you quit Tawny.
+- To remove a webhook or token from this computer, click **Disconnect**. The minutes in Slack and Notion stay.
+
 **Export everything:** Use **Settings › Data and backup › Export Markdown**. The result is one file to read. You cannot restore data from it.
 
-**Backup and restore:** **Settings › Data and backup › Backup** downloads a `.json` file. The file has your notes, the notes in the trash, folders, tags, templates, and settings. It does not include audio files or API keys. **Restore…** reads that file back. Tawny asks before it replaces your current data. If the file is damaged or comes from a newer version, Tawny does not change your data.
+**Backup and restore:** **Settings › Data and backup › Backup** downloads a `.json` file. The file has your notes, the notes in the trash, folders, tags, templates, and settings. It does not include audio files, API keys, webhooks, or tokens. **Restore…** reads that file back. Tawny asks before it replaces your current data. If the file is damaged or comes from a newer version, Tawny does not change your data.
 
 **Markdown copy in a folder (desktop):** Open **Settings › Data and backup › Markdown copy in a folder › Choose folder…**. Select a folder, for example an Obsidian vault. Tawny then keeps one `.md` file for each note in that folder.
 
@@ -844,6 +891,7 @@ The **Settings** screen has these sections:
 | AI models | Speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |
 | Calendar and auto-detect | Mac calendar, send tasks to Reminders (Mac), **Ask when a meeting starts** and the choice for each meeting app, switch to a newly connected microphone |
+| Integrations | Desktop: connect, test, and disconnect Slack and Notion |
 | Privacy | Reminder to tell participants, notice text, auto-delete recordings, privacy policy |
 | Data and backup | Backup, restore, export, delete recordings, delete everything |
 | Shortcuts (Other) | Shortcut list and the global recording shortcut |

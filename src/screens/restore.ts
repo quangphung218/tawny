@@ -6,6 +6,7 @@ import { toast } from '../core/toast';
 import { readBackup, restoreBackup, restoreMedia } from '../data/backup';
 import { saved } from '../data/save';
 import { applySavedShortcut } from '../desktop/shortcut';
+import { sendingNow } from '../export/send-to';
 import { t } from '../i18n';
 import { confirmModal } from '../overlays/modal';
 import { proc } from '../processing';
@@ -18,6 +19,7 @@ import { go, render } from '../router';
 export function restoreBlocked(): string {
   if (rec.active || rec.starting) return t('restore.busyRec');
   if (proc.noteId) return t('restore.busyProc');
+  if (sendingNow()) return t('send.fail.running');
   return '';
 }
 

@@ -6,7 +6,7 @@
 //   - npm packages: the main-process tree of `dependencies` and the renderer tree of what src/ imports (Vite bundles it), read
 //     from package-lock.json (productionPackages), and their LICENSE files in node_modules.
 //     Adding a dependency without re-running this script makes the unit test fail.
-//   - binaries and models downloaded by scripts/fetch-whisper.sh, scripts/whisper-dev*.mjs and scripts/fetch-diarize.mjs, and
+//   - binaries and models downloaded by scripts/fetch-whisper.sh, scripts/fetch-llama.sh, scripts/whisper-dev*.mjs and scripts/fetch-diarize.mjs, and
 //     Electron itself: kept by hand in BUNDLED below. Licences checked at the source on 2026-12-03 (see each `checked` field).
 //     The unit test fails when a fetch script names a model, archive or download URL that BUNDLED does not mention.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -19,6 +19,9 @@ import { DEFAULT_DEV_MODEL, VAD_MODEL } from './whisper-dev-env.mjs';
 export const ROOT = path.resolve(import.meta.dirname, '..');
 export const OUT = path.join(ROOT, 'THIRD_PARTY_NOTICES.md');
 
+/** Revision of the translation model, as in TRANSLATE_MODEL (electron/whisper-models.ts) */
+const TRANSLATE_REV = '02969629feae5b30a9c084179517a5de188f8862';
+
 const read = file => readFileSync(path.join(ROOT, file), 'utf8');
 const lock = () => JSON.parse(read('package-lock.json'));
 
@@ -26,6 +29,13 @@ const lock = () => JSON.parse(read('package-lock.json'));
 export function whisperTag() {
   const m = read('scripts/fetch-whisper.sh').match(/WHISPER_TAG="\$\{WHISPER_TAG:-([^}]+)\}"/);
   if (!m) throw new Error('WHISPER_TAG not found in scripts/fetch-whisper.sh');
+  return m[1];
+}
+
+/** llama.cpp tag pinned in scripts/fetch-llama.sh. */
+export function llamaTag() {
+  const m = read('scripts/fetch-llama.sh').match(/^LLAMA_TAG="?(?:\$\{LLAMA_TAG:-)?(v[\d.]+)/m);
+  if (!m) throw new Error('LLAMA_TAG not found in scripts/fetch-llama.sh');
   return m[1];
 }
 
@@ -60,6 +70,7 @@ SOFTWARE.`;
  */
 export function bundled() {
   const tag = whisperTag();
+  const llama = llamaTag();
   const electron = lockedVersion('electron');
   const segmentation = MODELS.find(m => m.file.startsWith('pyannote'));
   const embedding = MODELS.find(m => m.file.startsWith('3dspeaker'));
@@ -112,6 +123,31 @@ export function bundled() {
       files: [VAD_MODEL],
       urls: ['https://huggingface.co/ggml-org/whisper-vad/resolve/main/'],
       checked: 'https://huggingface.co/ggml-org/whisper-vad (license: mit), https://github.com/snakers4/silero-vad/blob/master/LICENSE',
+    },
+    {
+      name: 'llama.cpp / ggml (`llama-server`)',
+      version: llama,
+      license: 'MIT',
+      copyright: ['Copyright (c) 2023-2026 The ggml authors'],
+      source: 'https://github.com/ggml-org/llama.cpp',
+      where: 'Contents/Resources/llama/bin/llama-server',
+      files: [],
+      urls: ['https://github.com/ggml-org/llama.cpp'],
+      checked: `https://github.com/ggml-org/llama.cpp/blob/${llama}/LICENSE`,
+      note: '`llama-server` is built from source and statically links code that llama.cpp vendors: cpp-httplib (MIT, Copyright (c) 2017 yhirose), JSON for Modern C++ (MIT, Copyright (c) 2013-2025 Niels Lohmann), Wuffs (MIT or Apache-2.0, Copyright 2023 The Wuffs Authors), rotate-bits (MIT, Copyright (c) 2021 William Casarin), miniaudio (public domain or MIT-0, David Reid), and public domain SHA-1 (Steve Reid) and SHA-256 (Igor Pavlov) code. The MIT notices of these libraries are the MIT text below with the copyright lines given here.',
+    },
+    {
+      name: 'Hy-MT3 1.8B translation model, GGUF format',
+      version: `commit ${TRANSLATE_REV.slice(0, 7)}`,
+      license: 'Apache-2.0',
+      copyright: ['Copyright (C) Tencent'],
+      source: 'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF',
+      where: 'not in the installer: downloaded in the app into <app data>/models/translate/',
+      // TRANSLATE_MODEL ở electron/whisper-models.ts; tests/unit/third-party-notices.test.ts so
+      files: ['Hy-MT3-1.8B-Q4_K_M.gguf'],
+      urls: [`https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/${TRANSLATE_REV}/`],
+      checked: 'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF (license: apache-2.0)',
+      note: 'Used unmodified. The user downloads it when they turn on live translation, checked against a SHA-256 list.',
     },
     {
       name: 'sherpa-onnx (`sherpa-onnx-offline-speaker-diarization` and its libraries)',

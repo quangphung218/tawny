@@ -14,6 +14,7 @@ import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
 import { flushMdFolder, resetMdFolder, setupMdFolder } from './md-folder.js';
 import { resetInbox, setupInbox, stopInbox } from './inbox.js';
 import { closeSharePdf, setupSharePdf } from './share-pdf.js';
+import { isSendId, setupSend, type Sender } from './send.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
 import { killDecodeNow, setupAudioDecode } from './audio-decode.js';
 import { killOcrNow, setupOcr } from './ocr.js';
@@ -23,7 +24,8 @@ import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from '.
 import { devEnv, stripSwitches } from './launch-guard.js';
 import { killMeetingDetectNow, setupMeetingDetect } from './meeting-detect.js';
 import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
-import { setupWhisperModels, wipeModelChoice } from './whisper-download.js';
+import { killTranslateNow, quitTranslate, setupTranslate, stopTranslate, translateRec, translateRunning } from './translate.js';
+import { setupWhisperModels, translateModelFile, wipeModelChoice } from './whisper-download.js';
 import { killLiveWhisperNow, liveWhisperRunning, stopLiveWhisper, useLiveWhisper } from './whisper-live.js';
 import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, forgetPopupPlace, hidePopup, isPopupAction, isPopupSender, popupCardShown, popupDrag, popupHold, popupHover, popupLines, popupLive, popupResize, refreshPopup, setupMeetingPopup, showPopup, warmPopup, type PopupAction } from './meeting-popup.js';
@@ -232,11 +234,16 @@ const decryptKey = (data: Buffer) => safeStorage.decryptString(data);
 const keyState = (id: string) => readStoredKey(readSecrets()[id], safeStorage.isEncryptionAvailable(), decryptKey);
 function storedKey(id: string) { return keyState(id).key; }
 function saveKey(id: string, key: string) {
-  readSecrets()[id] = safeStorage.encryptString(key).toString('base64');
-  writeSecrets();
+  const s = readSecrets(); const was = s[id]; s[id] = safeStorage.encryptString(key).toString('base64');
+  try { writeSecrets(); } catch (e) { if (was === undefined) delete s[id]; else s[id] = was; throw e; }
 }
 
+// Nơi gửi biên bản (#155, electron/send.ts): webhook Slack và token Notion nằm cùng file, renderer không hỏi được qua 'tawny:secret'
+let sender: Sender | null = null;
+/** Ném lỗi khi không ghi được file: mục đó vẫn còn trên đĩa nên trong bộ nhớ cũng phải còn */
+const dropKey = (id: string) => { const s = readSecrets(); const was = s[id]; if (was === undefined) return; delete s[id]; try { writeSecrets(); } catch (e) { s[id] = was; throw e; } };
 function setupSecrets() {
+  sender = setupSend({ isAppUrl, secrets: { available: () => safeStorage.isEncryptionAvailable(), ids: () => Object.keys(readSecrets()), read: keyState, save: saveKey, drop: dropKey } });
   // Gọi đồng bộ (sendSync): màn Model AI cần biết đã có key hay chưa ngay lúc vẽ.
   // 'set'/'delete' còn dùng cho chuyển dữ liệu cũ (data/migrate.ts) và Xoá toàn bộ dữ liệu; không có op đọc key.
   ipcMain.on('tawny:secret', (e, op: string, id?: string, value?: string) => {
@@ -245,12 +252,11 @@ function setupSecrets() {
       const ok = safeStorage.isEncryptionAvailable();
       if (op === 'available') { e.returnValue = ok; return; }
       // Key đã lưu mà không giải mã được (đổi tên app, electron/secret-read.ts): renderer báo nhập lại lúc mở app
-      if (op === 'unreadable') { e.returnValue = unreadableIds(readSecrets(), ok, decryptKey); return; }
-      if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
-      const s = readSecrets();
+      if (op === 'unreadable') { e.returnValue = unreadableIds(readSecrets(), ok, decryptKey).filter(x => !isSendId(x)); return; }
+      if (!ok || typeof id !== 'string' || !id || isSendId(id)) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
       if (op === 'has') { const k = keyState(id); e.returnValue = { has: !!k.key, hint: keyHint(k.key), ...(k.unreadable ? { unreadable: true } : {}) }; return; }
       if (op === 'set' && typeof value === 'string') { saveKey(id, value); e.returnValue = true; return; }
-      if (op === 'delete') { if (id in s) { delete s[id]; writeSecrets(); } e.returnValue = true; return; }
+      if (op === 'delete') { dropKey(id); e.returnValue = true; return; }
       e.returnValue = false;
     } catch {
       e.returnValue = op === 'has' ? { has: false, hint: '' } : op === 'unreadable' ? [] : false;
@@ -313,12 +319,15 @@ function setupSecrets() {
   // (electron/wipe.ts). Xong thì renderer ghi trạng thái trống (không có dữ liệu mẫu).
   ipcMain.handle('tawny:wipe', async e => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    // Trước mọi bước có thể lỗi: huỷ lần gửi, lần nối đang chờ phản hồi rồi bỏ webhook và token (#155)
+    // Lỗi ở đây không chặn các bước xoá sau; renderer nhận false và báo chưa xoá hết trên đĩa
+    const gone = sender?.reset() !== false;
     // Thư mục nhập tự động (#157): dừng trước khi xoá kho, để không file nào được nhập vào kho vừa xoá
     await resetInbox();
     await wipeUserData({
       clearStorageData: o => session.defaultSession.clearStorageData(o as Electron.ClearStorageDataOptions),
       clearCache: () => session.defaultSession.clearCache(),
-      stopJobs: () => { killDiarizeNow(); stopDiarizeDownload(); wipeModelChoice(); killAgentsNow(); },
+      stopJobs: () => { killDiarizeNow(); stopDiarizeDownload(); wipeModelChoice(); killAgentsNow(); void stopTranslate(); },
       wipeNotes: () => notes.wipe(),
       userData: app.getPath('userData'),
     });
@@ -327,7 +336,7 @@ function setupSecrets() {
     // Chỉ mục thư mục Markdown (#165): chứa tiêu đề ghi chú. File trong thư mục do renderer quyết (md-folder 'wipe') trước bước này
     resetMdFolder();
     await forgetPopupPlace();
-    return true;
+    return gone;
   });
 
   // Kết nối nhà cung cấp đám mây: gọi API ở đây, quy tắc lưu key nằm ở ai-connect.ts.
@@ -516,7 +525,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   const recording = trayRecording();
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi; không còn ghi chú nào đang mở (#177)
-  setTrayState({ active: false }); syncShotShortcut(); menuNote = false; setupMenu();
+  setTrayState({ active: false }); translateRec(false); syncShotShortcut(); menuNote = false; setupMenu();
   // Cửa sổ nổi không tự ẩn lúc đang ghi (#288): bản ghi của trang này đã dừng
   closeMeetingNotice(); hidePopup();
   notice.set({ recording });
@@ -568,11 +577,11 @@ function setupWhisper() {
   // Thoát app thì tắt server, chờ nó thoát hẳn rồi mới thoát tiếp
   let stopped = false;
   app.on('will-quit', e => {
-    if (stopped || !(whisperRunning() || liveWhisperRunning())) { killWhisperNow(); killLiveWhisperNow(); return; }
+    if (stopped || !(whisperRunning() || liveWhisperRunning() || translateRunning())) { killWhisperNow(); killLiveWhisperNow(); killTranslateNow(); return; }
     e.preventDefault();
-    Promise.all([stopWhisper(), stopLiveWhisper()]).finally(() => { stopped = true; setImmediate(() => app.quit()); });
+    Promise.all([stopWhisper(), stopLiveWhisper(), quitTranslate()]).finally(() => { stopped = true; setImmediate(() => app.quit()); });
   });
-  process.on('exit', () => { killWhisperNow(); killLiveWhisperNow(); });
+  process.on('exit', () => { killWhisperNow(); killLiveWhisperNow(); killTranslateNow(); });
   return prepareWhisper().catch(() => '');
 }
 
@@ -625,6 +634,8 @@ if (primary) app.whenReady().then(async () => {
   setupInbox({ isAppUrl, window: () => mainWindow });
   app.on('will-quit', stopInbox);
   await setupWhisper();
+  // Dịch trực tiếp (#287): llama-server chỉ chạy lúc ghi có bật dịch
+  await setupTranslate(isAppUrl, translateModelFile);
   setupWhisperModels(isAppUrl);
   // Model tách người nói tải theo nhu cầu (#56); lượt tải dở người dùng đã bấm thì tải tiếp
   setupDiarizeModels(isAppUrl, diarizeRoot);
@@ -688,7 +699,7 @@ function setupPopup() {
 /* ---------- Icon menubar (macOS): trạng thái ghi từ renderer, mục đã bấm gửi lại cửa sổ chính ---------- */
 function setupTray() {
   // Menu Ghi âm đổi nhãn theo cùng trạng thái (setupMenu tự bỏ qua khi chỉ đồng hồ đổi)
-  ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) { setTrayState(s); syncShotShortcut(); setupMenu(); } });
+  ipcMain.on('tawny:rec-state', (e, s: unknown) => { if (isAppUrl(e.senderFrame?.url || '')) { setTrayState(s); translateRec(trayRecording()); syncShotShortcut(); setupMenu(); } });
   // electron:dev không có dist/ mới nhất: lấy thẳng public/tray
   const iconDir = DEV_URL ? path.join(app.getAppPath(), 'public', 'tray') : path.join(WEB_ROOT, 'tray');
   createTray({

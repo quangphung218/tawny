@@ -5,8 +5,9 @@
 /** Request gửi sang tiến trình chính: body đã đọc thành byte (chuỗi JSON hoặc form có file WAV). */
 /** Một model whisper trong danh mục (electron/whisper-download.ts ModelRow) */
 export interface WModelRow { id: string; file: string; sizeMB: number; quality: number; speed: number; recommended?: boolean; state: 'none' | 'partial' | 'ready' | 'downloading'; have: number; total: number; active: boolean; error?: string }
-/** ready: whisper-server đóng gói đã có model (chưa có thì ghi chú vào hàng chờ, #56) */
-export interface WModelsList { models: WModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string; ready: boolean }
+/** translate: model dịch trực tiếp (#287), null khi app không có llama-server.
+    ready: whisper-server đóng gói đã có model (chưa có thì ghi chú vào hàng chờ, #56) */
+export interface WModelsList { models: WModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string; ready: boolean; translate?: WModelRow | null }
 /** Model tách người nói tải theo nhu cầu (#56, electron/diarize-models.ts) */
 export interface DModelState { state: 'none' | 'partial' | 'downloading' | 'ready'; have: number; total: number; error?: string }
 
@@ -109,7 +110,7 @@ export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: fa
     StopState: bản ghi tự dừng, người dùng không bấm. lost-mic, lost-both: mất micro, hay mất cả micro lẫn âm thanh của người khác. */
 export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; tr?: boolean; theme: 'light' | 'dark' }
   | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; theme: 'light' | 'dark' };
 export type BarWarn = 'zero' | 'quiet' | 'lost';
 export type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
@@ -118,7 +119,7 @@ export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: Who; writing: boolean }
 export type Who = '' | 'me' | 'them' | 'both';
 /** Một câu đã chép. voice, who: màu và tên của người nói, '' khi chưa biết ai nói. tr (bản dịch) để trống: chờ mảnh 6 của #328 */
-export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string }
+export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string; wait?: boolean }
 /** Chữ của thông báo macOS thay cho thẻ nổi */
 export interface PopupNotice { title: string; body: string; record: string; dismiss: string }
 /** always: đặt Luôn ghi cho app rồi ghi luôn; keep: Ghi tiếp; hide: ẩn cho cuộc họp này; open, later, retry: nút của kết quả;
@@ -189,6 +190,8 @@ export interface TawnyBridge {
     import?(): Promise<{ result: 'ok' | 'exists' | 'checksum' | 'unknown' | 'error' | 'busy' | 'canceled'; file: string; used: boolean; list: WModelsList }>;
     onProgress(cb: (row: WModelRow) => void): void;
   };
+  /** Dịch trực tiếp (#287, electron/translate.ts). line trả '' khi không dịch được */
+  translate?: { start(): Promise<boolean>; line(a: { id: number; text: string; before: string[]; names: string[] }): Promise<string>; abort(id: number): void; stop(): void };
   /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
   openMicSettings?(): Promise<boolean>;
   /** Mở mục Âm thanh của hệ điều hành (macOS, Windows) khi micro gửi im lặng lúc ghi (#67) */
@@ -219,7 +222,8 @@ export interface TawnyBridge {
     unreadable?(): string[];
     /** Trả false khi không mã hoá được */
     set(id: string, value: string): boolean;
-    delete(id: string): void;
+    /** Trả false khi key vẫn còn trên đĩa */
+    delete(id: string): boolean;
   };
   /** Xoá toàn bộ dữ liệu (#93): tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa (session.clearStorageData) và cắt log */
   wipe?(): Promise<boolean>;
@@ -395,6 +399,22 @@ export interface TawnyBridge {
     release(id: string): Promise<boolean>;
     onChange(cb: (s: InboxState) => void): void;
   };
+  /** Gửi biên bản tới Slack, Notion (#155, electron/send.ts). Không hàm nào trả webhook hay token. */
+  send?: {
+    state(): Promise<SendState>;
+    addSlack(url: string, name: string): Promise<{ ok: true; id: string } | { ok: false; kind: 'invalid' | 'duplicate' | 'nostore' }>;
+    connectNotion(token: string): Promise<{ ok: true } | SendFail>;
+    searchNotion(query: string): Promise<{ ok: true; found: NotionTarget[] } | SendFail>;
+    setTarget(target: NotionTarget): Promise<boolean>;
+    /** Trả false khi bí mật vẫn còn trên đĩa */
+    remove(id: string): Promise<boolean>;
+    test(id: string, doc: SendDoc): Promise<{ ok: true } | SendFail>;
+    run(job: { id: string; note: string; doc: SendDoc; link?: NotionLink | null; /** người dùng vừa bấm gửi ở bước xác nhận */ confirm: boolean; /** tạo trang Notion mới */ fresh?: boolean }): Promise<{ ok: true; total?: number; url?: string; updated?: boolean; kept?: number } | SendFail>;
+    /** Xoá toàn bộ: huỷ mọi lần gửi, bỏ mọi webhook và token. Trả false khi còn bí mật trên đĩa */
+    reset(): Promise<boolean>;
+    /** Trang Notion của ghi chú vừa đổi (trước và sau mỗi lô). cb trả true khi link đã nằm trên đĩa; tiến trình chính chờ rồi mới gửi tiếp */
+    onLink(cb: (note: string, link: NotionLink | null) => Promise<boolean>): void;
+  };
   /** PDF của trang chia sẻ (#158, electron/share-pdf.ts): html là trang tự chứa, trả byte của file PDF */
   sharePdf?(html: string): Promise<Uint8Array>;
   /** Giải mã file nhập theo luồng (#224, electron/audio-decode.ts); chỉ bản desktop. Mã job do tiến trình chính cấp. */
@@ -426,6 +446,21 @@ export interface TawnyBridge {
     };
   };
 }
+
+/* Gửi biên bản (#155): cùng kiểu với electron/send-doc.ts, send-http.ts, send-notion.ts, send.ts (electron/ không import được src/) */
+export interface SendTask { same?: string; text: string; owner: string; due: string; done: boolean }
+export type SendSection =
+  | { kind: 'text' | 'bullets'; title: string; items: string[] }
+  | { kind: 'tasks'; title: string; tasks: SendTask[] }
+  | { kind: 'lines'; title: string; lines: { time: string; who: string; text: string }[] };
+export interface SendDoc { title: string; meta: string[]; people: string[]; when: { start: string; end?: string; zone?: string } | null; sections: SendSection[] }
+export interface NotionTarget { id: string; type: 'page' | 'data_source'; title: string }
+/** Trang Notion của ghi chú. page rỗng: đã yêu cầu tạo mà chưa nhận được phản hồi */
+export interface NotionLink { page: string; url: string; title: string; target: NotionTarget; blocks: { id: string; k: string; d?: true; r?: string }[]; pending?: string[]; cols?: Record<string, { s: string; g: string }> }
+export interface SendPlace { id: string; kind: 'slack' | 'notion'; name: string; target?: NotionTarget | null; confirmed: boolean; unreadable?: true }
+export interface SendState { available: boolean; places: SendPlace[] }
+export type SendFailKind = 'auth' | 'forbidden' | 'missing' | 'archived' | 'rate' | 'server' | 'bad' | 'net' | 'unsure' | 'target' | 'page' | 'notarget' | 'nokey' | 'running' | 'stopped' | 'unsaved' | 'confirm' | 'invalid' | 'nostore';
+export interface SendFail { ok: false; kind: SendFailKind; status?: number; partial?: true; done?: number; total?: number }
 
 /** Thư mục nhập tự động (electron/inbox-core.ts) */
 export type InboxFail = 'corrupt' | 'too-big' | 'no-audio' | 'move';

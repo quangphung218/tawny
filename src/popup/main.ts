@@ -98,10 +98,11 @@ function liveHtml(c: Bar, size: Size, first: boolean) {
   if (c.end) return box('is-end', t('popup.end.title'), t('popup.end.sub'), '', btn('stop', t('popup.stop'), 'btn-danger', 'stop') + btn('keep', t('popup.end.keep')));
   if (size === 'pill') return sheet('is-pill', `aria-label="${esc(c.title)}"`, `<button type="button" class="s-open" data-size="card" aria-label="${t('popup.expand')}">${time()}<span class="s-paused">${t('shell.rec.paused')}</span><span class="s-dots" aria-hidden="true"></span></button><span class="s-hover">${mark()}${stop()}</span>`);
   const tall = size === 'panel';
-  return sheet(tall ? 'is-panel' : 'is-card', `aria-label="${esc(c.title)}"`, `
+  return sheet((tall ? 'is-panel' : 'is-card') + (c.tr ? ' is-tr' : ''), `aria-label="${esc(c.title)}"`, `
     <div class="s-head">${time()}<span class="s-paused">${t('shell.rec.paused')}</span><span class="s-who" data-who hidden></span>${mark()}${stop()}${iconBtn('hide', t('popup.hide'), 'x', 'btn-ghost s-hide')}</div>
     ${tall ? `<div class="s-lines" role="list" aria-label="${t('popup.live.lines')}" data-lines></div>` : ''}
     ${subHtml(c, first)}
+    ${c.tr ? '<p class="s-orig" data-orig></p>' : ''}
     <canvas class="s-wave" data-wave aria-hidden="true"></canvas>
     <div class="s-area" data-area><p class="s-by" data-by hidden></p><p class="s-say" data-say></p></div>
     <button type="button" class="s-grip" data-grip aria-label="${t(tall ? 'popup.collapse' : 'popup.expand')}" aria-expanded="${esc(tall)}"><i></i></button>`);
@@ -168,7 +169,11 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     // Câu tới muộn chen vào giữa làm số thứ tự dời: vẫn là câu đang hiện, chỉ lấy số (và tên, nếu người dùng vừa đổi) mới
     const was = hold.shown; const twin = (l: PopupLine) => l.text === was?.text && l.t === was.t; const back = [...lines].reverse();
     const now = was && (back.find(l => twin(l) && l.voice === was?.voice) || back.find(twin));
-    if (now) { hold.shown = now; if (now.voice !== was.voice || now.who !== was.who) { by(); report(); } }
+    if (now) {
+      hold.shown = now; if (now.voice !== was.voice || now.who !== was.who) { by(); report(); }
+      // Bản dịch của câu đang hiện vừa tới, hay câu này thôi chờ (#287): bản dịch cũng đứng đủ STAY_MS
+      if (now.tr !== was.tr || now.wait !== was.wait) { if (now.tr) { hold.take(now); touch(); } say(!!now.tr); report(); }
+    }
     const said = hold.shown; list(); if (!last || last === said) return;
     const wait = hold.wait();
     if (wait > 0) { sayTimer ??= setTimeout(() => { sayTimer = null; newest(); }, wait); return; }
@@ -188,10 +193,12 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     const p = $('[data-say]'); const area = $('[data-area]'); if (!p || !area || view?.kind !== 'bar') return;
     const said = hold.shown;
     area.classList.toggle('is-empty', !said); by();
-    p.className = 's-say'; p.textContent = said ? said.text : t(view.live ? 'popup.live.listening' : 'editor.t.whisperAfter');
+    const orig = $('[data-orig]'); const words = said ? said.tr || said.text : '';
+    if (orig) { orig.textContent = said?.tr ? said.text : said?.wait ? t('recording.translate.wait') : ''; }
+    p.className = 's-say'; p.textContent = said ? words : t(view.live ? 'popup.live.listening' : 'editor.t.whisperAfter');
     if (!said) return;
     // Chọn cỡ chữ một lần, lúc chữ tới: cỡ lớn nhất mà câu nằm đủ trong số dòng của cỡ đó
-    for (const [cls, max] of FITS) { p.className = `s-say ${cls}`; const lh = parseFloat(getComputedStyle(p).lineHeight) || 1; if (Math.round(p.scrollHeight / lh) <= max) break; if (cls === 'fit-16') { p.classList.add('is-long'); p.innerHTML = `<span>${esc(said.text)}</span>`; } }
+    for (const [cls, max] of FITS) { p.className = `s-say ${cls}`; const lh = parseFloat(getComputedStyle(p).lineHeight) || 1; if (Math.round(p.scrollHeight / lh) <= max) break; if (cls === 'fit-16') { p.classList.add('is-long'); p.innerHTML = `<span>${esc(words)}</span>`; } }
     if (fresh) p.classList.add('is-new');
   }
 
@@ -203,7 +210,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     for (const l of old) {
       let row = have.get(String(l.id)); have.delete(String(l.id));
       if (!row) { row = doc.createElement('div'); row.className = 's-line'; row.setAttribute('role', 'listitem'); row.dataset.id = String(l.id); box.append(row); }
-      row.dataset.voice = l.voice; const body = `<span class="s-at">${byHtml(l)}</span><span>${esc(l.text)}</span>`; if (row.innerHTML !== body) row.innerHTML = body;
+      row.dataset.voice = l.voice; const body = `<span class="s-at">${byHtml(l)}</span>${l.tr ? `<span class="s-src">${esc(l.text)}</span>` : ''}<span>${esc(l.tr || l.text)}</span>`; if (row.innerHTML !== body) row.innerHTML = body;
     }
     have.forEach(x => x.remove());
     // Đang cuộn lên đọc thì không kéo xuống

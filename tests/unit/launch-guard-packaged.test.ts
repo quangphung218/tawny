@@ -65,7 +65,7 @@ beforeAll(() => {
   (process as any).resourcesPath = tmp;
   for (const [k, v] of Object.entries({
     VITE_DEV_SERVER_URL: 'http://127.0.0.1:9/', TAWNY_USER_DATA: path.join(tmp, 'data-ke-gian'), TAWNY_HELPER: ATTACK,
-    TAWNY_WHISPER_BIN: ATTACK, TAWNY_WHISPER_MODEL: ATTACK, TAWNY_WHISPER_VAD: ATTACK, TAWNY_DIARIZE_DIR: tmp,
+    TAWNY_WHISPER_BIN: ATTACK, TAWNY_WHISPER_MODEL: ATTACK, TAWNY_WHISPER_VAD: ATTACK, TAWNY_LLAMA_BIN: ATTACK, TAWNY_LLAMA_MODEL: ATTACK, TAWNY_DIARIZE_DIR: tmp,
   })) vi.stubEnv(k, v);
   process.argv = ['/Applications/Tawny.app/Contents/MacOS/Tawny', '--remote-debugging-port=9222', `--gpu-launcher=${ATTACK}`, '--user-data-dir=/tmp/u'];
 });
@@ -90,6 +90,11 @@ describe('bản đóng gói nhận biến dev và switch từ tiến trình khá
   it('whisper: TAWNY_WHISPER_BIN/MODEL không được chạy (bản đóng gói không có whisper thì không có địa chỉ)', async () => {
     const { prepareWhisper } = await import('../../electron/whisper');
     expect(await prepareWhisper()).toBe('');
+  });
+
+  it('dịch: TAWNY_LLAMA_BIN/MODEL không được chạy', async () => {
+    const m = await import('../../electron/translate'); await m.setupTranslate(() => true, async () => ATTACK);
+    expect(m.translateAvailable()).toBe(false); expect(await m.startTranslate()).toBe(false);
   });
 
   it('diarize: TAWNY_DIARIZE_DIR không được dùng', async () => {

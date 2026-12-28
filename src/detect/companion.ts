@@ -13,9 +13,11 @@ import { type AfterState, bridge, type PopupLine, type PopupView, type StopState
 import { proc } from '../processing';
 import { media, micGoneClose, recLevels } from '../recording/capture';
 import { lineName, lineVoice } from '../recording/line-voice';
+import { translating } from '../recording/live-translate';
 import { go } from '../router';
 import { t } from '../i18n';
 import { liveTailBusy } from '../transcript/live';
+import { lineTr } from '../transcript/translate';
 import { whisperRunning, whisperTranscribe } from '../transcript/whisper';
 import { cardFloats, det, popupAction } from './index';
 import { VoiceMeter } from './voices';
@@ -75,7 +77,7 @@ function wanted(): PopupView | null {
       // Chưa có model, hay chép trực tiếp vừa lỗi: chữ chỉ có sau khi dừng, không báo "Đang nghe…"
       live: n?.tsource !== 'whisper-pending' || !!media.live?.session.ok, other: rec.micGone ? 'them' : rec.other || '', quiet: !!rec.otherWarn && !rec.paused, end: det.end || '',
       // Cửa sổ chính có thể đang ẩn: cảnh báo micro im lặng (recording/mic-warn.ts) phải hiện cả ở đây
-      warn: rec.micGone === 'warn' ? 'lost' : rec.mode === 'real' && !rec.paused ? rec.micWarn || '' : '', remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, theme: theme(),
+      warn: rec.micGone === 'warn' ? 'lost' : rec.mode === 'real' && !rec.paused ? rec.micWarn || '' : '', remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, ...(translating() ? { tr: true } : {}), theme: theme(),
     };
   }
   const a = comp.after; const n = a && noteById(a.id);
@@ -114,13 +116,13 @@ function sendLive() {
   const key = JSON.stringify(v); if (key === comp.live) return;
   comp.live = key; api()!.live(v);
 }
-/** Chỉ câu đã chép xong, không có chữ xem trước. Đổi tên hay đổi người nói thì gửi lại. tr để trống tới mảnh 6 của #328 */
+/** Chỉ câu đã chép xong, không có chữ xem trước. Đổi tên, đổi người nói hay có bản dịch thì gửi lại */
 function sendLines() {
   const n = noteById(rec.noteId); const all = n?.transcript || []; const last = all[all.length - 1]; const from = Math.max(0, all.length - MAX_LINES);
-  const by = all.slice(from).map(l => ({ voice: lineVoice(l), who: lineName(n!, l) }));
-  const key = `${rec.noteId}|${all.length}|${last ? last[1] : ''}|${by.map(b => b.voice + b.who).join('|')}`; if (key === comp.lines) return;
+  const by = all.slice(from).map(l => { const x = lineTr(l); return { voice: lineVoice(l), who: lineName(n!, l), tr: x?.tr || '', ...(x?.wait ? { wait: true } : {}) }; });
+  const key = `${rec.noteId}|${all.length}|${last ? last[1] : ''}|${by.map(b => b.voice + b.who + b.tr + (b.wait ? '…' : '')).join('|')}`; if (key === comp.lines) return;
   comp.lines = key;
-  api()!.lines?.(all.slice(from).map((l, i): PopupLine => ({ id: from + i, text: l[1], t: Math.floor(l[2] || 0), ...by[i]!, tr: '' })));
+  api()!.lines?.(all.slice(from).map((l, i): PopupLine => ({ id: from + i, text: l[1], t: Math.floor(l[2] || 0), ...by[i]! })));
 }
 
 /* ---------- Sau khi dừng ghi ---------- */

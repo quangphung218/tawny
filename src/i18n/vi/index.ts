@@ -38,5 +38,6 @@ import agents from './agents';
 import ask from './ask';
 import reminders from './reminders';
 import person from './person';
+import send from './send';
 
-export const vi: Dict = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates, docs, media, agents, ask, reminders, person };
+export const vi: Dict = { common, shell, core, home, notes, editor, settings, aiScreen, templates, tags, tasks, folders, recordings, onboarding, firstRun, restore, folderSuggest, events, overlays, recording, transcript, ai, prompts, detect, exporter, desktop, data, config, platform, calendar, popup, sample, updates, docs, media, agents, ask, reminders, person, send };

@@ -73,6 +73,8 @@ let filesListener: ((f: OpenedFile[]) => void) | null = null;
 let filesWaiting: OpenedFile[] = [];
 // Thư mục nhập tự động (#157): tiến trình chính gửi trạng thái khi nó đổi hay khi có file chờ nhập
 let inboxListener: ((s: unknown) => void) | null = null;
+let sendLink: ((note: string, link: unknown) => Promise<boolean>) | null = null;
+ipcRenderer.on('tawny:send-link', async (_e, n: number, note: string, link: unknown) => { let ok = false; try { ok = await sendLink?.(note, link) === true; } catch { /* chưa ghi được */ } ipcRenderer.send('tawny:send-linked', n, ok); });
 ipcRenderer.on('tawny:inbox-file', (_e, s: unknown) => { inboxListener?.(s); });
 ipcRenderer.on('tawny:open-files', (_e, f: OpenedFile[]) => { if (filesListener) filesListener(f); else filesWaiting.push(...f); });
 // Bấm thông báo xử lý xong (electron/notify.ts)
@@ -122,6 +124,13 @@ contextBridge.exposeInMainWorld('tawny', {
     import: () => ipcRenderer.invoke('tawny:wmodels-import'),
     onProgress: (cb: (row: unknown) => void) => { wmodelsListener = cb; },
   },
+  // Dịch trực tiếp trên máy (#287, electron/translate.ts): start khi ghi có bật dịch, line trả '' khi lỗi
+  translate: {
+    start: (): Promise<boolean> => ipcRenderer.invoke('tawny:translate-start'),
+    line: (ask: unknown): Promise<string> => ipcRenderer.invoke('tawny:translate-line', ask),
+    abort(id: number) { ipcRenderer.send('tawny:translate-abort', id); },
+    stop() { ipcRenderer.send('tawny:translate-stop'); },
+  },
   // Mở mục quyền micro của macOS hay Windows (onboarding, #65). Linux không có trang chung: không có hàm này.
   // Mục Âm thanh (thiết bị vào, mức micro) khi micro gửi im lặng trong lúc ghi (#67), cùng điều kiện nền tảng.
   ...(process.platform === 'darwin' || process.platform === 'win32' ? {
@@ -160,7 +169,20 @@ contextBridge.exposeInMainWorld('tawny', {
     has: (id: string): { has: boolean; hint: string; unreadable?: boolean } => ipcRenderer.sendSync('tawny:secret', 'has', id),
     unreadable: (): string[] => ipcRenderer.sendSync('tawny:secret', 'unreadable'),
     set: (id: string, value: string): boolean => ipcRenderer.sendSync('tawny:secret', 'set', id, value),
-    delete: (id: string): void => { ipcRenderer.sendSync('tawny:secret', 'delete', id); },
+    delete: (id: string): boolean => ipcRenderer.sendSync('tawny:secret', 'delete', id),
+  },
+  // Gửi biên bản tới Slack, Notion (#155, electron/send.ts). Không có cách đọc webhook hay token ra renderer.
+  send: {
+    state: () => ipcRenderer.invoke('tawny:send', 'state'),
+    addSlack: (url: string, name: string) => ipcRenderer.invoke('tawny:send', 'slack-add', url, name),
+    connectNotion: (token: string) => ipcRenderer.invoke('tawny:send', 'notion-connect', token),
+    searchNotion: (query: string) => ipcRenderer.invoke('tawny:send', 'notion-search', query),
+    setTarget: (target: unknown) => ipcRenderer.invoke('tawny:send', 'notion-target', target),
+    remove: (id: string) => ipcRenderer.invoke('tawny:send', 'remove', id),
+    test: (id: string, doc: unknown) => ipcRenderer.invoke('tawny:send', 'test', id, doc),
+    run: (job: unknown) => ipcRenderer.invoke('tawny:send', 'send', job),
+    reset: () => ipcRenderer.invoke('tawny:send', 'reset'),
+    onLink(cb: (note: string, link: unknown) => Promise<boolean>) { sendLink = cb; },
   },
   // Xoá toàn bộ dữ liệu: tiến trình chính xoá localStorage, IndexedDB, bộ nhớ đệm khỏi đĩa và cắt log (electron/wipe.ts)
   wipe: (): Promise<boolean> => ipcRenderer.invoke('tawny:wipe'),

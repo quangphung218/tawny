@@ -175,6 +175,10 @@ describe('Model AI: các trường hợp biên khi kết nối nhà cung cấp �
     expect(profileOf(anthropic)).toMatchObject({ hasKey: false, hint: '', model: '' });
     expect(modelLock('llm', anthropic, profileOf(anthropic), aiCfg().pstatus.anthropic).locked).toBe(true);
   });
+  it('key vẫn còn trên đĩa: removeKey trả false, trạng thái kết nối và model giữ nguyên', () => {
+    const { chain, secrets } = mockDesktop({ ok: true, models: [], hint: '', stored: true }); usingAnthropic(chain); const before = JSON.stringify(aiCfg());
+    (secrets as any).delete = vi.fn(() => false); (window as any).tawny.secrets = secrets; expect(removeKey('anthropic')).toBe(false); expect(JSON.stringify(aiCfg())).toBe(before);
+  });
 });
 
 describe('Model AI: key mới, key không mã hoá được, model Hỏi đáp, trạng thái Đang kiểm tra', () => {

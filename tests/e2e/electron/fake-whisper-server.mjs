@@ -8,6 +8,7 @@
    $FAKE_WHISPER_SLOW=<tên file model>:<ms>: server chạy model đó mất chừng ấy mili giây cho mỗi request, và câu trả về kèm tên model (#330).
    $FAKE_WHISPER_TRACKS=1: mỗi request nghe một track (#287). Tiếng liền (sóng sin của fake-helper.mjs) là người khác: trả câu thứ hai; tiếng ngắt quãng
    (tiếng bíp của micro giả) là Bạn: trả câu đầu. File ghi lượt gọi có thêm track. Giá trị them: chỉ người khác nói, track của họ có cả hai câu, track của Bạn không có câu nào.
+   $FAKE_WHISPER_VARY=1: mỗi request một câu tiếng Anh khác (#287). App bỏ câu lặp lại, nên test cần nhiều câu thì chữ phải khác hẳn nhau.
    $FAKE_WHISPER_HOLD=<file>: file đó còn thì request không được trả lời (#358: app tắt giữa lúc chép).
    $FAKE_WHISPER_HEARS=me=en,them=vi: tiếng nói thật của từng track. Phản hồi kèm language_probabilities theo âm thanh, không theo ngôn ngữ được gửi, như whisper.cpp (#363).
    $FAKE_WHISPER_CRASH_FRESH=1: như whisper.cpp v1.7.6 với --vad (#192): request verbose_json đầu tiên của tiến trình mới (chưa có
@@ -38,6 +39,9 @@ function steady(body) {
   return false;
 }
 
+// FAKE_WHISPER_VARY
+const VARY = ['Good morning everyone, please sit down.', 'Last week the team finished the login page.', 'Our customer wants a demo on Friday.', 'Payments still have two open bugs.', 'Helen will send that list this afternoon.', 'Server costs went up a lot.', 'Testing needs three more days.', 'Michael should call the partner again.', 'My computer gets slow after lunch.', 'Does anybody have another question?', 'We agreed on the blue design yesterday.', 'Thank you all for joining today.'];
+let count = 0;
 // Đã có request tính mel (FAKE_WHISPER_CRASH_FRESH)
 let mel = false;
 // Hàng xử lý lần lượt khi FAKE_WHISPER_SERIAL=1
@@ -52,7 +56,8 @@ const server = createServer(async (req, res) => {
     const lang = field('language'); const format = field('response_format');
     const file = (/name="file"; filename="([^"]*)"/.exec(body) || [])[1] || '';
     const mode = process.env.FAKE_WHISPER_TRACKS; const track = mode ? (steady(body) ? 'them' : 'me') : undefined;
-    const said = !track ? SEGMENTS : mode === 'them' ? (track === 'them' ? SEGMENTS : []) : [SEGMENTS[track === 'them' ? 1 : 0]];
+    const all = !track ? SEGMENTS : mode === 'them' ? (track === 'them' ? SEGMENTS : []) : [SEGMENTS[track === 'them' ? 1 : 0]];
+    const said = process.env.FAKE_WHISPER_VARY === '1' ? all.map(s => ({ ...s, text: VARY[count++ % VARY.length] })) : all;
     if (process.env.FAKE_WHISPER_CALLS) appendFileSync(process.env.FAKE_WHISPER_CALLS, JSON.stringify({ wav: body.includes('RIFF') && body.includes('WAVE'), lang, format, vad: field('vad'), file, track }) + '\n');
     if (process.env.FAKE_WHISPER_CRASH_WARM === '1' && file === 'tawny-warmup.wav') process.kill(process.pid, 'SIGKILL');
     // $FAKE_WHISPER_CRASH_WARM_ONCE=<file>: chỉ request làm nóng đầu tiên (chưa có file đánh dấu) làm tiến trình chết
