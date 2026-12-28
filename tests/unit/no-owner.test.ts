@@ -1,4 +1,5 @@
 import { mem, mountApp } from './helpers/env';
+import { pageTasks } from './helpers/share';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { packContext, rankNotes } from '../../src/ai/ask';
 import { localSummary } from '../../src/ai/local-summary';
@@ -39,11 +40,13 @@ describe('ghi cờ noOwner', () => {
 describe('dùng cờ', () => {
   it.each([['en', 'Not assigned'], ['vi', 'Chưa giao']] as const)('mọi bản xuất (%s)', (lang, label) => {
     setLocale(lang); const n = withTasks(OPEN);
-    for (const s of [noteMarkdown(n), summaryMarkdown(n), summaryHtml(n), page(n), page(n, true)]) expect(s).toContain(`Đặt phòng (${label})`);
+    for (const s of [noteMarkdown(n), summaryMarkdown(n), summaryHtml(n)]) expect(s).toContain(`Đặt phòng (${label})`);
+    // Trang theo ngôn ngữ biên bản, không theo giao diện
+    for (const s of [page(n), page(n, true)]) { expect(pageTasks(s)).toEqual(['☐ Đặt phòng']); expect(s).toMatch(/<h3>(Chưa giao|Not assigned)<\/h3>/); }
   });
   it('ghi chú cũ, không có cờ: giữ tên người dùng', () => {
     const n = withTasks({ text: 'Đặt phòng', owner: 'me', done: false });
-    for (const s of [noteMarkdown(n), summaryMarkdown(n), summaryHtml(n), page(n)]) expect(s).toContain('Đặt phòng (Alex Reed)');
+    for (const s of [noteMarkdown(n), summaryMarkdown(n), summaryHtml(n), pageTasks(page(n)).join()]) expect(s).toContain('Đặt phòng (Alex Reed)');
   });
   it('Hỏi đáp không nói việc đó của người dùng', () => { const n = withTasks(OPEN); expect(ownerName(n, OPEN)).toBe(''); expect(packContext(rankNotes([n], 'phòng', '2026-12-28'), 'phòng', 4000, 'vi').ctx).not.toContain('Đặt phòng (Alex Reed)'); });
   it('vẫn gửi được sang Lời nhắc như việc của người dùng', () => { expect(sendable(withTasks(OPEN), OPEN)).toBe(true); });

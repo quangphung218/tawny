@@ -54,7 +54,9 @@ test('trang web sau hai lần bấm; phần sáng trong ghi chú là phần tron
   for (const x of ['Họp ngân sách', 'Chốt phương án hai.', 'Điểm thứ nhất', 'Quyết định một', 'Đặt phòng', 'Gửi báo giá']) { expect(s.lit, x).toContain(x); expect(html, x).toContain(x); }
   for (const x of ['nhãn-mật', 'Lời thoại một']) { expect(s.dim, x).toContain(x); expect(s.lit, x).not.toContain(x); expect(html, x).not.toContain(x); }
   expect(html).not.toContain('Dòng riêng tư của tôi');
-  expect(html).toContain('Đặt phòng (Not assigned)'); expect(html).toContain('Gửi báo giá (Nguyễn Lan)');
+  // Hai việc ở hai nhóm: người dự, rồi Chưa giao (trang theo ngôn ngữ biên bản)
+  const groups = await page.evaluate(h => [...new DOMParser().parseFromString(h, 'text/html').querySelectorAll('.group')].map(g => [g.querySelector('h3')!.textContent, g.querySelector('li')!.firstElementChild!.textContent]), html);
+  expect(groups).toEqual([['Nguyễn Lan', 'Gửi báo giá'], ['Chưa giao', 'Đặt phòng']]);
   await expect(page.locator('#modal-root')).toBeEmpty(); await expect(menu(page)).toHaveCount(0);
 });
 
@@ -182,4 +184,22 @@ for (const width of [1280, 900]) test(`${width} px: bảng không che dòng ngà
   for (const part of ['people', 'tags']) { const b = (await page.locator(`.meta-row [data-part="${part}"]`).first().boundingBox())!; expect(b.y + b.height, part).toBeLessThanOrEqual(p.y); }
   await flip(page, 'notes'); await expect(page.locator('.send-extra [data-part="notes"]')).toBeInViewport();
   await expect(panel(page)).toBeInViewport({ ratio: 1 }); await flip(page, 'summary');
+});
+
+/** PDF giả của bản desktop, xong khi gọi __pdfDone() */
+const slowPdf = (page: Page) => page.evaluate(() => { (window as any).tawny = { sharePdf: () => new Promise(r => { (window as any).__pdfDone = () => r(new Uint8Array([37, 80, 68, 70])); }) }; });
+test('bấm ra ngoài khi đang tạo PDF: bảng đóng, file vẫn được lưu; Esc thì huỷ', async ({ page }) => {
+  await seed(page); await slowPdf(page); let files = 0; page.on('download', () => { files++; }); const start = async () => { await openParts(page); await panel(page).locator('[data-save="pdf"]').click(); await page.waitForFunction(() => !!(window as any).__pdfDone); };
+  const done = () => page.evaluate(() => { (window as any).__pdfDone(); delete (window as any).__pdfDone; });
+  await start(); await page.mouse.click(5, 5); await expect(panel(page)).toHaveCount(0); expect(files).toBe(0);
+  const dl = page.waitForEvent('download'); await done(); expect((await dl).suggestedFilename()).toMatch(/\.pdf$/); expect(files).toBe(1);
+  await start(); await page.keyboard.press('Escape'); await expect(panel(page)).toHaveCount(0); await done(); await page.waitForTimeout(300); expect(files).toBe(1);
+});
+for (const height of [740, 560]) test(`360×${height}: bật Ghi chú của tôi thì phần đó hiện ở trên bảng; đóng bảng thì hết khoảng trống`, async ({ page }) => {
+  await seed(page); await page.setViewportSize({ width: 360, height }); await openParts(page); await flip(page, 'notes');
+  const notes = (await page.locator('#view [data-part="notes"]').boundingBox())!; const top = (await panel(page).boundingBox())!.y; expect(notes.y).toBeGreaterThanOrEqual(0); expect(Math.min(notes.y + notes.height, notes.y + 60)).toBeLessThanOrEqual(top);
+  await page.keyboard.press('Escape'); await expect(panel(page)).toHaveCount(0); expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--send-pad'))).toBe('');
+});
+test('phím N khi con trỏ ở nút Lưu trong bảng không tạo ghi chú mới', async ({ page }) => {
+  await seed(page); await openParts(page); await panel(page).locator('[data-save="html"]').focus(); const at = page.url(); await page.keyboard.press('n'); await page.waitForTimeout(150); expect(page.url()).toBe(at); await expect(panel(page)).toBeVisible();
 });

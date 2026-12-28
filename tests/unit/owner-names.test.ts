@@ -1,4 +1,5 @@
 import { mem, mountApp } from './helpers/env';
+import { pageSummary, pageTasks, parsePage, personN } from './helpers/share';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { packContext, rankNotes } from '../../src/ai/ask';
 import { localSummary } from '../../src/ai/local-summary';
@@ -71,7 +72,7 @@ describe('việc của nhiều người (#356)', () => {
   const tasks = (name: string) => personPage(personKey(name))?.tasks.map(x => x.action.text);
   it('mọi kiểu xuất và Hỏi đáp ghi đủ các tên', () => {
     const n = shared('Carlos Vega và Nguyễn Lan'); const want = '(Carlos Vega và Nguyễn Lan)';
-    for (const s of [noteMarkdown(n), summaryHtml(n), sharePage(n, ALL, {}).join(''), packContext(rankNotes([n], 'việc', '2026-10-02'), 'việc', 4000, 'vi').ctx]) expect(s).toContain(want);
+    for (const s of [noteMarkdown(n), summaryHtml(n), pageTasks(sharePage(n, ALL, {}).join('')).join('\n'), packContext(rankNotes([n], 'việc', '2026-10-02'), 'việc', 4000, 'vi').ctx]) expect(s).toContain(want);
   });
   it('trang của từng người có việc chung; việc có người dùng vẫn ở màn Việc cần làm', () => {
     shared('Carlos Vega và Nguyễn Lan', 'anh Minh, chị Lan', 'An Vũ và Carlos Vega');
@@ -148,17 +149,17 @@ const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images
 describe('ẩn tên trong mọi câu chữ (#357)', () => {
   const build = (n: Note, kind: 'html' | 'pdf' = 'html') => sharePage(n, { ...ALL, redact: true }, { [AUDIO]: { type: 'audio/webm', size: 1 } }, kind).filter(p => typeof p === 'string').join('');
   /** Tóm tắt sau khi ẩn tên; người dự: An Vũ (1) rồi `people` */
-  const hide = (s: string, people: string[], over: Record<string, unknown> = {}) => new DOMParser().parseFromString(build(note(people, { enhanced: sum([], { summary: s }), ...over })), 'text/html').querySelector('h2 + p')!.textContent;
+  const hide = (s: string, people: string[], over: Record<string, unknown> = {}) => pageSummary(build(note(people, { enhanced: sum([], { summary: s }), ...over })));
   it.each(['html', 'pdf'] as const)('%s: không còn tên của ai trong ghi chú; ví dụ của issue', kind => {
     state.folders.push({ id: 'f-1', name: 'Nguyễn Lan', color: 'red' });
     const all = 'Nguyễn Lan, John Smith, An Vũ, Phạm Thu Hoa, Carlos Vega';
     const n = note(['Nguyễn Lan', 'John Smith'], { title: `Họp ${all}`, folder: 'f-1', raw: `Ghi: ${all}`, speakers: { spk2: 'Phạm Thu Hoa' }, transcript: [['spk2', `Lời: ${all}`, 1], ['me', 'NGUYỄN LAN, nguyen lan, Lan Nguyễn, Smith John', 2]],
       enhanced: sum([act('Nhắc Nguyễn Lan', 'Nguyễn Lan'), act('Gọi John Smith', 'me', { otherOwner: 'Carlos Vega và Nguyễn Lan' }), act('Ký', 'me', { otherOwner: 'An Vũ và Carlos Vega' })],
         { summary: 'Nguyễn Lan trình bày tiến độ. John Smith đồng ý với kế hoạch.', points: ['Nguyễn Lan cần thêm hai ngày để kiểm thử', all], decisions: ['John Smith duyệt ngân sách', all], questions: [all] }) });
-    const html = build(n, kind); const doc = new DOMParser().parseFromString(html, 'text/html'); const page = `${doc.title} ${doc.body.textContent}`;
+    const html = build(n, kind); const doc = parsePage(html); const page = `${doc.title} ${doc.body.textContent}`;
     for (const x of ['Nguyễn Lan', 'nguyen lan', 'Lan Nguyễn', 'John Smith', 'Smith John', 'An Vũ', 'Phạm Thu Hoa', 'Carlos Vega']) expect(html.toLowerCase(), x).not.toContain(x.toLowerCase());
-    expect(page).toContain('Attendees: Person 2, Person 3, Person 4'); expect(page).toContain('Person 3 trình bày tiến độ. Person 4 đồng ý với kế hoạch.'); expect(page).toContain('Person 4 duyệt ngân sách');
-    expect(page).toContain('☐ Nhắc Person 3 (Person 3)'); expect(page).toContain('☐ Gọi Person 4 (Person 5, Person 3)'); expect(page).toContain('☐ Ký (Person 2, Person 5)');
+    expect(page).toContain('Person 2, Person 3, Person 4'); expect(page).toContain('Person 3 trình bày tiến độ. Person 4 đồng ý với kế hoạch.'); expect(page).toContain('Person 4 duyệt ngân sách');
+    expect(pageTasks(html)).toEqual(['☐ Nhắc Person 3 (Person 3)', '☐ Gọi Person 4 (Person 5, Person 3)', '☐ Ký (Person 2, Person 5)']);
     expect(page).toContain('Lời: Person 3, Person 4, Person 2, Person 1, Person 5'); expect(page).toContain('Ghi: Person 3, Person 4, Person 2, Person 1, Person 5');
   });
   it.each<[string, string[], string]>([
@@ -190,7 +191,7 @@ describe('ẩn tên trong mọi câu chữ (#357)', () => {
   it('chưa đặt tên hiển thị: "Me", "Tôi" không phải tên', () => { state.settings.name = ''; expect(hide('Tôi gửi. Me too', ['Nguyễn Lan'])).toBe('Tôi gửi. Me too'); });
   it('tên gọi giao cho "anh Minh" cùng số với người dự Trần Minh', () => {
     const n = note(['Trần Minh'], { enhanced: sum([act('T', 'me', { otherOwner: 'anh Minh' }), act('U', 'me', { otherOwner: 'Người nói 1 và Trần Minh' })], { summary: 'Anh Minh ký' }) });
-    const html = build(n); expect(html).toContain('☐ T (Person 2)'); expect(html).toContain('☐ U (Person 3, Person 2)');
+    expect(pageTasks(build(n))).toEqual(['☐ T (Person 2)', '☐ U (Person 3, Person 2)']);
   });
-  it('tiêu đề: từ ghép giữ nguyên, tên vẫn bị thay', () => { expect(build(note(['Lê Thanh'], { title: 'Thanh toán với Thanh' }))).toContain('<h1>Thanh toán với Person 2</h1>'); });
+  it('tiêu đề: từ ghép giữ nguyên, tên vẫn bị thay', () => { expect(personN(build(note(['Lê Thanh'], { title: 'Thanh toán với Thanh' })))).toContain('<h1>Thanh toán với Person 2</h1>'); });
 });

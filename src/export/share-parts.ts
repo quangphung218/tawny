@@ -5,7 +5,7 @@ import type { ShareOptions } from './share-page';
 
 /* ---------- Phần nào ra ngoài (#350) ----------
    Vùng sáng trong ghi chú và file gửi đi cùng tính từ một ShareOptions. shareParts nói các phần mà sharePage sẽ ghi với lựa chọn đó;
-   tests/unit/share-parts.test.ts so hai bên ở mọi tổ hợp công tắc. */
+   tests/unit/share-page.test.ts so hai bên ở mọi tổ hợp công tắc. */
 
 /** Phần của ghi chú trên màn (thuộc tính data-part): head là tên và ngày giờ; pics là ảnh trong Ghi chú của tôi; shots là ảnh chụp màn hình */
 export type SharePartName = 'head' | 'people' | 'folder' | 'tags' | 'summary' | 'notes' | 'pics' | 'shots' | 'audio' | 'transcript';

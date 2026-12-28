@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { expect, test, type Browser, type Page, type Request, type TestInfo } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContextOptions, type Page, type Request, type TestInfo } from '@playwright/test';
 import { openApp, openNote, STORE_KEY } from '../ai/helpers';
 
 /* #158, #350: trang web của biên bản. Lưu file từ bảng Chọn phần đưa vào rồi mở bằng file:// trong một trình duyệt đã ngắt mạng, như người nhận mở. */
@@ -50,8 +50,8 @@ async function savePage(page: Page, info: TestInfo) {
   return { path, name: dl.suggestedFilename() };
 }
 /** Mở file như người nhận: không mạng. Trả mọi request không phải chính file hay data:, và mọi dòng lỗi ở console */
-async function openSaved(browser: Browser, path: string) {
-  const ctx = await browser.newContext({ offline: true }); const page = await ctx.newPage();
+async function openSaved(browser: Browser, path: string, look: BrowserContextOptions = {}) {
+  const ctx = await browser.newContext({ offline: true, ...look }); const page = await ctx.newPage();
   const requests: string[] = []; const errors: string[] = []; const url = pathToFileURL(path).href;
   // Playwright báo cả request đã bị CSP chặn trước khi ra mạng (lỗi 'csp'): ghi kèm lý do
   const other = (r: Request) => r.url() !== url && !r.url().startsWith('data:');
@@ -81,7 +81,7 @@ test('lưu trang có ghi âm: cỡ khớp, mở được khi mất mạng, bấm
   const got = await openSaved(browser, path); const p = got.page;
   await expect(p.locator('h1')).toHaveText('Họp ngân sách');
   await expect(p.locator('#lines > li')).toHaveCount(3);
-  await p.getByRole('button', { name: 'Play from 00:09' }).click();
+  await p.getByRole('button', { name: 'Phát từ 00:09' }).click();
   await expect.poll(() => p.evaluate(() => { const a = document.querySelector('audio')!; return !a.paused && a.currentTime >= 9 && a.currentTime < 14; })).toBe(true);
   await expect(p.locator('#noplay')).toBeHidden();
   await p.getByRole('searchbox').fill('dong y');
@@ -116,7 +116,7 @@ test('trình duyệt không phát được file ghi âm: trang báo rõ, khoá m
   await openDialog(page); await turnOn(page, 'transcript'); await turnOn(page, 'audio');
   const { path } = await savePage(page, info);
   const got = await openSaved(browser, path); const p = got.page;
-  await expect(p.locator('#noplay')).toHaveText('This browser can’t play the recording. To listen, open this file in Chrome or Firefox.');
+  await expect(p.locator('#noplay')).toHaveText('Trình duyệt này không phát được file ghi âm. Để nghe, mở file này bằng Chrome hoặc Firefox.');
   await expect(p.locator('audio')).toBeHidden();
   await expect(p.locator('#lines button').first()).toBeDisabled();
   await p.getByRole('searchbox').fill('phương án');
@@ -131,20 +131,43 @@ test('ẩn tên: tên không còn trong file và tên file', async ({ page }, in
   const html = readFileSync(path, 'utf8');
   expect(name).toMatch(/^meeting-\d{4}-\d\d-\d\d\.html$/);
   for (const s of ['Chị Hà', 'Alex Morgan']) expect(html).not.toContain(s);
-  expect(html).toContain('<b>Person 2:</b> Đồng ý phương án hai');
+  expect(html).toContain('<b>Người 2:</b> Đồng ý phương án hai');
 });
 
-test('ẩn tên: tên người dự, người nói, người dùng trong câu chữ thành Person N, cả trang (#357); việc chung ghi đủ người (#356)', async ({ page }, info) => {
+test('ẩn tên: tên người dự, người nói, người dùng trong câu chữ thành Người N, cả trang (#357); việc chung ghi đủ người (#356)', async ({ page }, info) => {
   const all = 'Alex Morgan, Nguyễn Lan, John Smith, Phạm Thu Hoa, Carlos Vega';
   await seed(page, { title: `Họp với ${all}`, attendees: ['me', 'Nguyễn Lan', 'John Smith'], raw: `Ghi: ${all}`, speakers: { spk2: 'Phạm Thu Hoa' }, transcript: [['me', 'Lan gửi báo giá', 2], ['spk2', all, 9]],
     enhanced: { summary: 'Nguyễn Lan trình bày tiến độ. John Smith đồng ý với kế hoạch. Hai bên thanh toán đủ.', points: [all], decisions: ['John Smith duyệt ngân sách'], questions: [all],
       actions: [{ text: 'Nhắc Nguyễn Lan', owner: 'John Smith', done: false }, { text: 'Đặt phòng họp', owner: 'me', otherOwner: 'Carlos Vega và Nguyễn Lan', done: false }] } });
-  await openDialog(page); const plain = readFileSync((await savePage(page, info)).path, 'utf8'); expect(plain).toContain('Đặt phòng họp (Carlos Vega và Nguyễn Lan)');
+  await openDialog(page); const plain = readFileSync((await savePage(page, info)).path, 'utf8'); expect(plain).toContain('<h3>Carlos Vega và Nguyễn Lan</h3><ul><li><span>Đặt phòng họp</span>');
   await openDialog(page); for (const x of ['transcript', 'notes', 'redact']) await turnOn(page, x);
   const html = readFileSync((await savePage(page, info)).path, 'utf8');
   for (const s of all.split(', ')) expect(html, s).not.toContain(s);
-  expect(html).toContain('Person 3 trình bày tiến độ. Person 4 đồng ý với kế hoạch. Hai bên thanh toán đủ.');
-  expect(html).toContain('Nhắc Person 3 (Person 4)'); expect(html).toContain('Đặt phòng họp (Person 5, Person 3)'); expect(html).toContain('</b> Person 3 gửi báo giá');
+  expect(html).toContain('Người 3 trình bày tiến độ. Người 4 đồng ý với kế hoạch. Hai bên thanh toán đủ.');
+  expect(html).toContain('<h3>Người 4</h3><ul><li><span>Nhắc Người 3</span>'); expect(html).toContain('<h3>Người 5, Người 3</h3><ul><li><span>Đặt phòng họp</span>'); expect(html).toContain('</b> Người 3 gửi báo giá');
+});
+
+test('trang biên bản (#350): mọi mục, điện thoại 360 px sáng và tối, máy tính; không mạng vẫn đúng font, không lỗi CSP, không tràn ngang', async ({ page, browser }, info) => {
+  const long = 'Rà soát tiến độ quý 4 và chuẩn bị phát hành bản 2.0 cùng VinaTech';
+  await seed(page, { title: long, end: '09:45', duration: 20, attendees: ['me', 'spk2', 'Nguyễn Hoàng Phương Thảo'], transcript: Array.from({ length: 60 }, (_, i) => [i % 3 ? 'me' : 'spk2', 'phần này bàn về kế hoạch phát hành và dùng thử', i / 3]),
+    enhanced: { summary: 'Hai bên đồng ý lịch phát hành và nhận dùng thử với một phòng ban.', points: ['https://vi-du.example/duong-dan-rat-dai-khong-co-dau-cach-'.repeat(3)], decisions: ['Phát hành vào thứ Sáu', 'Slack để tháng 1', 'Dùng thử trước'], times: { decisions: [5, 5.2, 15] }, questions: ['Có cần bản tiếng Nhật không?'],
+      actions: [{ text: 'Gửi báo giá (hạn: trước khi ký hợp đồng với phòng dự án của khách)', owner: 'me', done: false }, { text: 'Chuẩn bị máy', owner: 'Nguyễn Hoàng Phương Thảo', due: '2026-10-09', done: false }, { text: 'Tìm phòng', owner: 'me', noOwner: true, done: false }] } });
+  await openDialog(page); const { path } = await savePage(page, info);
+  for (const [width, colorScheme] of [[360, 'light'], [360, 'dark'], [1308, 'light']] as const) {
+    const got = await openSaved(browser, path, { viewport: { width, height: 800 }, colorScheme }); const p = got.page; const at = `${width} ${colorScheme}`;
+    await expect(p.locator('h2')).toHaveText(['Đã chốt', 'Ai làm gì', 'Tóm tắt', 'Chi tiết', 'Còn để ngỏ']); await expect(p.locator('h3')).toHaveText(['Nguyễn Hoàng Phương Thảo', 'Alex Morgan', 'Chưa giao']);
+    // Một trong hai bản vẽ hiện ra; cờ không đè lên nhau
+    const flags = p.locator('.wave svg:visible > .flag'); await expect(flags).toHaveCount(2); await expect(flags.locator('text')).toHaveText(['1–2', '3']);
+    const boxes = await flags.evaluateAll(els => els.map(e => { const b = e.getBoundingClientRect(); return [b.left, b.right]; })); expect(boxes[0]![1]!, at).toBeLessThanOrEqual(boxes[1]![0]!);
+    const seen = await p.evaluate(async () => {
+      await document.fonts.ready; const wide = document.documentElement.scrollWidth - innerWidth;
+      const out = [...document.querySelectorAll('main :is(h1,h2,h3,p,li,li>span,text)')].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.left < -0.5 || b.right > innerWidth + 0.5); }).map(e => e.textContent);
+      return { wide, out, loaded: [...new Set([...document.fonts].filter(f => f.status === 'loaded').map(f => `${f.family.replace(/"/g, '')} ${f.weight}`))].sort(), failed: [...document.fonts].filter(f => f.status === 'error').length, bg: getComputedStyle(document.body).backgroundColor };
+    });
+    expect(seen, at).toMatchObject({ out: [], loaded: ['Baloo 2 700', 'Quicksand 500', 'Quicksand 700'], failed: 0 }); expect(seen.wide, at).toBeLessThanOrEqual(0);
+    expect(seen.bg === 'rgb(255, 255, 255)', at).toBe(colorScheme === 'light');
+    expect(got.requests).toEqual([]); expect(got.errors).toEqual([]); await got.close();
+  }
 });
 
 test('cuộc họp một giờ, ghi âm 64 kbps: cỡ hiện đúng, giao diện vẫn chạy trong lúc tạo file', async ({ page }, info) => {

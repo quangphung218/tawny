@@ -77,7 +77,8 @@ export async function shareNow(noteId: string, kind: ShareKind) {
 
 /* ---------- Vùng sáng ---------- */
 interface Session { id: string; trigger: HTMLElement; opts: ShareOptions; /** chỗ người dùng đang xem trước khi mở */ was: Record<string, any>; /** bản tóm tắt đang dùng lúc mở; lấy sau lần vẽ đầu vì ghi chú cũ tới lúc đó mới có mã phiên bản */ ver: Note['vActive']; /** chỗ cuộn của ô ghi chú: Chromium đưa về 0 khi ô bị ẩn */ top: number;
-  /** false: menu đang mở; true: bảng công tắc đang mở (hay đang đọc file để mở) */ choosing: boolean; panel: HTMLElement | null; kb: boolean }
+  /** false: menu đang mở; true: bảng công tắc đang mở (hay đang đọc file để mở) */ choosing: boolean; panel: HTMLElement | null; kb: boolean;
+  /** đã bấm Lưu và file đang tạo; đóng bảng thì file vẫn lưu, trừ khi người dùng bấm Esc */ busy: boolean; cancelled: boolean }
 let cur: Session | null = null;
 const SHEET: SharePartName[] = ['summary', 'notes', 'pics', 'shots'];
 const sendButton = () => $('.toolbar [data-action="open-share"]') as HTMLElement | null;
@@ -89,7 +90,7 @@ function light(n: Note, opts: ShareOptions) {
 /** Đưa phần sẽ gửi ra trước mắt: tab Tóm tắt (chưa tóm tắt thì Ghi chú của tôi), bản tóm tắt đang dùng, khung ghi chú. */
 function begin(n: Note, trigger: HTMLElement): Session {
   const was = { noteTab: ui.noteTab, editorPane: ui.editorPane, chatOpen: ui.chatOpen, viewVer: ui.viewVer };
-  cur = { id: n.id, trigger, opts: shareDefaults(n), was, ver: n.vActive, top: $('#notes-area')?.scrollTop || 0, choosing: false, panel: null, kb: usingKeyboard() };
+  cur = { id: n.id, trigger, opts: shareDefaults(n), was, ver: n.vActive, top: $('#notes-area')?.scrollTop || 0, choosing: false, panel: null, kb: usingKeyboard(), busy: false, cancelled: false };
   ui.send = { id: n.id, panel: false, area: was.noteTab === 'mine' };
   const tab = n.enhanced ? 'enhanced' : 'mine'; const seen = (ui.viewVer || {})[n.id];
   if (ui.noteTab !== tab || (seen && seen !== n.vActive)) { ui.noteTab = tab; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: null }; render(); }
@@ -101,7 +102,8 @@ function begin(n: Note, trigger: HTMLElement): Session {
 function end(back: boolean, draw = true) {
   const c = cur; if (!c) return; cur = null;
   const same = noteById(c.id)?.vActive === c.ver; const focus = back && c.choosing; back = back && same;
-  delete document.documentElement.dataset.send;
+  delete document.documentElement.dataset.send; document.documentElement.style.removeProperty('--send-pad');
+  if (c.busy && !c.cancelled) toast(t('exporter.share.saving'), 'info');
   const extra = ui.send?.panel; ui.send = null;
   if (c.panel) {
     const p = c.panel; c.trigger.removeAttribute('aria-expanded'); c.trigger.removeAttribute('aria-controls');
@@ -201,20 +203,21 @@ export async function openParts(noteId: string) {
     light(n, opts); layout();
   };
   panel.addEventListener('change', e => { const el = e.target as HTMLInputElement; const key = el.name as keyof ShareOptions; opts[key] = el.checked; refresh(); reveal(key); });
-  let busy = false;
   panel.addEventListener('click', async e => {
-    const go = (e.target as Element).closest<HTMLElement>('[data-save]'); if (!go || busy) return;
-    busy = true; const kind = go.dataset.save as ShareKind; const label = go.querySelector('span')!; const was = label.textContent; const locked = new Set(inputs().filter(i => i.disabled));
+    const go = (e.target as Element).closest<HTMLElement>('[data-save]'); if (!go || c.busy) return;
+    c.busy = true; const kind = go.dataset.save as ShareKind; const label = go.querySelector('span')!; const was = label.textContent; const locked = new Set(inputs().filter(i => i.disabled));
     const set = (on: boolean) => { panel.querySelectorAll('[data-save]').forEach(b => { b.setAttribute('aria-disabled', String(on)); }); label.textContent = on ? t('exporter.share.saving') : was; inputs().forEach(i => { i.disabled = on || locked.has(i); }); };
     set(true);
     try {
-      const file = await makeFile(n, opts, assets, kind, () => cur !== c);
-      if (cur !== c || !file) return;
-      end(true); saveFile(n, opts, kind, file);
+      const file = await makeFile(n, opts, assets, kind, () => c.cancelled);
+      if (c.cancelled || !file) return;
+      c.busy = false; if (cur === c) end(true);
+      saveFile(n, opts, kind, file);
     } catch (err) {
       console.error('[tawny] share export failed', err);
-      if (cur !== c) return;
-      busy = false; set(false); toast(t('exporter.share.failed'), 'error');
+      c.busy = false; if (c.cancelled) return;
+      if (cur === c) set(false);
+      toast(t('exporter.share.failed'), 'error');
     }
   });
   panel.addEventListener('keydown', onPanelKey);
@@ -233,7 +236,10 @@ function reveal(key: keyof ShareOptions) {
 /** Cửa sổ hẹp: bảng nằm sát đáy (send.css) để biên bản còn thấy ở trên; rộng hơn thì ở dưới nút, thẳng cột với nút */
 function layout() {
   const c = cur; if (!c?.panel) return;
-  if (narrow()) { c.panel.removeAttribute('style'); return; }
+  const root = document.documentElement.style;
+  // Chỗ trống cuối trang bằng bảng: phần nằm cuối (Ghi chú của tôi) cuộn lên trên bảng được
+  if (narrow()) { c.panel.removeAttribute('style'); root.setProperty('--send-pad', `${c.panel.offsetHeight + 16}px`); return; }
+  root.removeProperty('--send-pad');
   // Dưới dòng người dự, ngày giờ, nhãn khi còn đủ chỗ (dòng đó cũng sáng nên không được che); trang cuộn thì bảng vẫn ở trong cửa sổ
   const r = c.trigger.getBoundingClientRect(); const meta = $('.meta-row')?.getBoundingClientRect().bottom || 0;
   const bottom = Math.max(4, r.bottom, meta + 4 + c.panel.offsetHeight + 8 <= innerHeight ? meta : 0);
@@ -241,7 +247,7 @@ function layout() {
 }
 function onPanelKey(e: KeyboardEvent) {
   const c = cur; if (!c?.panel) return;
-  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(true); return; }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); c.cancelled = true; end(true); return; }
   if (e.key === 'Tab') {
     const list = focusables(c.panel) as HTMLElement[]; const i = list.indexOf(document.activeElement as HTMLElement); if (!list.length) return;
     const next = e.shiftKey ? (i <= 0 ? list[list.length - 1] : null) : i === list.length - 1 ? list[0] : null;
@@ -250,6 +256,8 @@ function onPanelKey(e: KeyboardEvent) {
   }
   if (!e.metaKey && !e.ctrlKey && !e.altKey) e.stopPropagation(); // R, C, N… không chạy phím tắt của app
 }
+// Bảng chưa hiện vì còn đọc file ghi âm: Esc vẫn đóng
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && cur?.choosing && !cur.panel) { e.preventDefault(); e.stopPropagation(); end(true); } }, true);
 document.addEventListener('mousedown', e => {
   const c = cur; if (!c?.choosing) return; const to = e.target as Element;
   if (c.panel?.contains(to)) return;

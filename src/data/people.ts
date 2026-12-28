@@ -55,10 +55,12 @@ const upcoming = (n: Note) => n.calendar && !n.enhanced && !(n.transcript || [])
 
 /** Model giao việc cho người không có trong danh sách người dự (#349): owner là 'me' và tên nằm ở otherOwner. Trả tên đó, không thì ''. */
 export const outsideOwner = (a: ActionItem): string => ((a.owner || 'me') === 'me' && a.otherOwner) || '';
+/** Chưa giao cho ai (#350): model không trả tên và chưa có ai được chọn. Cờ còn sót ở việc đã có người làm thì không tính. */
+export const unassigned = (a: ActionItem): boolean => !!a.noOwner && (a.owner || 'me') === 'me' && !a.otherOwner;
 /** Tên người làm để hiện, xuất hay gửi; '' khi việc không gán ai (cả khi model không trả tên, #350). Đừng đọc thẳng a.owner: việc của người khác sẽ mang tên người dùng.
     who: id → tên; outside: tên ngoài danh sách người dự → tên (trang chia sẻ ẩn tên, export/share-page.ts) */
 export function ownerName(n: Note, a: ActionItem, who: (id: string) => string = id => String(whoName(n, id)), outside: (name: string) => string = s => s): string {
-  if (a.noOwner) return '';
+  if (unassigned(a)) return '';
   const other = outsideOwner(a);
   return other ? outside(other) : a.owner ? who(a.owner) : '';
 }
@@ -83,7 +85,7 @@ function sharedBy(n: Note, a: ActionItem, people?: Known[]): OwnerPart[] {
 export const onlyOthers = (n: Note, a: ActionItem): boolean => !!outsideOwner(a) && !sharedBy(n, a).some(p => p.id === 'me');
 /** Mọi người làm của việc a có trang riêng */
 function ownersOf(n: Note, a: ActionItem, who: Resolve): Named[] {
-  if (a.noOwner) return []; // chưa giao ai (#350), kể cả khi micro của ghi chú này mang tên người khác
+  if (unassigned(a)) return []; // chưa giao ai (#350), kể cả khi micro của ghi chú này mang tên người khác
   const parts = sharedBy(n, a);
   const names = parts.length ? parts.map(p => (p.id ? String(whoName(n, p.id)) : p.text)) : [outsideOwner(a) || String(whoName(n, a.owner || 'me'))];
   return names.flatMap(x => who(x) || []);
@@ -159,7 +161,7 @@ type Move = { from: Who; to: Who };
 function newOwner(n: Note, moves: Move[], byId: boolean): (a: ActionItem) => Move | undefined {
   const byName = new Map(moves.map(m => [personKey(m.from.name), m])); const ids = speaking(n);
   return a => {
-    if (a.noOwner) return undefined; // chưa giao cho ai: không đi theo người nói nào
+    if (unassigned(a)) return undefined; // chưa giao cho ai: không đi theo người nói nào
     const other = outsideOwner(a); if (other) return byName.get(personKey(other));
     const id = a.owner || 'me';
     return (byId ? moves.find(x => x.from.id === id) : undefined) || (id !== 'me' && !ids.has(id) ? byName.get(personKey(String(whoName(n, id)))) : undefined);

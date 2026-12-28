@@ -1,6 +1,6 @@
 import { esc } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
-import { ownerName } from '../data/people';
+import { ownerName, unassigned } from '../data/people';
 import { folderOf, whoName } from '../data/query';
 import type { ActionItem } from '../data/types';
 import { lineTime } from '../transcript/times';
@@ -20,7 +20,7 @@ const byline = n => `${when(n)}${n.attendees && n.attendees.length ? ` · ${t('e
 const keepLines = (s: string) => s.split('\n').map((l, i, a) => (l.trim() && a[i + 1]?.trim() && !/^\s*([-*+]|\d+[.)])\s|^\s*#/.test(a[i + 1]) ? l.replace(/\s*$/, '  ') : l)).join('\n');
 
 /** Người làm ghi cạnh việc: model không trả tên thì "Chưa giao" (#350) */
-const taskOwner = (a: ActionItem, name: (a: ActionItem) => string) => (a.noOwner ? t('exporter.noOwner') : name(a));
+const taskOwner = (a: ActionItem, name: (a: ActionItem) => string) => (unassigned(a) ? t('exporter.noOwner') : name(a));
 /** Các mục của bản tóm tắt dạng Markdown ("\n## Tổng quan\n…\n" …), mục rỗng thì bỏ; việc cần làm kèm người làm */
 function summarySections(n): string {
   const e = n.enhanced; let md = '';
@@ -60,19 +60,18 @@ export function noteMarkdown(n) {
   return md;
 }
 
-/** Các mục của bản tóm tắt dạng HTML, mọi chữ đều được escape; mục rỗng thì bỏ. head: vẽ tiêu đề mục. owner: tên người làm,
-    text: câu chữ của mục (trang chia sẻ ẩn tên, share-page.ts) */
-export function summarySectionsHtml(n, head: (title: string) => string, owner: (a: ActionItem) => string = a => ownerName(n, a), text: (s: string) => string = s => s): string {
+/** Các mục của bản tóm tắt dạng HTML, mọi chữ đều được escape; mục rỗng thì bỏ. head: vẽ tiêu đề mục. Trang chia sẻ có dáng riêng (minutes-page.ts) */
+function summarySectionsHtml(n, head: (title: string) => string): string {
   const e = n.enhanced; if (!e) return '';
   const ul = (items: string[]) => `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
   let html = '';
   const sec = (title, body) => { if (body) html += head(title) + body; };
   const sum = String(e.summary || '').trim();
-  sec(t('exporter.overview'), sum ? `<p>${esc(text(sum))}</p>` : '');
-  const bullets = arr => { const l = list(arr); return l.length ? ul(l.map(x => esc(text(String(x))))) : ''; };
+  sec(t('exporter.overview'), sum ? `<p>${esc(sum)}</p>` : '');
+  const bullets = arr => { const l = list(arr); return l.length ? ul(l.map(x => esc(String(x)))) : ''; };
   sec(t('exporter.points'), bullets(e.points));
   sec(t('exporter.decisions'), bullets(e.decisions));
-  sec(t('exporter.tasks'), (e.actions || []).length ? ul(e.actions.map(a => { const o = taskOwner(a, owner); return `${a.done ? '☑' : '☐'} ${esc(text(String(a.text ?? '')))}${o ? ` (${esc(o)})` : ''}`; })) : '');
+  sec(t('exporter.tasks'), (e.actions || []).length ? ul(e.actions.map(a => { const o = taskOwner(a, () => ownerName(n, a)); return `${a.done ? '☑' : '☐'} ${esc(String(a.text ?? ''))}${o ? ` (${esc(o)})` : ''}`; })) : '');
   sec(t('exporter.questions'), bullets(e.questions));
   return html;
 }

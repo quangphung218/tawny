@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain, session, type Session } from 'electron';
+import { footerTemplate } from './share-pdf-footer.js';
 
 /* IPC tawny:share-pdf (#158): nhận trang chia sẻ dạng HTML tự chứa (src/export/share-page.ts), trả byte của file PDF.
    Trang nạp trong cửa sổ ẩn có sandbox, không preload, tắt JavaScript, ở session riêng chỉ nằm trong bộ nhớ. Session đó chỉ phục vụ
@@ -27,7 +28,7 @@ function shareSession(): Session {
 export const allowedUrl = (url: string) => url.startsWith(`${SCHEME}://`) || url.startsWith('data:');
 
 export async function htmlToPdf(html: string, limit = PDF_LIMIT_MS): Promise<Uint8Array> {
-  const id = `page-${++seq}`; pages.set(id, html);
+  const id = `page-${++seq}`; pages.set(id, html); const footer = footerTemplate(html);
   let win: BrowserWindow | null = null; let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const w = win = new BrowserWindow({
@@ -41,7 +42,7 @@ export async function htmlToPdf(html: string, limit = PDF_LIMIT_MS): Promise<Uin
       w.once('closed', () => rej(new Error('PDF window closed')));
       w.webContents.once('render-process-gone', (_e, d) => rej(new Error(`PDF page gone: ${d.reason}`)));
     });
-    const print = async () => { await w.loadURL(`${SCHEME}://${id}/`); return w.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true }); };
+    const print = async () => { await w.loadURL(`${SCHEME}://${id}/`); return w.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true, ...(footer ? { displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer } : {}) }); };
     return await Promise.race([print(), failed]);
   } finally {
     clearTimeout(timer);

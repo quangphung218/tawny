@@ -729,7 +729,7 @@ To close the menu and go back to your previous view, press Esc. When a note has 
 
 Unavailable items are grey and show the reason.
 
-Each task in the summary shows the person who must do it. The AI can give a task to two or more people, or to a person who is not an attendee. The file then shows the names that the AI gave. If the AI gives no name, the file shows **Not assigned**. The task stays in your **Tasks**. To put a name in the file, select a person for the task in the summary.
+Each task in the summary shows the person who must do it. The AI can give a task to two or more people, or to a person who is not an attendee. The file then shows the names that the AI gave. If the AI gives no name, the file shows **Not assigned**. The task stays in your **Tasks**.
 
 **Choose what to send:**
 
@@ -737,6 +737,8 @@ Each task in the summary shows the person who must do it. The AI can give a task
 2. Turn on the parts to send: summary, transcript, My notes, images, recording, and folder and tags. The bright area changes immediately. Tawny does not keep these choices for the next time.
 3. To replace the names of speakers, attendees, and task owners with "Person 1", "Person 2", turn on **Hide names**. Tawny replaces these names in the title, the summary, the notes, and the transcript. Tawny leaves out tags and image captions. In the text, a one-word name is replaced only when it starts with a capital letter. In the title and folder name, a one-word name is also replaced when it is written exactly as you typed it. Names of other people, nicknames, and misspelled names can remain. Read the file before you send it.
 4. Click **Save page** or **Save PDF**.
+
+The page shows the shape of the meeting at the top: a high bar means many words, dots mean silence. There is one flag for each decision that has a time. Below it are the decisions, the tasks of each person with due dates, the summary, the details, and the open questions. If there are no decisions, the summary is at the top. The labels and dates use the language of the summary (Vietnamese, English, or Japanese), not the language of the app. In a PDF, the bottom of each page shows the title, the date, and the page number.
 
 The page is one file. It opens in a browser without Tawny and without the internet. The reader can search the transcript. If you include the recording, the reader can click a time to play from that point.
 
