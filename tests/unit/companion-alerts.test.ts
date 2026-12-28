@@ -7,7 +7,7 @@ import { rec, replaceState, state, ui } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { det, meet } from '../../src/detect';
-import { comp, companionDone, setFront, type StopReason, syncCompanion } from '../../src/detect/companion';
+import { comp, companionDone, setFront, type StopReason, syncCompanion, trayCompanion } from '../../src/detect/companion';
 import { closeModal } from '../../src/overlays/modal';
 import type { BarWarn, PopupAction, PopupView } from '../../src/platform/bridge';
 import { popupHtml } from '../../src/popup/main';
@@ -102,6 +102,13 @@ describe('mỗi lần app tự dừng thì cửa sổ nổi nói lý do', () => 
     await tick(5000); expect(title()).toBe(said); expect(seen()).toContain('The recording is saved.');
     expect(companionDone(n, 'transcript')).toBe(false); expect(title()).toBe(said);
     act('later'); expect(seen()).toBe('');
+  });
+  for (const k of REASONS) it(`${k}: tóm tắt hay chép lời lỗi sau khi tự dừng`, async () => {
+    for (const kind of ['summaryFail', 'transcriptFail'] as const) {
+      const n = await stopBy(k); expect(trayCompanion().last).toBe('transcript'); const lost = k === 'mic-lost' || k === 'both-lost';
+      expect(companionDone(n, kind)).toBe(!lost); expect(title() === STOPS[k].says).toBe(lost); expect(seen().includes('Try again')).toBe(!lost);
+      act('later'); await tick(3000); closeModal(true); ui.reviewing = null;
+    }
   });
   it('mỗi lý do một dòng riêng', () => { expect(new Set(REASONS.map(k => STOPS[k].says)).size).toBe(REASONS.length); });
   for (const k of ['silence', 'calendar'] as const) it(`${k}: đang hỏi "kết thúc?" mà không ai trả lời thì lý do thay câu hỏi`, async () => {

@@ -169,8 +169,9 @@ export function companionDone(n: Note, kind: DoneKind): boolean {
   const redo = s === 'saved' ? '' : kind === 'summaryFail' ? 'summary' : kind === 'transcriptFail' ? 'transcript' : '';
   comp.last = { id: n.id, state: s, redo };
   const a = comp.after; if (!a || a.id !== n.id || rec.active || !api()) return false;
-  // Lý do dừng ở lại tới khi người dùng bấm; kết quả này báo bằng thông báo macOS
-  if (selfStopped(a)) return false;
+  // Lý do dừng ở lại tới khi người dùng bấm; kết quả này báo bằng thông báo macOS. Bước sau bị lỗi thì lỗi và nút Thử lại thay lý do,
+  // trừ khi mất micro (#361): đó vẫn là việc người dùng phải xử lý trước
+  if (selfStopped(a) && (s !== 'failed' || a.state === STOP_STATE['mic-lost'] || a.state === STOP_STATE['both-lost'])) return false;
   // Người dùng đang ở cửa sổ chính thì thấy kết quả ở đó; đang có thẻ hỏi ghi cuộc họp sau thì để thông báo macOS báo
   if (comp.front || asking()) { comp.after = null; return false; }
   finish(a, n, s, redo); syncCompanion();
