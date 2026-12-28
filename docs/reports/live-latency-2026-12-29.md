@@ -96,6 +96,21 @@ Lệnh: `LIVE_MINUTES=30 LIVE_ONLY=vi npm run test:live-latency`. Bản ghi ti�
 | Chậm nhất | 6,7 s |
 | WER | 5,5 % |
 
+## CPU của màn đang ghi (#329)
+
+Bài đo so app trước màn đang ghi mới (commit 868d3ec) với bản này. App Electron thật chạy ở cửa sổ 1280 × 820, model small. Mỗi bản chạy 3 lượt xen kẽ trên cùng một file, mỗi lượt 178 giây. Load trung bình dưới 4.
+
+| Lượt | CPU cũ (s) | CPU mới (s) | Trung vị cũ (s) | Trung vị mới (s) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 68,9 | 64,8 | 1,92 | 1,53 |
+| 2 | 77,0 | 63,2 | 1,92 | 1,55 |
+| 3 | 76,2 | 62,8 | 1,93 | 1,55 |
+
+- CPU là thời gian CPU của renderer cộng tiến trình GPU. Bản mới không cao hơn bản cũ ở lượt nào.
+- Trung vị là độ trễ câu tới chữ trong app thật. Bài đo tìm được 29 đến 36 trong 49 câu, vì whisper viết khác hai chữ cuối của các câu còn lại.
+- Issue đặt file 5 phút. Bài đo dùng 3 phút đầu của file 5 phút.
+- Khi im lặng và khi tạm dừng, sóng vẽ 0 khung (`live-screen.spec.ts`, check 13). Chưa đo khi cửa sổ bị ẩn.
+
 ## Đã thử và không dùng
 
 - `beam_size` 5 và gửi chữ của câu trước làm `prompt`: WER không giảm.
