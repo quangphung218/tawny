@@ -88,8 +88,8 @@ export function rememberRecurring(n: Pick<Note, 'id' | 'title'>, tplId: string):
   return changed;
 }
 /** Ghi chú chưa có gì (chưa gõ, chưa ghi, chưa tóm tắt): đổi mẫu tự động không làm mất gì */
-export function isBlankNote(n: Pick<Note, 'raw' | 'transcript' | 'enhanced'> & { audio?: unknown; doc?: unknown }): boolean {
-  return !String(n.raw || '').trim() && !(n.transcript || []).length && !n.enhanced && !n.audio && !n.doc;
+export function isBlankNote(n: Pick<Note, 'raw' | 'transcript' | 'enhanced'> & { audio?: unknown; doc?: unknown; shots?: unknown[] }): boolean {
+  return !String(n.raw || '').trim() && !(n.transcript || []).length && !n.enhanced && !n.audio && !n.doc && !n.shots?.length;
 }
 /** Chuyển ghi chú còn trống, mẫu do mặc định chọn, vào thư mục: luật theo thư mục (hoặc tiêu đề) của mẫu áp lại */
 export function repickOnMove(n: Note) {

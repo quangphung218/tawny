@@ -79,7 +79,7 @@ describe('Trang chủ, vùng màu (#352)', () => {
   it('hết lịch: dòng cuộc họp sớm nhất của ngày sau', () => {
     state.settings.calendars = { google: true };
     state.notes = [cal('n-2', { date: dayOffsetISO(1), start: '14:00' }), cal('n-1', { date: dayOffsetISO(1), start: '09:00', title: 'Họp tuần' }), cal('n-0')] as any; open('#/home');
-    expect($('.hero-meta')!.textContent).toBe('Saturday, Oct 3, 09:00, Họp tuần'); expect($('.hero-meta a')!.getAttribute('href')).toBe('#/note/n-1');
+    expect($('.hero-meta')!.textContent).toBe('Coming up: Saturday, Oct 3, 09:00, Họp tuần'); expect($('.hero-meta a')!.getAttribute('href')).toBe('#/note/n-1');
     // Cuộc họp của ngày mai chưa họp: không nằm trong kết quả
     expect(texts('.result strong')).toEqual(['Họp trong lịch']);
   });
@@ -179,11 +179,26 @@ describe('Trang chủ, Vừa họp xong', () => {
   });
   it('biên bản chỉ có điểm chính, hay rỗng hết', () => {
     expect(outcome(own('x', { enhanced: sum({ points: ['[01:02:03] Điểm một'] }) }) as any)).toBe('Điểm một');
+    expect(outcome(own('x', { enhanced: sum({ actions: [{ text: 'Gửi báo giá', owner: 'me', done: false }] }) }) as any)).toBe('Gửi báo giá');
     expect(outcome(own('x', { enhanced: sum() }) as any)).toBe('');
   });
   it('cuộc họp đang ghi không nằm trong kết quả; chưa có cuộc nào xong thì có câu giải thích', () => {
     state.notes = [own('n-l', { date: todayISO(), start: '13:40' })] as any; Object.assign(rec, { active: true, noteId: 'n-l' }); open('#/home');
     expect($('.result')).toBeNull(); expect($('.home-results')!.textContent).toContain('No results yet'); expect($('.home-results a')).toBeNull();
+  });
+});
+
+describe('Trang chủ, chỗ dễ hiểu nhầm (#378)', () => {
+  it('lịch trống: cuộc họp ngày sau ghi rõ là sắp tới, vì nút Ghi âm tạo ghi chú mới', () => {
+    state.settings.calendars = { google: true }; state.notes = [own('n-x'), cal('n-tmr', { date: dayOffsetISO(1) })] as any; open('#/home');
+    expect($('.home-hero')!.dataset.status).toBe('free'); expect($('.hero-meta')!.textContent).toMatch(/^Coming up: /);
+  });
+  it('chưa đặt tên: không hiện câu gợi ý của ô nhập', () => {
+    state.settings.calendars = { google: true }; state.notes = [cal('n-soon', { title: '', start: '13:53', end: '14:30' }), own('n-x', { title: '' })] as any; open('#/home');
+    expect($('#home-title')!.textContent).toBe('Untitled meeting'); expect($('.home-results .result strong')!.textContent).toBe('Untitled note'); expect(document.body.innerHTML).not.toContain('Give this note a title');
+  });
+  it('ghi chú chỉ có ảnh chụp vẫn vào Vừa họp xong', () => {
+    state.notes = [own('n-shot', { title: 'Chỉ có ảnh', raw: '', transcript: [], enhanced: null, shots: [{ id: 's1', t: 0 }] })] as any; open('#/home'); expect($('.home-results .result strong')!.textContent).toBe('Chỉ có ảnh');
   });
 });
 

@@ -12,7 +12,7 @@ import { LAST_TIME_MAX, openFromLast } from '../data/last-time';
 import { isBlankNote } from '../docs/templates';
 import { mascot } from '../shell/widgets';
 import { modelStrip, sampleBanner, sampleNotes } from './first-run';
-import { dayHtml } from './home-day';
+import { dayHtml, nameOf } from './home-day';
 import { t } from '../i18n';
 
 /* =====================================================================
@@ -50,7 +50,6 @@ export function homeNow(today: Note[] = todayMeetings()): HomeNow {
   return { kind: !linked() ? 'none' : today.some(n => !isLongEvent(n)) ? 'over' : 'free', note: null };
 }
 const linked = () => calendarLinked(state.settings.calendars, isDesktop());
-const nameOf = (n: Note) => n.title || t('editor.titlePlaceholder');
 const href = (n: Note) => `#/note/${n.id}`;
 
 export function renderHome() {
@@ -154,11 +153,11 @@ export function finished(): Note[] {
   return sortedNotes().filter(n => recorded(n) || n.date <= day && !isBlankNote(n) && !['live', 'ongoing', 'soon', 'later'].includes(meetingStatus(n)));
 }
 const STAMP = /^\s*\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/;
-/** Dòng kết quả của một cuộc họp: quyết định đầu tiên, không có thì câu đầu của tóm tắt, rồi điểm chính đầu tiên. '' khi chưa có biên bản. */
+/** Dòng kết quả của một cuộc họp: quyết định đầu tiên, không có thì câu đầu của tóm tắt, rồi điểm chính, rồi việc đầu tiên. '' khi chưa có biên bản. */
 export function outcome(n: Note): string {
   const e = n.enhanced; if (!e) return '';
   const first = (xs?: string[]) => (xs || []).map(x => String(x || '').replace(STAMP, '').trim()).find(Boolean) || '';
-  return first(e.decisions) || sentences(e.summary || '')[0] || first(e.points);
+  return first(e.decisions) || sentences(e.summary || '')[0] || first(e.points) || first((e.actions || []).map(a => a.text));
 }
 function results() {
   const list = finished().slice(0, HOME_RESULTS); const day = todayISO();

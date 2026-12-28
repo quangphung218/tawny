@@ -101,13 +101,15 @@ function wavePath(n: Note, w: number): string {
 /* ---------- Phần vẽ ---------- */
 /** Khung của đường chấm trong HTML của màn; nội dung do drawDay vẽ khi biết bề rộng */
 export const dayHtml = () => `<section class="home-day" aria-label="${t('home.day')}"><div id="day-box" data-keep></div></section>`;
+/** Tên hiện trên Trang chủ; ghi chú chưa đặt tên không dùng câu gợi ý của ô nhập */
+export const nameOf = (n: Note) => n.title || t(n.calendar ? 'calendar.untitledMeeting' : 'common.untitledNote');
 const past = (s: DayState) => s === 'done' || s === 'raw' || s === 'empty';
 const px = (v: number) => `${Math.round(v * 10) / 10}px`;
 
 function itemHtml(e: Entry, b: Box): string {
   // Đang ghi: sóng tới giờ hiện tại
   const share = e.state === 'live' && e.to > e.from ? clamp((nowMinutes() - e.from) / (e.to - e.from), 0, 1) : 1; const w = Math.min(b.w, Math.max(MIN_W, b.w * share));
-  const d = past(e.state) || e.state === 'live' ? wavePath(e.note, w) : ''; const time = e.note.start || ''; const title = e.note.title || t('editor.titlePlaceholder');
+  const d = past(e.state) || e.state === 'live' ? wavePath(e.note, w) : ''; const time = e.note.start || ''; const title = nameOf(e.note);
   const hint = `${time} ${title}`.trim(); const label = t('home.day.item', { time, title, status: t(`home.day.${e.state}`) });
   const kind = d ? 'is-wave' : past(e.state) ? 'is-flat' : `is-open is-${e.state}`;
   return `<li style="left:${esc(px(b.x))};width:${esc(px(d ? w : b.w))}"><a class="day-item ${esc(kind)}" href="#/note/${esc(e.id)}" title="${esc(hint)}" aria-label="${esc(label)}">${d ? `<svg width="${esc(Math.ceil(w))}" height="${esc(WAVE.height)}" aria-hidden="true"><path d="${esc(d)}"/></svg>` : ''}</a></li>`;
