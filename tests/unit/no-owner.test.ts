@@ -48,6 +48,10 @@ describe('dùng cờ', () => {
     const n = withTasks({ text: 'Đặt phòng', owner: 'me', done: false });
     for (const s of [noteMarkdown(n), summaryMarkdown(n), summaryHtml(n), pageTasks(page(n)).join()]) expect(s).toContain('Đặt phòng (Alex Reed)');
   });
+  it('cờ còn sót ở việc đã có người làm: vẫn ghi tên người đó', () => {
+    const n = withTasks({ ...OPEN, owner: 'Bella Stone' }, { ...OPEN, text: 'Gửi hợp đồng', otherOwner: 'Carlos Vega' });
+    for (const s of [noteMarkdown(n), summaryHtml(n), pageTasks(page(n)).join()]) { expect(s).toContain('Đặt phòng (Bella Stone)'); expect(s).toContain('Gửi hợp đồng (Carlos Vega)'); }
+  });
   it('Hỏi đáp không nói việc đó của người dùng', () => { const n = withTasks(OPEN); expect(ownerName(n, OPEN)).toBe(''); expect(packContext(rankNotes([n], 'phòng', '2026-12-28'), 'phòng', 4000, 'vi').ctx).not.toContain('Đặt phòng (Alex Reed)'); });
   it('vẫn gửi được sang Lời nhắc như việc của người dùng', () => { expect(sendable(withTasks(OPEN), OPEN)).toBe(true); });
   it.each(['me', 'Bella Stone'])('người dùng chọn người làm (%s): hết cờ', who => {

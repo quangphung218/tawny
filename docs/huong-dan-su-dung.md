@@ -312,7 +312,7 @@ App tự dừng ghi, lưu file và báo lý do bằng một dòng thông báo �
 | Ghi chú gắn lịch đã quá giờ kết thúc 5 phút và 2 phút gần nhất không có tiếng | "Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng." |
 | Ghi đủ 3 giờ | "Đã ghi đủ 3 giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file." |
 
-Nếu bạn đang ở app khác khi bản ghi tự dừng, cửa sổ nổi hiện lý do. Lý do ở lại tới khi bạn bấm **Mở ghi chú** hoặc **Để sau**.
+Nếu bạn đang ở app khác khi bản ghi tự dừng, cửa sổ nổi hiện lý do. Lý do ở lại tới khi bạn bấm **Mở ghi chú** hoặc **Để sau**. Nếu sau đó chép lời hoặc viết biên bản bị lỗi, cửa sổ hiện lỗi và nút **Thử lại**. Riêng khi mất micro, lý do vẫn ở lại.
 
 Mức im lặng mặc định là 15 phút. Nếu máy đang để 10 phút (mặc định của bản cũ), app chuyển sang 15 phút một lần khi cập nhật. Các mức khác bạn đã chọn giữ nguyên. Hết mức im lặng, app dừng ngay, không hỏi trước.
 
