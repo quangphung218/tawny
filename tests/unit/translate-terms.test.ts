@@ -12,6 +12,7 @@ import { onContentClick } from '../../src/events/content';
 import { onSubmit } from '../../src/events/forms';
 import { render } from '../../src/router';
 import { Translator } from '../../src/transcript/translate';
+import { needsTranslation } from '../../src/transcript/translated';
 
 /* #287 mục 4: Tên và thuật ngữ, từ danh sách của ghi chú tới đề bài và câu trả lời của model (electron/translate-text.ts) */
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
@@ -75,7 +76,7 @@ describe('hộp Tên và thuật ngữ', () => {
   it('chữ có ký tự HTML hiện đúng như đã gõ', () => { open(); submit('<b>x</b>'); expect(words()[0]).toBe('<b>x</b>'); expect($('#terms-list b')).toBeNull(); });
   it('thêm tên mà bản dịch cũ viết sai: chỉ dòng đó được dịch lại', () => {
     n.transcript = [['spk2', 'Sato is here.', 0, 1, null, { s: 'Sato is here.', t: 'Xa-tô ở đây.' }], ['spk2', 'Hi.', 2, 3, null, { s: 'Hi.', t: 'Chào.' }], ['spk2', 'Ask Sato.', 4, 5, null, { s: 'Ask Sato.', t: 'Hỏi Sato.' }]]; open(); submit('Sato');
-    expect(n.transcript.map((l: any) => l[5].s)).toEqual(['', 'Hi.', 'Ask Sato.']);
+    expect(n.transcript.map((l: any) => needsTranslation(l))).toEqual([true, false, false]); expect(n.transcript[0][5].t).toBe('Xa-tô ở đây.');
   });
   it('danh sách chỉ có ở hộp này: không vẽ ra màn ghi chú', () => { expect($('#terms-list')).toBeNull(); expect($('#view')!.innerHTML).not.toContain('GraphQL</'); });
 });
