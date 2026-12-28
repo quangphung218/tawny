@@ -88,6 +88,10 @@
 .other-warn > .icon { flex: none; }
 .other-warn.is-bar { position: fixed; left: 50%; bottom: calc(var(--s5) + var(--safe-b) + 72px); transform: translateX(-50%); z-index: 50; width: min(560px, calc(100vw - 32px)); margin: 0; box-shadow: var(--hard-overlay); }
 @media (max-width: 767px) { .other-warn.is-bar { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + 72px); } }
+/* Mất micro mà người khác cũng im lặng (#361): hai cảnh báo xếp chồng, cùng chỗ của một cảnh báo */
+.rec-warns { position: fixed; left: 50%; bottom: calc(var(--s5) + var(--safe-b) + 72px); transform: translateX(-50%); z-index: 50; width: min(560px, calc(100vw - 32px)); display: grid; gap: var(--s2); }
+.rec-warns > .is-bar { position: static; transform: none; width: auto; }
+@media (max-width: 767px) { .rec-warns { bottom: calc(var(--bottom-h) + var(--s3) + var(--safe-b) + 72px); } }
 @media (min-width: 768px) { .recbar:has(.rb-solo) { width: min(700px, calc(100vw - 32px)); } .recbar .rb-solo { white-space: nowrap; } }
 .recbar .rb-solo { font-family: var(--font-body, inherit); font-size: var(--fs-xs); color: var(--ink-2); }
 /* Dòng trong ghi chú: bản ghi chỉ có giọng người dùng */

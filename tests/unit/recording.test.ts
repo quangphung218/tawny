@@ -189,7 +189,7 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
     expect(modalTitle()).toBeNull();
   });
 
-  it('GA-20 rút micro khi đang ghi: dừng, lưu file và báo kèm thời lượng đã ghi', async () => {
+  it('GA-20 rút micro khi chỉ ghi micro: dừng, lưu file và báo kèm thời lượng đã ghi', async () => {
     const n = newNote(); const s = await startReal(n);
     await vi.advanceTimersByTimeAsync(12000);
     expect(s.track.onended).toBe(micLost);

@@ -42,6 +42,7 @@ describe('parsePopupView', () => {
     expect(parsePopupView({ kind: 'bar', title: 'Họp', live: 1, other: 'on', quiet: 1, remind: true, end: 'Zoom' }))
       .toEqual({ kind: 'bar', title: 'Họp', live: false, other: 'on', quiet: false, remind: true, end: 'Zoom', warn: '', theme: 'light' });
     expect(['zero', 'quiet', 'x', 1].map(warn => (parsePopupView({ kind: 'bar', warn }) as any).warn)).toEqual(['zero', 'quiet', '', '']);
+    expect(parsePopupView({ kind: 'bar', warn: 'lost', other: 'them' })).toMatchObject({ warn: 'lost', other: 'them' }); expect(isPopupAction('warn-close')).toBe(true);
   });
 
   it('kết quả: trạng thái lạ thì null, bước và phần đã lưu được kiểm', () => {
@@ -102,6 +103,11 @@ describe('cửa sổ', () => {
   it('warmPopup chỉ tạo cửa sổ ẩn; lúc cần thì dùng lại', () => {
     const n = fake.made; warmPopup(); fake.win.wev['did-finish-load'](); expect([fake.made - n, fake.win.visible]).toEqual([1, false]);
     showPopup(BAR); popupResize(SHEET); expect([fake.made - n, fake.win.visible]).toEqual([1, true]);
+  });
+
+  it('dừng vì mất micro (#361): không tự ẩn như kết quả thường, ở lại tới khi người dùng bấm', () => {
+    for (const state of ['lost-mic', 'lost-both']) { showPopup({ ...DONE, state }); if (state === 'lost-mic') ready(); else popupResize(SHEET); vi.advanceTimersByTime(M.RESULT_MS * 10); expect(fake.win.visible).toBe(true); expect(timeout).not.toHaveBeenCalled(); }
+    showPopup(DONE); popupResize(SHEET); vi.advanceTimersByTime(M.RESULT_MS + 500); expect(fake.win.visible).toBe(false); expect(timeout).toHaveBeenCalledTimes(1);
   });
 
   it('khung cửa sổ đứng yên khi tờ giấy đổi cỡ; chưa kéo thì ở góc phải trên màn hình có con trỏ', () => {

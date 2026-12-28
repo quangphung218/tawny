@@ -35,7 +35,7 @@ import { closePalette, openPalette, runPalette } from '../overlays/palette';
 import { bridge } from '../platform/bridge';
 import { deleteKey } from '../platform/secrets';
 import { proc, procEnd } from '../processing';
-import { clearPending, PENDING_KEY, otherWarnClose, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
+import { clearPending, micGoneClose, PENDING_KEY, otherWarnClose, recStart, recStop, recTogglePause, startCapture } from '../recording/capture';
 import { browserGuide, getMic, micErrKind, perm, stopStream } from '../recording/devices';
 import { audioURLs, downloadAudio, dropAudio, dropGoneAudio } from '../recording/files';
 import { askLater, leaveReading, lineAction } from '../recording/live-stage';
@@ -324,6 +324,7 @@ export function onClick(e) {
     case 'sys-sheet-mic': sysSheetGo(true); break;
     case 'sys-sheet-start': sysSheetGo(false); break;
     case 'other-warn-close': otherWarnClose(); break;
+    case 'mic-gone-close': micGoneClose(); break;
     case 'ai-quick-retry': void probeLocal(); break;
     case 'ai-quick-pick': { if (!pickQuick(btn.dataset.provider, btn.dataset.model)) break;
       announce(t('ai.quick.using', { model: esc(quickInUse()) }));

@@ -274,6 +274,7 @@ The app stops the recording, saves it, and tells you the reason. It does not ask
 | The Mac goes to sleep | desktop app |
 | A calendar meeting is 5 minutes past its end and the last 2 minutes were silent | |
 | The maximum length is reached | 3 hours by default |
+| The microphone disconnects and Tawny does not record the other people | See [When the microphone disconnects](#when-the-microphone-disconnects) |
 
 To change or turn off the limits, open **Settings › Advanced › Recording behaviour**.
 
@@ -285,6 +286,16 @@ The microphone can send pure silence during a recording. Possible causes are acc
 - The recording continues. The warning goes away when sound comes back.
 
 ![The silent-microphone warning below the note title while recording](media/en-mic-warning.png)
+
+### When the microphone disconnects
+
+If Tawny also records the other people, the recording continues with their sound. The main window and the live transcript window show "Microphone disconnected".
+
+- To record your voice again, reconnect the same microphone. The message goes away. Tawny does not change to a different microphone.
+- To hide the message, select **Close**. The recording continues.
+- If the system audio also stops, Tawny stops the recording, saves it, and tells you the reason.
+
+If Tawny records only your microphone, it stops the recording and saves it. The live transcript window shows the reason until you close it.
 
 ### Recover a recording after Tawny closes suddenly
 

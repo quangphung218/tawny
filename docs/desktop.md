@@ -497,7 +497,7 @@ App có một cửa sổ nổi (#288, #328). Cửa sổ dùng `electron/meeting-
 1. Thẻ hỏi ghi (`card`), do `src/detect/index.ts` gửi.
 2. Lời thoại trực tiếp (`bar`), do `src/detect/companion.ts` gửi khi đang ghi.
 3. Câu hỏi kết thúc (`bar` có `end`).
-4. Kết quả (`after`): đang viết, biên bản, lời thoại, đã lưu hoặc lỗi.
+4. Kết quả (`after`): đang viết, biên bản, lời thoại, đã lưu, lỗi, hoặc lý do bản ghi dừng vì mất nguồn âm thanh.
 
 Khi nào cửa sổ hiện:
 
@@ -506,6 +506,7 @@ Khi nào cửa sổ hiện:
 - Câu hỏi kết thúc hiện cả khi cửa sổ chính ở trước, và cả khi người dùng đã ẩn cửa sổ nổi.
 - Dừng ghi khi cửa sổ nổi đang hiện: cửa sổ ở lại và báo kết quả, thay cho thông báo macOS. Cài đặt `notifyDone` không tắt kết quả này.
 - Thẻ hỏi ghi của cuộc họp sau thay chỗ kết quả.
+- Micro bị ngắt mà app vẫn ghi người khác (`warn: 'lost'`): cửa sổ hiện cả khi người dùng đã ẩn nó. Xem [Micro bị ngắt khi đang ghi](#micro-bị-ngắt-khi-đang-ghi).
 
 Cửa sổ và vị trí:
 
@@ -531,7 +532,7 @@ Trang `src/popup/main.ts` chọn cỡ:
 - Tên người nói theo mức âm hai kênh (`src/detect/voices.ts`): đổi sau 0,3 giây có tiếng, mỗi tên ở lại ít nhất 1,2 giây. Bản ghi một kênh không có tên.
 - Sóng chỉ vẽ khi có mức âm mới, không dùng `requestAnimationFrame`. Khi im lặng, trang không vẽ khung nào.
 - Mỗi câu có sẵn trường `who` và `tr` cho màu người nói và bản dịch. Hai trường này đang trống.
-- Thẻ hỏi ghi tự ẩn sau 10 giây (`AUTO_HIDE_MS`), kết quả sau 20 giây (`RESULT_MS`). Rê chuột thì dừng đếm. Kết quả lỗi không tự ẩn.
+- Thẻ hỏi ghi tự ẩn sau 10 giây (`AUTO_HIDE_MS`), kết quả sau 20 giây (`RESULT_MS`). Rê chuột thì dừng đếm. Kết quả lỗi và lý do dừng (`lost-mic`, `lost-both`) không tự ẩn.
 - Bản web không có cửa sổ nổi nên giữ thẻ trong trang của prototype.
 
 Renderer (`src/detect/index.ts`) quyết định khi nào hỏi:
@@ -898,7 +899,23 @@ Nếu app họp đang dùng micro mà nguồn là Chỉ micro, trạng thái là
 
 Nếu thu được, file ghi có 2 kênh: kênh 0 là micro, kênh 1 là âm thanh của máy (`media.channels = 'mic+system'`). Nếu helper dừng bất thường giữa chừng, app báo "Âm thanh của máy bị ngắt. Vẫn ghi tiếp từ micro." và ghi tiếp.
 
-App đo kênh 1 mỗi giây (`src/recording/other-silence.ts`). Nếu RMS dưới 0,001 (−60 dBFS) quá 60 giây, app nhắc một lần mỗi bản ghi. Thời gian tạm dừng không được cộng.
+App đo kênh 1 mỗi giây (`src/recording/other-silence.ts`). Nếu RMS dưới 0,001 (−60 dBFS) quá 60 giây, app nhắc một lần mỗi bản ghi. Thời gian tạm dừng không được cộng. Cửa sổ nổi hiện lời nhắc này cùng lúc với cửa sổ chính (`quiet`).
+
+### Micro bị ngắt khi đang ghi
+
+`micLost()` trong `src/recording/capture.ts` chạy khi track micro kết thúc (#361). Kết quả theo `rec.other`:
+
+| `rec.other` | App làm gì |
+| --- | --- |
+| `on` | Ghi tiếp người khác. `rec.micGone` thành `warn`, hai cửa sổ hiện thông báo |
+| `wait`, `off`, `ended`, rỗng | Dừng và lưu. Cửa sổ chính có hộp thoại, cửa sổ nổi nói lý do (`lost-mic`) |
+
+- App giữ nguyên `MediaRecorder` và đồ thị âm thanh. Kênh 0 thành im lặng, nên mốc giờ và người nói không đổi.
+- Người dùng đóng thông báo thì `rec.micGone` thành `closed`. Nhãn "Chỉ ghi giọng người khác" còn tới khi micro ghi lại được.
+- App nhớ thiết bị thật của micro ngay khi mở luồng (`micDevice`). Đúng thiết bị đó cắm lại thì app nối nó vào kênh 0 và ẩn thông báo.
+- App không chuyển sang micro khác. Không nhận ra thiết bị cũ thì app không nối lại.
+- Đã mất micro mà âm thanh của máy cũng dừng: app dừng, lưu và nói lý do (`lost-both`).
+- Mất micro trong lúc đếm ngược: app ghi người khác và báo ngay. Nếu chỉ ghi micro, app không bắt đầu ghi.
 
 ### Kiểm tra âm thanh của máy
 

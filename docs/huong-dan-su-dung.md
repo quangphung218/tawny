@@ -326,6 +326,16 @@ Nếu micro gần như không có tiếng hơn một phút, app nhắc nhẹ. Ap
 
 ![Cảnh báo micro im lặng dưới tên ghi chú khi đang ghi](media/vi-mic-warning.png)
 
+### Khi micro bị ngắt
+
+Nếu Tawny đang ghi cả người khác, bản ghi đi tiếp với giọng của họ. Cửa sổ chính và cửa sổ nổi báo micro vừa bị ngắt.
+
+- Để ghi tiếp giọng của bạn, cắm lại đúng micro đó. Thông báo tự ẩn. Tawny không chuyển sang micro khác.
+- Để ẩn thông báo, bấm **Đóng**. Bản ghi vẫn đi tiếp.
+- Nếu âm thanh của máy cũng dừng, Tawny dừng ghi, lưu file và nói lý do.
+
+Nếu Tawny chỉ ghi micro, app dừng ghi và lưu file. Cửa sổ nổi hiện lý do tới khi bạn đóng.
+
 ### Khôi phục bản ghi khi app bị tắt đột ngột
 
 Trong lúc ghi, Tawny lưu âm thanh mỗi 5 giây. Nếu app hay máy tắt đột ngột, hãy mở lại Tawny. App hiện hộp **Khôi phục bản ghi dang dở?** kèm độ dài phần đã lưu.
