@@ -790,7 +790,7 @@ Nhấn `?` để xem bảng phím tắt bất cứ lúc nào.
 
 ## Xuất và xoá dữ liệu
 
-Mọi ghi chú, lời thoại và file ghi âm chỉ lưu trên máy này.
+Mọi ghi chú, lời thoại và file ghi âm lưu trên máy này.
 
 **Gửi biên bản.** Khi ghi chú đã có bản tóm tắt, bấm **Gửi biên bản**. Phần sẽ gửi giữ sáng, phần còn lại của cửa sổ mờ đi. Lúc đầu chỉ gửi tên cuộc họp, ngày giờ, người dự và bản tóm tắt. Chọn một mục trong menu:
 
@@ -827,7 +827,35 @@ Trang là một file duy nhất. Người nhận mở bằng trình duyệt, kh�
 - Safari không phát được một số file ghi âm, ví dụ bản ghi dài hơn khoảng 100 phút. Khi đó trang hiện câu báo. Mở file bằng Chrome hoặc Firefox để nghe.
 - PDF không có file ghi âm.
 
-**Sao lưu và khôi phục.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Sao lưu** để tải một file `.json`. File gồm ghi chú, ghi chú trong thùng rác, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm và API key.
+**Gửi biên bản tới Slack hoặc Notion (bản desktop).** Tawny chỉ gửi khi bạn bấm nút gửi.
+
+Nối Slack:
+
+1. Trong Slack, tạo app và bật **Incoming Webhooks**. Chọn kênh rồi sao chép webhook URL.
+2. Trong Tawny, mở **Cài đặt** › **Tích hợp** rồi bấm **Nối Slack**.
+3. Nhập tên kênh, dán URL rồi bấm **Nối Slack**. Mỗi webhook gửi tới một kênh.
+
+Nối Notion:
+
+1. Trong Notion, tạo kết nối nội bộ có quyền đọc, thêm và sửa nội dung. Sao chép token.
+2. Trong Notion, mở trang hoặc database sẽ nhận biên bản. Chọn **••• › Connections** rồi thêm kết nối vừa tạo.
+3. Trong Tawny, mở **Cài đặt** › **Tích hợp** rồi bấm **Nối Notion**. Dán token, sau đó chọn trang hoặc database.
+
+Để kiểm tra kết nối, bấm **Gửi thử**. Với Slack, một tin ngắn hiện trong kênh. Với Notion, Tawny tạo một trang thử rồi chuyển trang đó vào thùng rác.
+
+Gửi biên bản:
+
+1. Bấm **Gửi biên bản** › **Chọn phần đưa vào…** rồi bật các phần muốn gửi.
+2. Bấm **Gửi tới Slack** hoặc **Gửi tới Notion**. Lần đầu, Tawny cho biết sẽ gửi gì và ai xem được. Để tiếp tục, bấm **Gửi**.
+
+- Tawny không gửi ảnh và file ghi âm tới Slack hay Notion.
+- Trên Notion, mỗi việc cần làm là một ô đánh dấu kèm tên người làm.
+- Khi gửi lại cùng ghi chú tới Notion, Tawny cập nhật đúng trang cũ. Chữ bạn viết thêm và việc đã đánh dấu vẫn giữ.
+- Trên Slack, mỗi lần gửi thêm tin mới.
+- Nếu lần gửi dừng giữa chừng, hãy gửi lại. Tawny chỉ gửi phần còn thiếu. Với Slack, Tawny quên phần đã gửi khi bạn thoát app.
+- Để xoá webhook hoặc token khỏi máy, bấm **Ngắt kết nối**. Biên bản đã gửi vẫn còn trên Slack và Notion.
+
+**Sao lưu và khôi phục.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Sao lưu** để tải một file `.json`. File gồm ghi chú, ghi chú trong thùng rác, thư mục, nhãn, mẫu và cài đặt. File không gồm file ghi âm, API key, webhook và token.
 Để khôi phục, bấm **Khôi phục…** và chọn file đó. Tawny hỏi lại trước khi thay dữ liệu hiện có. Nếu file hỏng hay làm từ bản Tawny mới hơn, Tawny báo lỗi và giữ nguyên dữ liệu.
 
 **Xuất tất cả.** Vào **Cài đặt** › **Dữ liệu và sao lưu** › **Xuất Markdown**. Kết quả là một file để đọc. Không khôi phục được dữ liệu từ file này.
@@ -864,6 +892,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
 | Lịch và tự phát hiện | **Lịch trên máy Mac**, **Hỏi khi có cuộc họp** và lựa chọn cho từng app họp, tự đổi sang micro mới cắm |
+| Tích hợp | Bản desktop: nối, gửi thử và ngắt Slack, Notion |
 | Quyền riêng tư | Nhắc báo người dự họp, câu thông báo, tự xoá file ghi âm, chính sách quyền riêng tư |
 | Dữ liệu và sao lưu | Sao lưu, khôi phục, xuất, xoá file ghi âm, xoá toàn bộ |
 

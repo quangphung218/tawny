@@ -395,6 +395,21 @@ export interface TawnyBridge {
     release(id: string): Promise<boolean>;
     onChange(cb: (s: InboxState) => void): void;
   };
+  /** Gửi biên bản tới Slack, Notion (#155, electron/send.ts). Không hàm nào trả webhook hay token. */
+  send?: {
+    state(): Promise<SendState>;
+    addSlack(url: string, name: string): Promise<{ ok: true; id: string } | { ok: false; kind: 'invalid' | 'duplicate' | 'nostore' }>;
+    connectNotion(token: string): Promise<{ ok: true } | SendFail>;
+    searchNotion(query: string): Promise<{ ok: true; found: NotionTarget[] } | SendFail>;
+    setTarget(target: NotionTarget): Promise<boolean>;
+    remove(id: string): Promise<boolean>;
+    test(id: string, doc: SendDoc): Promise<{ ok: true } | SendFail>;
+    run(job: { id: string; note: string; doc: SendDoc; link?: NotionLink | null; /** người dùng vừa bấm gửi ở bước xác nhận */ confirm: boolean; /** tạo trang Notion mới */ fresh?: boolean }): Promise<{ ok: true; total?: number; url?: string; updated?: boolean; kept?: number } | SendFail>;
+    /** Xoá toàn bộ: huỷ mọi lần gửi, bỏ mọi webhook và token */
+    reset(): Promise<boolean>;
+    /** Trang Notion của ghi chú vừa đổi (trước và sau mỗi lô). cb trả true khi link đã nằm trên đĩa; tiến trình chính chờ rồi mới gửi tiếp */
+    onLink(cb: (note: string, link: NotionLink | null) => Promise<boolean>): void;
+  };
   /** PDF của trang chia sẻ (#158, electron/share-pdf.ts): html là trang tự chứa, trả byte của file PDF */
   sharePdf?(html: string): Promise<Uint8Array>;
   /** Giải mã file nhập theo luồng (#224, electron/audio-decode.ts); chỉ bản desktop. Mã job do tiến trình chính cấp. */
@@ -426,6 +441,21 @@ export interface TawnyBridge {
     };
   };
 }
+
+/* Gửi biên bản (#155): cùng kiểu với electron/send-doc.ts, send-http.ts, send-notion.ts, send.ts (electron/ không import được src/) */
+export interface SendTask { text: string; owner: string; due: string; done: boolean }
+export type SendSection =
+  | { kind: 'text' | 'bullets'; title: string; items: string[] }
+  | { kind: 'tasks'; title: string; tasks: SendTask[] }
+  | { kind: 'lines'; title: string; lines: { time: string; who: string; text: string }[] };
+export interface SendDoc { title: string; meta: string[]; people: string[]; when: { start: string; end?: string; zone?: string } | null; sections: SendSection[] }
+export interface NotionTarget { id: string; type: 'page' | 'data_source'; title: string }
+/** Trang Notion của ghi chú. page rỗng: đã yêu cầu tạo mà chưa nhận được phản hồi */
+export interface NotionLink { page: string; url: string; title: string; target: NotionTarget; blocks: { id: string; k: string; d?: true }[]; pending?: string[] }
+export interface SendPlace { id: string; kind: 'slack' | 'notion'; name: string; target?: NotionTarget | null; confirmed: boolean; unreadable?: true }
+export interface SendState { available: boolean; places: SendPlace[] }
+export type SendFailKind = 'auth' | 'forbidden' | 'missing' | 'archived' | 'rate' | 'server' | 'bad' | 'net' | 'unsure' | 'target' | 'page' | 'notarget' | 'nokey' | 'running' | 'stopped' | 'unsaved' | 'confirm' | 'invalid' | 'nostore';
+export interface SendFail { ok: false; kind: SendFailKind; status?: number; partial?: true; done?: number; total?: number }
 
 /** Thư mục nhập tự động (electron/inbox-core.ts) */
 export type InboxFail = 'corrupt' | 'too-big' | 'no-audio' | 'move';

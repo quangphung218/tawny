@@ -14,6 +14,7 @@ import { killAgentsNow, resetAgentStore, setupAgents } from './agents.js';
 import { flushMdFolder, resetMdFolder, setupMdFolder } from './md-folder.js';
 import { resetInbox, setupInbox, stopInbox } from './inbox.js';
 import { closeSharePdf, setupSharePdf } from './share-pdf.js';
+import { isSendId, setupSend, type Sender } from './send.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
 import { killDecodeNow, setupAudioDecode } from './audio-decode.js';
 import { killOcrNow, setupOcr } from './ocr.js';
@@ -236,7 +237,11 @@ function saveKey(id: string, key: string) {
   writeSecrets();
 }
 
+// Nơi gửi biên bản (#155, electron/send.ts): webhook Slack và token Notion nằm cùng file, renderer không hỏi được qua 'tawny:secret'
+let sender: Sender | null = null;
+const dropKey = (id: string) => { const s = readSecrets(); if (id in s) { delete s[id]; writeSecrets(); } };
 function setupSecrets() {
+  sender = setupSend({ isAppUrl, secrets: { available: () => safeStorage.isEncryptionAvailable(), ids: () => Object.keys(readSecrets()), read: keyState, save: saveKey, drop: dropKey } });
   // Gọi đồng bộ (sendSync): màn Model AI cần biết đã có key hay chưa ngay lúc vẽ.
   // 'set'/'delete' còn dùng cho chuyển dữ liệu cũ (data/migrate.ts) và Xoá toàn bộ dữ liệu; không có op đọc key.
   ipcMain.on('tawny:secret', (e, op: string, id?: string, value?: string) => {
@@ -245,12 +250,11 @@ function setupSecrets() {
       const ok = safeStorage.isEncryptionAvailable();
       if (op === 'available') { e.returnValue = ok; return; }
       // Key đã lưu mà không giải mã được (đổi tên app, electron/secret-read.ts): renderer báo nhập lại lúc mở app
-      if (op === 'unreadable') { e.returnValue = unreadableIds(readSecrets(), ok, decryptKey); return; }
-      if (!ok || typeof id !== 'string' || !id) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
-      const s = readSecrets();
+      if (op === 'unreadable') { e.returnValue = unreadableIds(readSecrets(), ok, decryptKey).filter(x => !isSendId(x)); return; }
+      if (!ok || typeof id !== 'string' || !id || isSendId(id)) { e.returnValue = op === 'has' ? { has: false, hint: '' } : false; return; }
       if (op === 'has') { const k = keyState(id); e.returnValue = { has: !!k.key, hint: keyHint(k.key), ...(k.unreadable ? { unreadable: true } : {}) }; return; }
       if (op === 'set' && typeof value === 'string') { saveKey(id, value); e.returnValue = true; return; }
-      if (op === 'delete') { if (id in s) { delete s[id]; writeSecrets(); } e.returnValue = true; return; }
+      if (op === 'delete') { dropKey(id); e.returnValue = true; return; }
       e.returnValue = false;
     } catch {
       e.returnValue = op === 'has' ? { has: false, hint: '' } : op === 'unreadable' ? [] : false;
@@ -313,6 +317,8 @@ function setupSecrets() {
   // (electron/wipe.ts). Xong thì renderer ghi trạng thái trống (không có dữ liệu mẫu).
   ipcMain.handle('tawny:wipe', async e => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
+    // Trước mọi bước có thể lỗi: huỷ lần gửi, lần nối đang chờ phản hồi rồi bỏ webhook và token (#155)
+    sender?.reset();
     // Thư mục nhập tự động (#157): dừng trước khi xoá kho, để không file nào được nhập vào kho vừa xoá
     await resetInbox();
     await wipeUserData({

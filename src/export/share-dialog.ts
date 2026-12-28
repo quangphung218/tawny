@@ -16,6 +16,7 @@ import { bridge } from '../platform/bridge';
 import { render } from '../router';
 import { audioMissingText } from '../screens/editor';
 import { AUDIO, imageKey, shareFileName, shareImageIds, sharePage, shareSize, type ShareKind, type ShareOptions, type SharePart } from './share-page';
+import { loadSends, sendMinutes, sends, sendToHtml } from './send-to';
 import { shareDefaults, shareParts, type SharePartName, sumSections } from './share-parts';
 
 /* ---------- Gửi biên bản (#350, trước là hộp chọn của #158) ----------
@@ -168,7 +169,7 @@ export async function openParts(noteId: string) {
   const c = cur?.id === n.id ? cur : begin(n, trigger);
   c.choosing = true; closeMenu(true);
   ui.send = { ...ui.send, panel: true }; if (n.enhanced) render();
-  const assets = await loadAssets(n); if (cur !== c) return;
+  const [assets] = await Promise.all([loadAssets(n), loadSends()]); if (cur !== c) return;
 
   const opts = c.opts; const sound = assets[AUDIO]; const pdf = !!bridge()?.sharePdf;
   const images = (notes: boolean) => shareImageIds(n, notes).filter(id => assets[imageKey(id)]).length;
@@ -188,8 +189,22 @@ export async function openParts(noteId: string) {
     row('audio', t('exporter.share.audio'), audioLock, pdf && audioInfo ? t('exporter.share.audioPageOnly', { info: audioInfo }) : audioInfo),
     row('filed', t('exporter.share.filed'), (n.folder && folderOf(n.folder)) || (n.tags || []).length ? '' : t('exporter.share.noFiled')),
     row('redact', t('exporter.share.redact'), '', t('exporter.share.redactHint')),
-  ].join('')}</div><p class="small muted" id="share-size" role="status"></p><div class="send-acts">${pdf ? save('pdf', true) : ''}${save('html', !pdf)}</div>`;
+  ].join('')}</div><p class="small muted" id="share-size" role="status"></p><div class="send-acts">${pdf ? save('pdf', true) : ''}${save('html', !pdf)}</div><div data-send-to></div>`;
   document.body.append(panel); c.panel = panel; expand(c);
+
+  // Gửi tới Slack, Notion (#155). Lần đầu tới mỗi nơi thì hỏi lại trong bảng: gửi gì, tới đâu
+  let ask = ''; let sending = ''; let failed = ''; const to = panel.querySelector<HTMLElement>('[data-send-to]')!;
+  const drawTo = (focus = '') => { to.innerHTML = sendToHtml(n, opts, ask, sending, failed); if (focus) to.querySelector<HTMLElement>(focus)?.focus(); layout(); };
+  to.addEventListener('click', async e => {
+    const el = (e.target as Element).closest<HTMLElement>('button'); if (!el || sending) return;
+    if ('toBack' in el.dataset) { const id = ask; ask = ''; drawTo(`[data-to="${CSS.escape(id)}"]`); return; }
+    const id = el.dataset.to || el.dataset.toGo; const p = sends.state?.places.find(x => x.id === id); if (!p) return;
+    if (el.dataset.to && !p.confirmed) { ask = p.id; drawTo('[data-to-back]'); return; }
+    ask = ''; failed = ''; sending = p.id; drawTo(`[data-to="${CSS.escape(p.id)}"]`);
+    const ok = await sendMinutes(n, { ...opts }, p, { confirm: !!el.dataset.toGo }, s => { if (cur === c) failed = s; else toast(s, 'error', 9000); }); await loadSends(); sending = '';
+    if (cur !== c) return; // bảng đã đóng: việc gửi vẫn chạy tới cùng, kết quả ở toast
+    if (ok) end(true); else drawTo(to.contains(document.activeElement) ? `[data-to="${CSS.escape(p.id)}"]` : '');
+  });
 
   const inputs = () => [...panel.querySelectorAll<HTMLInputElement>('.share-options input')];
   const refresh = () => {
@@ -200,7 +215,7 @@ export async function openParts(noteId: string) {
     panel.querySelector('#share-size')!.textContent = t('exporter.share.size', { size: fmtBytes(shareSize(sharePage(n, opts, assets), assets)) });
     // Lời dặn về tên còn sót chỉ cần khi đã bật Ẩn tên
     panel.querySelector<HTMLInputElement>('[name="redact"]')!.closest('label')!.querySelector<HTMLElement>('[data-hint]')!.hidden = !opts.redact;
-    light(n, opts); layout();
+    light(n, opts); drawTo();
   };
   panel.addEventListener('change', e => { const el = e.target as HTMLInputElement; const key = el.name as keyof ShareOptions; opts[key] = el.checked; refresh(); reveal(key); });
   panel.addEventListener('click', async e => {

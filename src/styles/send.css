@@ -53,3 +53,17 @@ html[data-send~="audio"] .audio-strip { outline: 3px solid var(--sun); outline-o
   .send-panel .switch { min-height: 34px; padding: 0; }
   html[data-send] #view::after { content: ''; display: block; height: var(--send-pad, 0); }
 }
+
+/* Gửi tới Slack, Notion (#155): dưới hai nút lưu file trong bảng, và hộp chọn trang Notion */
+.send-panel [data-send-to]:not(:empty) { display: grid; gap: var(--s2); margin: 0 12px; padding: var(--s2) 0; border-top: 1px dashed var(--line-strong); }
+.send-to, .send-ask { display: grid; gap: var(--s2); }
+.send-to .btn { justify-content: flex-start; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.send-ask p, .send-panel [data-send-to] p { margin: 0; }
+.send-ask strong { overflow-wrap: anywhere; }
+.send-ask .send-acts { padding: 0; }
+.dest-search { display: flex; gap: var(--s2); margin-bottom: var(--s3); }
+.dest-search .input { flex: 1 1 auto; min-width: 0; }
+.dest-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: 45vh; overflow-y: auto; }
+.dest-list .btn { width: 100%; justify-content: space-between; text-align: left; white-space: normal; }
+.dest-list .btn > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+#dest-found .md-warn, .send-fail { color: var(--danger); }
