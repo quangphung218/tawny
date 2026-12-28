@@ -66,7 +66,9 @@ describe('cuộc họp kéo qua 0 giờ', () => {
     expect(document.querySelector('.nav-item[href="#/home"] .nav-count')?.textContent).toBe('1');
     at(`${D2}T01:00`); render();
     expect(document.querySelector<HTMLElement>('.home-hero')?.dataset.status).not.toBe('ongoing');
-    expect(document.querySelectorAll('.result')).toHaveLength(1);
+    // Không ghi, không chữ: chỉ ở đường chấm; đã gõ ghi chú thì vào Vừa họp xong (#352)
+    expect(document.querySelectorAll('.result')).toHaveLength(0);
+    n.raw = 'đã gõ'; render(); expect(document.querySelectorAll('.result')).toHaveLength(1);
   });
 
   it('cuộc họp từ hôm trước đứng trước cuộc họp chưa tới giờ của hôm nay trong vùng màu', () => {

@@ -185,6 +185,7 @@ describe('first-run: Xoá dữ liệu mẫu', () => {
     $('#modal-root [data-action="confirm-ok"]')!.click();
     expect(sampleNotes()).toHaveLength(0);
     expect($('.sample-bar')).toBeNull();
+    expect(document.activeElement).toBe($('.home-hero .btn-primary')); expect($('.home-hero .btn-primary')).not.toBeNull(); // nút vừa bấm không còn: focus sang Ghi âm
     expect(toasts().join()).toContain(`Deleted ${before.length} sample notes.`);
     $('#toast-root [data-toast-undo]')!.click();
     expect(state.notes.map(n => n.id)).toEqual(before);

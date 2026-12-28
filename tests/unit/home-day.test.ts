@@ -86,8 +86,9 @@ describe('đường chấm: phần vẽ', () => {
     for (const h of ['#/tasks', '#/home', '#/tasks', '#/khong-co', '#/tasks', '#/home']) { history.replaceState(null, '', h); render(); render(); if (h === '#/khong-co') expect($('#day-list a')).not.toBeNull(); }
     expect(vi.getTimerCount()).toBeLessThanOrEqual(count);
   });
-  it('cú ngủ chỉ khi đã nối lịch và hết cuộc họp', () => {
+  it('cú ngủ chỉ khi đã nối lịch và đã họp hết; ngày không có cuộc họp thì cú thức', () => {
     home([cal('a')]); expect($('#day-owl')!.dataset.mode).toBe('sleep');
+    home([cal('t', { date: '2026-10-03' })]); expect($('#day-owl')!.dataset.mode).toBe('idle');
     state.settings.calendars = {}; render(); expect($('#day-owl')!.dataset.mode).toBe('idle');
   });
 });
@@ -108,7 +109,7 @@ describe('mỗi phút', () => {
     home([cal('c', { start: '17:00', end: '17:30' })]); const at = () => parseFloat($('#day-owl')!.style.left); const x = at(); next(); expect(at()).toBeGreaterThan(x); expect($('#day-owl')!.classList.contains('is-walking')).toBe(true);
   });
   it('sang 20 phút trước giờ họp: nền đổi sang vàng; tới giờ thì đang diễn ra; hết giờ thì vào Vừa họp xong', () => {
-    home([cal('s', { start: '14:06', end: '14:08' })]); const st = () => $('.home-hero')!.dataset.status;
+    home([cal('s', { start: '14:06', end: '14:08', raw: 'đã gõ' })]); const st = () => $('.home-hero')!.dataset.status;
     expect(st()).toBe('later'); next(); expect(st()).toBe('soon'); vi.advanceTimersByTime(20 * 60_000); expect(st()).toBe('ongoing'); expect($('.result')).toBeNull();
     vi.advanceTimersByTime(2 * 60_000); expect(st()).toBe('over'); expect($('.result')!.getAttribute('href')).toBe('#/note/s');
   });

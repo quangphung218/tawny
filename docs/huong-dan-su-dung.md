@@ -232,10 +232,10 @@ Trang chủ hiện cuộc họp kế tiếp trước tiên. Màu của vùng tr�
 
 - Sóng nhỏ là cuộc họp đã xong. Khung có chấm là cuộc họp đã xong mà lời thoại không có mốc giờ.
 - Khung trống là cuộc họp chưa xong.
-- Con cú đứng ở giờ hiện tại. Khi hôm nay không còn cuộc họp, cú ngủ.
+- Con cú đứng ở giờ hiện tại. Khi mọi cuộc họp hôm nay đã xong, cú ngủ.
 - Bấm vào sóng hoặc khung để mở ghi chú. Rê chuột lên để xem tên cuộc họp.
 
-**Vừa họp xong** hiện quyết định đầu tiên của mỗi cuộc họp đã xong. Nếu quyết định dài, rê chuột lên để đọc đủ. Cuộc họp chưa tóm tắt hiện **Chưa có biên bản**.
+**Vừa họp xong** hiện quyết định đầu tiên của mỗi cuộc họp đã xong. Nếu quyết định dài, rê chuột lên để đọc đủ. Cuộc họp có ghi âm, lời thoại hoặc ghi chú mà chưa tóm tắt thì hiện **Chưa có biên bản**. Cuộc họp không có nội dung chỉ hiện trên đường chấm.
 
 ## Ghi âm cuộc họp
 

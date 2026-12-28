@@ -49,6 +49,9 @@ describe('Trang chủ, vùng màu (#352)', () => {
     { name: 'đang ghi ngoài lịch, còn cuộc họp buổi chiều', notes: () => [later(), mine()], rec: 'n-x', status: 'live', ground: 'blue', when: 'Recording 00:00', title: 'Ngoài lịch', main: ['Back to the meeting', '#/note/n-x'], links: [] },
     { name: 'đang ghi ngoài lịch, có cuộc họp sắp tới', notes: () => [soon(), mine()], rec: 'n-x', status: 'live', ground: 'blue', when: 'Recording 00:00', title: 'Ngoài lịch', main: ['Back to the meeting', '#/note/n-x'], links: ['Record another meeting (locked)'] },
     { name: 'hết lịch hôm nay', notes: () => [cal('n-past')], status: 'over', ground: 'calm', when: 'No more meetings today', title: 'See you tomorrow', main: ['Record', null], links: [] },
+    { name: 'lịch trống, chỉ có ghi chú tự tạo và cuộc họp ngày mai', notes: () => [mine(), cal('n-tmr', { date: dayOffsetISO(1) })], status: 'free', ground: 'calm', when: 'Nothing on your calendar today', title: 'Record the next meeting', main: ['Record', null], links: [] },
+    { name: 'chỉ có ca trực từ 24 giờ đang diễn ra', notes: () => [cal('n-shift', { date: dayOffsetISO(-1), start: '08:00', end: '08:00', endDate: dayOffsetISO(1) })], status: 'free', ground: 'calm', when: 'Nothing on your calendar today', title: 'Record the next meeting', main: ['Record', null], links: [] },
+    { name: 'có ca trực và một cuộc họp đã xong', notes: () => [cal('n-shift', { date: dayOffsetISO(-1), start: '08:00', end: '08:00', endDate: dayOffsetISO(1) }), cal('n-past')], status: 'over', ground: 'calm', when: 'No more meetings today', title: 'See you tomorrow', main: ['Record', null], links: [] },
     { name: 'chưa nối lịch', notes: () => [mine()], linked: false, status: 'none', ground: 'calm', when: null, title: 'Record the next meeting', main: ['Record', null], links: ['Connect calendar'] },
   ];
   for (const c of CASES) {
@@ -158,6 +161,17 @@ describe('Trang chủ, Vừa họp xong', () => {
     expect(texts('.result-at')).toEqual(['11:00', '10:00', '09:00', 'Yesterday', 'Sun, Sep 20']);
     expect($('.result')!.getAttribute('href')).toBe('#/note/n-c'); expect($('.home-results .home-h a')!.getAttribute('href')).toBe('#/notes');
   });
+  it('ghi chú tự tạo còn trống không chiếm chỗ kết quả, vẫn có trên đường chấm; chỉ có file ghi âm, lời thoại hay chữ gõ thì có', () => {
+    const audio = { id: 'a', mime: 'audio/webm', size: 1, duration: 60, createdAt: 0 }; const mk = (id: string, start: string, o = {}) => own(id, { date: todayISO(), start, title: id, raw: '', ...o });
+    state.notes = [mk('trống', '13:40'), mk('chỉ dấu cách', '13:30', { raw: ' \n' }), mk('trống hôm qua', '10:00', { date: dayOffsetISO(-1) }), mk('kết quả', '09:00', { enhanced: sum({ decisions: ['Chốt'] }) }), mk('file', '08:50', { audio }), mk('lời', '08:45', { transcript: [['me', 'xin chào', 0, 2]] }), mk('chữ', '08:40', { raw: 'a' })] as any; open('#/home');
+    expect(texts('.result strong')).toEqual(['kết quả', 'file', 'lời', 'chữ']); expect(dayItem('trống').getAttribute('aria-label')).toBe('13:40, trống, empty note');
+  });
+  it('cuộc họp trong lịch không ghi, không chữ: chỉ có trên đường chấm; có ghi âm hay lời thoại mà chưa có biên bản thì vẫn hiện', () => {
+    const blank = { raw: '' }; const audio = { id: 'a', mime: 'audio/webm', size: 1, duration: 60, createdAt: 0 };
+    state.notes = [cal('bỏ lỡ', { ...blank, start: '11:00', end: '11:30' }), cal('hôm qua', { ...blank, date: dayOffsetISO(-1) }), cal('ghi âm', { ...blank, title: 'ghi âm', audio, start: '10:00', end: '10:30' }), cal('lời thoại', { ...blank, title: 'lời thoại', transcript: [['me', 'xin chào', 0, 2]] })] as any; open('#/home');
+    expect(texts('.result strong')).toEqual(['ghi âm', 'lời thoại']); expect(texts('.result-text')).toEqual(['No minutes yet', 'No minutes yet']); expect(dayItem('bỏ lỡ')).not.toBeNull();
+    state.notes = state.notes.slice(0, 2); render(); expect($('.result')).toBeNull(); expect($('.home-results')!.textContent).toContain('No results yet');
+  });
   it('quyết định dài: chữ đủ trong tooltip, không thêm dấu ba chấm', () => {
     const long = 'An Phát ký hợp đồng một năm và thanh toán theo quý '.repeat(6).trim();
     state.notes = [own('n-l', { date: todayISO(), enhanced: sum({ decisions: [long] }) })] as any; open('#/home');
@@ -169,7 +183,7 @@ describe('Trang chủ, Vừa họp xong', () => {
   });
   it('cuộc họp đang ghi không nằm trong kết quả; chưa có cuộc nào xong thì có câu giải thích', () => {
     state.notes = [own('n-l', { date: todayISO(), start: '13:40' })] as any; Object.assign(rec, { active: true, noteId: 'n-l' }); open('#/home');
-    expect($('.result')).toBeNull(); expect($('.home-results')!.textContent).toContain('No finished meetings yet'); expect($('.home-results a')).toBeNull();
+    expect($('.result')).toBeNull(); expect($('.home-results')!.textContent).toContain('No results yet'); expect($('.home-results a')).toBeNull();
   });
 });
 

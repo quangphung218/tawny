@@ -199,10 +199,10 @@ The dotted line below this area is your day:
 
 - A small wave is a finished meeting. A capsule with dots is a finished meeting without times in its transcript.
 - An empty capsule is a meeting that is not finished.
-- The owl stands at the current time. It sleeps when the day has no more meetings.
+- The owl stands at the current time. It sleeps when all meetings of the day are finished.
 - To open a note, click its wave or capsule. To see the name, point to it.
 
-**Latest results** (*Vừa họp xong*) shows the first decision of each finished meeting. If a decision is long, point to it to read the full text. If a meeting has no summary, Home shows **No minutes yet** (*Chưa có biên bản*).
+**Latest results** (*Vừa họp xong*) shows the first decision of each finished meeting. If a decision is long, point to it to read the full text. If a meeting has a recording, a transcript, or notes but no summary, Home shows **No minutes yet** (*Chưa có biên bản*). A meeting with no content shows only on the dotted line.
 
 ## Record a meeting
 

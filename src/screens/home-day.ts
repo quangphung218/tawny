@@ -3,6 +3,7 @@ import { $, esc, setText } from '../core/dom';
 import { rec } from '../core/state';
 import { isLongEvent, meetingStatus, minutesPastEnd, minutesPastStart, sortedNotes } from '../data/query';
 import type { Note } from '../data/types';
+import { isBlankNote } from '../docs/templates';
 import { onWindowShown, windowHidden } from '../desktop/window-shown';
 import { t } from '../i18n';
 import { waveColumns, waveReach } from '../recording/wave';
@@ -68,7 +69,7 @@ export function owlAt(boxes: readonly Box[], width: number, size: number, at: nu
 /* ---------- Dữ liệu của hôm nay ---------- */
 interface Entry extends DayItem { note: Note; state: DayState }
 /* Ghi chú tự ghi hôm nay: meetingStatus không xét file ghi âm của ghi chú ngoài lịch, nên tự tính ở đây. */
-const ownState = (n: Note): DayState => (rec.active && rec.noteId === n.id ? 'live' : n.enhanced ? 'done' : n.raw.trim() || n.transcript.length || n.audio ? 'raw' : 'empty');
+const ownState = (n: Note): DayState => (rec.active && rec.noteId === n.id ? 'live' : n.enhanced ? 'done' : isBlankNote(n) ? 'empty' : 'raw');
 /** Cuộc họp trong lịch và ghi chú tự tạo của hôm nay, theo giờ */
 export function dayEntries(): Entry[] {
   const now = nowMinutes(); const day = todayISO();

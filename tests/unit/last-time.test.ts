@@ -154,7 +154,7 @@ describe('Trang chủ: "Còn mở từ lần trước"', () => {
   const items = Array.from({ length: 7 }, (_, i) => act(`Việc ${i + 1}`, i === 1));
   beforeEach(() => {
     history.replaceState(null, '', '#/home');
-    state.notes = [note('last', { enhanced: summary(items) }), note('next', { date: '2026-10-02', start: '15:00', end: '15:30' })];
+    state.notes = [note('last', { enhanced: summary(structuredClone(items)) }), note('next', { date: '2026-10-02', start: '15:00', end: '15:30' })];
   });
   const box = () => document.querySelector('.home-hero .last-open');
   it('hiện tối đa 3 việc còn mở, người làm, link tới ghi chú cũ', () => {
@@ -181,6 +181,11 @@ describe('Trang chủ: "Còn mở từ lần trước"', () => {
     expect(document.querySelector<HTMLInputElement>('.home-side input[data-note="last"][data-index="0"]')?.checked).toBe(true);
     history.replaceState(null, '', '#/tasks'); render(); history.replaceState(null, '', '#/home'); render();
     expect(document.querySelector('#view input[data-note="last"][data-index="0"]')).toBeNull();
+  });
+  it('hai việc trùng chữ trong một ghi chú: tích việc này, việc kia đã xong từ trước không hiện lại', () => {
+    state.notes[0].enhanced = summary([act('Gửi báo giá'), act('Gửi báo giá', true), act('Việc khác')]); render();
+    const shown = () => [...document.querySelectorAll<HTMLInputElement>('.home-side input')].map(x => [x.dataset.index, x.checked]); expect(shown()).toEqual([['0', false], ['2', false]]);
+    const cb = document.querySelector<HTMLInputElement>('.home-side input[data-index="0"]')!; cb.checked = true; onChange({ target: cb }); render(); expect(shown()).toEqual([['0', true], ['2', false]]);
   });
   it('không có buổi trước khớp: không có khối', () => {
     state.notes[0].title = 'Khác'; render();
