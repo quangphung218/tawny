@@ -10,6 +10,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 /** Chỗ được đọc hay ghi thẳng: file → [số chỗ, lý do]. Thêm chỗ mới thì ghi rõ vì sao không hiện tên. */
 const ALLOW: Record<string, [number, string]> = {
   'src/data/people.ts': [9, 'Nơi đặt luật (outsideOwner, unassigned, ownerName) và nơi chuyển việc sang người khác'],
+  'src/transcript/voice-names.ts': [5, 'Đổi id người nói của việc khi tách lại hay ghi đè; tên bằng chữ lấy từ whoName, không hiện'],
   'src/events/forms.ts': [1, 'Ghi người vừa chọn (set-owner), không đọc'],
   'src/export/minutes-page.ts': [1, 'Hàm owner của MinutesView, không phải owner của việc'],
   'src/export/share-page.ts': [2, 'Gom id để đánh số Person N; hàm owner của names()'],
