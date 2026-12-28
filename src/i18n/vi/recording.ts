@@ -202,6 +202,7 @@ const vi: AreaShape<'recording'> = {
   'live.you': 'Bạn đang nói',
   'live.others': 'Người khác đang nói',
   'live.both': 'Bạn và người khác đang nói',
+  'live.moreTurns': '+{count} lượt đang chép',
   'live.back': 'Về câu đang nói',
   'live.markLine': 'Đánh dấu câu này',
   'live.copyLine': 'Sao chép câu này',

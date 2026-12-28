@@ -48,8 +48,8 @@ async function popup(): Promise<Page> {
 const sheet = async (p: Page) => { const w = (await win())!; const r = await p.locator('.sheet').evaluate(el => { const e = el as HTMLElement; return { x: e.offsetLeft, y: e.offsetTop, width: e.offsetWidth, height: e.offsetHeight }; }); return { ...r, x: r.x + w.bounds.x, y: r.y + w.bounds.y, area: w.area }; };
 /** Phần tử tràn khỏi tờ giấy, nút xuống dòng hay bị cắt chữ, hai nút chồng nhau */
 const misfits = (p: Page) => p.locator('.sheet').evaluate(card => {
-  const c = card.getBoundingClientRect(); const seen = [...card.querySelectorAll<HTMLElement>('strong, button, .s-sub, .s-note, .s-timer, .s-who, .s-say, .s-lines')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden');
-  const out = seen.filter(e => { const b = e.getBoundingClientRect(); return b.right > c.right + 0.5 || b.left < c.left - 0.5 || b.bottom > c.bottom + 0.5 || b.top < c.top - 0.5 || (e.matches('.btn:not(.btn-icon)') && b.height > 40) || (e.matches('.btn:not(.btn-icon), .s-who') && e.scrollWidth > e.clientWidth + 1); }).map(e => `tràn: ${e.className} ${e.textContent}`);
+  const c = card.getBoundingClientRect(); const seen = [...card.querySelectorAll<HTMLElement>('strong:not(.s-lines strong), button, .s-sub, .s-note, .s-timer, .s-who, .s-by, .s-say, .s-lines')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden');
+  const out = seen.filter(e => { const b = e.getBoundingClientRect(); return b.right > c.right + 0.5 || b.left < c.left - 0.5 || b.bottom > c.bottom + 0.5 || b.top < c.top - 0.5 || (e.matches('.btn:not(.btn-icon)') && b.height > 40) || (e.matches('.btn:not(.btn-icon), .s-who, .s-by') && e.scrollWidth > e.clientWidth + 1); }).map(e => `tràn: ${e.className} ${e.textContent}`);
   const btns = seen.filter(e => e.matches('button')); btns.forEach((a, i) => btns.slice(i + 1).forEach(b => { const x = a.getBoundingClientRect(); const y = b.getBoundingClientRect(); if (x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5) out.push(`chồng: ${a.className} / ${b.className}`); }));
   return out;
 });
@@ -117,11 +117,14 @@ const TITLE = 'Weekly product sync with the Dawnlight Co. design and engineering
 const bar = (x: object = {}) => ({ kind: 'bar', title: `Google Meet · ${TITLE}`, live: true, other: 'on', quiet: false, remind: false, end: '', warn: '', ...x });
 const after = (state: string, x: object = {}) => ({ kind: 'after', state, title: TITLE, line: '', kept: '', step: 1, ...x });
 const live = (x: object = {}) => ({ seconds: 4325, paused: false, mic: 0, sys: 0, who: 'them', writing: false, ...x });
-const STATES: { name: string; view: object; live?: object; lines?: string[]; then?: string }[] = [
+/** by: người nói của từng câu (#328 mảnh 5); thiếu thì trung tính, như bản ghi một nguồn âm thanh */
+const STATES: { name: string; view: object; live?: object; lines?: string[]; by?: ('me' | 'them' | '')[]; then?: string }[] = [
   { name: 'ask', view: { kind: 'card', app: 'Microsoft Teams', title: TITLE, always: true } },
   { name: 'listening', view: bar(), live: live({ who: '', seconds: 4 }) },
-  { name: 'line-short', view: bar(), live: live(), lines: ['Mình chốt phương án hai nhé.'] },
-  { name: 'line-long', view: bar(), live: live({ who: 'me' }), lines: [LONG] },
+  { name: 'line-short', view: bar(), live: live(), lines: ['Mình chốt phương án hai nhé.'], by: ['them'] },
+  { name: 'line-long', view: bar(), live: live({ who: 'me' }), lines: [LONG], by: ['me'] },
+  { name: 'line-other-voice', view: bar(), live: live({ who: 'me' }), lines: ['Mình chốt phương án hai nhé.'], by: ['them'] },
+  { name: 'pill', view: bar(), live: live(), lines: ['Mình chốt phương án hai nhé.'], by: ['them'], then: 'pill' },
   { name: 'line-longest', view: bar({ other: 'off' }), live: live({ who: '' }), lines: [LONG.repeat(3)] },
   { name: 'both', view: bar(), live: live({ who: 'both' }), lines: ['Đúng rồi, em cũng thấy vậy, để em gửi lại bản mới trong chiều nay.'] },
   { name: 'writing', view: bar(), live: live({ writing: true }), lines: ['Mình chốt phương án hai nhé.'] },
@@ -132,7 +135,7 @@ const STATES: { name: string; view: object; live?: object; lines?: string[]; the
   { name: 'mic-gone', view: bar({ warn: 'lost', other: 'them' }), live: live(), lines: [LONG] },
   { name: 'mic-gone-others-silent', view: bar({ warn: 'lost', other: 'them', quiet: true }), live: live({ who: '' }), lines: ['Mình chốt phương án hai nhé.'] },
   { name: 'mic-gone-closed', view: bar({ other: 'them' }), live: live(), lines: ['Mình chốt phương án hai nhé.'] },
-  { name: 'panel', view: bar(), live: live(), lines: [LONG, 'Đồng ý.', LONG, 'Vậy thứ Năm mình gặp lại.', LONG, LONG, 'Mình chốt phương án hai nhé.'], then: '[data-grip]' },
+  { name: 'panel', view: bar(), live: live(), lines: [LONG, 'Đồng ý.', LONG, 'Vậy thứ Năm mình gặp lại.', LONG, LONG, 'Mình chốt phương án hai nhé.'], by: ['them', 'me', 'them', 'me', '', 'them', 'me'], then: '[data-grip]' },
   { name: 'end', view: bar({ end: 'Zoom' }), live: live() },
   { name: 'busy', view: after('busy') },
   { name: 'notes', view: after('notes', { step: 2, line: LONG }) },
@@ -149,10 +152,12 @@ for (const lang of ['en', 'vi'] as const) test(`${lang}: mọi trạng thái, s�
   for (const theme of dir ? ['light', 'dark'] : ['light']) for (const s of STATES) {
     // Ẩn hẳn rồi mới hiện trạng thái sau, để cỡ và câu của trạng thái trước không còn
     await page.evaluate(() => (window as any).tawny.popup.hide()); await expect.poll(visible).toBe(false); await page.waitForTimeout(250);
-    await page.evaluate(({ s, theme }) => { const a = (window as any).tawny.popup; a.show({ kind: 'card', app: 'x', title: '', always: false, theme }); a.show({ ...s.view, theme }); if (s.live) { a.live({ ...s.live, seconds: 0 }); a.live(s.live); } a.lines((s.lines || []).map((text: string, id: number) => ({ id, text, t: id * 9, who: '', tr: '' }))); }, { s, theme });
+    await page.evaluate(({ s, theme, names }) => { const a = (window as any).tawny.popup; a.show({ kind: 'card', app: 'x', title: '', always: false, theme }); a.show({ ...s.view, theme }); if (s.live) { a.live({ ...s.live, seconds: 0 }); a.live(s.live); } a.lines((s.lines || []).map((text: string, id: number) => { const voice = s.by?.[id] || ''; return { id, text, t: id * 9, voice, who: voice && names[voice], tr: '' }; })); }, { s, theme, names: lang === 'vi' ? { me: 'Bạn', them: 'Người khác' } : { me: 'You', them: 'Others' } });
     const p = await popup(); await p.waitForTimeout(350);
     if ((s.live as any)?.who) { await page.evaluate(l => { for (let i = 0; i < 45; i++) (window as any).tawny.popup.live({ ...l, mic: l.who === 'them' ? 0 : 0.2 + 0.6 * Math.abs(Math.sin(i)), sys: l.who === 'me' ? 0 : 0.2 + 0.6 * Math.abs(Math.sin(i * 1.7)) }); }, s.live as any); await p.waitForTimeout(80); }
-    if (s.then) await p.locator(s.then).click();
+    if (s.then === 'pill') { await p.locator('[data-grip]').evaluate(g => { const f = (t: string, y: number) => g.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, pointerId: 99, screenX: 0, screenY: y })); HTMLElement.prototype.setPointerCapture = () => {}; f('pointerdown', 300); f('pointermove', 240); f('pointerup', 240); }); await expect(p.locator('.is-pill')).toBeVisible(); } else if (s.then) await p.locator(s.then).click();
+    // Màu và tên của câu đang hiện là của người nói câu đó, không theo tiếng đang nghe
+    if (s.by && s.then !== 'pill') { const v = s.by.at(-1); const got = await p.locator('[data-area]').evaluate(e => { const x = document.createElement('i'); x.style.background = `var(--voice-${(e as HTMLElement).dataset.voice})`; e.append(x); const want = getComputedStyle(x).backgroundColor; x.remove(); return [(e as HTMLElement).dataset.voice, getComputedStyle(e).backgroundColor === want, e.querySelector('[data-by] strong')?.textContent]; }); if (JSON.stringify(got) !== JSON.stringify([v, true, lang === 'vi' ? (v === 'me' ? 'Bạn' : 'Người khác') : v === 'me' ? 'You' : 'Others'])) bad.push(`${s.name}: người nói ${got}`); }
     for (const hover of [false, true]) {
       await p.locator('.sheet').evaluate((e, on) => { e.classList.toggle('is-over', on); }, hover); await p.waitForTimeout(60);
       bad.push(...(await misfits(p)).map(x => `${s.name}${hover ? ' (rê chuột)' : ''}: ${x}`));

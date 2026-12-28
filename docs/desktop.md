@@ -496,6 +496,10 @@ Khi người dùng mở đúng ghi chú đang ghi, `renderEditor` trả về mà
 Dữ liệu trên màn:
 
 - Câu lớn là câu mới nhất theo giờ nói. Mỗi câu ở lại ít nhất 1,5 giây (`Hold` trong `src/detect/voices.ts`, dùng chung với cửa sổ nổi).
+- Màu nền và tên thuộc về câu đang hiện, không theo mức âm. `src/recording/line-voice.ts` giữ người nói của mỗi câu, chốt lúc câu tới. Hai thứ này chỉ đổi cùng lúc với chữ.
+- App chỉ biết người nói khi câu được chép từ kênh riêng và bản ghi có hai kênh. Nếu không, màu là `--voice-none` và không có tên.
+- Lượt chưa có chữ (`LiveSession.turns`) là một hàng chấm dưới câu lớn, tối đa 2 hàng (`MAX_TURNS`). Phần còn lại là một con số ở cuối hàng dưới. Màn có sẵn các node này và chỉ ẩn hiện chúng.
+- Trong bản ghi hai kênh, `fit()` luôn chừa chỗ cho một hàng chấm. Hàng thứ hai chỉ hiện khi còn chỗ.
 - Nhãn và sóng theo mức âm hai kênh, đo 10 lần mỗi giây. Cửa sổ chính không có focus thì đo 5 lần mỗi giây. Khi im lặng, tạm dừng, ẩn cửa sổ hay bật Giảm chuyển động, app không vẽ khung sóng nào.
 - Vòng đo `levelLoop` (`src/recording/capture.ts`) chỉ chạy khi trang có vạch mức âm `.lvl`, ví dụ thanh nổi ở màn khác.
 - Các câu trước và phần đọc lại là cùng một `#transcript-list`. Đọc lại chỉ mở rộng khung, nên vùng chọn chữ và chỗ đang đọc còn nguyên.
@@ -551,7 +555,9 @@ Trang `src/popup/main.ts` chọn cỡ:
 - Mỗi câu ở lại ít nhất 1,5 giây (`STAY_MS`). Trang chỉ nhận câu đã chép xong.
 - Tên người nói theo mức âm hai kênh (`src/detect/voices.ts`): đổi sau 0,3 giây có tiếng, mỗi tên ở lại ít nhất 1,2 giây. Bản ghi một kênh không có tên.
 - Sóng chỉ vẽ khi có mức âm mới, không dùng `requestAnimationFrame`. Khi im lặng, trang không vẽ khung nào.
-- Mỗi câu có sẵn trường `who` và `tr` cho màu người nói và bản dịch. Hai trường này đang trống.
+- Mỗi câu có `voice` (`me`, `them` hoặc trống) cho màu, và `who` cho tên. Màu và tên của vùng câu chỉ đổi cùng lúc với chữ. Khi người dùng đổi tên hay đổi người nói, app gửi lại các câu.
+- `id` của câu là vị trí trong lời thoại. Khi một câu tới muộn chen vào giữa, trang tìm lại câu đang hiện theo chữ và giờ.
+- Trường `tr` cho bản dịch đang trống.
 - Thẻ hỏi ghi tự ẩn sau 10 giây (`AUTO_HIDE_MS`), kết quả sau 20 giây (`RESULT_MS`). Rê chuột thì dừng đếm. Kết quả lỗi và lý do tự dừng không tự ẩn.
 - `recStop()` nhận lý do bắt buộc (`StopReason`, #366). Lý do khác `user` là app tự dừng: cửa sổ nổi hiện lý do đó (`StopState`) thay cho "Đang viết biên bản". Kết quả sau đó đi bằng thông báo macOS. Chép lời hay tóm tắt lỗi thì lỗi và nút Thử lại thay lý do, trừ `lost-mic` và `lost-both`.
 - Bản web không có cửa sổ nổi nên giữ thẻ trong trang của prototype.

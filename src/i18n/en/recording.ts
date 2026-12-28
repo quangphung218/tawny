@@ -200,6 +200,7 @@ export default {
   'live.you': 'You are speaking',
   'live.others': 'Others are speaking',
   'live.both': 'You and others are speaking',
+  'live.moreTurns': '{count, plural, one {+# turn to write} other {+# turns to write}}',
   'live.back': 'Back to the live line',
   'live.markLine': 'Mark this sentence',
   'live.copyLine': 'Copy this sentence',

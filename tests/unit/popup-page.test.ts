@@ -13,7 +13,7 @@ const ASK: PopupView = { kind: 'card', app: 'Google Meet', title: 'Sprint review
 const BAR: Extract<PopupView, { kind: 'bar' }> = { kind: 'bar', title: 'Google Meet · Sprint review', live: true, other: 'on', quiet: false, remind: false, end: '', warn: '', theme: 'light' };
 const DONE: Extract<PopupView, { kind: 'after' }> = { kind: 'after', state: 'busy', title: 'Sprint review', line: '', kept: '', step: 0, theme: 'light' };
 const LIVE: PopupLive = { seconds: 5, paused: false, mic: 0, sys: 0, who: '', writing: false };
-const line = (id: number, text: string): PopupLine => ({ id, text, t: id * 5, who: '', tr: '' });
+const line = (id: number, text: string): PopupLine => ({ id, text, t: id * 5, voice: '', who: '', tr: '' });
 
 function setup() {
   document.body.innerHTML = '<div id="popup-root"></div>' + OWL;
@@ -26,8 +26,9 @@ function setup() {
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s);
   const live = (v: Partial<PopupLive> = {}) => on.live({ ...LIVE, ...v });
   const lines = (...t: string[]) => on.lines(t.map((x, i) => line(i, x)));
+  const sendRaw = (l: PopupLine[]) => on.lines(l);
   const size = () => (q('.is-pill') ? 'pill' : q('.is-panel') ? 'panel' : q('.is-card') ? 'card' : q('.is-box') ? 'box' : '');
-  return { root, api, wave, q, size, live, lines, show: (v: unknown) => on.show(v), place: (corner: string) => on.place({ corner, panelH: 600 }), leave: () => on.leave(), acts: () => api.act.mock.calls.map(c => c[0]), btn: (a: string) => q<HTMLButtonElement>(`button[data-act="${a}"]`)!, say: () => q('[data-say]')?.textContent };
+  return { root, api, wave, q, size, live, lines, sendRaw, show: (v: unknown) => on.show(v), place: (corner: string) => on.place({ corner, panelH: 600 }), leave: () => on.leave(), acts: () => api.act.mock.calls.map(c => c[0]), btn: (a: string) => q<HTMLButtonElement>(`button[data-act="${a}"]`)!, say: () => q('[data-say]')?.textContent };
 }
 const labels = (root: HTMLElement) => [...root.querySelectorAll('button[data-act]')].map(b => b.textContent!.trim() || b.getAttribute('aria-label'));
 const pointer = (type: string, el: EventTarget, x: number, y: number) => { const e: any = new MouseEvent(type, { bubbles: true, button: 0, screenX: x, screenY: y }); e.pointerId = 1; el.dispatchEvent(e); };
@@ -168,5 +169,27 @@ describe('cửa sổ', () => {
     ['stop-calendar', 'Calendar end time passed, recording stopped'], ['stop-sleep', 'Computer went to sleep, recording stopped']] as const)('%s (#361, #366): nói lý do, không nói đang viết; Mở ghi chú và Để sau', (state, title) => {
     const t = setup(); t.show({ ...DONE, state }); expect(t.q('[role="alert"] #popup-title')!.textContent).toBe(title); expect(t.root.textContent).not.toContain('Writing'); expect(t.q('.s-sub')!.textContent).toBe('Sprint review');
     t.show({ ...DONE, state, kept: 'audio' }); expect(t.q('.s-sub')!.textContent).toBe('The recording is saved.'); expect(labels(t.root)).toEqual(['Open the note', 'Later']);
+  });
+});
+
+describe('màu và tên của người nói (#328)', () => {
+  const L = (id: number, text: string, voice: PopupLine['voice'], who = voice && (voice === 'me' ? 'You' : 'Others'), t = id * 5): PopupLine => ({ id, text, t, voice, who, tr: '' });
+  const open = () => { const t = setup(); t.show(BAR); t.live(); return { ...t, send: (...l: PopupLine[]) => t.sendRaw(l), now: () => [t.q('[data-area]')!.dataset.voice, t.q('[data-by]')!.hidden ? '' : t.q('[data-by]')!.textContent, t.say()] }; };
+  it('màu và tên đổi cùng lúc với chữ, không theo mức âm', () => {
+    const t = open(); t.send(L(1, 'một', 'me')); expect(t.now()).toEqual(['me', 'You 00:05', 'một']); t.live({ who: 'them', sys: .5 }); expect(t.now()).toEqual(['me', 'You 00:05', 'một']);
+    t.send(L(1, 'một', 'me'), L(2, 'hai', 'them')); expect(t.now()[0]).toBe('me'); vi.advanceTimersByTime(STAY_MS - 1); expect(t.now()[0]).toBe('me'); vi.advanceTimersByTime(1); expect(t.now()).toEqual(['them', 'Others 00:10', 'hai']);
+  });
+  it('hai người nói cùng một chữ: màu và tên vẫn đổi', () => { const t = open(); t.send(L(1, 'Vâng.', 'me')); vi.advanceTimersByTime(STAY_MS); t.send(L(1, 'Vâng.', 'me'), L(2, 'Vâng.', 'them')); expect(t.now()).toEqual(['them', 'Others 00:10', 'Vâng.']); });
+  it('chưa biết ai nói: trung tính, không tên; tên được escape', () => {
+    const t = open(); t.send(L(1, 'một', '')); expect(t.now()).toEqual(['', '', 'một']); vi.advanceTimersByTime(STAY_MS); t.send(L(1, 'một', ''), L(2, 'hai', 'them', '<img src=x>')); expect(t.now()[1]).toBe('<img src=x> 00:10'); expect(t.root.querySelector('img')).toBeNull();
+  });
+  it('tấm cao: mỗi câu trước có màu, tên và giờ', () => {
+    const t = open(); t.send(L(1, 'một', 'me'), L(2, 'hai', ''), L(3, 'ba', 'them')); t.q('[data-grip]')!.click();
+    expect([...t.root.querySelectorAll<HTMLElement>('.s-line')].map(x => [x.dataset.voice, x.querySelector('.s-at')!.textContent])).toEqual([['me', 'You 00:05'], ['', '00:10']]);
+  });
+  it('câu tới muộn chen vào giữa: câu đang hiện không chạy lại hiệu ứng, câu mới vào danh sách; đổi tên thì tên mới hiện ngay', () => {
+    const t = open(); t.q('[data-grip]')!.click(); t.send(L(1, 'một', 'me', 'You', 1), L(2, 'ba', 'them', 'Others', 9)); vi.advanceTimersByTime(STAY_MS); const p = t.q('[data-say]')!; p.classList.remove('is-new');
+    t.send(L(1, 'một', 'me', 'You', 1), L(2, 'hai', 'them', 'Others', 4), L(3, 'ba', 'them', 'Others', 9)); vi.advanceTimersByTime(STAY_MS); expect(p.classList.contains('is-new')).toBe(false); expect(t.say()).toBe('ba');
+    expect([...t.root.querySelectorAll('.s-line')].map(x => x.lastElementChild!.textContent)).toEqual(['một', 'hai']); t.send(L(3, 'ba', 'them', 'Sakura', 9)); expect(t.now()[1]).toBe('Sakura 00:09');
   });
 });

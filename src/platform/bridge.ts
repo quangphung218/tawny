@@ -117,8 +117,8 @@ export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 
 /** Đồng hồ, mức âm (0..1), kênh đang nói; writing: đã ngừng nói mà chữ chưa có. Tối đa 10 lần mỗi giây, không đổi thì không gửi */
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: Who; writing: boolean }
 export type Who = '' | 'me' | 'them' | 'both';
-/** Một câu đã chép. who, tr (người nói, bản dịch) để trống: chờ mảnh 5 và 6 của #328 */
-export interface PopupLine { id: number; text: string; t: number; who: string; tr: string }
+/** Một câu đã chép. voice, who: màu và tên của người nói, '' khi chưa biết ai nói. tr (bản dịch) để trống: chờ mảnh 6 của #328 */
+export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string }
 /** Chữ của thông báo macOS thay cho thẻ nổi */
 export interface PopupNotice { title: string; body: string; record: string; dismiss: string }
 /** always: đặt Luôn ghi cho app rồi ghi luôn; keep: Ghi tiếp; hide: ẩn cho cuộc họp này; open, later, retry: nút của kết quả;

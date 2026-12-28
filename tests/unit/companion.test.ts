@@ -17,7 +17,9 @@ import type { PopupAction, PopupLine, PopupLive, PopupView } from '../../src/pla
 import { proc } from '../../src/processing';
 import { media, recLevels, recStop, recTogglePause, startCapture } from '../../src/recording/capture';
 import { getMic, listMics } from '../../src/recording/devices';
+import { noteVoice } from '../../src/recording/line-voice';
 import { render } from '../../src/router';
+import { OTHER_SPEAKER } from '../../src/transcript/channels';
 
 /* #328: cửa sổ nổi trong và sau khi ghi, phía renderer (src/detect/companion.ts). window.tawny.popup giả, đồng hồ giả. */
 
@@ -83,7 +85,13 @@ describe('dữ liệu gửi sang cửa sổ', () => {
   it('chỉ câu đã chép xong, có chỗ cho người nói và bản dịch; không đổi thì không gửi lại', async () => {
     setFront('hidden'); const n = await startRec(); await tick(300); const c = lines.length;
     n.transcript.push(['s1', 'Chào cả nhà', 1.4, 3]); await tick(300);
-    expect(lines).toHaveLength(c + 1); expect(lines.at(-1)).toEqual([{ id: 0, text: 'Chào cả nhà', t: 1, who: '', tr: '' }]);
+    expect(lines).toHaveLength(c + 1); expect(lines.at(-1)).toEqual([{ id: 0, text: 'Chào cả nhà', t: 1, voice: '', who: '', tr: '' }]);
+  });
+  it('câu của bản ghi hai kênh kèm màu và tên của người nói (#328); đổi tên thì gửi lại; dòng không rõ kênh thì để trống', async () => {
+    setFront('hidden'); const n = await startRec(); rec.other = 'on'; const them: any = [OTHER_SPEAKER, 'Hello.', 1, 2]; const me: any = ['me', 'Chào.', 3, 4]; noteVoice(them, 'them'); noteVoice(me, 'me');
+    n.transcript.push(them, me, ['me', 'Không rõ kênh.', 5, 6]); await tick(300);
+    expect(lines.at(-1)!.map(l => [l.voice, l.who])).toEqual([['them', 'Others'], ['me', 'You'], ['', '']]); const c = lines.length;
+    await tick(300); expect(lines).toHaveLength(c); n.speakers = { [OTHER_SPEAKER]: 'Sakura' }; await tick(300); expect(lines).toHaveLength(c + 1); expect(lines.at(-1)![0]).toMatchObject({ voice: 'them', who: 'Sakura' });
   });
   it('im lặng thì chỉ gửi khi đồng hồ nhảy giây, mức âm là 0 (check 15)', async () => {
     setFront('hidden'); await startRec(); await tick(2000); const c = lives.length; await tick(5000);

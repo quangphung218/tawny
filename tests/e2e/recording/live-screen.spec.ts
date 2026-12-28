@@ -135,15 +135,15 @@ for (const theme of ['light', 'dark']) test(`câu 50, 110, 150 chữ ở ba cỡ
     const lum = (c: string) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const [r, g, b] = [...cx.getImageData(0, 0, 1, 1).data].map(x => { const v = x / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r! + .7152 * g! + .0722 * b!; };
     const cr = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + .05) / (y! + .05); };
     const paper = getComputedStyle(document.querySelector('.editor.rl')!).backgroundColor; const ink2 = css('--ink-2');
-    return { text: [cr(css('--ink'), css('--voice-none')), cr(css('--ink'), css('--voice-me')), cr(css('--ink'), css('--voice-them')), cr(ink2, paper)], wave: ['--voice-me-line', '--voice-them-line'].flatMap(v => [cr(css(v), paper), cr(css(v), css('--voice-none'))]) };
+    return { text: [cr(css('--ink'), css('--voice-none')), cr(css('--ink'), css('--voice-me')), cr(css('--ink'), css('--voice-them')), cr(ink2, paper), cr(ink2, css('--voice-me')), cr(ink2, css('--voice-them'))], wave: ['--voice-me-line', '--voice-them-line'].flatMap(v => [paper, css('--voice-none'), css('--voice-me'), css('--voice-them')].map(x => cr(css(v), x))) };
   });
   expect(Math.min(...ratios.text)).toBeGreaterThanOrEqual(4.5); expect(Math.min(...ratios.wave)).toBeGreaterThanOrEqual(3);
 });
 
 test('câu rất dài: cỡ nhỏ nhất, hiện các dòng cuối, không có nửa dòng', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 560 }); await startLive(page); await say(page, (SENT[150] + ' ').repeat(4) + 'Hết câu.'); await expect(big(page)).toHaveClass(/is-long/); await page.waitForTimeout(400);
-  const r = await page.evaluate(() => { const p = document.querySelector<HTMLElement>('.rl-say')!; return { lines: p.clientHeight / parseFloat(getComputedStyle(p).lineHeight), end: Math.abs(p.getBoundingClientRect().bottom - p.firstElementChild!.getBoundingClientRect().bottom) }; });
-  expect(Math.abs(r.lines - Math.round(r.lines))).toBeLessThan(.05); expect(r.end).toBeLessThan(1.5);
+  const r = await page.evaluate(() => { const p = document.querySelector<HTMLElement>('.rl-say')!; return { under: p.getBoundingClientRect().bottom - document.querySelector('.rl-now')!.getBoundingClientRect().bottom, lines: p.clientHeight / parseFloat(getComputedStyle(p).lineHeight), end: Math.abs(p.getBoundingClientRect().bottom - p.firstElementChild!.getBoundingClientRect().bottom) }; });
+  expect(Math.abs(r.lines - Math.round(r.lines))).toBeLessThan(.05); expect(r.end).toBeLessThan(1.5); expect(r.under).toBeLessThanOrEqual(0);
 });
 
 test('kéo mép ghi chú tới 560 px, tải lại app vẫn 560; ←/→ đổi 24 px; câu lớn xuống một bậc (check 8)', async ({ page }) => {
