@@ -250,11 +250,20 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
   - Mở đoạn lùi 256 ms.
   - Đóng đoạn sau 800 ms im.
   - Bỏ đoạn dưới 192 ms tiếng.
+  - Đoạn đã có 2 giây mà người nói nghỉ 400 ms: cắt ngay (#330). App giữ 256 ms im ở cuối đoạn, như khi đóng vì im.
   - Đoạn dài từ 6 giây mà người nói chưa nghỉ đủ 800 ms: cắt ở giữa khoảng nghỉ dài nhất đã có (#330). Khoảng nghỉ phải dài ít nhất 400 ms khi đoạn dài 6 giây. Mức này giảm dần còn 200 ms khi đoạn dài 7 giây.
   - Đoạn dài 7,5 giây mà không có khoảng nghỉ: cắt ở chỗ nhỏ tiếng nhất trong 4 giây cuối. Đoạn sau lặp lại 1 giây âm thanh (`overlap`).
 
   Mỗi khung là tiếng hay im tuỳ theo RMS so với sàn tiếng ồn tự học (tối thiểu 0,01).
 - `src/transcript/live.ts` (`LiveSession`) gửi một request một lúc, theo thứ tự. App chỉ gửi đoạn đã đóng, không gửi đoạn đang mở để xem trước. Chữ hiện ra là chữ đã chép xong (#330). Mỗi đoạn đi qua `whisperLines`, rồi `appendLine` với mốc trong file. `whisperLines` lọc đoạn im và câu lặp, kể cả câu lặp dòng cuối của đoạn trước. Khi tạm dừng, app đóng đoạn đang mở và bỏ mẫu lúc dừng. Nhờ vậy mốc thời gian khớp file ghi.
+- Whisper hay sai dấu khi nghe một câu ngắn đứng riêng. Vì vậy `LiveSession` gửi kèm âm thanh của các đoạn ngay trước (#330):
+
+  1. App chỉ gửi kèm khi đoạn mới nối liền lời đang nói và hàng đợi trống. Các đoạn phải cùng track và cùng ngôn ngữ. Request dài tối đa 8 giây (`CONTEXT_S`).
+  2. `dropKnown` (`whisper-lines.ts`) so chữ nghe lại với chữ đã có. Hàm tìm chỗ bắt đầu của đoạn mới và bỏ phần chữ trước chỗ đó.
+  3. Con số có thể nằm hai bên chỗ cắt ("một trăm | hai mươi triệu"). Khi đó app lấy con số của lần nghe liền cả hai đoạn ("120 triệu"). Dòng trước bỏ con số cũ.
+  4. Nếu lần nghe liền không có dấu câu ở chỗ cắt, câu của dòng trước chưa hết. App bỏ dấu chấm ở cuối dòng đó. Dấu phẩy không tính, trừ khi nó ở giữa con số và đơn vị. Lý do: whisper hay đặt dấu phẩy giữa hai câu tiếng Việt đã hết. Nếu phần gửi kèm chỉ là dòng đó, dòng lấy luôn chữ nghe lại.
+  5. App không đổi dòng mà người dùng đã sửa, đang sửa, đang focus hay đang chọn chữ (`fixLine` trong `recording/live.ts`).
+  6. Nếu chữ nghe lại khác quá 35 %, app gửi lại riêng đoạn mới. App cũng làm vậy khi không còn chữ nào cho đoạn mới, hay khi con số cần sửa nằm ở dòng không đổi được.
 - Bản ghi 2 kênh có hai track, "Bạn" và "Người khác" (#287). Mỗi track có bộ chia đoạn, dòng cuối và chữ chờ riêng. Hai track dùng chung hàng đợi:
 
   - Đoạn đóng trước được gửi trước. Đoạn của "Bạn" chờ các đoạn của "Người khác" bắt đầu trước khi nó hết.
@@ -278,12 +287,8 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
 - App ưu tiên đoạn trực tiếp khi đang chép cả file của ghi chú khác (phần còn lại của #61). Mọi request `/inference` của renderer đi qua `src/transcript/whisper-gate.ts`, một request một lúc. Đoạn live đã đóng đi trước. Khi một đoạn live vừa xong, gate chờ hết lượt macrotask đó rồi mới trao lượt cho đoạn file. Nhờ vậy đoạn live kế tiếp trong hàng đi liền.
 - Bản desktop chia lượt chép cả file thành đoạn ≤ 30 giây (`whisper-chunks.ts`). Mỗi đoạn cắt ở khung im nhất trong 8 giây cuối. App gộp kết quả rồi chạy `whisperLines` một lần trên cả file. Đoạn live chờ nhiều nhất một đoạn file. Bản web gửi một request cả file như cũ.
 - `tests/unit/whisper-gate-guard.test.ts` chặn chỗ gọi `/inference` mới không qua gate. `tests/e2e/electron/live-priority.spec.ts` đo bằng server giả xử lý lần lượt (`FAKE_WHISPER_SERIAL=1`, `FAKE_WHISPER_MS_PER_S`).
-- `npm run test:live-latency` đo độ trễ từng câu bằng whisper-server thật và giọng `say`. Kết quả ở [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md).
-- Các phần chưa làm:
-
-  - Đo độ trễ với model lớn thật. Báo cáo trên chỉ giả thời gian của model lớn.
-  - Đo trên máy thật tiêu chí "dừng sau 30 phút ra đủ lời thoại trong 10 giây". Test chỉ dùng whisper-server giả.
-  - Đo thời gian chép một đoạn 30 giây với large-v3-turbo. Số này là độ trễ thêm tối đa của đoạn live khi đang chép cả file.
+- `npm run test:live-latency` đo độ trễ từng câu bằng whisper-server thật và giọng `say`. Kết quả mới nhất ở [reports/live-latency-2026-12-29.md](reports/live-latency-2026-12-29.md).
+- Phần chưa làm: đo thời gian chép một đoạn 30 giây với large-v3-turbo. Số này là độ trễ thêm tối đa của đoạn live khi đang chép cả file.
 
 ### Model nhanh khi model đang chọn không theo kịp
 

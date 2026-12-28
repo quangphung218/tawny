@@ -47,3 +47,8 @@ it('dừng ghi khi cửa sổ nổi đang hiện và còn câu đang dịch: câ
   setFront('hidden'); say('Half way.', 1); expect(comp.on).toBe(true); calls = [];
   recStop('user', { silentReview: true }); expect(calls).toEqual(['abort', 'stop']); expect(comp.after?.state).toBe('busy'); expect(comp.on).toBe(true);
 });
+it('câu sau cho thấy câu trước chưa hết (#330): đổi dòng trong ghi chú đang ghi và dịch lại; dòng đã sửa hay ghi chú đã xoá thì không đổi', () => {
+  const l: any = ['spk2', 'It is 100.', 1, 2]; h.sink.onLine(l, 'them', 'en'); calls = [];
+  expect(h.sink.onFix(l, 'It is', 1.5)).toBe(true); expect(n.transcript.at(-1)).toEqual(['spk2', 'It is', 1, 1.5]); expect(calls).toEqual(['abort', 'line It is']);
+  l[4] = 1; expect(h.sink.onFix(l, 'It', 1.2)).toBe(false); l.length = 4; state.notes = state.notes.filter((x: any) => x !== n); expect(h.sink.onFix(l, 'It', 1.2)).toBe(false); expect(l[1]).toBe('It is'); state.notes.unshift(n);
+});

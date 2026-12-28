@@ -123,13 +123,15 @@ async function runNote(n: Note) {
   const store = () => { if (dirty && alive(n)) save(); dirty = false; last = Date.now(); };
   while (alive(n) && wants(n) && !busy() && !unsettled(n) && ready()) {
     const line = n.transcript.find(l => todo(l) && !late.has(l)) || n.transcript.find(todo)!; const text = line[1];
+    const names = () => JSON.stringify(wordsFor(text, keepWords(n))); const was = names();
     now.cut = false; const tr = await translateLine(n, line);
     // Chưa có câu trả lời thì không ghi gì, và về run() để xin lại server: một bản ghi ngắn vừa xen vào thì server đã dừng (yieldTranslate).
     // Bị huỷ không phải lỗi
     if (tr === null) { if (!now.cut) missed(n, line, text); if (!failed.has(n)) await sleep(RETRY_MS); break; }
     skips.delete(n);
     if (!alive(n) || !n.transcript.includes(line)) continue; // chữ vừa đổi thì bản dịch này không khớp nữa, dòng được dịch lại
-    setTr(line, text, tr, n); dirty = true; patchTrLine(n, line); patchTrBar(n, true);
+    setTr(line, text, tr, n); if (names() !== was) redo(line); // danh sách tên đổi trong lúc chờ: câu này dịch theo danh sách cũ
+    dirty = true; patchTrLine(n, line); patchTrBar(n, true);
     if (Date.now() - last >= SAVE_MS) store();
   }
   now = null;

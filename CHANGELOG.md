@@ -4,6 +4,38 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-29
+
+Tawny 0.4.1 for macOS, Windows and Linux: translation during and after a meeting, a new Home and finished note, names suggested by voice, and minutes sent to Slack and Notion.
+
+### Added
+
+- Live translation: read what the other people say in Vietnamese during the meeting. It runs on your computer and is off by default (#381, #382).
+- Translate the transcript after the meeting: English and Japanese to Vietnamese, Vietnamese to English. View the original, the translation or both (#385).
+- Transcription in Japanese, and a list of names and terms for each note that the translation keeps (#385).
+- Tawny can suggest the names of people you named in earlier meetings. It is off by default, and voice data stays on your computer (#383, #384).
+- Send minutes to Slack channels and Notion pages from the desktop app. Sending again updates the same Notion page (#380).
+- **Send minutes** in one place: PDF, web page, or text to paste (#374).
+
+### Changed
+
+- A finished note opens with a strip of the meeting: who spoke, decisions, stars and screenshots. The recording moves into it when you stop (#377, #382).
+- Home shows your next meeting first, the day as a dotted line, and the latest results (#378).
+- Each live sentence shows the colour and name of the person who said it (#379).
+- Live text appears about 1.4 seconds after a short pause in speech. It was 3.7 seconds (#387).
+- Shared pages and PDFs start with decisions and tasks by owner. They contain only the summary by default (#354, #373).
+- Tawny detects the language of the other people by default, and you can return to detection after a manual choice (#368, #371).
+
+### Fixed
+
+- The recording continues with the other people when your microphone disconnects (#367).
+- Transcription continues after a restart, also for recovered recordings (#372).
+- Tasks go to the right person, and **Hide names** covers more names in shared files (#353, #354, #370).
+- A calendar note follows its event when the event moves, also after you typed in it (#369).
+- When Tawny stops a recording by itself, the floating window says why (#375).
+- Removing a decision has **Undo**, and long note titles and owner names show in full (#386).
+- Speaker names stay with the right person after you record over a note or transcribe it again (#384).
+
 ## [0.4.0] - 2026-12-24
 
 Tawny 0.4.0 for macOS, Windows and Linux: a new recording screen, a floating window during calls, other people's voices by default, a page per person, and a trash.
@@ -240,7 +272,8 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/quangphung218/tawny/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/quangphung218/tawny/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/quangphung218/tawny/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/quangphung218/tawny/compare/v0.3.2...v0.3.3

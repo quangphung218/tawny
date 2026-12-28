@@ -31,9 +31,9 @@ import { audioExt, dropGoneAudio, pickMime } from './files';
 import type { LangSpan, Note } from '../data/types';
 import type { Track } from '../transcript/segmenter';
 import { noteVoice } from './line-voice';
-import { appendLine, dropLine, newLines, scheduleLine } from './live';
+import { appendLine, dropLine, fixLine, newLines, scheduleLine } from './live';
 import { finishLive, liveOn, startLiveTap, stopLiveTap } from './live-tap';
-import { holdTranslate, startTranslateRec, syncTranslate, translateNew } from './live-translate';
+import { holdTranslate, startTranslateRec, syncTranslate, translateFixed, translateNew } from './live-translate';
 import { type LiveResult, markLiveTail, mergeTurns, needsRedo } from '../transcript/live';
 import { editedCount } from '../transcript/edit';
 import { OTHER_NAME, OTHER_SPEAKER } from '../transcript/channels';
@@ -230,6 +230,7 @@ async function capture(n, micStream, micOnly = false, quick = false) {
       onLine: (line, track, lang) => { if (noteById(n.id) === n) { noteVoice(line, track); appendLine(n, line); translateNew(n, line, track, lang); } },
       onBusy: holdTranslate,
       onDrop: line => { if (noteById(n.id) === n) dropLine(n, line); },
+      onFix: (line, text, end) => { const was = line[1]; if (noteById(n.id) !== n || !fixLine(n, line, text, end)) return false; translateFixed(n, line, was); return true; },
       lang: (track, at) => (track ? trackLang(n, track, at) : noteLang(n)),
       lock: (track, lang) => { if (noteById(n.id) === n) { lockTrackLang(n, track, lang); save(); } },
     });
