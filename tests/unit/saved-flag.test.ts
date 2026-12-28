@@ -170,3 +170,23 @@ it('mọi chỗ xoá thẳng file ghi âm đều đã được soát', () => {
   for (const f of readdirSync(root, { recursive: true }) as string[]) if (f.endsWith('.ts')) { const k = readFileSync(path.join(root, f), 'utf8').split(/\bdropAudio\(/).length - 1; if (k) found[f.replaceAll('\\', '/')] = k; }
   expect(found).toEqual(ALLOWED);
 });
+
+/* Ghi chú có file ghi âm mới thì phải có cờ chờ chép lời trong cùng lần lưu (#358), không thì app tắt lúc này là không chép tiếp.
+   Chỗ gán mới: ghi n.whisperQueue trước lần lưu kế tiếp, rồi thêm vào đây. */
+it('mọi chỗ gán file ghi âm cho ghi chú đều ghi cờ chờ trước lần lưu kế tiếp', () => {
+  const PLACES: Record<string, number> = {
+    'recording/capture.ts': 1,    // dừng ghi
+    'recording/recovery.ts': 1,   // khôi phục bản ghi dở
+    'transcript/import.ts': 2,    // nhập file; thư mục nhập tự động
+  };
+  const root = path.join(import.meta.dirname, '../../src'); const found: Record<string, number> = {}; const missing: string[] = [];
+  for (const f of readdirSync(root, { recursive: true }) as string[]) {
+    if (!f.endsWith('.ts')) continue;
+    const src = readFileSync(path.join(root, f), 'utf8'); const k = f.replaceAll('\\', '/');
+    for (const m of src.matchAll(/\.audio\s*=(?!=)|\baudio:\s*\{\s*id\b/g)) {
+      found[k] = (found[k] || 0) + 1;
+      if (!/whisperQueue(:| =)/.test(src.slice(m.index).split(/\b(?:save|saveResult|stored|finish)\(/)[0])) missing.push(`${k}:${src.slice(0, m.index).split('\n').length}`);
+    }
+  }
+  expect(found).toEqual(PLACES); expect(missing).toEqual([]);
+});

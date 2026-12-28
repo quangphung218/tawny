@@ -117,7 +117,7 @@ test('app bị tắt ngang khi ghi micro và âm thanh của máy: khôi phục 
     await p.locator('[data-action="recover-save"]').click({ timeout: 10_000 });
     await expect.poll(async () => (await noteOf(p, id)).audio?.channels).toBe('mic+system');
     expect((await noteOf(p, id)).duration).toBe(1);
-    await p.locator('[data-action="whisper-run"]').first().click();
+    // Khôi phục xong app tự chép lời (#358)
     await expect(whoLines(p).last()).toHaveText('Other side', { timeout: 30_000 });
     expect((await noteOf(p, id)).transcript.map((l: any) => l[0])).toEqual(['me', 'spk2']);
   } finally { await closeApp(again.app, { userData }).catch(() => {}); }

@@ -15,6 +15,8 @@ import { go } from '../router';
 import { mascot } from '../shell/widgets';
 import { audioExt, detachAudio } from './files';
 import { PENDING_KEY, PENDING_META, pendingPart, type PendingMeta } from './capture';
+import { drainQueue, queueEntry } from '../transcript/queue';
+import { usesWhisper } from '../transcript/whisper';
 import { t } from '../i18n';
 
 /* ---------- Khôi phục bản ghi dang dở ---------- */
@@ -106,8 +108,13 @@ export async function recoverSave() {
   n.audio = { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true, ...(meta.channels ? { channels: meta.channels } : {}), ...(meta.micOnly ? { micOnly: true } : {}) };
   n.duration = Math.max(1, Math.round(meta.seconds / 60));
   if (!n.recLang) stampLang(n);
+  // Bản ghi này chưa chép xong: vào hàng chờ, cùng lần lưu với n.audio (#358)
+  delete n.whisperQueue;
+  if (!n.transcript.length && usesWhisper()) n.tsource = 'whisper-pending';
+  if (n.tsource === 'whisper-pending') n.whisperQueue = queueEntry();
   save(); dropOld();
   // Lưu hỏng thì giữ bản ghi dở: lần mở app sau hỏi khôi phục lại. Không dùng whenSaved: chờ lâu thì có thể xoá bản ghi dở của lần ghi mới
   void saved().then(ok => { if (ok && !rec.active) dropPending(keys); });
   closeModal(true); go('note/' + n.id); toast(t('recording.recover.done'), 'success');
+  void drainQueue();
 }

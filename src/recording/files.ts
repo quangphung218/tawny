@@ -5,6 +5,7 @@ import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
 import { save, whenSaved } from '../data/save';
 import { allNotes } from '../data/trash';
+import { unheard } from '../transcript/live';
 import { t } from '../i18n';
 
 /* ---------- File ghi âm trong IndexedDB: URL để nghe, tải về, xoá ---------- */
@@ -37,7 +38,7 @@ export async function downloadAudio(n) {
 export function purgeOldAudio() {
   const d = recCfg().keepDays; if (!d) return;
   const cut = Date.now() - d * 864e5; let k = 0; const drops: (() => void)[] = [];
-  // Ghi chú chờ model chép lời (#56): file là bản duy nhất của cuộc họp, giữ tới khi chép lời xong
-  allNotes().forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue) { drops.push(detachAudio(n)); k++; } });
+  // Ghi chú chờ chép lời (#56) hay chưa chép xong (#358): file là bản duy nhất của cuộc họp, giữ tới khi chép lời xong
+  allNotes().forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue && !unheard(n)) { drops.push(detachAudio(n)); k++; } });
   if (k) { save(); drops.forEach(drop => drop()); toast(t('recording.files.purged', { count: k, days: d }), 'info', 5000); }
 }

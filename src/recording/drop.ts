@@ -6,7 +6,7 @@ import { overlayState } from '../overlays/focus';
 import { bridge, type OpenedFile } from '../platform/bridge';
 import { go, route } from '../router';
 import { importFile, importMaxBytes, isImportFile, tooBigText } from '../transcript/import';
-import { usesWhisper, whisperTranscribe } from '../transcript/whisper';
+import { usesWhisper, whisperRunning, whisperTranscribe } from '../transcript/whisper';
 import { enhance } from '../ai/summary';
 import { t } from '../i18n';
 
@@ -64,7 +64,8 @@ export async function importFiles(files: File[], target: string | null = null) {
   for (const id of ids) {
     const n = noteById(id); if (!n) continue;
     if (n.tsource === 'file') { if (state.settings.autoEnhance) await enhance(id, { auto: true }); continue; }
-    if (usesWhisper()) await whisperTranscribe(id, { confirmed: true, bg: true });
+    // Hàng chờ có thể đã lấy ghi chú này (model vừa tải xong)
+    if (usesWhisper() && n.tsource === 'whisper-pending' && !whisperRunning(id)) await whisperTranscribe(id, { confirmed: true, bg: true });
   }
 }
 

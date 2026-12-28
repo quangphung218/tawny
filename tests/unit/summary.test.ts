@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpError, netError, ollamaStream, openaiStream, stubChat, sumJSON } from './helpers/llm';
 import { aiCfg } from '../../src/config/ai';
 import { rec, replaceState, state, ui } from '../../src/core/state';
+import { render } from '../../src/router';
 import { fresh } from '../../src/data/store';
 import { chatReal } from '../../src/ai/chat';
 import { llmChat, NUM_CTX_MAX, NUM_CTX_MIN, numCtxFor, PROMPT_CHARS_MAX, promptTokens, REPLY_TOKENS } from '../../src/ai/llm';
@@ -81,6 +82,12 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
     expect(ui.noteTab).toBe('enhanced');
     expect(document.querySelector('#view')!.textContent).toContain('Ollama · qwen2.5:7b');
     expect(toasts().some(t => t.includes('Ollama · qwen2.5:7b finished the summary') && !t.includes('parts)'))).toBe(true);
+  });
+
+  it.each([[true, 'mine'], [false, 'enhanced']] as const)('model AI tóm tắt nền xong, đang gõ ghi chú: %s thì ở tab %s (#358)', async (typing, tab) => {
+    const n = noteWith(3); stubChat(() => ollamaStream(sumJSON('nền'))); history.replaceState(null, '', '#/note/' + n.id); render();
+    if (typing) document.querySelector<HTMLElement>('#notes-area')!.focus();
+    await enhanceReal(n, null, { bg: true }); expect(n.enhanced).toBeTruthy(); expect(ui.noteTab).toBe(tab); expect(!!document.querySelector('#notes-area')).toBe(typing);
   });
 });
 
