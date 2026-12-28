@@ -1,4 +1,5 @@
 import { dueTail, isDay, tailDue, withoutDueTail } from '../ai/due';
+import { meetingLang, p } from '../ai/prompts';
 import { state } from '../core/state';
 import { onlyOthers } from '../data/people';
 import { isSampleNote } from '../data/sample';
@@ -60,6 +61,12 @@ export function setActionText(n: Note, a: ActionItem, text: string) {
   const was = a.text; a.text = text;
   if (dueTail(text) !== dueTail(was)) { const due = tailDue(text, n.date); if (due) a.due = due; else delete a.due; }
   if (text !== was && remindersOn() && allLocales('events.action.new').includes(was)) sendOne(n, a);
+}
+
+/** Người dùng sửa hạn ở tờ biên bản (#351): hạn nằm ở cuối chữ của việc như model ghi, nên đọc lại ngày theo cùng luật. Rỗng là bỏ hạn. */
+export function setDue(n: Note, a: ActionItem, due: string) {
+  const text = withoutDueTail(a.text); const said = due.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+  setActionText(n, a, said ? p(meetingLang(n), 'prompts.due', { task: text, due: said }) : text); if (!said) delete a.due;
 }
 
 const norm = (s: string) => s.trim().toLowerCase();

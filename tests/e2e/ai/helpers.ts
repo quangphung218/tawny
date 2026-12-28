@@ -161,11 +161,20 @@ export async function clickSummarize(page: Page) {
   await page.locator('.toolbar [data-action="open-note-menu"]').click();
   await page.locator('[role="menu"] [data-action="enhance"]').click();
 }
-/** #186: phiên bản chọn ở nút cạnh tab Tóm tắt; So sánh, Thử model khác, các bản nằm trong menu của nút đó. */
+/** #351: phiên bản chọn ở ⋯ › Summary versions; Thử model khác là một mục của ⋯. */
+async function openVersions(page: Page) {
+  await page.locator('.toolbar [data-action="open-note-menu"]').click();
+  await page.locator('.menu:not(.is-leaving) [role^="menuitem"]', { hasText: /Summary versions|Phiên bản tóm tắt/ }).click();
+}
 export async function versionMenu(page: Page, action: 'ver-redo' | 'ver-compare' | 'ver-view', id?: string) {
-  await page.locator('[data-action="ver-menu"]').click();
-  const item = page.locator(`[role="menu"] [data-action="${action}"]${id ? `[data-id="${id}"]` : ''}`).first();
-  await item.click();
+  if (action === 'ver-redo') await page.locator('.toolbar [data-action="open-note-menu"]').click(); else await openVersions(page);
+  await page.locator(`.menu:not(.is-leaving) [data-action="${action}"]${id ? `[data-id="${id}"]` : ''}`).first().click();
+}
+/** Bản đang xem, đọc ở ⋯ › Summary versions: "Version 2/2 · Ollama · qwen2.5:7b" */
+export async function expectVersion(page: Page, ...texts: (string | RegExp)[]) {
+  await openVersions(page); const now = page.locator('.menu:not(.is-leaving) [data-action="ver-view"][aria-checked="true"]');
+  for (const x of texts) await expect(now).toContainText(x);
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await expect(page.locator('.menu')).toHaveCount(0);
 }
 export async function openCompareModal(page: Page) {
   await openNote(page, DONE_ID);

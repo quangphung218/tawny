@@ -12,6 +12,7 @@ import { renderAI } from '../screens/ai';
 import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
 import { createNote, fillAudio, focusTLine, renderEditor } from '../screens/editor';
+import { drawStrip, isMeeting } from '../screens/note-strip';
 import { searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
@@ -27,7 +28,7 @@ import { settingsNavJumped, syncSettingsNav } from '../screens/settings-nav';
 import { renderTasks } from '../screens/tasks';
 import { renderBottomNav, renderRecbar, renderSidebar } from '../shell';
 import { mountMascots } from '../shell/widgets';
-import { ensureLine, measureWindow } from '../transcript/window';
+import { ensureLine, measureWindow, scrollToLine } from '../transcript/window';
 
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
@@ -107,8 +108,8 @@ function syncFind(r) {
 
 /* Giữ focus qua mỗi lần vẽ lại màn: control đang focus được nhận lại bằng id hoặc bộ data-attribute của nó.
    Không tìm thấy thì focus vào vùng nội dung, để phím Tab tiếp theo bắt đầu từ đầu màn chứ không nhảy về thanh bên. */
-const FOCUS_ATTRS = ['data-action', 'data-value', 'data-note', 'data-tag', 'data-index', 'data-dir', 'data-id', 'data-t', 'data-key', 'data-folder', 'data-slot', 'data-field', 'href', 'name'];
-function focusKey(el) {
+const FOCUS_ATTRS = ['data-action', 'data-value', 'data-note', 'data-tag', 'data-index', 'data-dir', 'data-id', 'data-t', 'data-key', 'data-enh', 'data-folder', 'data-slot', 'data-field', 'href', 'name'];
+export function focusKey(el) {
   if (!el || el === document.body || !el.closest('#view, #sidebar, #bottom-nav')) return null;
   if (el.id) return '#' + CSS.escape(el.id);
   const attrs = FOCUS_ATTRS.filter(a => el.hasAttribute(a));
@@ -124,9 +125,10 @@ export function restoreFocus(key) {
   const view = $('#view'); if (view) view.focus({ preventScroll: true });
 }
 
-function pinPanes() {
+/** top: ghi chú cuộc họp (#351) mở lời thoại ở đầu; hỏi đáp luôn ở cuối */
+function pinPanes(top = false) {
   measureWindow();
-  for (const el of [$('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
+  for (const el of [top ? null : $('#transcript-body'), $('#chat-log')]) if (el && !el._pinned) { el._pinned = true; el.scrollTop = el.scrollHeight; }
 }
 /* Chạy sau mỗi lần vẽ, kể cả khi chỉ so khác DOM: mọi bước ở đây không làm lại việc đã xong trên node còn giữ.
    entered: vừa đổi màn. moved: địa chỉ vừa đổi (kể cả neo #/settings#mục). */
@@ -141,14 +143,14 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
     // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc.
     // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
-    pinPanes(); syncStage();
+    pinPanes(isMeeting(n)); syncStage(); drawStrip();
     // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
     if (qs && /(?:^|&)q=/.test(qs)) {
       history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;
       // Đang ghi ghi chú này: các câu trước luôn bám cuối, câu lớn thì ẩn dòng. Mở đọc lại để câu khớp đứng yên trong khung (#329)
       const f = ui.tFind; if (f && f.id === id && f.line >= 0) enterReading(0);
       const line = n && f && f.id === id && f.line >= 0 ? ensureLine(n, f.line).line : null;
-      if (line) { line.scrollIntoView({ block: 'center' }); focusTLine(line, false); line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); }
+      if (line) { scrollToLine(line); focusTLine(line, false); line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); }
     }
     fillAudio();
     void fillMedia();

@@ -117,3 +117,18 @@ describe('morph: giữ chữ đã gõ mà chưa lưu', () => {
   });
   it('typed: false: không giữ (hộp thoại đổi sang hộp khác)', () => { const root = draw(inp('')); f(root).value = 'a'; morph(root, inp(''), { typed: false }); expect(f(root).value).toBe(''); });
 });
+
+describe('đang gõ chữ của một việc thì màn vẽ lại (#351)', () => {
+  const list = (names: string[]) => `<ul class="action-list">${names.map((x, i) => `<li><span class="check-text-main" tabindex="0" data-enh="actions" data-index="${i}" data-note="n">${x}</span></li>`).join('')}</ul>`;
+  beforeAll(() => { vi.stubGlobal('CSS', { escape: (s: string) => s }); }); // jsdom không có CSS.escape
+  const typing = (at: number, text: string) => {
+    const root = document.createElement('div'); document.body.append(root); root.innerHTML = list(['a', 'b', 'c']); const li = Array.from(root.querySelectorAll('li')); const el = li[at]!.firstElementChild as HTMLElement;
+    Object.defineProperty(el, 'isContentEditable', { value: true }); el.focus(); el.textContent = text; return { root, li, el, now: () => Array.from(root.querySelectorAll('li')) };
+  };
+  it('khoá theo chữ đã khác: dòng vẫn giữ node, focus và chữ đang gõ', () => {
+    const { root, li, el, now } = typing(1, 'b đang gõ'); morph(root, list(['a', 'b', 'c'])); expect(now()).toEqual(li); expect(document.activeElement).toBe(el); expect(el.textContent).toBe('b đang gõ'); expect(now().some(x => x.id)).toBe(false); root.remove();
+  });
+  it('số dòng đã đổi: không ghép dòng đang gõ với việc khác ở cùng vị trí', () => {
+    const { root, li, now } = typing(1, 'b đang gõ'); morph(root, list(['b', 'c'])); expect(now()[1]).toBe(li[2]); expect(now()[1]!.textContent).toBe('c'); root.remove();
+  });
+});

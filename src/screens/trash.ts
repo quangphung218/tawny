@@ -41,7 +41,7 @@ export function trashRow(n: TrashedNote, sq: SearchQuery | null) {
 }
 
 /** Nút được giữ khi đọc ghi chú trong thùng rác. Mọi nút khác của trang ghi chú bị bỏ, kể cả nút thêm sau này. */
-const READ_ACTIONS = new Set(['seek', 'seek-line', 'copy-transcript']);
+const READ_ACTIONS = new Set(['seek', 'seek-line', 'strip-seek', 'copy-transcript']);
 /** Phần tử chỉ có nghĩa khi sửa hay chép lời được */
 const EDIT_ONLY = '.enh-hint:not(.ver-old), .enh-stale, [data-lang-wait], #transcript-body .listen-state > :not(.mascot)';
 /** HTML của trang ghi chú, bỏ mọi chỗ sửa: nút, ô soạn, ô tick */
@@ -66,7 +66,7 @@ export function renderTrashed(arg: string) {
   const f = folderOf(n.folder); const people = n.attendees.map(personName).join(', ');
   const when = [fmtDate(n.date), n.start, noteMinutes(n) ? t('common.minutes', { count: noteMinutes(n) }) : ''].filter(Boolean).join(', ');
   const tabBtn = (id: string, ic: string, label: string, extra = '') => `<button class="tab" role="tab" aria-selected="${tab === id}" tabindex="${tab === id ? 0 : -1}" data-action="note-tab" data-value="${esc(id)}" ${extra}>${icon(ic, 'icon icon-sm')}${label}</button>`;
-  const names = { mine: t('editor.tab.mine'), enhanced: t('editor.tab.summary'), analysis: t('editor.tab.analysis'), doc: t('docs.tab') };
+  const names = { mine: t('editor.tab.mine'), enhanced: t('editor.tab.minutes'), analysis: t('editor.tab.analysis'), doc: t('docs.tab') };
   const body = tab === 'enhanced' ? readOnly(enhancedHtml(n)) : tab === 'analysis' ? analysisHtml(n) : tab === 'doc' ? readOnly(docHtml(n))
     : `<div class="notes-area trash-text">${esc(n.raw)}</div>${readOnly(previewHtml(n))}`;
   const pane = (id: string, ic: string, label: string) => `<button type="button" data-action="editor-pane" data-value="${esc(id)}" aria-pressed="${ui.editorPane === id}">${icon(ic, 'icon icon-sm')}${label}</button>`;

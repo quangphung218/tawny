@@ -6,7 +6,7 @@ import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, SUMMARY, WHISPER_SEGMENTS, c
 // whisper.cpp và Ollama giả bằng page.route; âm thanh máy là OscillatorNode trả qua getDisplayMedia giả. Không cần mạng.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
-// Việc cần làm hiện kèm hạn (toEnhanced ở src/ai/summary.ts): 'Gửi kế hoạch chi tiết (hạn: thứ Tư)'
+// Màn Việc cần làm: hạn nằm trong chữ của việc (toEnhanced ở src/ai/summary.ts). Biên bản tách hạn ra cạnh tên người (#351)
 const ACTION = `${SUMMARY.viec_can_lam[0].viec} (hạn: ${SUMMARY.viec_can_lam[0].han})`;
 const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
 const transcriptLines = (page: Page) => page.locator('#transcript-list .t-line');
@@ -42,7 +42,8 @@ async function expectNoteContent(page: Page) {
   await expect(transcriptLines(page)).toHaveCount(WHISPER_SEGMENTS.length);
   for (const [i, s] of WHISPER_SEGMENTS.entries()) await expect(transcriptLines(page).nth(i)).toContainText(s.text);
   await expect(page.locator('[data-enh="summary"]')).toHaveText(SUMMARY.tong_quan);
-  await expect(page.locator('.action-row [data-enh="actions"]')).toHaveText([ACTION]);
+  await expect(page.locator('.action-row [data-enh="actions"]')).toHaveText([SUMMARY.viec_can_lam[0].viec]);
+  await expect(page.locator('.action-row .task-who')).toContainText(', 7 Oct'); // thứ Tư, tính từ ngày họp
 }
 
 test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → tóm tắt, việc cần làm → tải lại, mở lại vẫn đủ', async ({ page }) => {
@@ -73,10 +74,10 @@ test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → t
   await page.locator('[data-action="rec-stop"]').first().click();
   const bar = page.locator('#recbar-root .recbar.is-proc');
   await expect(bar).toContainText('Creating transcript');
-  await expect(bar).toContainText('Summarizing', { timeout: 15_000 });
+  await expect(page.locator('#sum-state h2')).toHaveText('Writing the minutes…', { timeout: 15_000 });
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(bar).toHaveCount(0);
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Writing the minutes…']);
   expect(whisper).toEqual(['/inference', '/inference']);
   expect(ollama).toEqual(['/api/chat']);
   await expectNoteContent(page);

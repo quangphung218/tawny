@@ -14,7 +14,8 @@ import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { TranscriptLine } from '../../src/data/types';
 import { media, setRecLang } from '../../src/recording/capture';
-import { recCaptureMenu } from '../../src/screens/editor';
+import { closeMenu } from '../../src/overlays/menu';
+import { noteMenu, recCaptureMenu } from '../../src/screens/editor';
 import { closeModal } from '../../src/overlays/modal';
 import { render } from '../../src/router';
 import { t } from '../../src/i18n';
@@ -164,6 +165,8 @@ describe('chép cả file hai kênh', { timeout: 60_000 }, () => {
 describe('#363: cài đặt mặc định, chép cả file', { timeout: 60_000 }, () => {
   const follows = (l: 'vi' | 'en') => { state.settings.languageFollowsUi = true; state.settings.language = l; n.recLang = l; };
   const both = () => { expect(said('me')).toEqual([...words('v', 2, 12), ...words('v', 40, 50)]); expect(said(OTHER_SPEAKER)).toEqual([...words('e', 14, 34), ...words('e', 44, 60)]); };
+  /** Mục chép lại trong ⋯ (#351) */
+  const langMenu = (sel: string) => { closeMenu(false); const b = document.createElement('button'); document.body.append(b); noteMenu(n.id, b); return document.querySelector<HTMLElement>(`.menu [data-action="whisper-run"]${sel}`); };
   const line = () => { location.hash = '#/note/' + n.id; render(); return document.querySelector('.t-lang span')?.textContent; };
   const two = (me: 'vi' | 'en', them: 'vi' | 'en') => t('editor.lang.two', { me: t(`editor.lang.name.${me}`), them: t(`editor.lang.name.${them}`) });
   it('app tiếng Việt, người khác nói tiếng Anh: khoá tiếng Anh cho họ, Bạn giữ tiếng Việt, dòng Ngôn ngữ ghi cả hai', async () => {
@@ -205,11 +208,11 @@ describe('#363: cài đặt mặc định, chép cả file', { timeout: 60_000 }
     expect(sent.map(s => s.lang)).toEqual(['auto', 'vi']); expect(trackLang(n, 'them')).toBe('en'); both();
   });
   it('ghi chú vi/en, bấm Chép lại bằng tiếng Việt: người dùng ép một thứ tiếng cho cả hai bên, lần sau vẫn nhớ', async () => {
-    follows('vi'); await run(); line(); expect(document.querySelector<HTMLElement>('.t-lang [data-action="whisper-run"]')!.dataset.lang).toBe('vi');
+    follows('vi'); await run(); line(); expect(langMenu('[data-lang]')!.dataset.lang).toBe('vi');
     sent = []; await run({ lang: 'vi' }); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['vi'])); expect(line()).toBe(t('editor.lang.fixed', { lang: t('editor.lang.name.vi') })); expect(trackLangAuto(n, 'them')).toBe(false);
   });
   it('Chép lại bằng một thứ tiếng rồi Tự nhận lại: hai bên về đúng thứ tiếng của mình; lỗi thì giữ lựa chọn cũ, nút Thử lại vẫn tự nhận', async () => {
-    const html = () => { location.hash = '#/note/' + n.id; render(); return document.querySelector('.t-lang [data-detect]') as HTMLElement | null; };
+    const html = () => { location.hash = '#/note/' + n.id; render(); return langMenu('[data-detect]'); };
     follows('vi'); await run(); expect(html()).toBeNull(); await run({ lang: 'vi' }); expect(html()).not.toBeNull(); await run(); expect(html()?.textContent).toBe(t('editor.lang.redoAuto')); const picked = structuredClone(n.trackLang);
     const ok = fetch; vi.stubGlobal('fetch', async () => new Response('x', { status: 500 })); await run({ detect: true, bg: false }); expect(n.trackLang).toEqual(picked); expect(document.querySelector<HTMLElement>('#modal-root [data-action="whisper-run"]')!.dataset.detect).toBe('1'); closeModal(true);
     vi.stubGlobal('fetch', ok); sent = []; await run({ detect: true }); both(); expect([trackLang(n, 'me'), trackLang(n, 'them')]).toEqual(['vi', 'en']); expect(n.whisper.chosen).toBeUndefined(); expect(line()).toBe(two('vi', 'en')); expect(html()).toBeNull();

@@ -100,11 +100,13 @@ test('PH-12 đang xử lý sau khi ghi: thẻ tạm ẩn khi thanh xử lý hi�
   await recordFromHome(page);
   await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
+  // Ở màn ghi chú, tiến độ nằm trong tờ biên bản (#351); sang màn khác thì hiện ở thanh dưới
   const bar = page.locator('#recbar-root .recbar.is-proc');
-  await expect(bar).toBeVisible();
+  await expect(page.locator('#sum-state')).toHaveAttribute('data-state', 'busy');
   await page.goto('/#/settings#detect');
+  await expect(bar).toBeVisible();
   await page.locator('#meet-ask select[data-app="calendar"]').selectOption('ask');
-  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/home"]').click();
   await expect(bar).toBeVisible();
   await expect(root(page)).toBeEmpty();
   await expect(bar).toHaveCount(0, { timeout: 15_000 });
@@ -231,6 +233,6 @@ test('PH-25 Nhắc lại cuộc họp đã Bỏ qua: thông báo, hàng Đã b�
   await page.locator('[data-action="detect-undismiss"]').click();
   await expect(toastWith(page, 'Meetings you skipped today will prompt again.')).toBeVisible();
   await expect(page.locator('#s-detect .settings-row', { hasText: 'Dismissed today' })).toHaveCount(0);
-  await page.locator('#sidebar .nav-item[href="#/home"]').click();
+  await page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/home"]').click();
   await expect(card(page).locator('#detect-title')).toHaveText(`Meeting soon: ${CAL_TITLE}`);
 });

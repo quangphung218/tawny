@@ -448,7 +448,7 @@ export function otherWarnClose() { if (media.otherSilence) otherSilenceClose(med
 function otherEnded() {
   if (rec.other !== 'on' && rec.other !== 'wait') return;
   if (rec.micGone) { stopLost('both'); return; }
-  rec.other = rec.other === 'wait' ? 'off' : 'ended'; rec.otherWarn = false;
+  rec.other = rec.other === 'wait' ? 'off' : 'ended'; rec.otherEndedAt = rec.seconds; rec.otherWarn = false;
   toast(sysAudioEndedText(), 'info', 4000); render();
 }
 function setMicWarn(w: string) { if ((rec.micWarn || '') === w) return; rec.micWarn = w; render(); }

@@ -33,6 +33,7 @@ test('gõ 30 phím vào #notes-area với kho 3,2 M ký tự: median ≤ 2 ms, k
   expect(chars).toBeGreaterThan(3_200_000);
   await page.goto(`/#/note/${NOTE}`);
   await page.reload();
+  await page.locator('.pane-notes [data-value="mine"]').click();
   const area = page.locator('#notes-area');
   await area.waitFor();
 

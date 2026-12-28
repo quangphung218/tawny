@@ -148,7 +148,7 @@ test('bấm Huỷ ở bước tách: giữ nhãn Tôi / Người bên kia theo k
   await expect(procBar(page)).toHaveCount(0);
   expect((await stubStats(r)).aborts).toBe(1);
   expect(await whoOf(page, id)).toEqual(['me', 'spk2']);
-  await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
+  await expect(whoLines(page)).toHaveText(['You', 'Other side']);
 });
 
 test('worker lỗi: toast lý do, giữ nhãn Tôi / Người bên kia theo kênh', async () => {
@@ -160,7 +160,7 @@ test('worker lỗi: toast lý do, giữ nhãn Tôi / Người bên kia theo kên
   await expect(procBar(page)).toHaveCount(0);
   expect((await stubStats(r)).calls).toBe(1);
   expect(await whoOf(page, id)).toEqual(['me', 'spk2']);
-  await expect(whoLines(page)).toHaveText(['Me', 'Other side']);
+  await expect(whoLines(page)).toHaveText(['You', 'Other side']);
 });
 
 test('tắt Tách người nói: không có bước tách, không gọi worker', async () => {

@@ -220,11 +220,14 @@ export async function watchModals(page: Page) {
   });
 }
 /** Ghi lại các giai đoạn hiện trên thanh dưới khi xử lý sau ghi (window.__stages) */
+/** Mục trong menu ⋯ của ghi chú đang mở: các nút của trình phát cũ nằm ở đây (#351) */
+export async function moreItem(page: Page, sel: string) { await page.locator('.toolbar [data-action="open-note-menu"]').click(); return page.locator(`.menu:not(.is-leaving) ${sel}`); }
+/** Ghi các bước hiện ra: thanh dưới, rồi trạng thái viết biên bản trong tờ của ghi chú đang mở (#351) */
 export async function watchProcBar(page: Page) {
   await page.evaluate(() => {
     const w = window as any; w.__stages = [];
-    new MutationObserver(() => { const t = document.querySelector('#recbar-root .recbar.is-proc .rb-title strong'); const st = t && (t.textContent || '').split(' · ')[0]; if (st && w.__stages[w.__stages.length - 1] !== st) w.__stages.push(st); })
-      .observe(document.getElementById('recbar-root') as HTMLElement, { childList: true, subtree: true });
+    new MutationObserver(() => { const t = document.querySelector('#recbar-root .recbar.is-proc .rb-title strong, #sum-state[data-state="busy"] h2'); const st = t && (t.textContent || '').split(' · ')[0]; if (st && w.__stages[w.__stages.length - 1] !== st) w.__stages.push(st); })
+      .observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-state'] });
   });
 }
 

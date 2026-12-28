@@ -14,6 +14,7 @@ import { notifyDone } from '../desktop/notify';
 import { procEnd, procSet, procStart } from '../processing';
 import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
+import { patchSumState } from '../screens/editor';
 import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
@@ -77,7 +78,7 @@ const typingInNotes = () => { const el = document.activeElement; return !!el?.cl
 /** Tóm tắt nhanh trên máy (#66): không gọi model nào. Lưu thành phiên bản mới như bản AI. */
 export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   if (!canSummarizeLocally(n)) { if (!opts.bg) closeModal(true); toast(t('ai.local.nothing'), 'error'); return false; }
-  const e = localSummary(n);
+  const e = localSummary(n); delete n.sumFail;
   pushVersion(n, e, { provider: LOCAL_PROVIDER, model: '', seconds: 0, sample: false }); save();
   firstRunStep('summary', n.id);
   notifyDone(n, 'summary'); if (!opts.bg) closeModal(true);
@@ -229,10 +230,10 @@ function markLLM(use, r: { ok: boolean; error?: string }) {
 function useBase(use) { return (use.endpoint || (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).endpoint || '').trim().replace(/\/+$/, ''); }
 export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
   use = use || aiCfg().llm; const pname = (LLM_PROVIDERS.find(x => x.id === use.provider) || {} as any).name; const label = `${pname} · ${use.model}`;
-  const ctrl = new AbortController(); let done = false;
+  const ctrl = new AbortController(); let done = false; delete n.sumFail;
   const chunks = transcriptChunks(n); const multi = chunks.join('\n').length > CHUNK_CHARS * 1.5 && chunks.length > 1;
   const steps = multi ? chunks.map((_, i) => t('ai.sum.step', { i: i + 1, total: chunks.length })).concat([t('ai.sum.stepMerge')]) : [];
-  if (opts.bg) procStart(n, t('ai.sum.stage'), multi ? `${steps[0]}…` : label, ctrl); else openModal({ title: t('ai.sum.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.sum.writing', { model: esc(label) })}</strong><span class="small muted" id="llm-progress" hidden></span></div>
+  if (opts.bg) procStart(n, t('ai.sum.stage'), multi ? `${steps[0]}…` : label, ctrl, 'sum'); else openModal({ title: t('ai.sum.title'), body: `<div class="process-card">${mascot('processing')}<div class="od-stack" style="--od-gap:4px"><strong id="process-title">${t('ai.sum.writing', { model: esc(label) })}</strong><span class="small muted" id="llm-progress" hidden></span></div>
       ${multi ? `<ol class="chunk-steps" aria-label="${t('ai.sum.progress')}">${steps.map((st, i) => `<li id="cs-${esc(i)}">${st}</li>`).join('')}</ol>` : ''}</div>`,
     foot: `<button class="btn" data-action="close-modal">${t('common.cancel')}</button>`, onClose() { if (!done) ctrl.abort(); } });
   // Dòng tiến độ trống (và ẩn) cho tới câu đầu tiên: #281 bỏ câu "Đang gửi nội dung tới…" lúc mở hộp
@@ -253,6 +254,8 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     if (gone()) { if (!opts.bg) closeModal(true); return; }
     if (opts.bg) procEnd(); if (ctrl.signal.aborted) { toast(err.kept ? t('ai.sum.cancelledKept') : t('ai.sum.cancelled'), 'info', 3000); return; }
     notifyDone(n, 'summaryFail');
+    // Ghi chú cuộc họp chưa có biên bản: tờ biên bản báo chưa viết được, kèm Thử lại (#351)
+    if (!n.enhanced) { n.sumFail = true; save(); } patchSumState();
     const kept = err.kept || 0;
     // Lỗi ctx chưa gửi request nào: model vẫn kết nối được
     if (err.kind !== 'json' && err.kind !== 'ctx') { markLLM(use, { ok: false, error: err.cloud ? t('ai.sum.fail', { reason: esc(err.message) }) : streamErrorText(err, pname) ? t('ai.sum.fail', { reason: streamErrorText(err, pname) }) : err.kind === 'http' ? t('ai.sum.failHttp', { status: err.status ?? '' }) : t('ai.sum.failNet', { url: esc(useBase(use)) }) }); save(); }

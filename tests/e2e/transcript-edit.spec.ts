@@ -133,6 +133,7 @@ test('hộp Người nói mở được trên ghi chú không có file ghi âm',
 
 test('⌘F: tìm không dấu, Thay tất cả, Hoàn tác, Thêm vào từ vựng (axe sạch)', async ({ page }) => {
   await openNote(page);
+  await page.locator('.pane-notes [data-value="mine"]').click();
   await page.locator('#notes-area').click();
   await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('#t-find-q')).toBeFocused();

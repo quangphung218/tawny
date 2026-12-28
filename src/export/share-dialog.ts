@@ -226,9 +226,10 @@ export async function openParts(noteId: string) {
 }
 function reveal(key: keyof ShareOptions) {
   const parts = SHOWS[key]; if (!parts) return;
-  const side = key === 'transcript' || key === 'audio';
+  // File ghi âm của ghi chú cuộc họp là dải trên đầu, thấy ở mọi khung (#351)
+  const strip = key === 'audio' && !!$('#strip'); const side = key === 'transcript' || (key === 'audio' && !strip);
   if (side && ui.chatOpen) { ui.chatOpen = false; render(); }
-  if (key !== 'filed') setEditorPane(side ? 'side' : 'notes');
+  if (key !== 'filed' && !strip) setEditorPane(side ? 'side' : 'notes');
   const el = parts.map(p => $(`#view [data-part="${esc(p)}"]`) as HTMLElement | null).find(Boolean);
   // Khung cuộn của lời thoại giữ chỗ đang đọc, nên cuộn tới khung chứ không tới danh sách bên trong
   (el?.closest('#transcript-body') || el)?.scrollIntoView?.({ block: narrow() ? 'start' : 'nearest' });

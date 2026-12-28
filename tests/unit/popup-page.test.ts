@@ -180,6 +180,7 @@ describe('màu và tên của người nói (#328)', () => {
     t.send(L(1, 'một', 'me'), L(2, 'hai', 'them')); expect(t.now()[0]).toBe('me'); vi.advanceTimersByTime(STAY_MS - 1); expect(t.now()[0]).toBe('me'); vi.advanceTimersByTime(1); expect(t.now()).toEqual(['them', 'Others 00:10', 'hai']);
   });
   it('hai người nói cùng một chữ: màu và tên vẫn đổi', () => { const t = open(); t.send(L(1, 'Vâng.', 'me')); vi.advanceTimersByTime(STAY_MS); t.send(L(1, 'Vâng.', 'me'), L(2, 'Vâng.', 'them')); expect(t.now()).toEqual(['them', 'Others 00:10', 'Vâng.']); });
+  it('hai người nói cùng một chữ trong cùng một giây: câu đang hiện giữ màu và tên cho tới khi đủ 1,5 giây', () => { const t = open(); t.send(L(1, 'Vâng.', 'me', 'You', 10)); t.send(L(1, 'Vâng.', 'me', 'You', 10), L(2, 'Vâng.', 'them', 'Others', 10)); expect(t.now()[0]).toBe('me'); vi.advanceTimersByTime(STAY_MS); expect(t.now()[0]).toBe('them'); });
   it('chưa biết ai nói: trung tính, không tên; tên được escape', () => {
     const t = open(); t.send(L(1, 'một', '')); expect(t.now()).toEqual(['', '', 'một']); vi.advanceTimersByTime(STAY_MS); t.send(L(1, 'một', ''), L(2, 'hai', 'them', '<img src=x>')); expect(t.now()[1]).toBe('<img src=x> 00:10'); expect(t.root.querySelector('img')).toBeNull();
   });

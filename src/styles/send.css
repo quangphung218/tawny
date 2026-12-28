@@ -1,7 +1,7 @@
 /* Gửi biên bản (#350, src/export/share-dialog.ts), ngoài prototype. <html data-send="head people summary …"> có mặt khi menu hay bảng
    Chọn phần đưa vào đang mở: tên các phần sẽ ra file. Phần không có tên trong đó, và mọi thứ của app, mờ đi.
    Thanh nổi trên nội dung (.topbar, .bottom-nav, .recbar, .detect-root) chỉ mờ phần bên trong: mờ cả nền thì chữ phía sau lộ ra. */
-html[data-send] :is(#sidebar, .bottom-nav > *, .recbar > *, .topbar > *, .detect-root > * > *, .pane-switch, .pane-head, .chat-panel, .note-crumb > :not(.toolbar), .note-crumb > .toolbar > :not([data-action="open-share"])),
+html[data-send] :is(#sidebar, .bottom-nav > *, .recbar > *, .topbar > *, .detect-root > * > *, .editor:not(.is-meet) > .pane-switch, .is-meet > .pane-switch > *, .strip-bar > *, .pane-head, .chat-panel, .note-crumb > :not(.toolbar), .note-crumb > .toolbar > :not([data-action="open-share"])),
 html[data-send] .meta-row > :not([data-part], :has([data-part])),
 html[data-send] .meta-row .od-cluster > :not([data-part]),
 html[data-send] .pane-notes :is(.enhanced, .media-preview) > :not([data-part]),
@@ -20,9 +20,9 @@ html[data-send]:not([data-send~="transcript"]) [data-part="transcript"] { opacit
 @keyframes send-dim { from { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html[data-send] * { animation: none !important; } }
 /* Viền vàng quanh tờ biên bản và từng khối bên cạnh cũng được gửi. Vẽ vào trong vì khung cha cắt phần tràn */
-html[data-send~="sheet"] .pane-notes > .pane-body,
+html[data-send~="sheet"] :is(.editor:not(.is-meet) .pane-notes > .pane-body, .is-meet .pane-notes),
 html[data-send~="transcript"] #transcript-body,
-html[data-send~="audio"] .audio-strip { outline: 3px solid var(--sun); outline-offset: -3px; border-radius: var(--r-card); }
+html[data-send~="audio"] :is(.audio-strip, .strip) { outline: 3px solid var(--sun); outline-offset: -3px; border-radius: var(--r-card); }
 .meta-who { display: inline-flex; align-items: center; gap: inherit; }
 [data-part] { scroll-margin-top: calc(var(--topbar-h) + var(--s2)); }
 

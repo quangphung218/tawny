@@ -2,3 +2,7 @@
    *-line: sóng trên hàng chấm; không có -line: vùng câu và nhãn. --voice-none: chưa gán câu cho ai. */
 :root { --voice-me: #D5C2EF; --voice-them: #B7D3F8; --voice-none: #E6E0EE; --voice-me-line: #77579A; --voice-them-line: #2F62A3; }
 :root[data-theme="dark"] { --voice-me: #46365F; --voice-them: #24405F; --voice-none: #3A3244; --voice-me-line: #CDB2EC; --voice-them-line: #9CC5F7; }
+
+/* Dải cuộc họp (#351): từ người thứ hai trong số người khác trở đi. Mỗi màu -line có tương phản từ 3,5 trên vùng của nó, từ 4,7 trên giấy */
+:root { --voice-2: #F9CFB2; --voice-3: #AEE5D4; --voice-4: #F3C3DD; --voice-5: #F2DD9B; --voice-6: #DAD4E2; --voice-2-line: #B94F18; --voice-3-line: #00795D; --voice-4-line: #9C2F68; --voice-5-line: #8A6100; --voice-6-line: #6A6177; }
+:root[data-theme="dark"] { --voice-2: #5B3622; --voice-3: #1C4A3E; --voice-4: #562B46; --voice-5: #4C4020; --voice-6: #413B4A; --voice-2-line: #F5A177; --voice-3-line: #5FD3AF; --voice-4-line: #F19AC4; --voice-5-line: #E2BE58; --voice-6-line: #ADA4BA; }

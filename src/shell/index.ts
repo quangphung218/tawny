@@ -12,6 +12,7 @@ import { autoShotAvailable, autoShotButtonHtml } from '../media/auto-shot';
 import { micWarnHtml } from '../recording/mic-warn';
 import { otherWarnHtml, recbarLevelsHtml, recbarSoloHtml } from '../recording/sources';
 import { stageOn } from '../recording/live-stage';
+import { isMeeting } from '../screens/note-strip';
 import { APP_NAME, t } from '../i18n';
 
 /* =====================================================================
@@ -41,7 +42,9 @@ export function sidebarHtml() {
       <a class="nav-item side-settings" href="#/settings" ${cur('settings')}>${icon('settings')}<span class="od-fill">${t('shell.nav.settings')}</span><span aria-hidden="true">${avatar('me')}</span></a>
     </div>`;
 }
-/** Đang ghi ghi chú đang mở (#329): thanh bên còn một dải biểu tượng */
+/** Ghi chú cuộc họp đang mở (#351): giữ dải biểu tượng của màn đang ghi, để bố cục không dời khi dừng ghi */
+const noteRail = () => { const r = route(); return r.name === 'note' && !stageOn() && isMeeting(noteById(r.arg.split('?')[0])); };
+/** Đang ghi ghi chú đang mở (#329), hay đang xem ghi chú cuộc họp (#351): thanh bên còn một dải biểu tượng */
 function railHtml() {
   const link = (href: string, ic: string, label: string, cls = '', cur = false) => `<a class="rail-btn ${esc(cls)}" href="${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}"${cur ? ' aria-current="page"' : ''}>${icon(ic)}</a>`;
   return `${link('#/new', 'plus', t('shell.top.newNote'), 'is-new')}
@@ -60,8 +63,9 @@ export function renderRecbar() {
   const n = rec.active ? noteById(rec.noteId) : null;
   /* Sau khi dừng ghi: tạo lời thoại và tóm tắt chạy nền, tiến độ hiện ngay trên thanh này */
   const pn = !rec.active && proc.noteId ? noteById(proc.noteId) : null;
-  if (pn && state.settings.onboarded) {
-    const onPn = r.name === 'note' && r.arg.split('?')[0] === pn.id;
+  const onPn = !!pn && r.name === 'note' && r.arg.split('?')[0] === pn.id;
+  // Đang viết biên bản của ghi chú cuộc họp đang mở: tiến độ và nút Huỷ nằm trong tờ biên bản (screens/editor.ts sumStateHtml, #351)
+  if (pn && state.settings.onboarded && !(onPn && proc.kind === 'sum' && !pn.enhanced && isMeeting(pn))) {
     document.body.classList.add('has-recbar');
     morph(root, `<div class="recbar is-proc" role="region" aria-label="${t('shell.proc.region')}">
       <span class="proc-spin" aria-hidden="true"></span>
@@ -89,4 +93,4 @@ function recWarnsHtml() {
   const mic = micWarnHtml('bar'); const other = otherWarnHtml('bar');
   return rec.micGone && mic && other ? `<div class="rec-warns">${mic}${other}</div>` : mic || other;
 }
-export function renderSidebar() { morph($('#sidebar'), stageOn() ? railHtml() : sidebarHtml()); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { morph($('#drawer'), sidebarHtml()); mountMascots($('#drawer')); } mountMascots($('.topbar')); }
+export function renderSidebar() { const rail = noteRail(); document.documentElement.classList.toggle('is-note-rail', rail); morph($('#sidebar'), rail || stageOn() ? railHtml() : sidebarHtml()); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { morph($('#drawer'), sidebarHtml()); mountMascots($('#drawer')); } mountMascots($('.topbar')); }

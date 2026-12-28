@@ -8,7 +8,7 @@ test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS }
 const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
 const transcriptLines = (page: Page) => page.locator('#transcript-list .t-line');
 
-test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dưới hiện tạo lời thoại rồi tóm tắt, mở tab Bản tóm tắt', async ({ page }) => {
+test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dưới hiện tạo lời thoại, tờ biên bản hiện đang viết, mở tab Bản tóm tắt', async ({ page }) => {
   const whisper = await mockWhisper(page);
   const ollama = await mockOllama(page);
   await openApp(page, { settings: { ...BASE_SETTINGS, ai: { ...LLM_READY.ai, stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } });
@@ -20,11 +20,11 @@ test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dư�
 
   const bar = page.locator('#recbar-root .recbar.is-proc');
   await expect(bar).toContainText('Creating transcript');
-  await expect(bar).toContainText('Summarizing', { timeout: 15_000 });
+  await expect(page.locator('#sum-state h2')).toHaveText('Writing the minutes…', { timeout: 15_000 });
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(bar).toHaveCount(0);
 
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Summarizing']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Creating transcript', 'Writing the minutes…']);
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(whisper).toEqual(['/inference']);
   expect(ollama).toEqual(['/api/chat']);
@@ -34,7 +34,7 @@ test('GA-26 tự xử lý, có whisper.cpp: không hiện hộp nào, thanh dư�
   expect(n.enhanced.summary).toBe('Nhóm chốt phương án hai.');
 });
 
-test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi thẳng tới bước tóm tắt trên thanh dưới', async ({ page }) => {
+test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi thẳng tới bước viết biên bản', async ({ page }) => {
   const whisper = await mockWhisper(page);
   const ollama = await mockOllama(page);
   await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
@@ -44,9 +44,9 @@ test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi th�
   await watchProcBar(page);
   await page.locator('[data-action="rec-stop"]').first().click();
 
-  await expect(page.locator('#recbar-root .recbar.is-proc')).toContainText('Summarizing');
+  await expect(page.locator('#sum-state h2')).toHaveText('Writing the minutes…');
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
-  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Summarizing']);
+  expect(await page.evaluate(() => (window as any).__stages)).toEqual(['Writing the minutes…']);
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(whisper).toEqual([]);
   expect(ollama).toEqual(['/api/chat']);

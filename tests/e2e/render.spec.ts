@@ -60,7 +60,7 @@ test('Việc cần làm: tick một việc, dòng khác, màn và mascot giữ n
   await mark(page, 'screen', '#view .screen');
   await mark(page, 'mascot', '#sidebar .brand .mascot-slot svg');
   await mark(page, 'nav', '#sidebar nav');
-  const navCount = page.locator('#sidebar a[href="#/tasks"] .nav-count');
+  const navCount = page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/tasks"] .nav-count');
   const openBefore = Number(await navCount.textContent());
   // Nhỏ hơn một dòng, để danh sách ngắn đi thì trình duyệt không phải kẹp vị trí cuộn
   const y = await scrollTo(page, 20);
@@ -156,13 +156,14 @@ test('Cài đặt: bật/tắt một công tắc rồi màn vẽ lại, công t�
 
 test('Sửa ghi chú: đang gõ mà màn vẽ lại thì ô ghi chú giữ node, chữ, con trỏ và cuộn bên trong', async ({ page }) => {
   await openApp(page, '#/note/n-standup-0210');
+  await page.locator('.pane-notes [data-value="mine"]').click();
   const area = page.locator('#notes-area');
   await area.click();
   await area.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
   await page.keyboard.type('\nÝ mới đang gõ');
   await mark(page, 'area', '#notes-area');
   await mark(page, 'title', '#note-title-input');
-  await mark(page, 'mascot', '#sidebar .brand .mascot-slot svg');
+  await mark(page, 'strip', '#strip-box .strip-wave');
   const caret = await area.evaluate((el: HTMLTextAreaElement) => { el.scrollTop = 20; el.setSelectionRange(5, 9); return { s: el.selectionStart, e: el.selectionEnd, top: el.scrollTop }; });
 
   // Vẽ lại cùng màn như khi một thao tác khác gọi render()
@@ -170,7 +171,7 @@ test('Sửa ghi chú: đang gõ mà màn vẽ lại thì ô ghi chú giữ node,
 
   expect(await sameNode(page, 'area', '#notes-area')).toBe(true);
   expect(await sameNode(page, 'title', '#note-title-input')).toBe(true);
-  expect(await sameNode(page, 'mascot', '#sidebar .brand .mascot-slot svg')).toBe(true);
+  expect(await sameNode(page, 'strip', '#strip-box .strip-wave')).toBe(true);
   await expect(area).toBeFocused();
   await expect(area).toHaveValue(/Ý mới đang gõ$/);
   expect(await area.evaluate((el: HTMLTextAreaElement) => ({ s: el.selectionStart, e: el.selectionEnd, top: el.scrollTop }))).toEqual(caret);

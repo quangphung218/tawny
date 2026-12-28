@@ -54,10 +54,12 @@ import { clearableSample, clearSample, clearSampleFolders, dropSampleAudio, rest
 import { acceptNoteFolderSuggest, dismissNoteFolderSuggest } from '../screens/folder-suggest';
 import { folderMenu, menuNewFolder, removeFolder, startFolderEdit } from '../screens/folders';
 import {
-  focusTLine, tScrollBehavior, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt, versionMenu,
+  focusTLine, tScrollBehavior, noteMenu, redoModal, redoPicked, redoRefresh, sendChat, templatePicker, transcriptSrt, transcriptTxt,
 } from '../screens/editor';
 import { allNotesFileName, noteMarkdown, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
 import { exportMenu, openParts, shareNow } from '../export/share-dialog';
+import { openAnalysis } from '../screens/editor';
+import { seekTo, setPlayRate, toggleOnly, togglePlay } from '../screens/note-strip';
 import { NOTES_PAGE } from '../screens/notes';
 import { TASKS_PAGE } from '../screens/tasks';
 import { obName, obPolicyModal, obSetup, holdDownload, resetOnboarding } from '../screens/onboarding';
@@ -213,8 +215,14 @@ export function onClick(e) {
     case 't-stale-redo': enhance(noteId); break;
     case 'open-palette': openPalette(); break;
     case 'new-rec': recNow(); break;
-    case 'ver-menu': versionMenu(noteId, btn); break;
-    case 'ver-view': ui.viewVer = { ...(ui.viewVer || {}), [n.id]: btn.dataset.id === n.vActive ? null : btn.dataset.id }; render(); { const b = $('[data-action="ver-menu"]'); if (b) b.focus(); } break;
+    // Dải cuộc họp và tờ biên bản (#351, screens/note-strip.ts)
+    case 'strip-play': togglePlay(); break;
+    case 'audio-speed': setPlayRate(+btn.dataset.value); break;
+    case 'strip-only': toggleOnly(btn.dataset.value); break;
+    case 'mt-tab': if (btn.getAttribute('aria-disabled') === 'true') break; ui.noteTab = btn.dataset.value; ui.editorPane = 'notes'; render(); break;
+    case 'open-analysis': if (n) openAnalysis(n); break;
+    case 'sum-retry': enhance(noteId, { bg: true }); break;
+    case 'ver-view': ui.viewVer = { ...(ui.viewVer || {}), [n.id]: btn.dataset.id === n.vActive ? null : btn.dataset.id }; render(); { const b = $('[data-action="open-note-menu"]'); if (b) b.focus(); } break;
     case 'ver-use': useVersion(n, btn.dataset.id); save(); render(); toast(t('events.version.used'), 'success', 3500); break;
     case 'ver-compare': openCompare(n); break;
     case 'ver-redo': redoModal(n); break;
@@ -225,7 +233,7 @@ export function onClick(e) {
     // Huỷ lượt chép đang chạy nền của ghi chú này (#223: job không giữ thanh xử lý vẫn huỷ được)
     case 'whisper-cancel': if (noteId) void whisperCancel(noteId, { quiet: false }); break;
     case 'whisper-run': closeModal(true); whisperTranscribe(noteId, btn.dataset.lang ? { lang: btn.dataset.lang } : btn.dataset.detect ? { detect: true } : {}); break;
-    case 'note-lang': { const n = noteById(noteId); if (n) { stampLang(n); save(); render(); ($('.audio-strip [data-action="whisper-run"]') || $('[data-wait]'))?.focus(); } break; }
+    case 'note-lang': { const n = noteById(noteId); if (n) { stampLang(n); save(); render(); ($('#side-pane [data-action="whisper-run"]') || $('[data-wait]'))?.focus(); } break; }
     case 'choice': pickChoice(btn.dataset.value); break;
     case 'policy-copy': copyText(policyText(), t('events.policy.copied')); break;
     case 'policy-download': download(t('events.file.policy') + '.txt', policyText(), 'text/plain'); toast(t('events.policy.downloading')); break;
@@ -250,9 +258,9 @@ export function onClick(e) {
     case 'import-audio': closeModal(true); pickAudioFile(noteId); break;
     case 'rec-sample': closeModal(true); recStart(noteId, { sample: true, confirmed: true }); break;
     case 'rec-retry': closeModal(true); recStart(noteId, { confirmed: true }); break;
-    case 'seek': { const au = $('#note-audio'); if (au) { au.currentTime = +btn.dataset.t; au.play().catch(() => {}); } break; }
-    case 'seek-line': {
-      const t = +btn.dataset.t;
+    case 'seek': { if ($('#strip')) { seekTo(+btn.dataset.t, true); break; } const au = $('#note-audio'); if (au) { au.currentTime = +btn.dataset.t; au.play().catch(() => {}); } break; }
+    case 'strip-seek': case 'seek-line': { // không có dải (thùng rác): quyết định dùng chung đường với mốc giờ
+      const t = +btn.dataset.t; if ($('#strip')) { const l = seekTo(t, true, !!btn.closest('.chat-panel')); if (l && a === 'seek-line') focusTLine(l, false); break; }
       if (ui.chatOpen) { ui.chatOpen = false; ui.editorPane = 'side'; render(); }
       else if (ui.editorPane !== 'side') setEditorPane('side');
       const tryPlay = k => { const au = $('#note-audio'); if (!au) return; if (au.src && au.readyState >= 1) { au.currentTime = t; au.play().catch(() => {}); } else if (k < 50) setTimeout(() => tryPlay(k + 1), 100); };

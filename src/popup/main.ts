@@ -166,7 +166,8 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
   function newest() {
     const last = lines[lines.length - 1] || null;
     // Câu tới muộn chen vào giữa làm số thứ tự dời: vẫn là câu đang hiện, chỉ lấy số (và tên, nếu người dùng vừa đổi) mới
-    const was = hold.shown; const now = was && [...lines].reverse().find(l => l.text === was.text && l.t === was.t);
+    const was = hold.shown; const twin = (l: PopupLine) => l.text === was?.text && l.t === was.t; const back = [...lines].reverse();
+    const now = was && (back.find(l => twin(l) && l.voice === was?.voice) || back.find(twin));
     if (now) { hold.shown = now; if (now.voice !== was.voice || now.who !== was.who) { by(); report(); } }
     const said = hold.shown; list(); if (!last || last === said) return;
     const wait = hold.wait();

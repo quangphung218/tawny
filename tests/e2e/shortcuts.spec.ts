@@ -88,7 +88,7 @@ test('trình soạn: C mở hỏi đáp, Esc đóng, Mod+J nhảy khung, Mod+Z h
   await page.keyboard.press('ControlOrMeta+KeyJ');
   await expect(page.locator('#transcript-list .t-line[data-t]').first()).toBeFocused();
   await page.keyboard.press('ControlOrMeta+KeyJ');
-  await expect(page.locator('#notes-area')).toBeFocused();
+  await expect(page.locator('.pane-notes [role="tab"][aria-selected="true"]')).toBeFocused(); // #351: mở ở tab Biên bản
 
   await page.locator('[data-action="remove-tag"][data-tag="standup"]').click();
   await expect(page.locator('[data-action="remove-tag"][data-tag="standup"]')).toHaveCount(0);
@@ -107,7 +107,7 @@ test('trình soạn: C mở hỏi đáp, Esc đóng, Mod+J nhảy khung, Mod+Z h
 test('màn hẹp, đang xem khung Ghi chú: C mở hỏi đáp ở khung bên và focus ô hỏi (HD-01)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page, '#/note/n-standup-0210');
-  await page.locator('[data-action="editor-pane"][data-value="notes"]').click();
+  await page.locator('[data-action="mt-tab"][data-value="mine"]').click();
   await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'notes');
 
   await focusView(page);

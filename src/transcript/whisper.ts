@@ -562,10 +562,11 @@ export function queueTranscript(n, opts: Record<string, any> = {}) {
     foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('transcript.queue.choose')}</a><button class="btn" data-action="close-modal">${t('transcript.queue.later')}</button>${get}` });
 }
 /** Khung chờ phải nhìn thấy được lúc vừa ghi xong: cửa sổ hẹp thì khung nằm ở tab Lời thoại đang ẩn, cửa sổ vừa thì nằm dưới ô ghi chú.
+    Khung Lời thoại cuộn riêng (#351): khung chờ phải nằm trong phần đang thấy của khung đó.
     Đang gõ ghi chú hay đang mở Hỏi đáp thì không dời màn, chỉ báo bằng toast. */
 function showWait(text: string) {
   const box = $('[data-wait]');
-  const seen = () => { if (!box) return false; const r = box.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; };
+  const seen = () => { if (!box) return false; const r = box.getBoundingClientRect(); const b = box.closest('#transcript-body')?.getBoundingClientRect(); return r.height > 0 && r.top >= Math.max(0, b?.top ?? 0) && r.bottom <= Math.min(innerHeight, b?.bottom ?? innerHeight); };
   if (seen()) return;
   if (!box || document.activeElement?.matches('input, textarea')) { toast(text, 'info', 6000); return; }
   setEditorPane('side');

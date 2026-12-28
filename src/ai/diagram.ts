@@ -1,10 +1,12 @@
 import { $, esc } from '../core/dom';
+import { isTyping } from '../core/morph';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
 import { save, saveSoon } from '../data/save';
 import type { Note } from '../data/types';
 import { t } from '../i18n';
 import { onRawChanged } from '../media/view';
+import { showMine } from '../screens/editor';
 import { llmChat } from './llm';
 import { streamErrorText, unreachableText } from './providers';
 import { meetingLang, p } from './prompts';
@@ -86,6 +88,7 @@ export async function drawDiagram(noteId: string, parse?: (s: string) => Promise
     const src = extractMermaid(reply);
     if (!(await validMermaid(src, parse))) { toast(t('media.diagram.invalid'), 'error', 6000); return; }
     const n = noteById(noteId); if (!n) return;
+    if (!isTyping(document.activeElement || document.body)) showMine(n); // đang gõ chỗ khác thì không đổi tab giữa chừng
     appendDiagram(n, src);
     toast(t('media.diagram.added'), 'success');
   } catch (err) {

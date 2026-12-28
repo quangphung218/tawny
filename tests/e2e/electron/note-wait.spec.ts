@@ -79,7 +79,7 @@ test('người mới ghi bản đầu tiên khi model chưa tải xong: ghi chú
   await expect(part('title')).toHaveText('Downloading the Vietnamese speech model');
   await expect(part('count')).toHaveText(/^\d+% of 3 MB$/);
   await expect(page.locator('.modal')).toHaveCount(0);
-  await expect(page.locator('.note-crumb .badge')).toHaveText('Waiting for transcript');
+  await expect(page.locator('.editor-head .badge')).toHaveText('Waiting for transcript');
   await expect(page.locator('#side-pane [data-action="rec-start"], [data-action="whisper-run"]')).toHaveCount(0);
 
   // Gõ ghi chú trong lúc tiến độ đổi: chữ, con trỏ và ⌘Z giữ nguyên
@@ -110,13 +110,13 @@ test('người mới ghi bản đầu tiên khi model chưa tải xong: ghi chú
   await open();
   await page.evaluate(x => { location.hash = '#/note/' + x; }, id);
   await expect(part('title')).toHaveText('Downloading the Vietnamese speech model');
-  await expect(page.locator('.note-crumb .badge')).toHaveText('Waiting for transcript');
+  await expect(page.locator('.editor-head .badge')).toHaveText('Waiting for transcript');
 
   // Tải xong: lời thoại và tóm tắt nhanh tự hiện
   net.rate = 400_000;
   await expect(page.locator('#transcript-list')).toContainText('Xin chào mọi người, mình bắt đầu nhé.', { timeout: 30_000 });
   await expect(wait()).toHaveCount(0);
   await expect.poll(async () => !!(await noteOf(page, id)).enhanced, { timeout: 10_000 }).toBe(true);
-  await expect(page.locator('.note-crumb .badge')).toHaveText('Summarized');
+  await expect(page.locator('.editor-head .badge')).toHaveCount(0); await expect(page.locator('.toolbar [data-action="open-share"]')).toHaveText('Send minutes');
   expect((await noteOf(page, id)).raw).toBe('Chốt giá với Minh.');
 });

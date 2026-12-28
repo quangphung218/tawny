@@ -90,12 +90,13 @@ test('lọc Có ghi âm khi chưa có file: chỗ trống mời ghi âm hoặc t
   await expect(page.locator('#view .empty [data-action="new-rec"]')).toBeVisible();
 });
 
-// File ghi âm giả chỉ có trong kho ghi chú, không có trong IndexedDB: dải audio báo không tìm thấy file nhưng vẫn xoá được
+// File ghi âm giả chỉ có trong kho ghi chú, không có trong IndexedDB: dải cuộc họp ghi "Không có file ghi âm" nhưng vẫn xoá được
 test('xoá một bản ghi âm trong ghi chú (kể cả khi file đã mất): ghi chú còn, bản ghi khác còn nguyên', async ({ page }) => {
   await openApp(page, '#/note/n-standup-0210', { audio: ['n-standup-0210', 'n-retro'] });
-  await page.locator('.audio-strip [data-action="delete-audio"]').click();
+  const more = page.locator('.toolbar [data-action="open-note-menu"]'); const del = page.locator('.menu:not(.is-leaving) [data-action="delete-audio"]'); // #351: xoá file ghi âm nằm trong ⋯
+  await more.click(); await del.click();
   await page.locator('#modal-root [data-action="confirm-ok"]').click();
-  await expect(page.locator('.audio-strip [data-action="delete-audio"]')).toHaveCount(0);
+  await more.click(); await expect(page.locator('.menu:not(.is-leaving)')).toBeVisible(); await expect(del).toHaveCount(0);
   const all = await notes(page);
   expect(all.find(n => n.id === 'n-standup-0210')).toBeTruthy();
   expect(all.find(n => n.id === 'n-standup-0210').audio).toBeFalsy();
@@ -125,7 +126,7 @@ test('đổi giao diện ở Cài đặt › Chung; ? mở bảng phím tắt', 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.locator('#theme-select').selectOption('light');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.locator('#sidebar a[href="#/tasks"]').focus();
+  await page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/tasks"]').focus();
   await page.keyboard.press('?');
   await expect(page.locator('#modal-root [role="dialog"]')).toContainText('Phím tắt');
 });
