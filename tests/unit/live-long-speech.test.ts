@@ -276,6 +276,20 @@ describe('LiveSession: gửi kèm câu trước (#330)', () => {
     const a = speech([0.5, 0], [2, 0.2], [0.45, 0], [2, 0.2], [0.45, 0], [2, 0.2], [1, 0]); for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); }
     await s.finish(); expect(out.map(l => l[1])).toEqual(['nhóm thiết kế', 'gửi bản vẽ', 'cho khách xem.']); expect(fixed).toEqual(['nhóm thiết kế', 'gửi bản vẽ']);
   });
+  it('đoạn trước ra hai dòng: chỉ sửa cuối dòng ngay trước, không chép câu của dòng trên xuống', async () => {
+    const out: TranscriptLine[] = []; const s = new LiveSession({
+      transcribe: async g => { const d = g.pcm.length / SEG_RATE; return g.overlap ? [['me', 'Vâng em chào anh. Ngân sách là 120 triệu đồng.', 0, d]] : [['me', 'Vâng em chào anh.', 0, 1.2], ['me', 'Ngân sách là 100.', 1.2, d]]; },
+      onLine: l => { out.push(l); }, onFix: (l, text, to) => { l[1] = text; l[3] = to; return true; } });
+    const a = speech([0.5, 0], [2.5, 0.2], [0.45, 0], [2.5, 0.2], [1, 0]); for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); }
+    await s.finish(); expect(out.map(l => l[1])).toEqual(['Vâng em chào anh.', 'Ngân sách là', '120 triệu đồng.']);
+  });
+  it('đoạn trước nối từ một chỗ cắt giữa lời nói: không chép lại chữ của đoạn trước nữa vào dòng đó', async () => {
+    const out: TranscriptLine[] = []; const sent: Segment[] = []; const texts = ['một hai ba bốn', 'bốn năm. sáu bảy tám vào.', 'bốn năm. sáu bảy tám vào chiều nay nhé.', 'chiều nay nhé.'];
+    const s = new LiveSession({ transcribe: async g => { sent.push(g); return [['me', texts[g.again ? 3 : sent.length - 1], 0, g.pcm.length / SEG_RATE]]; }, onLine: l => { out.push(l); }, onFix: (l, text, to) => { l[1] = text; l[3] = to; return true; } });
+    const a = speech([0.5, 0], [7.8, 0.3], [0.45, 0], [2.5, 0.3], [1, 0]); for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); }
+    await s.finish(); expect(sent[1].overlap).toBeCloseTo(1, 1); expect(sent[2].overlap).toBeGreaterThan(1.5);
+    expect(out.map(l => l[1]).join(' ')).toBe('một hai ba bốn năm. sáu bảy tám vào chiều nay nhé.');
+  });
   it('đoạn trước không ra chữ: không gửi kèm nó', async () => {
     const { sent, text } = await run(0.45, { hear: (x, k) => (k === 0 ? '' : x) }); expect(text).toEqual(S.slice(1)); expect(sent[1].seg.overlap).toBeUndefined();
   });
