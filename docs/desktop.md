@@ -297,6 +297,36 @@ Với model lớn, một request có thể lâu hơn lời nói (#330). Khi đó
 
 Khi chép lại, app chia file thành các đoạn tối đa 30 giây. Đoạn nào có dòng người dùng đã sửa, đã đổi người nói, đang mở ô sửa hay đã xoá (`tGone`) thì app giữ nguyên lời thoại trực tiếp của cả đoạn đó (`liveChunks`). App không cắt âm thanh theo mốc của dòng đã sửa, vì whisper bỏ mất chữ khi âm thanh bị cắt giữa câu. Dòng nằm trên ranh giới của hai đoạn thì app giữ cả hai đoạn. Nếu chép lại bị lỗi, bị huỷ hay không ra dòng nào, app giữ lời thoại trực tiếp rồi làm tiếp các bước sau.
 
+### Dịch trực tiếp
+
+App dịch câu tiếng Anh của "Người khác" sang tiếng Việt trong lúc ghi (#287, #328, #329). Mặc định tắt (`recording.translate`). Model là Hy-MT3 1.8B (GGUF, Apache-2.0, 1,35 GB), chạy bằng `llama-server` của llama.cpp. Không có chữ nào ra khỏi máy.
+
+1. `LiveSession` chép xong một câu. Câu gốc hiện ngay.
+2. `src/recording/live-translate.ts` chọn câu cần dịch: track "Người khác" và ngôn ngữ đã dùng để chép là `en`.
+3. `Translator` (`src/transcript/translate.ts`) xếp hàng và gửi một request một lúc. Câu mới nhất đi trước. Request kèm 4 câu trước và các tên có trong câu (người dự, từ điển riêng).
+4. `electron/translate.ts` soạn đề bài (`translate-text.ts`) và gọi `llama-server`. Câu trả về rỗng, quá dài hay mất tên thì app bỏ.
+5. Bản dịch thay chỗ câu gốc ở màn đang ghi và cửa sổ nổi. App chỉ giữ bản dịch trong bộ nhớ, không ghi vào ghi chú.
+
+Các luật của hàng đợi:
+
+- Câu chưa có bản dịch sau 8 giây kể từ lúc câu gốc hiện thì app bỏ (`LATE_MS`).
+- Whisper đang chép một đoạn thì app huỷ request dịch và gửi lại sau. Mỗi câu nhường một lần. Mỗi lượt bận nhường tối đa 2,5 giây (`HOLD_MS`).
+- Lỗi dịch không hiện thông báo và không đụng tới phần ghi hay chép lời.
+
+`llama-server` chỉ chạy khi đang ghi và có bật dịch:
+
+- Server nghe ở 127.0.0.1, cổng trống bất kỳ. Mỗi lần chạy có key mới, truyền qua biến môi trường `LLAMA_API_KEY`.
+- Tham số giới hạn tài nguyên (`llamaArgs`): ngữ cảnh 2048 token, một slot, tối đa 4 luồng CPU, không giữ prompt trong RAM (`--cache-ram 0`).
+- Khi dừng ghi, tắt dịch, renderer thoát hay thoát app, tiến trình chính dừng server. Tiến trình chính tự theo trạng thái ghi, không chờ renderer báo.
+- Server thoát giữa chừng thì câu sau chạy lại server, tối đa 3 lần trong một lượt.
+- Log ở `<userData>/logs/llama-server.log`. Log không có lời thoại.
+
+Model tải bằng trình tải của model whisper (`electron/whisper-download.ts`, `TRANSLATE_MODEL`) vào `<userData>/models/translate`. Xoá toàn bộ dữ liệu dừng server và làm rỗng log, nhưng giữ model đã tải (như model whisper).
+
+Để build server lúc dev, chạy `bash scripts/fetch-llama.sh`. Không có binary thì app không hiện nút **Dịch**. `scripts/whisper-bundle.mjs` chép và kiểm binary cho bản đóng gói (`Contents/Resources/llama/bin`).
+
+Đo với model thật: `TRANSLATE_MODEL=<file .gguf> npm run test:translate-latency`. Kết quả ở [reports/live-translation-2026-12-28.md](reports/live-translation-2026-12-28.md).
+
 ## Model whisper tải thêm
 
 Bản cài không có model whisper hay model tách người nói (#56). Spec viết cho bản có model đóng gói. Bản desktop khác spec ở chỗ này.
@@ -524,12 +554,13 @@ Ghi chú có lời thoại, file ghi âm hoặc biên bản dùng màn cuộc h�
 - `src/screens/note-strip.ts` dựng dải và thanh mỏng. `drawStrip()` chạy cuối mỗi lần vẽ màn và chỉ thay HTML khi HTML khác đi.
 - `stripTick()` chạy theo sự kiện `timeupdate` của `#note-audio`. Hàm này chỉ dời kim và đổi chữ. Khi dừng phát, app không vẽ khung hình nào.
 - `renderMeeting()` ở `src/screens/editor.ts` dựng hai cột. CSS ở `src/styles/screen-strip.css`, nạp sau cùng.
+- `src/screens/strip-motion.ts` chạy chuyển động từ màn đang ghi sang dải, một lần sau khi người dùng bấm Dừng ghi. `stageBefore()` chụp màn đang ghi trước khi vẽ, `afterRender()` chạy chuyển động sau `drawStrip()`. Màn mới đã ở trạng thái cuối ngay từ đầu, nên kết thúc sớm chỉ là bỏ animation.
 - Trình phát cũ, thanh phiên bản và tab Phân tích không còn trên màn này. Các việc đó nằm trong menu ⋯.
 
 Khi sửa màn này:
 
 - Dùng `scrollToLine()` để đưa một câu ra trước mắt. `scrollIntoView` cuộn cả trang và đẩy biên bản đi.
-- Giữ `data-keep` ở `#strip-box` và `#strip-bar`. Thiếu thuộc tính này thì `morph` xoá dải.
+- Giữ `data-keep` ở `#strip-box`, `#strip-bar` và `#strip-ghost`. Thiếu thuộc tính này thì `morph` xoá dải, hoặc xoá bản sao của màn đang ghi giữa lúc chuyển động.
 - Tắt transition ở phần tử mà code đổi kích thước rồi đo ngay. Khi bật Giảm chuyển động, `overrides.css` làm mọi thuộc tính đổi trễ một khung hình.
 
 ### Cửa sổ nổi đi cùng cuộc họp
@@ -633,7 +664,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:tray-action` | chính → cửa sổ chính | mục đã bấm trong menu: `'start'`, `'stop'`, `'pause'`, `'resume'` và các nút của cửa sổ nổi | `window.tawny.tray.onAction` |
 | `tawny:popup-show` | cửa sổ chính → chính | `{ kind: 'card', app, title, always }`, `{ kind: 'bar', title, live, other, quiet, remind, end, warn }` hoặc `{ kind: 'after', state, title, line, kept, step }`, kèm `theme` | `window.tawny.popup.show` |
 | `tawny:popup-live` | cửa sổ chính → chính → popup | `{ seconds, paused, mic, sys, who, writing }`, đo 10 lần mỗi giây, chỉ gửi khi đổi | `window.tawny.popup.live`, `window.tawnyPopup.onLive` |
-| `tawny:popup-lines` | cửa sổ chính → chính → popup | 200 câu cuối `{ id, text, t, who, tr }`, chỉ gửi khi đổi | `window.tawny.popup.lines`, `window.tawnyPopup.onLines` |
+| `tawny:popup-lines` | cửa sổ chính → chính → popup | 200 câu cuối `{ id, text, t, voice, who, tr, wait }`, chỉ gửi khi đổi | `window.tawny.popup.lines`, `window.tawnyPopup.onLines` |
 | `tawny:popup-notice`, `tawny:popup-main` | cửa sổ chính → chính | chữ của thông báo macOS; hiện cửa sổ chính | `window.tawny.popup.notify`, `openMain` |
 | `tawny:popup-hide` | cửa sổ chính → chính | | `window.tawny.popup.hide` |
 | `tawny:popup-show`, `tawny:popup-place`, `tawny:popup-leave` | chính → popup | nội dung cần vẽ; góc và chiều cao tấm cao; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onPlace`, `onLeave` |
@@ -810,6 +841,7 @@ Các biến môi trường sau dùng khi thử hoặc test, chỉ khi chạy t�
 
 - `TAWNY_WHISPER_BIN`: đường dẫn whisper-server khác. Đặt `off` để không chạy server.
 - `TAWNY_WHISPER_MODEL`: đường dẫn file model.
+- `TAWNY_LLAMA_BIN`, `TAWNY_LLAMA_MODEL`: `llama-server` và model dịch khác. Đặt `TAWNY_LLAMA_BIN=off` để không có phần dịch.
 
 ## Chạy dev với whisper.cpp trên máy
 

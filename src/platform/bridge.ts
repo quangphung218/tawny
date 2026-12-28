@@ -5,8 +5,9 @@
 /** Request gửi sang tiến trình chính: body đã đọc thành byte (chuỗi JSON hoặc form có file WAV). */
 /** Một model whisper trong danh mục (electron/whisper-download.ts ModelRow) */
 export interface WModelRow { id: string; file: string; sizeMB: number; quality: number; speed: number; recommended?: boolean; state: 'none' | 'partial' | 'ready' | 'downloading'; have: number; total: number; active: boolean; error?: string }
-/** ready: whisper-server đóng gói đã có model (chưa có thì ghi chú vào hàng chờ, #56) */
-export interface WModelsList { models: WModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string; ready: boolean }
+/** translate: model dịch trực tiếp (#287), null khi app không có llama-server.
+    ready: whisper-server đóng gói đã có model (chưa có thì ghi chú vào hàng chờ, #56) */
+export interface WModelsList { models: WModelRow[]; bundled: { file: string; active: boolean } | null; free: number | null; dir: string; ready: boolean; translate?: WModelRow | null }
 /** Model tách người nói tải theo nhu cầu (#56, electron/diarize-models.ts) */
 export interface DModelState { state: 'none' | 'partial' | 'downloading' | 'ready'; have: number; total: number; error?: string }
 
@@ -109,7 +110,7 @@ export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: fa
     StopState: bản ghi tự dừng, người dùng không bấm. lost-mic, lost-both: mất micro, hay mất cả micro lẫn âm thanh của người khác. */
 export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; tr?: boolean; theme: 'light' | 'dark' }
   | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; theme: 'light' | 'dark' };
 export type BarWarn = 'zero' | 'quiet' | 'lost';
 export type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
@@ -118,7 +119,7 @@ export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: Who; writing: boolean }
 export type Who = '' | 'me' | 'them' | 'both';
 /** Một câu đã chép. voice, who: màu và tên của người nói, '' khi chưa biết ai nói. tr (bản dịch) để trống: chờ mảnh 6 của #328 */
-export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string }
+export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string; wait?: boolean }
 /** Chữ của thông báo macOS thay cho thẻ nổi */
 export interface PopupNotice { title: string; body: string; record: string; dismiss: string }
 /** always: đặt Luôn ghi cho app rồi ghi luôn; keep: Ghi tiếp; hide: ẩn cho cuộc họp này; open, later, retry: nút của kết quả;
@@ -195,6 +196,8 @@ export interface TawnyBridge {
     import?(): Promise<{ result: 'ok' | 'exists' | 'checksum' | 'unknown' | 'error' | 'busy' | 'canceled'; file: string; used: boolean; list: WModelsList }>;
     onProgress(cb: (row: WModelRow) => void): void;
   };
+  /** Dịch trực tiếp (#287, electron/translate.ts). line trả '' khi không dịch được */
+  translate?: { start(): Promise<boolean>; line(a: { id: number; text: string; before: string[]; names: string[] }): Promise<string>; abort(id: number): void; stop(): void };
   /** Mở mục quyền micro của hệ điều hành (macOS, Windows); không có trên Linux và bản web */
   openMicSettings?(): Promise<boolean>;
   /** Mở mục Âm thanh của hệ điều hành (macOS, Windows) khi micro gửi im lặng lúc ghi (#67) */

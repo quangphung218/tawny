@@ -59,6 +59,10 @@ describe('live-tap: hai server', () => {
     expect(sent.map(x => x.url.split('/inference')[0])).toEqual([EP, FAST]); expect(sent.map(x => x.lang)).toEqual(['vi', 'vi']);
     expect(await finishLive(tap)).toEqual({ ok: true, lines: 2, redo: true });
   });
+  it('báo lúc bắt đầu và lúc chép xong một đoạn: phần dịch nhường GPU theo tín hiệu này (#287)', async () => {
+    const busy: boolean[] = []; const tap = (await startLiveTap({ audioWorklet: { addModule: async () => {} } } as any, { connect() {} } as any, false, { onLine() {}, onBusy: b => { busy.push(b); }, lang: () => 'vi' }))!;
+    await say(); expect(busy).toEqual([true, false]); tap.session.abort();
+  });
   it('đang chép file của ghi chú khác: chờ lượt không tính là chậm, không đổi model', async () => {
     const tap = await start(); const release = await whisperGate.acquire('file'); await say(); clock += 60_000; release(); await flush(); await say();
     expect(sent.map(x => x.url.startsWith(EP))).toEqual([true, true]); expect((window as any).tawny.whisperLive).not.toHaveBeenCalled();

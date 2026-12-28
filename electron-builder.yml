@@ -39,6 +39,12 @@ extraResources:
     filter:
       - bin/**/*
       - vad/*.bin
+  # llama-server của phần dịch trực tiếp (#287, electron/translate.ts): scripts/fetch-llama.sh build, scripts/whisper-bundle.mjs chép và kiểm.
+  # Không có model .gguf: người dùng tải trong app vào <userData>/models/translate.
+  - from: resources/llama-bundle
+    to: llama
+    filter:
+      - bin/**/*
   # Tách người nói (sherpa-onnx): bin/sherpa-onnx-offline-speaker-diarization cùng thư viện của nó do
   # scripts/fetch-diarize.mjs tải, kiểm SHA-256 vào resources/diarize (không commit); nằm ở Contents/Resources/diarize,
   # electron/diarize.ts chạy binary từ đó. Cạnh nó là voice-embed (#154, native/voice-embed), script trên biên dịch. electron-builder ký ad-hoc binary và thư viện cùng app.

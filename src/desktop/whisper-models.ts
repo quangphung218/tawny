@@ -25,15 +25,16 @@ function stateText(r: WModelRow) {
   return t('aiScreen.wm.none');
 }
 function rowHtml(r: WModelRow) {
+  const tr = r.id === models.list?.translate?.id;
   const btn = (action: string, label: string, ic: string, primary = false) => `<button type="button" class="btn btn-sm${primary ? ' btn-primary' : ''}" data-action="${esc(action)}" data-model="${esc(r.id)}">${icon(ic, 'icon icon-sm')}${label}</button>`;
   const acts = r.state === 'downloading' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') + btn('wm-cancel', t('common.cancel'), 'x')
     : r.state === 'partial' ? btn('wm-download', r.error ? t('common.retry') : t('aiScreen.wm.resume'), 'download', true) + (r.error === 'network' || r.error === 'stalled' ? btn('wm-pause', t('aiScreen.wm.pause'), 'pause') : '') + btn('wm-cancel', t('common.cancel'), 'x')
-    : r.state === 'ready' ? (r.active ? '' : btn('wm-use', t('aiScreen.wm.use'), 'check', true) + btn('wm-remove', t('common.delete'), 'trash'))
+    : r.state === 'ready' ? (r.active ? '' : (tr ? '' : btn('wm-use', t('aiScreen.wm.use'), 'check', true)) + btn('wm-remove', t('common.delete'), 'trash'))
     : btn('wm-download', r.error ? t('common.retry') : t('aiScreen.wm.download'), 'download');
   const err = r.error ? `<span class="small wm-err" role="alert">${icon('alert', 'icon icon-sm')}${modelErrText(r.error)}</span>` : '';
   const pct = r.state === 'downloading' && r.total ? r.have / r.total : r.state === 'partial' && r.sizeMB ? Math.min(1, r.have / (r.sizeMB * 1e6)) : 0;
-  return `<li class="wm-row${r.active ? ' is-active' : ''}" data-wm="${esc(r.id)}"><div class="od-field od-fill"><strong>${esc(r.file.replace(/^ggml-|\.bin$/g, ''))}${r.recommended ? ` <span class="badge badge-next">${t('aiScreen.wm.recommended')}</span>` : ''}</strong>
-    <span class="small muted">~${fmtSize(r.sizeMB * 1e6)} · ${t('aiScreen.wm.quality')} <span aria-hidden="true">${dots(r.quality)}</span><span class="sr-only">${r.quality}/5</span> · ${t('aiScreen.wm.speed')} <span aria-hidden="true">${dots(r.speed)}</span><span class="sr-only">${r.speed}/5</span></span>
+  return `<li class="wm-row${r.active ? ' is-active' : ''}" data-wm="${esc(r.id)}"><div class="od-field od-fill"><strong>${esc(r.file.replace(/^ggml-|\.bin$|-Q\w+\.gguf$/g, ''))}${r.recommended ? ` <span class="badge badge-next">${t('aiScreen.wm.recommended')}</span>` : ''}</strong>
+    <span class="small muted">~${fmtSize(r.sizeMB * 1e6)}${tr ? '' : ` · ${t('aiScreen.wm.quality')} <span aria-hidden="true">${dots(r.quality)}</span><span class="sr-only">${r.quality}/5</span> · ${t('aiScreen.wm.speed')} <span aria-hidden="true">${dots(r.speed)}</span><span class="sr-only">${r.speed}/5</span>`}</span>
     <span class="small wm-state" aria-live="polite">${stateText(r)}</span>${pct ? `<span class="progress" aria-hidden="true"><span style="--p:${pct.toFixed(4)}"></span></span>` : ''}${err}</div>
     <div class="od-cluster wm-acts" style="--od-gap:6px">${acts}</div></li>`;
 }
@@ -53,7 +54,12 @@ function importHtml() {
   if (!bridge()?.whisperModels?.import) return '';
   return `<p class="small od-cluster wm-import" style="--od-gap:8px"><button type="button" class="btn btn-sm" data-action="wm-import">${icon('upload', 'icon icon-sm')}${t('aiScreen.wm.import')}</button><span class="muted">${t('aiScreen.wm.importHint')}</span></p>`;
 }
-function paint() { const el = $('#wm-table'); if (el && models.list) el.innerHTML = tableInner(models.list); }
+/** Model dịch trực tiếp (#287): một dòng, cùng cách tải, tạm dừng, huỷ và xoá. '' khi app không có llama-server */
+export function translateModelHtml() { const r = models.list?.translate; return r ? `<ul class="wm-list" id="tr-table" aria-label="${t('aiScreen.tr.title')}">${rowHtml(r)}</ul>` : ''; }
+function paint() {
+  const el = $('#wm-table'); if (el && models.list) el.innerHTML = tableInner(models.list);
+  const tr = $('#tr-table'); if (tr && models.list?.translate) tr.innerHTML = rowHtml(models.list.translate);
+}
 // Bảng chỉ vá #wm-table khi có thay đổi (không render lại màn)
 onModels(paint);
 
@@ -63,14 +69,15 @@ const take = (l: WModelsList) => setList(l);
 /** Nút trong bảng (events/click.ts). Đổi hay xoá model khi đang tạo lời thoại thì chặn: request đang chạy sẽ bị cắt. */
 export async function modelAction(action: string, id: string) {
   const api = bridge()?.whisperModels; if (!api || !id) return;
-  if ((action === 'wm-use' || action === 'wm-remove') && whisperBusy()) { toast(t('aiScreen.wm.busy'), 'error', 4000); return; }
+  const tr = id === models.list?.translate?.id;
+  if (!tr && (action === 'wm-use' || action === 'wm-remove') && whisperBusy()) { toast(t('aiScreen.wm.busy'), 'error', 4000); return; }
   if (action === 'wm-download') take(await api.download(id));
   else if (action === 'wm-pause') take(await api.pause(id));
   else if (action === 'wm-cancel') take(await api.cancel(id));
   else if (action === 'wm-remove') {
-    const r = models.list?.models.find(x => x.id === id);
+    const r = [...(models.list?.models || []), models.list?.translate].find(x => x?.id === id);
     confirmModal({ title: t('aiScreen.wm.removeTitle'), text: t('aiScreen.wm.removeText', { name: esc(r ? r.file : id) }), okLabel: t('common.delete'), danger: true,
-      async onOk() { const res = await api.remove(id); take(res.list); if (res.result !== 'ok') toast(t(res.result === 'active' ? 'aiScreen.wm.removeActive' : 'aiScreen.wm.busy'), 'error', 4000); } });
+      async onOk() { const res = await api.remove(id); take(res.list); if (res.result !== 'ok') toast(t(res.result === 'active' ? (tr ? 'aiScreen.tr.removeActive' : 'aiScreen.wm.removeActive') : 'aiScreen.wm.busy'), 'error', 4000); } });
     return;
   } else if (action === 'wm-use') {
     const res = await api.use(id); take(res.list);

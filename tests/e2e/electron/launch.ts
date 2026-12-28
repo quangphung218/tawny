@@ -51,7 +51,7 @@ export async function waitBooted(page: Page) {
     xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). args: tham số Chromium thêm.
     userData mới thì app dừng ở màn chào, và màn chào tự tải model chép lời (#321): đặt TAWNY_WHISPER_CATALOG trỏ tới máy chủ giả. */
 export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG, args: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
@@ -105,13 +105,13 @@ export interface LaunchOpts {
 export function todayAt(hh: number, mm: number): Date { const d = new Date(); d.setHours(hh, mm, 0, 0); return d; }
 
 /** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật.
-    Mặc định không chạy whisper-server (TAWNY_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh.
+    Mặc định không chạy whisper-server (TAWNY_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh. Với llama-server cũng vậy (TAWNY_LLAMA_BIN=off).
     Mặc định không chạy tawny-helper thật (TAWNY_HELPER=off): helper thật chạm tới quyền thu âm thanh, lịch, Lời nhắc của máy đang chạy test (#284).
     Mặc định không thấy agent CLI nào (TAWNY_AGENT_PATH rỗng): mục Agent trên máy không chạy `claude --version` thật của máy dev. */
 export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
-  const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
+  const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
   const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();

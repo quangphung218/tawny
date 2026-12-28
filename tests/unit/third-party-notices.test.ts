@@ -10,7 +10,7 @@ const read = (f: string) => readFileSync(path.join(ROOT, f), 'utf8');
 const notices = read('THIRD_PARTY_NOTICES.md');
 
 /** Scripts that download something the packaged app ships. */
-const FETCH_SCRIPTS = ['scripts/fetch-whisper.sh', 'scripts/fetch-diarize.mjs', 'scripts/whisper-dev.mjs', 'scripts/whisper-dev-env.mjs'];
+const FETCH_SCRIPTS = ['scripts/fetch-whisper.sh', 'scripts/fetch-llama.sh', 'scripts/fetch-diarize.mjs', 'scripts/whisper-dev.mjs', 'scripts/whisper-dev-env.mjs'];
 
 /** Download URLs in a script, cut before the first shell or template variable (`${…}`, `$VAR`). */
 export function downloadUrls(src: string): string[] {
@@ -99,6 +99,11 @@ describe('THIRD_PARTY_NOTICES.md', () => {
     expect(catalog.length).toBeGreaterThanOrEqual(6);
     for (const f of catalog) expect(notices, f).toContain(`\`${f}\``);
     expect(notices).toContain('Release builds ship no speech model.');
+  });
+
+  it('covers the translation model the app can download (#287)', () => {
+    const src = read('electron/whisper-models.ts'); const url = /https:\/\/huggingface\.co\/tencent\/[^\s'"`]+/.exec(src)![0];
+    const entry = bundled().find(c => c.name.startsWith('Hy-MT3'))!; expect(url.startsWith(entry.urls[0]!)).toBe(true); expect(src).toContain(entry.files[0]!); expect(notices).toContain(entry.files[0]!);
   });
 
   it('carries the licence texts the listed licences ask for', () => {

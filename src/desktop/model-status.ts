@@ -33,6 +33,7 @@ export function setList(l: WModelsList) { models.list = l; fire(); }
 /** Một dòng đổi (sự kiện tiến độ). Dòng đang dùng thì whisper-server đã có model. */
 export function setRow(row: WModelRow) {
   const l = models.list; if (!l) return;
+  if (l.translate?.id === row.id) { l.translate = row; sample(row); fire(); return; }
   l.models = l.models.map(r => (r.id === row.id ? row : row.active ? { ...r, active: false } : r));
   if (row.active) l.ready = true;
   sample(row);
