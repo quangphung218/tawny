@@ -13,6 +13,7 @@ khi sửa xong lỗi, bỏ đánh dấu để test chạy bình thường.
 
 ### Mục 2: micro bị ngắt thì bản ghi whisper.cpp không tự tạo lời thoại
 
+- Từ #361, bản ghi chỉ dừng khi không còn nguồn nào: chỉ ghi micro mà mất micro, hoặc mất cả micro lẫn âm thanh của máy. Đang thu người khác thì ghi tiếp.
 - **Cần anh quyết**: GA-20 chỉ yêu cầu hộp "Micro vừa bị ngắt" kèm thời lượng và file được lưu; test GA-20 hiện kiểm tra là không chạy nền đè lên hộp này. Muốn tự tạo lời thoại thì phải chọn: chạy thanh xử lý ngay dưới hộp, hay chờ bấm "Đã hiểu" rồi mới chạy.
 
 ### Mục 3: lưu bản ghi dở ghi lại cả file mỗi 5 giây

@@ -51,7 +51,7 @@ type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hid
 let trayListener: ((a: TrayAction) => void) | null = null;
 ipcRenderer.on('tawny:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
 // Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup hoặc trên thông báo macOS
-type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
+type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 let popupListener: ((a: PopupAction) => void) | null = null;
 ipcRenderer.on('tawny:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
 // Phím chụp màn hình khi đang ghi (#58): tiến trình chính gửi PNG đã chụp hoặc lỗi (electron/shortcut.ts captureShot)

@@ -26,7 +26,7 @@ test('GA-17 đếm ngược hết giờ: bắt đầu ghi, đồng hồ chạy, 
   await page.evaluate(() => { location.hash = '#/home'; }); await meterPeak(page, '#recbar-root .lvl');
 });
 
-test('GA-20 rút micro khi đang ghi: dừng ghi, hộp "Microphone disconnected" kèm thời lượng, file được lưu', async ({ page }) => {
+test('GA-20 rút micro khi chỉ ghi micro: dừng ghi, hộp "Microphone disconnected" kèm thời lượng, file được lưu', async ({ page }) => {
   const usb = { id: 'usb-1', label: 'Tai nghe USB' };
   await openApp(page, { mics: [usb], settings: { ...BASE_SETTINGS, recording: { micId: usb.id } } });
   await page.locator('[data-action="new-rec"]').first().click();

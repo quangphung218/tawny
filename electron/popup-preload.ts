@@ -5,7 +5,7 @@
   const { contextBridge, ipcRenderer } = require('electron') as typeof import('electron');
 
   // Kiểu dữ liệu khớp với src/platform/bridge.ts (PopupView, PopupLive, PopupLine, PopupAction)
-  type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'open' | 'later' | 'retry';
+  type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry';
   let showListener: ((card: unknown) => void) | null = null;
   let leaveListener: (() => void) | null = null;
   let liveListener: ((v: unknown) => void) | null = null;

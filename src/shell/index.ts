@@ -74,7 +74,7 @@ export function renderRecbar() {
   const show = !!n && !onNote && state.settings.onboarded;
   document.body.classList.toggle('has-recbar', show);
   if (!show) { morph(root, ''); return; }
-  morph(root, `${micWarnHtml('bar') || otherWarnHtml('bar')}<div class="recbar ${rec.paused ? 'is-paused' : ''}" role="region" aria-label="${t('shell.recbar.region')}">
+  morph(root, `${recWarnsHtml()}<div class="recbar ${rec.paused ? 'is-paused' : ''}" role="region" aria-label="${t('shell.recbar.region')}">
     <span class="rec-dot" aria-hidden="true"></span>${rec.mode === 'real' ? recbarLevelsHtml() : ''}
     <span class="rb-title od-fill"><strong class="od-truncate">${rec.paused ? t('shell.rec.paused') : t('shell.rec.recording')} · ${esc(n.title)}</strong><span><span data-rec-timer>${fmtTimer(rec.seconds)}</span>${recbarSoloHtml()}</span></span>
     ${autoShotAvailable() ? autoShotButtonHtml(n.id) : ''}
@@ -83,5 +83,10 @@ export function renderRecbar() {
     <a class="btn btn-sm" href="#/note/${esc(n.id)}" aria-label="${t('shell.recbar.backEditor')}">${icon('edit', 'icon icon-sm')}<span class="rb-label">${t('common.back')}</span></a>
     <button class="btn btn-sm btn-danger" data-action="rec-stop" aria-label="${t('shell.recbar.stopRec')}">${icon('stop', 'icon icon-sm')}<span class="rb-label">${t('shell.recbar.stop')}</span></button>
   </div>`);
+}
+/** Trên thanh nổi chỉ một cảnh báo một lúc, trừ khi đã mất micro (#361) mà người khác cũng im lặng: lúc đó không còn ghi được gì */
+function recWarnsHtml() {
+  const mic = micWarnHtml('bar'); const other = otherWarnHtml('bar');
+  return rec.micGone && mic && other ? `<div class="rec-warns">${mic}${other}</div>` : mic || other;
 }
 export function renderSidebar() { morph($('#sidebar'), stageOn() ? railHtml() : sidebarHtml()); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { morph($('#drawer'), sidebarHtml()); mountMascots($('#drawer')); } mountMascots($('.topbar')); }

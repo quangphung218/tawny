@@ -15,7 +15,7 @@ Chạy: `npm run test:e2e -- tests/e2e/recording/`. Môi trường chung ở `te
 | GA-10 | Lần ghi sau, không đổi gì | `e2e/recording/precheck.spec.ts` | |
 | GA-15 | Ghi từ thẻ phát hiện | `e2e/recording/precheck.spec.ts` | |
 | GA-17 | Đếm ngược → hết giờ | `e2e/recording/during.spec.ts` | |
-| GA-20 | Rút micro khi đang ghi | `e2e/recording/during.spec.ts` | Rút tai nghe USB thật: test bỏ thiết bị khỏi `enumerateDevices`, phát `ended` trên track đang thu và `devicechange` |
+| GA-20 | Rút micro khi đang ghi | `e2e/recording/during.spec.ts` (chỉ ghi micro), `e2e/electron/mic-lost.spec.ts` (hai nguồn, cửa sổ nổi), `unit/mic-lost.test.ts` | Rút tai nghe USB thật: test bỏ thiết bị khỏi `enumerateDevices`, phát `ended` trên track đang thu và `devicechange` |
 | GA-23 | Trình duyệt bị tắt đột ngột | `e2e/recording/during.spec.ts` | Force Quit Chrome thật với bản ghi 30 giây: test đóng trang giữa lúc ghi (~10 giây) rồi mở trang mới cùng hồ sơ |
 | GA-26 | Tự xử lý, có whisper.cpp | `e2e/recording/after-stop.spec.ts` | Chạy với whisper.cpp và Ollama thật |
 | GA-27 | Tự xử lý, không có whisper.cpp | `e2e/recording/after-stop.spec.ts` | Lời thoại từ nhận dạng của Chrome (test dùng lời thoại mẫu) |

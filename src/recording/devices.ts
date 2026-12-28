@@ -44,6 +44,19 @@ export async function getMic() {
     throw err;
   }
 }
+/** Thiết bị thật đứng sau một luồng micro, để nhận ra đúng nó khi cắm lại (#361). Gọi ngay khi vừa mở luồng, lúc danh sách còn thiết bị đó.
+    "Mặc định" chỉ là tên gọi: khi micro bị rút, nó trỏ sang micro khác, nên tìm thiết bị có tên nằm ở cuối tên của track
+    ("Default - Tai nghe USB"). Không tìm được thì null: không nối lại, còn hơn nối nhầm. */
+export function micDevice(stream: MediaStream | null): MediaDeviceInfo | null {
+  const track = stream?.getAudioTracks()[0]; if (!track) return null;
+  const id = track.getSettings?.().deviceId; const real: MediaDeviceInfo[] = realMics(); const own = (perm.devices as MediaDeviceInfo[]).find(d => d.deviceId === id);
+  if (own && real.includes(own)) return own;
+  const name = track.label || own?.label || '';
+  const named = real.filter(d => d.label && name.endsWith(d.label)).sort((a, b) => b.label.length - a.label.length);
+  return named.find(d => d.groupId === own?.groupId) || named[0] || null;
+}
+/** Thiết bị đó đang có trong danh sách (listMics vừa đọc) */
+export const micPlugged = (dev: MediaDeviceInfo) => (perm.devices as MediaDeviceInfo[]).some(d => d.deviceId === dev.deviceId);
 export function micErrKind(err) { const n = err && err.name; return n === 'NotFoundError' || n === 'OverconstrainedError' ? 'nomic' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'denied'; }
 export function stopStream(s) { if (s) s.getTracks().forEach(t => { t.onended = null; t.stop(); }); }
 

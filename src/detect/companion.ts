@@ -11,7 +11,7 @@ import type { DoneKind } from '../desktop/notify';
 import { closeModal } from '../overlays/modal';
 import { type AfterState, bridge, type PopupLine, type PopupView, type TrayCompanion, type WindowFront } from '../platform/bridge';
 import { proc } from '../processing';
-import { media, recLevels } from '../recording/capture';
+import { media, micGoneClose, recLevels } from '../recording/capture';
 import { go } from '../router';
 import { t } from '../i18n';
 import { liveTailBusy } from '../transcript/live';
@@ -23,7 +23,9 @@ import { VoiceMeter } from './voices';
    CỬA SỔ NỔI TRONG VÀ SAU KHI GHI (#328). Thẻ hỏi ghi vẫn ở detect/index.ts; từ lúc bắt đầu ghi thì file này quyết:
    1. Đang ghi, cửa sổ chính mất focus FRONT_MS hoặc ẩn: hiện lời thoại trực tiếp. Quay lại cửa sổ chính: ẩn.
    2. App họp nhả micro (det.end): hiện câu hỏi kết thúc, kể cả khi cửa sổ chính ở trước hay người dùng đã ẩn.
-   3. Dừng ghi lúc cửa sổ này đang hiện: đi tiếp với "Đang viết biên bản" rồi kết quả, thay cho thông báo macOS của notifyDone.
+   3. Micro bị ngắt mà vẫn ghi người khác (rec.micGone, #361): báo tới khi người dùng đóng hoặc micro ghi lại được. Hết cả nguồn âm thanh thì
+      bản ghi dừng: nói lý do (lost-mic, lost-both) thay cho "Đang viết biên bản", ở lại tới khi người dùng bấm.
+   4. Dừng ghi lúc cửa sổ này đang hiện: đi tiếp với "Đang viết biên bản" rồi kết quả, thay cho thông báo macOS của notifyDone.
    Mức âm đo bằng hẹn giờ TICK_MS (không theo requestAnimationFrame), chỉ khi cửa sổ đang hiện.
    ===================================================================== */
 /** Cửa sổ chính mất focus lâu hơn chừng này thì hiện: đổi app rồi quay lại ngay thì không nháy */
@@ -58,14 +60,14 @@ const asking = () => cardFloats() || !!det.hold;
 /** Nội dung cần hiện lúc này; null là ẩn */
 function wanted(): PopupView | null {
   if (rec.active) {
-    if (!det.end && (comp.front || comp.hidden === rec.noteId)) return null;
+    if (!det.end && (comp.front || (comp.hidden === rec.noteId && rec.micGone !== 'warn'))) return null;
     const n = noteById(rec.noteId); const mine = comp.app.id === rec.noteId; const app = mine ? comp.app.name : '';
     return {
       kind: 'bar', title: (n?.calendar ? [app || n.meetApp, n.title].filter(Boolean).join(' · ') : n?.title) || '',
       // Chưa có model, hay chép trực tiếp vừa lỗi: chữ chỉ có sau khi dừng, không báo "Đang nghe…"
-      live: n?.tsource !== 'whisper-pending' || !!media.live?.session.ok, other: rec.other || '', quiet: !!rec.otherWarn, end: det.end || '',
+      live: n?.tsource !== 'whisper-pending' || !!media.live?.session.ok, other: rec.micGone ? 'them' : rec.other || '', quiet: !!rec.otherWarn && !rec.paused, end: det.end || '',
       // Cửa sổ chính có thể đang ẩn: cảnh báo micro im lặng (recording/mic-warn.ts) phải hiện cả ở đây
-      warn: rec.mode === 'real' && !rec.paused ? rec.micWarn || '' : '', remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, theme: theme(),
+      warn: rec.micGone === 'warn' ? 'lost' : rec.mode === 'real' && !rec.paused ? rec.micWarn || '' : '', remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, theme: theme(),
     };
   }
   const a = comp.after; const n = a && noteById(a.id);
@@ -113,16 +115,24 @@ function sendLines() {
 }
 
 /* ---------- Sau khi dừng ghi ---------- */
-/** recStop vừa dừng bản ghi thật của ghi chú này. Chỉ đi tiếp khi cửa sổ nổi đang hiện: người dùng dừng ở cửa sổ chính thì xem tiếp ở đó */
-export function companionStopped(n: Note | null | undefined) {
+/** recStop vừa dừng bản ghi thật của ghi chú này. Chỉ đi tiếp khi cửa sổ nổi đang hiện: người dùng dừng ở cửa sổ chính thì xem tiếp ở đó.
+    lost: không ai bấm dừng, bản ghi dừng vì mất nguồn âm thanh. Báo cả khi người dùng đã ẩn cửa sổ nổi hay vừa rời cửa sổ chính chưa đủ FRONT_MS;
+    đang ở cửa sổ chính thì hộp thoại ở đó đã nói, syncCompanion bỏ kết quả này. */
+export function companionStopped(n: Note | null | undefined, lost: '' | 'mic' | 'both' = '') {
   comp.after = null; det.end = '';
-  if (!n || !comp.on || !api()) return;
-  comp.after = { id: n.id, state: 'busy', line: '', kept: '', step: 0, redo: '', idle: 0 };
+  if (!n || !api()) return;
+  if (lost && comp.blur) { clearTimeout(comp.blur); comp.blur = null; comp.front = false; }
+  if (!lost && !comp.on) return;
+  comp.after = { id: n.id, state: lost ? `lost-${lost}` : 'busy', line: '', kept: '', step: 0, redo: '', idle: 0 };
+  if (lost) comp.last = { id: n.id, state: 'saved', redo: '' };
 }
+const isLost = (a: After) => a.state === 'lost-mic' || a.state === 'lost-both';
 /** Còn bước nào của ghi chú này đang chạy: lưu file, chép đoạn cuối, chép lời, tóm tắt */
 const working = (id: string) => !!media.stopping || proc.noteId === id || liveTailBusy(id) || whisperRunning(id);
 function settle() {
-  const a = comp.after; const n = a && noteById(a.id); if (!a || !n || a.state !== 'busy') return;
+  const a = comp.after; const n = a && noteById(a.id); if (!a || !n) return;
+  if (isLost(a)) { if (!a.idle && !media.stopping && n.audio) { a.idle = 1; sayKept(a, n, 'audio'); } return; }
+  if (a.state !== 'busy') return;
   // Đang tóm tắt (thanh xử lý không phải lượt chép lời) nghĩa là lời thoại đã xong
   if (!a.step && proc.noteId === a.id && n.transcript.length && !liveTailBusy(a.id) && !whisperRunning(a.id)) a.step = 1;
   a.idle = working(a.id) ? 0 : a.idle + 1;
@@ -135,8 +145,11 @@ function finish(a: After, n: Note, s: AfterState, redo: After['redo'] = '') {
   a.state = s; a.redo = redo; a.step = s === 'notes' || s === 'transcript' ? 2 : a.step;
   a.line = s === 'notes' ? firstLine(n.enhanced?.summary) : s === 'saved' && n.audio && n.noSpeech === n.audio.id ? t('editor.t.noSpeech') : ''; a.kept = '';
   comp.last = { id: a.id, state: s, redo };
-  // Chỉ nói "đã lưu" khi ghi chú đã ở trên đĩa
-  if (s === 'failed' || s === 'saved') void saved().then(ok => { if (ok && n.audio && comp.after === a && a.state === s) { a.kept = redo !== 'transcript' && whole(n) ? 'all' : 'audio'; syncCompanion(); } });
+  if (s === 'failed' || s === 'saved') sayKept(a, n, redo !== 'transcript' && whole(n) ? 'all' : 'audio');
+}
+/** Chỉ nói "đã lưu" khi ghi chú đã ở trên đĩa */
+function sayKept(a: After, n: Note, kept: After['kept']) {
+  const s = a.state; void saved().then(ok => { if (ok && n.audio && comp.after === a && a.state === s) { a.kept = kept; syncCompanion(); } });
 }
 const firstLine = (s?: string) => (s || '').split('\n').map(x => x.trim()).find(Boolean) || '';
 
@@ -149,6 +162,8 @@ export function companionDone(n: Note, kind: DoneKind): boolean {
   const redo = s === 'saved' ? '' : kind === 'summaryFail' ? 'summary' : kind === 'transcriptFail' ? 'transcript' : '';
   comp.last = { id: n.id, state: s, redo };
   const a = comp.after; if (!a || a.id !== n.id || rec.active || !api()) return false;
+  // Lý do dừng ở lại tới khi người dùng bấm; kết quả này báo bằng thông báo macOS
+  if (isLost(a)) return false;
   // Người dùng đang ở cửa sổ chính thì thấy kết quả ở đó; đang có thẻ hỏi ghi cuộc họp sau thì để thông báo macOS báo
   if (comp.front || asking()) { comp.after = null; return false; }
   finish(a, n, s, redo); syncCompanion();
@@ -175,7 +190,8 @@ function retry(id: string, redo: After['redo']) {
 export function companionAction(a: string): boolean {
   const done = comp.after;
   switch (a) {
-    case 'hide': if (rec.active) comp.hidden = rec.noteId || ''; else comp.after = null; break;
+    case 'hide': if (rec.active) { comp.hidden = rec.noteId || ''; micGoneClose(); } else comp.after = null; break;
+    case 'warn-close': micGoneClose(); break;
     case 'show': comp.hidden = ''; break;
     case 'later': comp.after = null; break;
     case 'open': { const id = done?.id || comp.last?.id; if (id) openResult(id); return true; }

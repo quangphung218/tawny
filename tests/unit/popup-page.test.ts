@@ -78,6 +78,13 @@ describe('đang ghi', () => {
     expect(t.size()).toBe('card'); vi.advanceTimersByTime(IDLE_MS + 2000); expect(t.size()).toBe('card');
     t.show({ ...BAR, quiet: false }); vi.advanceTimersByTime(IDLE_MS + 2000); expect(t.size()).toBe('pill');
   });
+  it('micro bị ngắt, vẫn ghi người khác (#361): cảnh báo có nút đóng, thẻ không thu nhỏ; người khác cũng im thì có cả hai dòng; đóng rồi còn nhãn', () => {
+    const t = setup(); t.show({ ...BAR, warn: 'lost', other: 'them' }); expect(t.q('.s-note.is-warn[role="alert"]')!.textContent).toBe('Microphone disconnected. Tawny records only the other people.');
+    vi.advanceTimersByTime(IDLE_MS + 5000); expect(t.size()).toBe('card'); t.q('[data-grip]')!.click(); expect(t.size()).toBe('card'); t.q('[data-grip]')!.click();
+    t.show({ ...BAR, warn: 'lost', other: 'them', quiet: true }); expect([...t.root.querySelectorAll('.s-note.is-warn')].map(x => x.textContent)).toEqual(['Microphone disconnected. Tawny records only the other people.', 'No sound from the other people for 1 minute. Check the speaker or the meeting app.']);
+    expect(t.btn('warn-close').getAttribute('aria-label')).toBe('Close'); t.btn('warn-close').click(); expect(t.acts()).toEqual(['warn-close']); expect(t.btn('stop').disabled).toBe(false);
+    t.show({ ...BAR, other: 'them' }); expect(t.q('.s-note')!.textContent).toBe('Only the other people'); vi.advanceTimersByTime(IDLE_MS + 2000); expect(t.size()).toBe('pill');
+  });
   it('tạm dừng có chữ, không chỉ đổi màu', () => { const t = setup(); t.show(BAR); t.live({ paused: true }); expect(t.q('.sheet.is-paused .s-paused')!.textContent).toBe('Paused'); });
   it('hỏi kết thúc: Dừng ghi và Ghi tiếp', () => { const t = setup(); t.show({ ...BAR, end: 'Zoom' }); expect(t.q('[role="alert"] #popup-title')).toBeTruthy(); expect(labels(t.root)).toEqual(['Stop recording', 'Keep recording']); t.btn('keep').click(); expect(t.acts()).toEqual(['keep']); });
   it('đánh dấu không khoá nút: bấm hai lần gửi hai lần', () => { const t = setup(); t.show(BAR); t.btn('mark').click(); t.btn('mark').click(); expect(t.acts()).toEqual(['mark', 'mark']); });
@@ -155,4 +162,8 @@ describe('cửa sổ', () => {
     const t = setup(); t.show(BAR); t.lines('bí mật'); t.leave(); expect(t.q('.is-leaving')).toBeTruthy(); t.show(BAR); vi.advanceTimersByTime(1000); expect(t.q('.sheet')).toBeTruthy(); t.leave(); vi.advanceTimersByTime(1000); expect(document.body.textContent).not.toContain('bí mật'); expect(t.root.innerHTML).toBe('');
   });
   it('không live region cho lời thoại (check 13); cú không có trong cây trợ năng', () => { const t = setup(); t.show(BAR); t.lines('một'); expect(t.root.querySelector('[aria-live], [role="log"], [role="status"]')).toBeNull(); expect(t.q('.owl')!.getAttribute('aria-hidden')).toBe('true'); });
+  it.each([['lost-mic', 'Microphone disconnected, recording stopped'], ['lost-both', 'No microphone and no system audio, recording stopped']] as const)('%s (#361): nói lý do, không nói đang viết; Mở ghi chú và Để sau', (state, title) => {
+    const t = setup(); t.show({ ...DONE, state }); expect(t.q('[role="alert"] #popup-title')!.textContent).toBe(title); expect(t.root.textContent).not.toContain('Writing'); expect(t.q('.s-sub')!.textContent).toBe('Sprint review');
+    t.show({ ...DONE, state, kept: 'audio' }); expect(t.q('.s-sub')!.textContent).toBe('The recording is saved.'); expect(labels(t.root)).toEqual(['Open the note', 'Later']);
+  });
 });
