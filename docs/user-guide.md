@@ -555,6 +555,19 @@ A call can have several people on the other side. To split them, turn on **Setti
 
 Speaker separation runs on your computer. It adds a few minutes for long meetings. **Cancel** keeps the Me / Other side split. Tawny cannot split recordings from the microphone only in this way.
 
+### Suggested names for people you met before
+
+Tawny can recognize the voices of people that you named and suggest their names in later meetings. This feature is in the desktop app only, and it is off by default.
+
+1. Turn on **Settings › AI models › Separate speakers**.
+2. Turn on **Settings › Privacy › Recognize people you’ve named**.
+3. After a meeting, name the speakers. Tawny saves a voice sample of each person.
+4. In the next meeting, a name that Tawny recognized has the label "suggested". Click the name, then select **Yes, this is …** or **Not …**. If you click **Save** in the **Name speakers** dialog, you confirm all suggested names.
+
+- Tawny suggests a name only for a clear match, and only if the person speaks for at least 6 seconds. If not, the label stays "Other side".
+- Voice samples are biometric data. Tawny keeps them only on this computer. It does not send them, and it does not put them in backups. Tell the participants before you turn this on.
+- To delete the samples of one person or of all people, use the list below the switch. If you turn off the switch, Tawny deletes all samples. Names in your notes stay.
+
 ## Summarise a meeting
 
 ![The Summary tab: overview, key points, decisions, action items and open questions](media/en-summary.png)
@@ -878,6 +891,7 @@ To send the minutes:
 - To delete everything, use **Settings › Data and backup › Delete everything**.
   - To also remove the files that Tawny wrote in the Markdown folder, tick **Also delete the Markdown copies**.
   - Your other files in that folder stay.
+- To delete voice samples, use **Settings › Privacy › Recognize people you’ve named**. If you delete a note, its voice samples stay.
 - **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30, or 90 days.
 
 ## Settings
@@ -892,7 +906,7 @@ The **Settings** screen has these sections:
 | Templates | Templates, default template, process after recording |
 | Calendar and auto-detect | Mac calendar, send tasks to Reminders (Mac), **Ask when a meeting starts** and the choice for each meeting app, switch to a newly connected microphone |
 | Integrations | Desktop: connect, test, and disconnect Slack and Notion |
-| Privacy | Reminder to tell participants, notice text, auto-delete recordings, privacy policy |
+| Privacy | Reminder to tell participants, notice text, auto-delete recordings, **Recognize people you’ve named** (desktop), privacy policy |
 | Data and backup | Backup, restore, export, delete recordings, delete everything |
 | Shortcuts (Other) | Shortcut list and the global recording shortcut |
 | Updates (Other) | Desktop: check for and install new versions |

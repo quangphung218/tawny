@@ -109,6 +109,7 @@ jobs:
       - run: node scripts/whisper-bundle.mjs
       # macOS builds tawny-helper; Linux and Windows print "skipped"
       - run: node scripts/build-native.mjs
+      # Also compiles voice-embed: clang on macOS, the gcc of the runner image on Linux and Windows (MinGW-w64)
       - run: node scripts/fetch-diarize.mjs
       - run: npm run electron:build
       - name: electron-builder

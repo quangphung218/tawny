@@ -47,7 +47,7 @@ extraResources:
       - bin/**/*
   # Tách người nói (sherpa-onnx): bin/sherpa-onnx-offline-speaker-diarization cùng thư viện của nó do
   # scripts/fetch-diarize.mjs tải, kiểm SHA-256 vào resources/diarize (không commit); nằm ở Contents/Resources/diarize,
-  # electron/diarize.ts chạy binary từ đó. electron-builder ký ad-hoc binary và thư viện cùng app.
+  # electron/diarize.ts chạy binary từ đó. Cạnh nó là voice-embed (#154, native/voice-embed), script trên biên dịch. electron-builder ký ad-hoc binary và thư viện cùng app.
   # Model onnx không đóng gói (#56): người dùng tải trong app vào <userData>/models/diarize (electron/diarize-models.ts).
   - from: resources/diarize
     to: diarize

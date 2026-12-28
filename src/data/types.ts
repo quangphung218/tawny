@@ -73,6 +73,12 @@ export interface Note {
   versions?: any[]; vActive?: number;
   marks?: { t: number; label?: string }[];
   speakers?: Record<string, string>;
+  /** Tên app điền mà người dùng chưa xác nhận (#154, transcript/voices.ts): còn là gợi ý khi vẫn trùng tên ở speakers */
+  guessed?: Record<string, string>;
+  /** Id file ghi âm đã tách người nói xong: từ đó mỗi spkN là một người. Chép lại thì bỏ */
+  diarized?: string;
+  /** Tên spkN của lần tách trước, có từ lúc chép lại tới khi tách xong (#154, transcript/voice-names.ts) */
+  splitNames?: Record<string, string>;
   chat?: any[];
   whisper?: any;
   /** settings.language lúc ghi hay nhập file ghi âm (#318, data/meeting-lang.ts). Thiếu: ghi chú cũ, dùng settings.language */

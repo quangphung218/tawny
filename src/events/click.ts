@@ -66,6 +66,8 @@ import { TASKS_PAGE } from '../screens/tasks';
 import { obName, obPolicyModal, obSetup, holdDownload, resetOnboarding } from '../screens/onboarding';
 import { pickQuick, probeLocal, quickInUse, refreshQuick } from '../ai/quick-setup';
 import { downloadRecommended, importModel, modelAction } from '../desktop/whisper-models';
+import { confirmGuess, rejectGuess } from '../transcript/voices';
+import { voiceRemove, voicesChanged, voicesClear } from '../desktop/voice-profiles';
 import { cancelDiarizeModels, getDiarizeModels, importDiarizeModels } from '../desktop/diarize-models';
 import { announce } from '../core/announce';
 import { askPersist, fillPermPanel, policyText, refreshPermUI, shortcutsModal } from '../screens/settings';
@@ -121,7 +123,7 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
     .then(() => { AudioDB.forget(); MediaDB.forget(); return wipe(); })
     .then(ok => ok !== false && keysGone, () => false)
     // Kho ghi chú dạng file (#160) cũng vừa bị xoá: lần lưu này ghi lại index (kho trống), lần mở sau không coi là mất kho
-    .then(ok => { AudioDB.forget(); MediaDB.forget(); notesDiskCleared(); save(); holdDownload(false); void loadSends(); return ok; });
+    .then(ok => { AudioDB.forget(); MediaDB.forget(); notesDiskCleared(); save(); holdDownload(false); void loadSends(); voicesChanged(); return ok; });
 }
 /** Nút hay ô của một việc đang hiện trên màn (dòng đang mờ dần ra thì không tính) */
 const taskControl = (action: string, note: string, i: number) => [...document.querySelectorAll<HTMLElement>('[data-action]')]
@@ -204,6 +206,10 @@ export function onClick(e) {
     case 'open-speakers': speakersModal(n); break;
     case 'speakers-save': speakersSave(n); break;
     case 't-speaker': speakerMenu(noteId, +btn.dataset.i, btn); break;
+    case 'voice-yes': confirmGuess(noteId, btn.dataset.who); break;
+    case 'voice-no': rejectGuess(noteId, btn.dataset.who); break;
+    case 'voice-remove': voiceRemove(btn.dataset.value); break;
+    case 'voices-clear': voicesClear(); break;
     case 't-spk-set': setSpeaker(noteId, +btn.dataset.i, btn.dataset.who); break;
     case 't-spk-run': setSpeaker(noteId, +btn.dataset.i, btn.dataset.who, true); break;
     case 't-spk-new': newSpeakerModal(noteId, +btn.dataset.i); break;

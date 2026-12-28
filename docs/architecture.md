@@ -41,6 +41,7 @@ flowchart LR
 | CLI as the summary model (#213) | Claude Code or Codex CLI signed in on the computer; `electron/cli-llm.ts`, IPC `tawny:cli-llm` in `electron/agents.ts`, `src/ai/cli.ts` | Runs `claude -p` or `codex exec` for summaries and Q&A with no tools (`CLAUDE_ARGS`, `CODEX_ARGS`), in an empty temporary folder that is deleted after each run. The prompt goes in through stdin only. Reuses the detection and `startAgent` of #55. |
 | Local agents (#55) | user-installed CLIs (Claude Code, Codex CLI, Gemini CLI, Aider, custom commands); `electron/agents.ts`, `electron/agent-runner.ts`, `src/agents/` | Runs a coding agent on a meeting note in a working folder the user picked. The main process decides what runs: custom commands and the first-run warning go through native dialogs, the folder through the native folder picker. See `docs/desktop.md`. |
 | Diarisation | `sherpa-onnx-offline-speaker-diarization` from the sherpa-onnx release; `electron/diarize.ts`, `electron/diarize-worker.ts` | Splits the "other side" channel into several speakers (pyannote segmentation 3.0 + 3D-Speaker CAM++ embeddings). |
+| Voice recognition (#154), off by default | `voice-embed` (`native/voice-embed`, built with the C API of the same sherpa-onnx release); `electron/voices.ts`, `electron/voice-store.ts`, `electron/voice-embed.ts` | Suggests the names of people the user named in earlier meetings. See `docs/desktop.md`. |
 
 ## IPC
 
@@ -67,6 +68,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Screenshot text (#265) | `tawny:ocr` | The renderer sends one image. Main sends it to the stdin of `tawny-helper ocr --serve`, one image at a time, with no temp file. One helper process reads all images and stops after 30 seconds with no image (#292). If the helper has no `--serve` mode, main starts one `tawny-helper ocr` process for each image. The text is stored in `note.shots[].text`. `src/ai/screen-text.ts` puts it in the prompt as a marked data block. |
 | Slide capture (#266) | `tawny:capture-arm`, `tawny:capture-visible` | `arm` reserves the next video-only `getDisplayMedia` request for one window; main returns that window or nothing, never a screen. `visible` tells a minimized window from a static slide. `src/media/slide-watch.ts` compares frames in the renderer. |
 | Diarisation | `tawny:diarize`, `tawny:diarize-abort` | Renderer sends a 16 kHz mono WAV of the system channel. |
+| Voice recognition (#154) | `tawny:voices` (`state`, `enable`, `remove`, `clear`, `bind`, `set`, `listen`) | The renderer sends and receives names only. Voice embeddings never leave main. |
 | Menu bar, popup, shortcut, power | `tawny:rec-state`, `tawny:tray-action`, `tawny:popup-*`, `tawny:shortcut-get`, `-set`, `tawny:power`, `tawny:crash-notice` | Recording itself always stays in the main window's renderer; main only relays. |
 
 ## From microphone to summary
@@ -93,6 +95,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
 | Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log` | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts` |
 | Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |
+| Voice samples of named people (#154): embeddings, names, note ids | `<userData>/voices.json` (0600, exists only while the switch is on, not in backups) | `electron/voice-store.ts` |
 | Snapshot of every `localStorage` key while Local Storage is rewritten after a delete (removed when the rewrite finishes; read back on the next launch if the app stopped half-way) | `<userData>/storage-rescue.json` (0600) | `electron/storage-compact.ts`, `src/data/compact.ts` |
 
 `<userData>` is `~/Library/Application Support/Tawny/` on macOS (Electron names it after `productName` in `package.json`). The browser storage is inside it. The packaged app uses the `app://tawny` origin, and `npm run electron:dev` uses the Vite address. Thus the two do not share data. **Delete all data** in Settings asks main to clear storage, caches and logs (`electron/wipe.ts`). Some actions ask main to rewrite Local Storage: delete a note permanently, clear a transcript, or replace a recording. A reset of the sample data and a restored backup do this too. Main calls `clearStorageData`, then the renderer writes the remaining keys back (`src/data/compact.ts`). This is necessary because `localStorage.setItem` leaves the old text in the LevelDB log until a compaction.

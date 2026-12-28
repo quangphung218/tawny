@@ -1,4 +1,5 @@
 import { getDiarizeModels } from '../desktop/diarize-models';
+import { voicesToggle } from '../desktop/voice-profiles';
 import { provList } from '../ai/providers';
 import { compareBody } from '../ai/versions';
 import { detectCfg, setMeetChoice } from '../config/detect';
@@ -65,6 +66,7 @@ export function onChange(e) {
     case 'backup-import': void restoreFromFile(el.files && el.files[0]); break; // Cài đặt › Dữ liệu › Khôi phục (#91)
     case 'shortcut-toggle': void toggleShortcut(el.checked); break; // Cài đặt › Phím tắt: bật/tắt đăng ký ở tiến trình chính (#82)
     case 'reminders-toggle': toggleReminders(el.checked); toast(t('common.settingSaved'), 'info', 1500); break; // Cài đặt › Lịch: gửi việc sang Lời nhắc (#156)
+    case 'voices-toggle': voicesToggle(el.checked); break; // Cài đặt › Quyền riêng tư: nhận giọng người đã đặt tên (#154)
     case 'reminders-list': setRemindersList(el.value); toast(t('common.settingSaved'), 'info', 1500); break;
     case 'updates-toggle': void updatesToggle(el.checked); break; // Cài đặt › Updates: công tắc tự kiểm (electron/updater.ts)
     case 'cmp-sel': { const a = $('#cmp-a').value, b = $('#cmp-b').value; const body = $('#cmp-body'); if (body) morph(body, compareBody(n, a, b)); break; } // ô chọn giữ node nên giữ focus, hai cột giữ chỗ cuộn

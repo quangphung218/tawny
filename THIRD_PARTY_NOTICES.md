@@ -237,7 +237,7 @@ Used unmodified. The user downloads it when they turn on live translation, check
 - Licence checked at: https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE (no NOTICE file in the repository)
 - Copyright the sherpa-onnx authors (k2-fsa)
 
-Used unmodified, as published on the project's GitHub release. The release archive has no NOTICE file.
+Used unmodified, as published on the project's GitHub release. The release archive has no NOTICE file. `voice-embed` in the same folder is Tawny code linked with the sherpa-onnx C API library.
 
 ### ONNX Runtime (`libonnxruntime.dylib`, shipped inside the sherpa-onnx release)
 

@@ -17,6 +17,8 @@ export interface WipeDeps {
   stopJobs(): void;
   /** Xoá kho ghi chú dạng file (userData/notes, bản chuyển dở, bản cũ trước khi chuyển; #160, electron/notes-store.ts) */
   wipeNotes?(): void;
+  /** Tắt nhận giọng nói và xoá voices.json (#154, electron/voices.ts) */
+  wipeVoices?(): Promise<void>;
   userData: string;
 }
 
@@ -36,9 +38,12 @@ export async function wipeUserData(d: WipeDeps) {
   d.stopJobs();
   // Kho ghi chú dạng file xoá đồng bộ: lô ghi của renderer chạy đồng bộ trong handler nên không có lô nào đang ghi dở lúc này
   d.wipeNotes?.();
+  // Không xoá được voices.json thì vẫn dọn các chỗ còn lại, rồi mới báo lỗi
+  const voices = await d.wipeVoices?.().then(() => null, (e: unknown) => ({ e }));
   await d.clearStorageData({ storages: [...WIPE_STORAGES] });
   // Bản chụp của lần viết lại sau khi xoá ghi chú (#136, electron/storage-compact.ts) chứa cả kho
   dropRescue(d.userData);
   await d.clearCache();
   truncateLogs(d.userData);
+  if (voices) throw voices.e;
 }

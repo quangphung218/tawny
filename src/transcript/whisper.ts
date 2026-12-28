@@ -27,6 +27,7 @@ import { mascot } from '../shell/widgets';
 import { render, route } from '../router';
 import { type Bleed, trackMutes } from './bleed';
 import { OTHER_NAME, OTHER_SPEAKER, speakerOf, trackOf } from './channels';
+import { forgetSplit } from './voice-names';
 import { HOP, type Track } from './segmenter';
 import { dropEcho, dropOverlap, whisperLines } from './whisper-lines';
 import { type Chunk, CHUNK_S, chunkWav, cutChunks, hasSound, type KeptChunk, langSecond, liveChunks, liveLines, mergeChunks, wavChunks } from './whisper-chunks';
@@ -67,6 +68,11 @@ async function monoWav(audio: AudioBuffer, onLead?: (wav: Blob) => void) {
 }
 /** Kênh máy (kênh 1) của file hai kênh cho Tách người nói (transcript/diarize.ts) */
 const sysTrack = (s: Samples) => ({ wav: wavBytes(s.n, RATE, s.at), seconds: s.n / RATE });
+/** Giải mã file 'mic+system' chỉ để lấy kênh máy */
+export async function systemTrack(blob: Blob) {
+  const audio = await decode16k(blob); if (audio.numberOfChannels < 2) throw new Error('mono');
+  return sysTrack(await mono16k(audio, 1));
+}
 /** Hai track của file 'mic+system' (#287), đã tắt tiếng phần kênh kia lọt vào (transcript/bleed.ts) */
 async function trackWavs(audio: AudioBuffer, onSystem?: (s: { wav: Uint8Array; seconds: number }) => void): Promise<{ track: Track; wav: Blob; echo: Bleed }[]> {
   const raw: Record<Track, Samples> = { me: await mono16k(audio, 0), them: await mono16k(audio, 1) };
@@ -520,6 +526,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     delete n.noSpeech; delete n.tGone;
     // Lời thoại đã có: hết chờ. Lỗi, huỷ hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
     delete n.whisperQueue;
+    forgetSplit(n);
     n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     // Tên mặc định của người bên kia; tên người dùng đã đặt ở hộp Xem lại thì giữ khi chạy lại whisper
     if (lines.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }
@@ -600,7 +607,6 @@ export async function postLive(noteId, opts: Record<string, any> = {}) {
   save();
   await afterTranscript(n, opts, async () => {
     const blob = n.audio ? await AudioDB.get(n.audio.id) : null; if (!blob) throw new Error('missing');
-    const audio = await decode16k(blob); if (audio.numberOfChannels < 2) throw new Error('mono');
-    return sysTrack(await mono16k(audio, 1));
+    return systemTrack(blob);
   }, () => { const cur = noteById(noteId); if (cur) { cur.transcript = mergeTurns(cur.transcript); save(); render(); } });
 }

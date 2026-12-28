@@ -21,6 +21,8 @@ import { trackOf } from './channels';
 import { diarizeRunning } from './diarize';
 import { liveTailBusy, needsRedo } from './live';
 import { whisperRunning } from './whisper';
+import { isGuess } from './voice-names';
+import { linesMoved, namesChanged } from './voices';
 import { ensureLine } from './window';
 
 /* =====================================================================
@@ -180,8 +182,8 @@ export function setSpeaker(noteId: string, i: number, who: string, run = false) 
   const changes = idx.map(k => ({ ref: n.transcript[k], before: snapshot(n.transcript[k]) }));
   const old = line[0]; const from = { id: old, name: whoName(n, old) }; const alone = (old !== 'me' || !!personOf(n, old)) && onlyHolder(n, old);
   idx.forEach(k => { n.transcript[k][0] = who; mark(n.transcript[k], EDIT_SPK); });
-  touched(n, idx.length); save(); render(); focusLineOf(n, line); let undoTasks = () => {};
-  toast(t('transcript.edit.speakerSet', { count: idx.length, name: esc(whoName(n, who)) }), 'success', 3200, () => undoChanges(n.id, changes, () => undoTasks()));
+  touched(n, idx.length); save(); render(); focusLineOf(n, line); const undoVoices = linesMoved(n, old, who); let undoTasks = () => {};
+  toast(t('transcript.edit.speakerSet', { count: idx.length, name: esc(whoName(n, who)) }), 'success', 3200, () => undoChanges(n.id, changes, () => { undoTasks(); undoVoices(); }));
   if (alone) undoTasks = askMoveTasks(n, from, who);
   return idx.length;
 }
@@ -211,9 +213,12 @@ export function speakerMenu(noteId: string, i: number, btn: HTMLElement) {
   const data = { note: n.id, i: String(i) };
   const ids = noteSpeakers(n);
   const person = personOf(n, line[0]);
+  const guess = isGuess(n, line[0]); const spk = { note: n.id, who: line[0] };
   const items: MenuItem[] = [
-    ...(person ? [{ label: t('person.open', { name: whoName(n, line[0]) }), icon: 'user', action: 'open-person', data: { value: person } }] : []),
-    ...ids.map((id, k) => ({ label: whoName(n, id), checked: id === line[0], action: 't-spk-set', data: { ...data, who: id }, sepBefore: !!person && !k })),
+    // Tên do nhận giọng điền (#154): xác nhận hay bỏ
+    ...(guess ? [{ label: t('transcript.voice.yes', { name: whoName(n, line[0]) }), icon: 'check', action: 'voice-yes', data: spk }, { label: t('transcript.voice.no', { name: whoName(n, line[0]) }), icon: 'x', action: 'voice-no', data: spk }] : []),
+    ...(person ? [{ label: t('person.open', { name: whoName(n, line[0]) }), icon: 'user', action: 'open-person', data: { value: person }, sepBefore: guess }] : []),
+    ...ids.map((id, k) => ({ label: whoName(n, id), checked: id === line[0], action: 't-spk-set', data: { ...data, who: id }, sepBefore: (!!person || guess) && !k })),
     { label: t('transcript.edit.newSpeaker'), icon: 'plus', action: 't-spk-new', data, dialog: true, sepBefore: true },
     { label: t('transcript.edit.applyRun'), icon: 'user', sub: () => ids.map(id => ({ label: whoName(n, id), icon: 'user', action: 't-spk-run', data: { ...data, i: String(n.transcript.indexOf(line)), who: id } })) },
   ];
@@ -236,7 +241,7 @@ export function newSpeakerSubmit(f: HTMLFormElement) {
   const n = noteById(noteId); if (!n || !n.transcript[i]) { closeModal(true); return; }
   if (editBlocked(n.id)) { closeModal(true); blockedToast(); return; }
   const id = addSpeaker(noteId, name); closeModal(true);
-  if (id) setSpeaker(noteId, i, id, run);
+  if (id && setSpeaker(noteId, i, id, run)) namesChanged(n, [id]);
 }
 
 /* ---------- Tìm và thay ----------

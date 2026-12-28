@@ -47,7 +47,7 @@ npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Wind
    - Model segmentation pyannote-3.0 và embedding 3D-Speaker CAM++ của sherpa-onnx, vào `resources/diarize/`.
    - Gói `sherpa-onnx-v1.13.8-osx-arm64-shared-no-tts.tar.bz2` (release chính thức của k2-fsa/sherpa-onnx), vào `resources/diarize-src/`.
 
-   Không commit cả hai. Script kiểm SHA-256 cố định trong script. Nếu file đã khớp, script không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` và các thư viện ngoài hệ thống mà binary cần vào `resources/diarize/bin/`. Script đổi đường dẫn sang `@executable_path` và ký ad-hoc lại. `electron-builder.yml` chỉ chép `bin/` vào `Tawny.app/Contents/Resources/diarize`. Hai file model chỉ dùng lúc dev và lúc kiểm (#56).
+   Không commit cả hai. Script kiểm SHA-256 cố định trong script. Nếu file đã khớp, script không tải lại. Script chép `bin/sherpa-onnx-offline-speaker-diarization` và các thư viện ngoài hệ thống mà binary cần vào `resources/diarize/bin/`. Script cũng biên dịch `voice-embed` (`native/voice-embed/voice-embed.c`) với C API trong gói đó và đặt vào cùng thư mục. Script đổi đường dẫn sang `@executable_path` và ký ad-hoc lại. `electron-builder.yml` chỉ chép `bin/` vào `Tawny.app/Contents/Resources/diarize`. Hai file model chỉ dùng lúc dev và lúc kiểm (#56).
 4. Sau `electron-builder`, script kiểm `release/mac-arm64/Tawny.app/Contents/Resources/whisper` theo các điều kiện sau:
 
    - `bin/whisper-server` chạy được.
@@ -73,7 +73,9 @@ npm run dist:win        # release/Tawny-<version>-win-x64.exe (chạy trên Wind
    - Mọi thư viện ngoài hệ thống mà binary cần nằm trong `bin/` (`otool -L`).
    - Mọi file có chữ ký hợp lệ (`codesign --verify --strict`).
 
-   Rồi script chạy binary đó trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Model lấy ở `resources/diarize` của máy build, kiểm SHA-256 trước. Nếu thiếu gì, script dừng với mã thoát 1. Script in thứ còn thiếu và lệnh để có nó (`node scripts/fetch-diarize.mjs`).
+   Script kiểm `bin/voice-embed` theo cùng các điều kiện, thêm minos không lớn hơn 13.0, rồi chạy thử trên 8 giây tiếng máy tạo.
+
+   Rồi script chạy binary tách người nói trên 1 giây im lặng bằng đúng code của app (`dist-electron/diarize-worker.js`). Model lấy ở `resources/diarize` của máy build, kiểm SHA-256 trước. Nếu thiếu gì, script dừng với mã thoát 1. Script in thứ còn thiếu và lệnh để có nó (`node scripts/fetch-diarize.mjs`).
 7. Cuối cùng `scripts/check-packaged-launch.mjs` đọc Electron fuses của `Tawny.app`. Các fuse RunAsNode, NODE_OPTIONS và `--inspect` phải tắt. OnlyLoadAppFromAsar và kiểm hash ASAR phải bật. Xem `electronFuses` trong `electron-builder.yml`. Nếu fuse lệch, lệnh dừng. Sau đó script chạy file thực thi trong `Tawny.app`, đợi 10 giây rồi tắt app. Dữ liệu ghi vào thư mục tạm qua `--user-data-dir`, vì bản đóng gói bỏ qua `TAWNY_USER_DATA`. App phải còn chạy và đã có tiến trình `Helper (Renderer)`, tức là cửa sổ đã mở. Nếu app thoát sớm, lệnh dừng với mã thoát 1. Lệnh in mã thoát, log và tóm tắt crash report mới nhất trong `~/Library/Logs/DiagnosticReports`.
 
 Để chạy thử riêng một bản đã đóng gói, chạy `node scripts/check-packaged-launch.mjs /Applications/Tawny.app --seconds 10`.
@@ -132,7 +134,7 @@ Lưu key mới thì hết báo. Windows không bị lỗi này. Windows dùng DP
 `npm run dist:linux` (AppImage, deb, x64) và `npm run dist:win` (NSIS, x64) chạy cùng các bước với `dist:mac`, trừ icon và helper. Các điểm khác như sau:
 
 - **whisper.cpp**: `bash scripts/fetch-whisper.sh` build `whisper-server` v1.7.6 bằng cmake, link tĩnh. Script tắt `GGML_NATIVE` để bản build chạy trên CPU có AVX2, không phụ thuộc CPU của máy build. Script tắt OpenMP để không cần `libgomp`. Windows dùng CRT tĩnh (`/MT`), nên không cần Visual C++ Redistributable. Trên Windows, script chạy trong Git Bash. `whisper-bundle.mjs` chép binary tĩnh. Trên Linux, script kiểm thêm bằng `ldd`.
-- **Tách người nói**: `fetch-diarize.mjs` tải bản dựng sẵn sherpa-onnx v1.13.8 của k2-fsa cho từng OS (`linux-x64-shared-no-tts`, `win-x64-shared-MT-Release-no-tts`). Script kiểm SHA-256, rồi chép binary và thư viện onnxruntime vào `resources/diarize/bin`. Linux đọc thư viện qua RUNPATH `$ORIGIN`. Windows đọc DLL nằm cạnh `.exe`. Model giống hệt bản macOS.
+- **Tách người nói**: `fetch-diarize.mjs` tải bản dựng sẵn sherpa-onnx v1.13.8 của k2-fsa cho từng OS (`linux-x64-shared-no-tts`, `win-x64-shared-MT-Release-no-tts`). Script kiểm SHA-256, rồi chép binary và thư viện onnxruntime vào `resources/diarize/bin`. Linux đọc thư viện qua RUNPATH `$ORIGIN`. Windows đọc DLL nằm cạnh `.exe`. `voice-embed` cần `gcc` trên Linux và `gcc` của MinGW-w64 trên Windows. Model giống hệt bản macOS.
 - **tawny-helper**: `tawny-helper` chỉ có trên macOS. Trên OS khác, `build-native.mjs` in "bỏ qua". `--check-app` kiểm bản đóng gói không chứa helper, vì `extraResources` của helper nằm trong `mac:`. Preload chỉ đưa `sysAudio`, `calendar`, `meetingDetect` cho renderer trên macOS. Vì vậy trên OS khác, app không gọi helper, không hỏi lịch định kỳ và không ghi log lỗi lặp lại. Cài đặt ẩn các mục Lịch, Cuộc họp trong lịch, Nhắc trước, App họp dùng micro, Popup nổi (`macOnlyHidden`, `src/config/platform.ts`). Windows vẫn thu âm thanh của máy qua `getDisplayMedia` (loopback). Chromium trên Linux không có loopback, nên Linux ẩn thêm lựa chọn "Micro và âm thanh của máy".
 - **Kiểm bản đóng gói**: `whisper-bundle.mjs`, `build-native.mjs`, `fetch-diarize.mjs --check-app` và `check-packaged-launch.mjs` đọc đường dẫn theo OS từ `scripts/app-layout.mjs`. Ví dụ: `release/linux-unpacked/tawny`, `release/win-unpacked/Tawny.exe`. `check-packaged-launch.mjs` kiểm fuse, `LICENSE` và `THIRD_PARTY_NOTICES.md` trong thư mục tài nguyên, rồi mở app. Trên Linux không có màn hình, script chạy dưới `xvfb-run -a`. Trên Windows, script đọc tiến trình qua PowerShell.
 
@@ -1197,6 +1199,45 @@ npm run diarize:measure -- họp.wav      # WAV 16 kHz mono của bạn
 ```
 
 Lệnh in thời gian, số người, số khúc, RSS lần đo cuối và đỉnh RSS của tiến trình tách.
+
+### Nhận giọng người đã đặt tên (#154)
+
+Công tắc ở Cài đặt › Quyền riêng tư, mặc định tắt, chỉ bản desktop. Code: `electron/voices.ts` (IPC), `electron/voice-store.ts` (hồ sơ, khớp), `electron/voice-embed.ts` (tiến trình con), `src/transcript/voices.ts` và `src/transcript/voice-names.ts` (renderer).
+
+App chạy theo thứ tự sau:
+
+1. Bộ tách người nói chạy xong. Nếu công tắc bật, tiến trình chính chạy `voice-embed` trên cùng file WAV tạm.
+2. `voice-embed` tính embedding của từng người bằng model 3D-Speaker CAM++ đã tải. App bỏ đoạn có hai người nói cùng lúc. Người có dưới 6 giây lời nói thì bỏ qua.
+3. Renderer gửi người nói nào ứng với cụm nào (`bind`). Tiến trình chính so embedding với các hồ sơ và chỉ trả về tên.
+4. Tên khớp được ghi vào `note.speakers` và `note.guessed`. Lời thoại hiện nhãn "gợi ý" cho tới khi người dùng xác nhận.
+5. Khi người dùng đặt hay xác nhận tên, renderer gửi `set`. Tiến trình chính lưu mẫu giọng vào hồ sơ của tên đó.
+
+Các quy tắc:
+
+- Hồ sơ nằm ở `<userData>/voices.json`, quyền 0600. Có file là công tắc đang bật. Tắt công tắc hay Xoá toàn bộ là xoá file.
+- Embedding không đi qua IPC, không vào log, file sao lưu hay yêu cầu mạng. Giọng của người chưa có tên chỉ nằm trong bộ nhớ của tiến trình chính.
+- Tên chung ("Người bên kia 1", "Người nói 2") và tên của chính người dùng không tạo hồ sơ.
+- Tên đặt trước khi tách người nói là gợi ý, vì lúc đó `spk2` là cả kênh máy. App chỉ lưu mẫu giọng khi ghi chú có `diarized`.
+- App giữ tên người dùng gõ trước khi tách xong, kể cả khi giọng khớp tên khác. Ngoại lệ: giọng cho thấy tên đó là của người nói khác. Tên của lần tách trước (`splitNames`) thì theo giọng.
+- Chỉ lệnh đặt hay xác nhận tên lúc công tắc bật mới tạo mẫu giọng. Sửa dòng hay gộp người chỉ chuyển, thay hoặc bỏ mẫu đang có.
+- Khi các dòng của một người chuyển một phần sang người khác, app tính lại giọng theo các dòng còn lại. App làm việc này 8 giây sau lần sửa cuối. Mẫu cũ ở lại tới khi có mẫu mới.
+- Khi người dùng xoá mẫu giọng, app huỷ việc nghe lại đang chờ hay đang chạy của người đó.
+- Nếu bước này lỗi hay quá 120 giây, kết quả tách người nói vẫn dùng được.
+
+App điền tên khi cosine từ 0,60 trở lên và hơn hồ sơ thứ hai ít nhất 0,10. Hai số này chọn từ lần đo ngày 28/12/2026 với LibriSpeech test-clean (40 người, 87 chương, âm thanh nén Opus 16 kbit/s):
+
+| Phép đo | Nhận đúng | Nhầm người lạ |
+| --- | --- | --- |
+| Từng người, 10 hồ sơ và 10 người lạ, 200 lượt | 100% (3219/3219) | 0,0% (0/4024) |
+| Như trên, ngưỡng 0,50 | 100% (3219/3219) | 2,2% (88/4024) |
+| Cả đường đi, 7 cặp cuộc họp 3 người | 100% (14/14 người) | 0,0% (0/7) |
+
+Bộ này là tiếng Anh, giọng đọc, thu sạch. Chưa có số đo cho tiếng Việt. Để đo lại, cài `ffmpeg` rồi chạy:
+
+```bash
+npm run diarize:fetch
+npm run voices:measure      # lần đầu tải 347 MB, sau đó khoảng 1 phút
+```
 
 ## Lưu ghi chú khi gõ
 

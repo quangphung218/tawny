@@ -39,6 +39,7 @@ export function findDiarizer(root = diarizeRoot(), models = userDiarizeDir()) {
 export interface DiarizeRun { done: Promise<DiarizeReply>; kill(): void }
 const jobs = new Map<string, (kind: DiarizeKind) => void>();
 let logFile = '';
+export { log as logDiarize };
 function log(line: string) {
   try {
     if (!logFile) { const dir = path.join(app.getPath('userData'), 'logs'); mkdirSync(dir, { recursive: true }); logFile = path.join(dir, 'diarize.log'); }
@@ -66,8 +67,12 @@ export function sweepTempAudio(dirs: string[] = [tempDir(), tmpdir()]) {
   return n;
 }
 
-/** Chạy một việc tách người nói. key dùng để huỷ (abortDiarize). Luôn xoá file tạm và kết thúc tiến trình con. */
-export function runDiarize(key: string, wav: Uint8Array, seconds: number, opts: { diarizer?: ReturnType<typeof findDiarizer>; start?: (job: DiarizeJob) => DiarizeRun; dir?: string } = {}): Promise<DiarizeResult> {
+/** Việc chạy tiếp trên file WAV tạm sau khi tách xong (nhận giọng, electron/voices.ts); null là không có. Kết quả của nó không đổi kết quả tách. */
+export type AfterDiarize = (key: string, file: string, segments: [number, number, number][], diarizer: NonNullable<ReturnType<typeof findDiarizer>>) => Promise<DiarizeRun | null>;
+/** Hạn của việc sau: mỗi người nghe nhiều nhất 60 giây (electron/voice-embed.ts), vài giây là xong */
+export const AFTER_MS = 120_000;
+/** Chạy một việc tách người nói. key dùng để huỷ (abortDiarize). Luôn xoá file tạm và kết thúc tiến trình con. quiet: không ghi dòng done vào log. */
+export function runDiarize(key: string, wav: Uint8Array, seconds: number, opts: { diarizer?: ReturnType<typeof findDiarizer>; start?: (job: DiarizeJob) => DiarizeRun; dir?: string; after?: AfterDiarize; quiet?: boolean } = {}): Promise<DiarizeResult> {
   const diarizer = 'diarizer' in opts ? opts.diarizer : findDiarizer();
   if (!diarizer) return Promise.resolve({ ok: false, kind: 'missing' });
   const dir = opts.dir || tempDir();
@@ -91,8 +96,13 @@ export function runDiarize(key: string, wav: Uint8Array, seconds: number, opts: 
     child.done.then(m => {
       if ('segments' in m) {
         // Số đo bộ nhớ của tiến trình tách, để đánh giá tác động lên máy với cuộc họp dài
-        log(`done: ${Math.round(m.seconds || seconds)} s of audio in ${Math.round((Date.now() - t0) / 1000)} s, ${new Set(m.segments.map(s => s[2])).size} speakers, RSS ${mb(m.rss)} MB, peak RSS ${mb(m.maxRss)} MB`);
-        finish({ ok: true, segments: m.segments });
+        if (!opts.quiet) log(`done: ${Math.round(m.seconds || seconds)} s of audio in ${Math.round((Date.now() - t0) / 1000)} s, ${new Set(m.segments.map(s => s[2])).size} speakers, RSS ${mb(m.rss)} MB, peak RSS ${mb(m.maxRss)} MB`);
+        const ok = () => finish({ ok: true, segments: m.segments });
+        if (!opts.after || !jobs.has(key)) { ok(); return; }
+        // Đã có kết quả tách: hết giờ ở việc sau vẫn trả kết quả đó
+        clearTimeout(timer); timer = setTimeout(() => { log('voices: timed out'); ok(); }, AFTER_MS);
+        // Đã huỷ trong lúc chờ: finish đã xoá file, việc sau không được chạy
+        opts.after(key, file, m.segments, diarizer).then(next => { if (!next) return; if (!jobs.has(key)) { next.kill(); return; } child = next; return next.done; }).then(ok, ok);
       } else { log(`error (${m.kind}): ${m.message}`); finish({ ok: false, kind: m.kind }); }
     });
   });
@@ -104,14 +114,14 @@ export function killDiarizeNow() { for (const stop of [...jobs.values()]) stop('
 /** Renderer của webContents này crash: dừng việc của nó (sau khi nạp lại, id việc đếm lại từ đầu và sẽ trùng khoá) */
 export function abortDiarizeOf(senderId: number) { stopJobsOf(jobs, senderId, stop => stop('cancel')); }
 
-export function setupDiarize(isAppUrl: (url: string) => boolean) {
+export function setupDiarize(isAppUrl: (url: string) => boolean, after?: AfterDiarize) {
   // File tạm lần chạy trước để lại (app bị buộc thoát giữa lúc tách)
   const n = sweepTempAudio();
   if (n) log(`removed ${n} temp files from the previous run`);
   ipcMain.handle('tawny:diarize', (e, id: number, wav: unknown, seconds: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
     if (!(wav instanceof Uint8Array) || !wav.length) return { ok: false, kind: 'error' };
-    return runDiarize(`${e.sender.id}:${id}`, wav, Number(seconds) || 0);
+    return runDiarize(`${e.sender.id}:${id}`, wav, Number(seconds) || 0, { after });
   });
   ipcMain.on('tawny:diarize-abort', (e, id: number) => { if (isAppUrl(e.senderFrame?.url || '')) abortDiarize(`${e.sender.id}:${id}`); });
   app.on('render-process-gone', (_e, wc) => abortDiarizeOf(wc.id));
