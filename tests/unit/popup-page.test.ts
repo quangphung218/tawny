@@ -163,7 +163,9 @@ describe('cửa sổ', () => {
     const t = setup(); t.show(BAR); t.lines('bí mật'); t.leave(); expect(t.q('.is-leaving')).toBeTruthy(); t.show(BAR); vi.advanceTimersByTime(1000); expect(t.q('.sheet')).toBeTruthy(); t.leave(); vi.advanceTimersByTime(1000); expect(document.body.textContent).not.toContain('bí mật'); expect(t.root.innerHTML).toBe('');
   });
   it('không live region cho lời thoại (check 13); cú không có trong cây trợ năng', () => { const t = setup(); t.show(BAR); t.lines('một'); expect(t.root.querySelector('[aria-live], [role="log"], [role="status"]')).toBeNull(); expect(t.q('.owl')!.getAttribute('aria-hidden')).toBe('true'); });
-  it.each([['lost-mic', 'Microphone disconnected, recording stopped'], ['lost-both', 'No microphone and no system audio, recording stopped']] as const)('%s (#361): nói lý do, không nói đang viết; Mở ghi chú và Để sau', (state, title) => {
+  it.each([['lost-mic', 'Microphone disconnected, recording stopped'], ['lost-both', 'No microphone and no system audio, recording stopped'],
+    ['stop-error', 'Recording failed and stopped'], ['stop-max', 'Time limit reached, recording stopped'], ['stop-silence', 'Long silence, recording stopped'],
+    ['stop-calendar', 'Calendar end time passed, recording stopped'], ['stop-sleep', 'Computer went to sleep, recording stopped']] as const)('%s (#361, #366): nói lý do, không nói đang viết; Mở ghi chú và Để sau', (state, title) => {
     const t = setup(); t.show({ ...DONE, state }); expect(t.q('[role="alert"] #popup-title')!.textContent).toBe(title); expect(t.root.textContent).not.toContain('Writing'); expect(t.q('.s-sub')!.textContent).toBe('Sprint review');
     t.show({ ...DONE, state, kept: 'audio' }); expect(t.q('.s-sub')!.textContent).toBe('The recording is saved.'); expect(labels(t.root)).toEqual(['Open the note', 'Later']);
   });

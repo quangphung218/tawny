@@ -83,7 +83,7 @@ function displayMedia(withAudio: boolean | 'throw') {
 }
 function newNote() { const n: any = blankNote('Họp có người bên kia'); state.notes.unshift(n); return n; }
 async function start(n: any) { await startCapture(n, (await getMic()) as unknown as FakeStream); }
-async function stop() { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(0); }
+async function stop() { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(0); }
 
 beforeEach(async () => {
   freezeTime(); mem.clear(); db.clear(); mountApp();
@@ -99,7 +99,7 @@ beforeEach(async () => {
   // macOS đã cho phép thu âm thanh hệ thống (#284: chưa chắc có quyền thì chờ tiếng đầu tiên, tests/unit/two-tracks.test.ts)
   Object.assign(sysProbe, { res: { ok: true, permission: 'granted' }, at: Date.now(), pending: null });
 });
-afterEach(() => { if (rec.active) recStop({ discard: true }); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
+afterEach(() => { if (rec.active) recStop('user', { discard: true }); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('SampleRing: ring buffer của worklet', () => {
   it('lấy ra đúng thứ tự, thiếu dữ liệu thì phần còn lại là im lặng', () => {

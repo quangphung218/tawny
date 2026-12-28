@@ -106,12 +106,14 @@ export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: fa
     bar: đang ghi. live: có chép lời trực tiếp; other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc;
     warn: micro im lặng tuyệt đối ('zero'), gần như im lặng ('quiet'), hay đã bị ngắt mà vẫn ghi người khác ('lost', #361; đóng rồi thì other là 'them').
     after: đã dừng ghi. line: một dòng của bản tóm tắt; step: số bước đã xong (lời thoại, biên bản); kept: phần chắc chắn đã lưu trên đĩa.
-    lost-mic, lost-both: bản ghi đã dừng vì mất micro, hay mất cả micro lẫn âm thanh của người khác. */
+    StopState: bản ghi tự dừng, người dùng không bấm. lost-mic, lost-both: mất micro, hay mất cả micro lẫn âm thanh của người khác. */
 export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; theme: 'light' | 'dark' }
   | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; theme: 'light' | 'dark' };
-export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 'lost-mic' | 'lost-both';
+export type BarWarn = 'zero' | 'quiet' | 'lost';
+export type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
+export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | StopState;
 /** Đồng hồ, mức âm (0..1), kênh đang nói; writing: đã ngừng nói mà chữ chưa có. Tối đa 10 lần mỗi giây, không đổi thì không gửi */
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: Who; writing: boolean }
 export type Who = '' | 'me' | 'them' | 'both';

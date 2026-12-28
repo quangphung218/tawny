@@ -26,7 +26,7 @@ export function syncTray() {
 /** Bắt đầu ghi như bấm Ghi âm ở thẻ phát hiện (detectRec): vào cuộc họp trong lịch đang diễn ra, không có thì tạo ghi chú mới.
     Chưa qua onboarding thì nhắc (tiến trình chính đã hiện cửa sổ chính). */
 export function trayAction(a: TrayAction) {
-  if (a === 'stop') { if (rec.active) recStop(); }
+  if (a === 'stop') { if (rec.active) recStop('user'); }
   // Tạm dừng/Ghi tiếp (#176): menu có thể dựng theo trạng thái cũ tới 1 giây, nên chỉ đảo khi trạng thái hiện tại khác trạng thái muốn có.
   // Như Dừng ghi: không chặn khi có hộp thoại (không mở hộp nào, không mất chữ đang gõ)
   else if (a === 'pause' || a === 'resume') { if (rec.active && !!rec.paused !== (a === 'pause')) recTogglePause(); }

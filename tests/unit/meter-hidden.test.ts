@@ -51,7 +51,7 @@ beforeEach(async () => {
   document.body.append(lvl);
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
+  if (rec.active) { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
   setWindowShown(true);
   vi.stubGlobal('requestAnimationFrame', () => 0); vi.stubGlobal('cancelAnimationFrame', () => {});
   vi.clearAllTimers(); vi.useRealTimers();
@@ -102,7 +102,7 @@ describe('thanh mức âm khi cửa sổ ẩn (#140)', () => {
   it('hiện cửa sổ khi không ghi: không chạy vòng vẽ', async () => {
     await startRec();
     // Ngay sau khi dừng, trước khi recorder báo onstop và dọn media.analyser
-    recStop({ silentReview: true });
+    recStop('user', { silentReview: true });
     setWindowShown(false); setWindowShown(true);
     writes = 0; frames(5);
     expect(writes).toBe(0);

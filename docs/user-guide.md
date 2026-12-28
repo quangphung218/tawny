@@ -277,6 +277,8 @@ The app stops the recording, saves it, and tells you the reason. It does not ask
 | The maximum length is reached | 3 hours by default |
 | The microphone disconnects and Tawny does not record the other people | See [When the microphone disconnects](#when-the-microphone-disconnects) |
 
+If you are in a different app when the recording stops, the [live transcript window](#live-transcript-window) shows the reason. The reason stays until you click **Open the note** or **Later**.
+
 To change or turn off the limits, open **Settings › Advanced › Recording behaviour**.
 
 The microphone can send pure silence during a recording. Possible causes are access given to the wrong app, a muted interface, or a USB mic that disconnected. In this case, a warning shows within 3 seconds: "The microphone is sending pure silence". The warning is below the note title, or above the recording bar on other screens.

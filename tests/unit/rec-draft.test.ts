@@ -49,7 +49,7 @@ beforeEach(async () => {
   await listMics();
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
+  if (rec.active) { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
   closeModal(true); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 });
 
@@ -98,7 +98,7 @@ describe('#232 huỷ bước Kiểm tra trước khi ghi không để lại ghi 
     click('pc-start'); await vi.advanceTimersByTimeAsync(2000); await flush();
     expect(rec.active).toBe(true); expect(rec.noteId).toBe(id);
     expect(state.notes.length).toBe(count + 1);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(2000); closeModal(true); await flush();
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(2000); closeModal(true); await flush();
     expect(noteById(id)).toBeTruthy();
   });
 
@@ -221,7 +221,7 @@ describe('#232 huỷ bước Kiểm tra trước khi ghi không để lại ghi 
     env.getUserMedia.mockRejectedValue(Object.assign(new Error('busy'), { name: 'NotReadableError' }));
     click('new-rec'); const id = await routeRec();
     click('rec-sample', { note: id }); await flush();
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(100);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(100);
     expect(noteById(id)!.transcript).toHaveLength(0);
     openModal({ title: 'x', body: '' }); closeModal(); await flush();
     expect(noteById(id)).toBeTruthy();

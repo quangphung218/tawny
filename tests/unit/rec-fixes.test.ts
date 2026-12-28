@@ -48,7 +48,7 @@ beforeEach(async () => {
   await listMics();
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
+  if (rec.active) { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
   closeModal(true); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 });
 
@@ -72,7 +72,7 @@ describe('#1 bắt đầu ghi lần hai trong lúc lần một còn đang chuẩ
     const s0 = rec.seconds;
     await vi.advanceTimersByTimeAsync(5000);
     expect(rec.seconds - s0).toBe(5);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(2000);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(2000);
     expect(rec.seconds).toBe(0);
     expect(env.streams.every(s => s.track.readyState === 'ended')).toBe(true);
   });
@@ -121,7 +121,7 @@ describe('#1 bắt đầu ghi lần hai trong lúc lần một còn đang chuẩ
     expect(rec.noteId).toBe(id);
     expect(FakeMediaRecorder.instances).toHaveLength(1);
     // Lần ghi sau không bị chặn mãi
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(2000);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(2000);
     expect(recOpening()).toBe(false);
   });
 

@@ -47,7 +47,7 @@ beforeEach(async () => {
   (window as any).tawny = { platform: 'darwin', power: { onEvent: vi.fn((cb: (ev: PowerEvent) => void) => { power = cb; }) } };
 });
 afterEach(async () => {
-  if (rec.active) { recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
+  if (rec.active) { recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10); }
   delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers();
 });
 
@@ -140,7 +140,7 @@ describe('ghi chú gắn lịch quá giờ kết thúc', () => {
     await startRec({ calendar: false, date: todayISO(), end: '13:00' }); voice(false);
     await vi.advanceTimersByTimeAsync(5 * MIN);
     expect(rec.active).toBe(true);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     await startRec({ calendar: true, date: '2026-10-01', end: '13:00' }); voice(false);
     await vi.advanceTimersByTimeAsync(5 * MIN);
     expect(rec.active).toBe(true);
@@ -200,7 +200,7 @@ describe('máy ngủ', () => {
   });
 
   it('không ghi hay đang chạy lời thoại mẫu thì bỏ qua', async () => {
-    await startRec(); recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    await startRec(); recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     power('suspend');
     expect(has(SLEEP)).toBe(false);
     const n: any = blankNote('Mẫu'); state.notes.unshift(n);

@@ -105,8 +105,8 @@ describe('cửa sổ', () => {
     showPopup(BAR); popupResize(SHEET); expect([fake.made - n, fake.win.visible]).toEqual([1, true]);
   });
 
-  it('dừng vì mất micro (#361): không tự ẩn như kết quả thường, ở lại tới khi người dùng bấm', () => {
-    for (const state of ['lost-mic', 'lost-both']) { showPopup({ ...DONE, state }); if (state === 'lost-mic') ready(); else popupResize(SHEET); vi.advanceTimersByTime(M.RESULT_MS * 10); expect(fake.win.visible).toBe(true); expect(timeout).not.toHaveBeenCalled(); }
+  it('app tự dừng ghi (#361, #366): không tự ẩn như kết quả thường, ở lại tới khi người dùng bấm', () => {
+    for (const state of ['lost-mic', 'lost-both', 'stop-error', 'stop-max', 'stop-silence', 'stop-calendar', 'stop-sleep']) { showPopup({ ...DONE, state }); if (state === 'lost-mic') ready(); else popupResize(SHEET); vi.advanceTimersByTime(M.RESULT_MS * 10); expect(fake.win.visible).toBe(true); expect(timeout).not.toHaveBeenCalled(); }
     showPopup(DONE); popupResize(SHEET); vi.advanceTimersByTime(M.RESULT_MS + 500); expect(fake.win.visible).toBe(false); expect(timeout).toHaveBeenCalledTimes(1);
   });
 

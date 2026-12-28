@@ -68,7 +68,7 @@ describe('needCheck: khi nào hiện hộp Kiểm tra trước khi ghi (mục 4.
     expect(modalTitle()).toBeNull();
     expect(rec).toMatchObject({ active: true, mode: 'real', noteId: n.id });
     expect(toasts().some(t => t.includes('Recording started') && t.includes('Remember to tell everyone you’re recording'))).toBe(true);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
   });
 
   it('GA-11 đổi sang micro khác so với lần ghi trước thì kiểm tra lại', async () => {
@@ -162,7 +162,7 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
     expect(db.get(PENDING_META)).toMatchObject({ noteId: n.id, title: n.title, mime: 'audio/webm;codecs=opus', secs: [5] });
     await vi.advanceTimersByTimeAsync(5000);
     expect(db.get(PENDING_META).secs).toEqual([5, 10]);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     // Dừng bình thường thì xoá bản lưu tạm
     expect([...db.keys()].some(k => k.startsWith('pending'))).toBe(false);
   });
@@ -218,7 +218,7 @@ describe('Ghi đè bản ghi cũ', () => {
     expect(rec).toMatchObject({ active: true, mode: 'sample', noteId: n.id });
     expect(n.audio).toBeUndefined();
     await vi.advanceTimersByTimeAsync(120000);
-    recStop();
+    recStop('user');
     expect(n.duration).toBe(2);
   });
 });
@@ -247,7 +247,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     const n = newNote(); await startReal(n);
     expect(n.tsource).toBe('whisper-pending');
     await vi.advanceTimersByTimeAsync(30000);
-    recStop();
+    recStop('user');
     await vi.waitFor(() => expect(proc.stage).toBe('Creating transcript'));
     expect(modalTitle()).toBeNull();
     expect(proc.noteId).toBe(n.id);
@@ -270,7 +270,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     aiCfg().stt.provider = 'local-stt';
     const n = newNote(); await startReal(n);
     await vi.advanceTimersByTimeAsync(5000);
-    recStop();
+    recStop('user');
     await vi.waitFor(() => expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(true));
     srv.release('whisper');
     await vi.waitFor(() => expect(n.tsource).toBe('whisper-local'));
@@ -299,7 +299,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     expect(n.tsource).toBe('model-sample');
     await vi.advanceTimersByTimeAsync(12000);
     expect(n.transcript.length).toBeGreaterThan(0);
-    recStop();
+    recStop('user');
     await vi.waitFor(() => expect(proc.stage).toBe('Summarizing'));
     expect(modalTitle()).toBeNull();
     expect(srv.calls.some(u => u.endsWith('/inference'))).toBe(false);
@@ -315,7 +315,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     await startReal(n);
     await vi.advanceTimersByTimeAsync(12000);
     expect(n.transcript.some(l => l[0] === 'minh')).toBe(true);
-    recStop(); await vi.advanceTimersByTimeAsync(10);
+    recStop('user'); await vi.advanceTimersByTimeAsync(10);
     expect(modalTitle()).toBe('Review recording');
     (document.querySelector('[data-spk="minh"]') as HTMLInputElement).value = 'Anh Minh';
     expect((document.querySelector('input[name="rv-keep"]:checked') as HTMLInputElement).value).toBe('keep');
@@ -335,7 +335,7 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
     state.settings.autoEnhance = false;
     const n = newNote();
     Object.assign(rec, { active: true, noteId: n.id, mode: 'sample', seconds: 5 });
-    recStop();
+    recStop('user');
     expect(modalTitle()).toBeNull();
     expect(toasts()).toContain('Recording stopped.');
   });
@@ -351,7 +351,7 @@ describe('recStop: không lưu được file ghi âm', () => {
     const dl = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const n = newNote(); await startReal(n);
     await vi.advanceTimersByTimeAsync(3000);
-    recStop({ silentReview: true }); await vi.advanceTimersByTimeAsync(10);
+    recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     expect(put).toHaveBeenCalled();
     expect(dl).toHaveBeenCalled();
     dl.mockRestore();

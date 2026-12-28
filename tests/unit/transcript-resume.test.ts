@@ -63,7 +63,7 @@ async function restart() {
   n = state.notes.find(x => x.id === id); expect(n).toBeTruthy(); return n;
 }
 async function record() { await startCapture(n, await getMic() as any); }
-async function stop(opts = {}) { recStop(opts); await wait(() => !!n.audio && !media.stopping); }
+async function stop(opts = {}) { recStop('user', opts); await wait(() => !!n.audio && !media.stopping); }
 /** Ghi chú có bản ghi, như bản đã lưu của phiên trước */
 function kept(o: Record<string, unknown> = {}) {
   Object.assign(n, { audio: { id: 'a-1', mime: 'audio/webm', size: 1, duration: 30, createdAt: 1 }, tsource: 'whisper-pending', raw: '' }, o); h.db.set('a-1', new Blob(['x'])); save(); return n;
@@ -88,7 +88,7 @@ beforeEach(async () => {
   model(true); await listMics(); n = blankNote('Họp'); n.raw = ''; state.notes.unshift(n);
 });
 afterEach(async () => {
-  if (rec.active) recStop({ silentReview: true, discard: true }); await media.stopping; await whisperCancel(n.id); markLiveTail(n.id, false);
+  if (rec.active) recStop('user', { silentReview: true, discard: true }); await media.stopping; await whisperCancel(n.id); markLiveTail(n.id, false);
   closeModal(true); delete (window as any).tawny; models.list = null; location.hash = '#/home';
 });
 

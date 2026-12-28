@@ -96,12 +96,12 @@ describe('đổi ngôn ngữ giao diện', () => {
       n = blankNote('Họp'); state.notes.unshift(n);
       beginRec(n, 'sample');
     });
-    afterEach(() => { if (rec.active) recStop({ silentReview: true }); });
+    afterEach(() => { if (rec.active) recStop('user', { silentReview: true }); });
 
     it('các đoạn sau vẫn gửi vi, cả khi dừng ghi hay mở lại app; bản ghi mới gửi en', () => {
       changeUiLang('en');
       expect(getLocale()).toBe('en'); expect(state.settings.language).toBe('en'); expect(sent(n)).toBe('vi');
-      recStop({ silentReview: true }); expect(sent(n)).toBe('vi');
+      recStop('user', { silentReview: true }); expect(sent(n)).toBe('vi');
       replaceState(load()); expect(sent(state.notes.find(x => x.id === n.id))).toBe('vi');
       const next = blankNote('Mới'); state.notes.unshift(next); beginRec(next, 'sample');
       expect(sent(next)).toBe('en'); expect(sent(state.notes.find(x => x.id === n.id))).toBe('vi');
@@ -113,7 +113,7 @@ describe('đổi ngôn ngữ giao diện', () => {
       changeUiLang('en'); expect(meetingLang({ transcript: [], raw: '', recLang: n.recLang })).toBe('vi');
     });
     it('lời thoại trực tiếp ghi xong: ghi chú ghi nhận tiếng Việt', async () => {
-      changeUiLang('en'); recStop({ silentReview: true });
+      changeUiLang('en'); recStop('user', { silentReview: true });
       n.tsource = 'whisper-pending'; n.transcript = [['me', 'Chào cả nhóm', 0]];
       await liveDone(n, Promise.resolve({ ok: true, lines: 1 }));
       expect(n.whisper).toMatchObject({ lang: 'vi', live: true });
@@ -129,7 +129,7 @@ describe('đổi ngôn ngữ giao diện', () => {
       expect(renderSettings()).toContain('Ngôn ngữ cuộc họp cũng đổi theo');
       changeUiLang('en'); expect(renderSettings()).toContain(text); expect(renderSettings()).not.toContain('The meeting language changes too');
       changeUiLang('vi'); expect(renderSettings()).toContain('Ngôn ngữ cuộc họp cũng đổi theo');
-      changeUiLang('en'); recStop({ silentReview: true });
+      changeUiLang('en'); recStop('user', { silentReview: true });
       expect(renderSettings()).not.toContain(text); expect(renderSettings()).toContain('The meeting language changes too');
     });
   });
