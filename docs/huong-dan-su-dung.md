@@ -459,7 +459,7 @@ Tawny dịch được cả lời thoại của ghi chú sau cuộc họp. Tiến
 - Nếu bạn bật **Dịch** trong lúc ghi, app tự dịch khi lời thoại đã xong.
 - Nếu không, mở menu **⋯** của khung Lời thoại rồi chọn **Dịch lời thoại**.
 
-Khi dịch xong, chọn cách xem ở phía trên lời thoại: **Bản gốc**, **Bản dịch** hoặc **Song song**. Sao chép và xuất file theo cách xem đang chọn.
+Khi dịch xong, chọn cách xem ở phía trên lời thoại: **Bản gốc**, **Bản dịch** hoặc **Song song**. Sao chép và xuất file theo cách xem đang chọn. Khi xem **Bản dịch** hoặc **Song song**, **Tìm và thay trong lời thoại** tìm cả chữ của bản dịch. **Thay** chỉ đổi chữ của bản gốc.
 
 - Dòng có ghi **Đã sửa so với phụ đề** là dòng có bản dịch khác với phụ đề bạn đã thấy trong cuộc họp.
 - Khi bạn sửa một dòng, app chỉ dịch lại dòng đó.

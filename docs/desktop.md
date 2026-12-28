@@ -334,7 +334,11 @@ Các luật của hàng đợi:
 Các luật khác:
 
 - `t` rỗng nghĩa là model trả câu không dùng được. Dòng đó hiện câu gốc.
-- Server không trả lời 3 lần liên tiếp thì app thôi ghi chú đó trong phiên và hiện một thông báo.
+- Mỗi câu được chờ tối đa 30 giây (`NOTE_ANSWER_MS`). Một dòng không có câu trả lời 3 lần (`MAX_MISS`) thì app bỏ qua dòng đó trong phiên, hiện câu gốc và dịch dòng sau.
+- App thôi ghi chú đó trong phiên và hiện một thông báo khi 3 dòng liên tiếp bị bỏ qua (`MAX_SKIP`), hay khi server không chạy được.
+- Khi cách xem đổi mà người dùng không bấm công tắc, app vẽ lại chữ của các dòng (`syncRows`). Ví dụ: vừa dịch xong. Dòng đang sửa giữ nguyên.
+- Khi xem Bản dịch hoặc Song song, thanh tìm tìm cả trong bản dịch. Thay chỉ đổi bản gốc.
+- Tên trùng một từ tiếng Anh thông thường ("Hope", "Will") vẫn có trong đề bài. App chỉ bỏ bản dịch mất tên này khi tên viết hoa và đứng sau một từ khác trong câu.
 - Bản tóm tắt, chữ gửi agent và thư mục Markdown luôn dùng bản gốc. Sao chép và xuất file theo cách xem.
 - Danh sách Tên và thuật ngữ ở `src/data/terms.ts`. Ghi chú chỉ lưu từ người dùng thêm và bỏ (`n.terms`). `src/data/kana.ts` nhận ra tên viết bằng katakana.
 

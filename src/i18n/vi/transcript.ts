@@ -171,6 +171,7 @@ const vi: AreaShape<'transcript'> = {
   'find.replace': 'Thay',
   'find.replaceAll': 'Thay tất cả',
   'find.none': 'Không có chỗ nào khớp.',
+  'find.origOnly': 'Chữ này nằm trong bản dịch. Chỉ thay được chữ trong bản gốc.',
   'find.emptyLine': 'Chưa thay: dòng sẽ thành rỗng.',
   'find.replacedOne': 'Đã thay 1 chỗ.',
   'find.replacedAll': 'Đã thay {count} chỗ trong {lines} dòng.',

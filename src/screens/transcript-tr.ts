@@ -4,6 +4,7 @@ import { rec, ui } from '../core/state';
 import { save } from '../data/save';
 import { addTerm, removeTerm, TERM_MAX, termsOf } from '../data/terms';
 import { inTrash } from '../data/trash';
+import { highlight } from '../data/search';
 import type { Note, TranscriptLine } from '../data/types';
 import { t } from '../i18n';
 import { openMenu, type MenuItem } from '../overlays/menu';
@@ -20,16 +21,16 @@ import { tLine } from './editor';
    ===================================================================== */
 const recordingNow = (n: Note) => rec.active && rec.noteId === n.id;
 
-/** Cách xem của các dòng đang vẽ. Đang tìm hay mở từ kết quả tìm: chữ khớp nằm trong bản gốc, nên Bản dịch thành Song song */
-function rowView(n: Note): TrView {
-  const v = recordingNow(n) ? 'orig' : trView(n);
-  return v === 'tr' && (ui.tBar?.id === n.id || ui.tFind?.id === n.id) ? 'both' : v;
-}
+/** Cách xem của các dòng đang vẽ */
+export const rowView = (n: Note): TrView => (recordingNow(n) ? 'orig' : trView(n));
+/** Bản gốc của dòng có chữ đang tìm */
+const foundIn = (n: Note, text: string) => ui.tFind?.id === n.id && highlight(text, ui.tFind.sq).includes('<mark>');
 /** Chữ của một dòng để vẽ. lang: thứ tiếng của bản dịch, cho trình đọc màn hình */
 export function rowText(n: Note | null, l: TranscriptLine): { text: string; tr: string; lang: string; both: boolean; changed: boolean } {
   const view = n ? rowView(n) : 'orig'; if (view === 'orig') return { text: l[1], tr: '', lang: '', both: false, changed: false };
-  const x = lineTranslation(l); const s = shownLine(l, view);
-  return { ...s, lang: x?.t ? targetOf(l[1]) : '', both: view === 'both', changed: !!x?.c };
+  // Bản dịch: chữ đang tìm nằm trong bản gốc thì dòng đó hiện thêm bản gốc
+  const x = lineTranslation(l); const both = view === 'both' || (!!x?.t && foundIn(n!, l[1])); const s = shownLine(l, both ? 'both' : view);
+  return { ...s, lang: x?.t ? targetOf(l[1]) : '', both, changed: !!x?.c };
 }
 
 /* ---------- Dải trên lời thoại ---------- */
@@ -57,14 +58,25 @@ export function patchTrBar(n: Note, textOnly = false) {
   el.innerHTML = html; el.hidden = !html;
   // Nút đang có focus vừa được vẽ lại hay vừa mất: focus ở lại dải này, không rơi về trang
   if (key) { const b = [...el.querySelectorAll<HTMLElement>('button')]; (b.find(x => x.dataset.action === key[0] && x.dataset.value === key[1]) || b[0] || $('[data-action="t-menu"]') as HTMLElement | null)?.focus({ preventScroll: true }); }
+  syncRows(n);
+}
+const listOf = (n: Note) => { const x = $('#transcript-list') as HTMLElement | null; return x && x.dataset.note === n.id ? x : null; };
+/** Cách xem vừa đổi mà không qua công tắc: dịch xong, dừng, dịch lại từ đầu. Các dòng đang vẽ đổi theo, dòng đang đọc ở nguyên chỗ */
+function syncRows(n: Note) {
+  const list = listOf(n); const view = rowView(n); if (!list?.dataset.tr || list.dataset.tr === view) return;
+  keepReading(n, () => { list.dataset.tr = view; for (const el of list.querySelectorAll<HTMLElement>('.t-line')) { const l = n.transcript[Number(el.dataset.i)]; if (l) drawLine(el, n, l); } });
+}
+/** Vẽ lại chữ của một dòng tại chỗ. Dòng đang sửa giữ nguyên; nút đang có focus trong dòng giữ focus */
+function drawLine(row: HTMLElement, n: Note, l: TranscriptLine) {
+  const at = row.querySelector<HTMLElement>(':scope > .od-field'); if (!at || at.querySelector('[data-tedit]')) return;
+  const on = document.activeElement as HTMLElement | null; const key = on && at.contains(on) ? on.dataset.action : '';
+  const box = document.createElement('template'); box.innerHTML = tLine(l, n.transcript.indexOf(l), n); const next = box.content.querySelector<HTMLElement>('.od-field'); if (!next) return;
+  at.replaceWith(next); if (key) next.querySelector<HTMLElement>(`[data-action="${esc(key)}"]`)?.focus({ preventScroll: true });
 }
 /** Một dòng vừa có bản dịch */
 export function patchTrLine(n: Note, l: TranscriptLine) {
   if (rowView(n) === 'orig') return;
-  const list = $('#transcript-list') as HTMLElement | null; if (!list || list.dataset.note !== n.id) return;
-  const i = n.transcript.indexOf(l); const at = list.querySelector<HTMLElement>(`.t-line[data-i="${esc(i)}"] > .od-field`);
-  if (!at || at.contains(document.activeElement)) return;
-  const box = document.createElement('template'); box.innerHTML = tLine(l, i, n); const next = box.content.querySelector('.od-field'); if (next) at.replaceWith(next);
+  const row = listOf(n)?.querySelector<HTMLElement>(`.t-line[data-i="${esc(n.transcript.indexOf(l))}"]`); if (row) drawLine(row, n, l);
 }
 export function setTrView(n: Note, view: string) {
   if (!trReady(n)) return;

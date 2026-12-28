@@ -98,14 +98,18 @@ describe.runIf(process.platform !== 'win32')('dịch ở tiến trình chính', 
     call('tawny:translate-stop', 'live'); expect(tr.translateRunning()).toBe(true); call('tawny:translate-stop', 'note'); await vi.waitFor(() => expect(pids().filter(alive)).toEqual([])); expect(spawned.n).toBeGreaterThan(0);
   });
   it('trang giữ server để dịch ghi chú rồi không gửi câu nào nữa: server tự dừng; đang ghi có bật dịch thì không', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // Đồng hồ giả tự chạy theo giờ thật (shouldAdvanceTime): server khởi động chậm tới đâu thì hẹn giờ 60 giây cũng không hết trước. Chừa 10 giây cho mỗi câu
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
     try {
-      const go = call('tawny:translate-start', 'note'); let ok: boolean | null = null; void go.then((x: boolean) => { ok = x; }); while (ok === null) { await vi.advanceTimersByTimeAsync(50); await new Promise(r => setImmediate(r)); }
-      await ask(0); await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS - 1000); await ask(1); await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS - 1000); expect(tr.translateRunning()).toBe(true); await call('tawny:translate-start', 'live');
+      expect(await call('tawny:translate-start', 'note')).toBe(true);
+      await ask(0); await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS - 10_000); await ask(1); await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS - 10_000); expect(tr.translateRunning()).toBe(true); await call('tawny:translate-start', 'live');
       await vi.advanceTimersByTimeAsync(tr.NOTE_IDLE_MS * 2); expect(tr.translateRunning()).toBe(true); call('tawny:translate-stop', 'live');
     } finally { vi.useRealTimers(); }
     await vi.waitFor(() => expect(pids().filter(alive)).toEqual([]));
   }, 20_000);
+  it('câu của việc dịch ghi chú được chờ lâu hơn câu lúc ghi', async () => {
+    const wait = vi.spyOn(AbortSignal, 'timeout'); await call('tawny:translate-start'); wait.mockClear(); await ask(1); await tr.translateLine({ id: 2, text: 'Line 2.', note: true }); expect(wait.mock.calls.map(x => x[0])).toEqual([10_000, 30_000]); wait.mockRestore();
+  });
   it('thoát app: dừng hẳn, không chạy lại', async () => { await call('tawny:translate-start'); await tr.quitTranslate(); expect(pids().filter(alive)).toEqual([]); expect(await call('tawny:translate-start')).toBe(false); });
 });
 
@@ -116,7 +120,11 @@ describe('chữ gửi và nhận', () => {
     const a = parseAsk({ id: 1, text: ' a\n b ', before: Array(9).fill('x'), names: Array(99).fill('b') })!; expect([a.text, a.before.length, a.names.length]).toEqual(['a b', 5, MAX_NAMES]); expect(parseAsk({ id: 1, text: '  ' })).toBeNull();
   });
   it.each([['An', 'And then we ship it.', 'Rồi mình phát hành.'], ['My', 'My team is done.', 'Nhóm tôi xong rồi.'], ['Will', 'Will you join?', 'Bạn có tham gia không?']])('tên %s trùng một phần hay cả một từ tiếng Anh: "%s" vẫn có bản dịch', (name, text, vi) => {
-    const a = parseAsk({ id: 1, text, names: [name] })!; expect(a.names).toEqual([]); expect(cleanAnswer(vi, a)).toBe(vi); expect(cleanAnswer(vi, { text, names: name === 'An' ? ['An'] : [] })).toBe(vi);
+    const a = parseAsk({ id: 1, text, names: [name] })!; expect(a.names).toEqual(name === 'An' ? [] : [name]); expect(cleanAnswer(vi, a)).toBe(vi); expect(cleanAnswer(vi, { text, names: name === 'An' ? ['An'] : [] })).toBe(vi);
+  });
+  // #287 mục 4: tên trùng từ thông thường vẫn vào đề bài. Đứng giữa câu và viết hoa thì chắc chắn là tên, bản dịch thiếu tên bị bỏ
+  it.each([['Hope', 'Hope will join the call.', 'Hy vọng sẽ tham gia.', false], ['Hope', 'I asked Hope about it.', 'Tôi đã hỏi hy vọng.', true], ['Will', 'Please ask Will.', 'Hãy hỏi đi.', true], ['Long', 'Anh Long gửi báo cáo.', 'He sent the report.', true], ['May', 'We ship in May.', 'Ta phát hành vào tháng Năm.', false], ['Will', 'Done. Will you join?', 'Xong. Bạn tham gia chứ?', false], ['long', 'It is long.', 'Nó dài.', false]])('tên %s trong "%s": gửi cho model; "%s" bị bỏ = %s', (name, text, answer, drop) => {
+    const a = parseAsk({ id: 1, text, names: [name], to: name === 'Long' ? 'en' : 'vi' })!; expect(promptOf(a)).toContain(`${name} translates to ${name}`); expect(cleanAnswer(answer, a)).toBe(drop ? '' : answer);
   });
   it.each([['The', 'Bản gốc: The', ''], ['The', 'Translation: Cái', ''], ['OK.', 'ok.', ''], ['Source: the finance team.', 'Nguồn: đội tài chính.', 'Nguồn: đội tài chính.'], ['The source is clear.', 'Nguồn đã rõ.', 'Nguồn đã rõ.']])('mẩu câu %j, trả về %j → %j', (text, raw, want) => { expect(cleanAnswer(raw, { text, names: [] })).toBe(want); });
   it.each([['', ''], ['  Xin chào Lan. ', 'Xin chào Lan.'], ['"Xin chào Lan."', 'Xin chào Lan.'], ['Xin chào chị Hoa lan.', ''], ['[Source Text] Lan', ''], ['Lan '.repeat(60), '']])('câu trả về %j → %j', (raw, want) => { expect(cleanAnswer(raw, { text: 'Hello Lan.', names: ['Lan'] })).toBe(want); });

@@ -14,7 +14,7 @@ export const trOk = (x: any) => isObj(x) && isStr(x.s) && isStr(x.t) && (x.c ===
 /** Phụ đề đã hiện lúc họp, tên và thuật ngữ, trạng thái dịch của ghi chú (#287) */
 export const captionsOk = (x: unknown) => Array.isArray(x) && x.every(c => Array.isArray(c) && c.length === 3 && Number.isFinite(c[0]) && Number.isFinite(c[1]) && isStr(c[2]));
 export const termsOk = (x: any) => isObj(x) && (x.add === undefined || strList(x.add)) && (x.del === undefined || strList(x.del));
-export const noteTrOk = (x: any) => isObj(x) && ['on', 'stopped', 'done'].every(k => x[k] === undefined || x[k] === true) && (x.view === undefined || x.view === 'tr' || x.view === 'both');
+export const noteTrOk = (x: any) => isObj(x) && ['on', 'stopped', 'done', 'open'].every(k => x[k] === undefined || x[k] === true) && (x.view === undefined || x.view === 'tr' || x.view === 'both');
 /** Dòng lời thoại [người nói, câu, giây bắt đầu?, giây kết thúc?, cờ sửa?]: lời thoại mẫu chỉ có 2 phần tử, whisper có 4,
     dòng đã sửa tay có 5 (#153), dòng đã dịch có 6 (#287); mốc có thể là null (NaN của whisper-lines qua JSON, hay dòng mẫu được sửa) */
 const lineOk = (l: unknown) => Array.isArray(l) && l.length >= 2 && l.length <= 6 && isStr(l[0]) && isStr(l[1]) && optTime(l[2]) && optTime(l[3]) && optTime(l[4]) && (l[5] == null || trOk(l[5]));

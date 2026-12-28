@@ -3,7 +3,7 @@
    Hy-MT3 không có system prompt; mẫu câu theo README của model (danh sách từ, bối cảnh, câu gốc), viết bằng tiếng Anh vì đích là tiếng Việt hay tiếng Anh.
    ===================================================================== */
 /** names: tên có trong câu, giữ nguyên. alias: tên viết bằng chữ Nhật trong câu ("ラン"), tên đúng ("Lan") và cách đọc ("ran"). to: thứ tiếng đích */
-export interface TranslateAsk { id: number; text: string; before: string[]; names: string[]; alias?: Alias[]; to?: 'vi' | 'en' }
+export interface TranslateAsk { id: number; text: string; before: string[]; names: string[]; alias?: Alias[]; to?: 'vi' | 'en'; /** Dịch lời thoại của ghi chú: không ai đang chờ câu này, được chạy lâu hơn */ note?: true }
 export type Alias = [from: string, name: string, read: string];
 
 export const MAX_TEXT = 1200;
@@ -41,14 +41,22 @@ function keepName(s: string, name: string, forms: string[] = []): string | null 
   }
   return null;
 }
-/** Tên người cũng là một từ tiếng Anh thông thường ("My team", "Will you"): không ép model giữ nguyên, không bỏ câu vì thiếu */
+/** Tên người cũng là một từ tiếng Anh thông thường ("My team", "Will you"). Tên vẫn có trong đề bài: model thật dịch đúng cả "Hope will join" lẫn "Hope you are well" (#287) */
 const COMMON = new Set('a an art bill can dan do grant hope hung in is it joy lane long mark may my on own pat rich rose so sue the thing to van will'.split(' '));
+/** Bản dịch thiếu tên này thì chắc chắn sai. Từ thông thường ở đầu câu có thể không phải tên ("Will you join?"): bỏ câu thì người dùng mất một bản dịch đúng.
+    Đứng ngay sau một từ khác mà viết hoa thì là tên ("ask Will"), trừ tháng Năm ("in May"). */
+function mustKeep(text: string, name: string): boolean {
+  if (!COMMON.has(name.toLowerCase())) return true;
+  if (name === 'May' || !/^\p{Lu}/u.test(name)) return false;
+  for (let i = text.indexOf(name); i >= 0; i = text.indexOf(name, i + 1)) if (!inWord(text[i + name.length]) && /[\p{L}\p{N}]\s+$/u.test(text.slice(0, i))) return true;
+  return false;
+}
 
 /** Dữ liệu từ renderer: sai kiểu hay câu rỗng thì null */
 export function parseAsk(raw: unknown): TranslateAsk | null {
   const c = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>; const text = cap(str(c.text, MAX_TEXT), MAX_TEXT);
-  return text && Number.isSafeInteger(c.id) ? { id: c.id as number, text, before: strs(c.before, MAX_BEFORE, 400).map(x => cap(x, 300)), names: strs(c.names, MAX_NAMES, 80).filter(n => !COMMON.has(n.toLowerCase()) && hasWord(text, n)),
-    alias: (Array.isArray(c.alias) ? c.alias : []).map(x => [str(x?.[0], 80), str(x?.[1], 80), str(x?.[2], 80)] as Alias).filter(([from, name]) => from && name && text.includes(from)).slice(0, MAX_NAMES), to: c.to === 'en' ? 'en' : 'vi' } : null;
+  return text && Number.isSafeInteger(c.id) ? { id: c.id as number, text, before: strs(c.before, MAX_BEFORE, 400).map(x => cap(x, 300)), names: strs(c.names, MAX_NAMES, 80).filter(n => hasWord(text, n)),
+    alias: (Array.isArray(c.alias) ? c.alias : []).map(x => [str(x?.[0], 80), str(x?.[1], 80), str(x?.[2], 80)] as Alias).filter(([from, name]) => from && name && text.includes(from)).slice(0, MAX_NAMES), to: c.to === 'en' ? 'en' : 'vi', ...(c.note === true ? { note: true as const } : {}) } : null;
 }
 
 export function promptOf({ text, before, names, alias = [], to }: Omit<TranslateAsk, 'id'>): string {
@@ -76,7 +84,7 @@ export function cleanAnswer(raw: unknown, a: Pick<TranslateAsk, 'text' | 'names'
   if (s.toLowerCase() === a.text.toLowerCase() || (LABEL.test(s) && !a.text.includes(':'))) return '';
   if (s.length > size(a.text) * 3 + 60) return '';
   const alias = a.alias || [];
-  for (const [name, forms] of [...a.names.filter(n => hasWord(a.text, n)).map(n => [n, []] as const), ...alias.map(([from, name, read]) => [name, [from, read]] as const)]) {
+  for (const [name, forms] of [...a.names.filter(n => hasWord(a.text, n) && mustKeep(a.text, n)).map(n => [n, []] as const), ...alias.map(([from, name, read]) => [name, [from, read]] as const)]) {
     const fixed = keepName(s, name, [...forms]); if (fixed === null) return ''; s = fixed;
   }
   const rest = [...a.names, ...alias.map(x => x[1])].reduce((x, n) => x.split(n).join(' '), s);

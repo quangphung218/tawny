@@ -24,7 +24,7 @@ export type TranscriptLine = [speaker: string, text: string, t?: number, end?: n
 export interface LineTranslation { s: string; t: string; c?: 1 }
 /** Dịch lời thoại của ghi chú (#287, transcript/translate-note.ts). on: người dùng muốn có bản dịch. stopped: người dùng đã dừng giữa chừng.
     done: đã dịch hết ít nhất một lần. view: cách xem đang chọn, thiếu là bản gốc */
-export interface NoteTranslation { on?: true; stopped?: true; done?: true; view?: 'tr' | 'both' }
+export interface NoteTranslation { on?: true; stopped?: true; done?: true; /** người dùng đã dừng rồi dịch tiếp: công tắc cách xem ở lại */ open?: true; view?: 'tr' | 'both' }
 /** import: file ghi âm tải lên ở bản web (lời thoại mẫu); file: lời thoại nhập từ file .vtt/.srt/.txt (#164, note.transcriptFile) */
 export type TranscriptSource = 'browser-local' | 'browser' | 'whisper-local' | 'whisper-pending' | 'model-sample' | 'sample' | 'import' | 'file';
 

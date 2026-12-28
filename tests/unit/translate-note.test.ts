@@ -22,7 +22,7 @@ import { render } from '../../src/router';
 import { transcriptPaneHtml, transcriptSrt, transcriptTxt } from '../../src/screens/editor';
 import { readOnly } from '../../src/screens/trash';
 import { assignSpeakers } from '../../src/transcript/diarize';
-import { commitEdit, replaceAll, startEdit } from '../../src/transcript/edit';
+import { closeFindBar, commitEdit, findInput, findStep, openFindBar, replaceAll, replaceOne, startEdit } from '../../src/transcript/edit';
 import { mergeTurns } from '../../src/transcript/live';
 import { initNoteTranslate, stopNoteTranslate, translateNote, trState, yieldTranslate } from '../../src/transcript/translate-note';
 import { differsFromCaption, forModel, lineTranslation, pieces, targetOf, trReady, trView } from '../../src/transcript/translated';
@@ -60,7 +60,7 @@ describe('việc dịch', () => {
     expect($('.t-tr-view')).toBeNull(); auto = null; await run(1300);
     expect(asks).toHaveLength(1); expect($('#t-tr')!.textContent).toContain('Translating 0/3'); expect($('.t-tr-view')).toBeNull();
     for (let i = 0; i < 3; i++) { asks[i]!.done(vi1(asks[i]!.a)); await tick(); }
-    expect(trs()).toEqual(EN.map(x => 'VI ' + x)); expect(asks[2]!.a).toMatchObject({ before: EN.slice(0, 2), names: ['Lan'], to: 'vi' }); expect(n.tr.done).toBe(true);
+    expect(trs()).toEqual(EN.map(x => 'VI ' + x)); expect(asks[2]!.a).toMatchObject({ before: EN.slice(0, 2), names: ['Lan'], to: 'vi', note: true }); expect(n.tr.done).toBe(true);
     await tick(3000); expect(calls.filter(c => c.startsWith('start'))).toEqual(['start note']); expect(calls.at(-1)).toBe('stop note'); expect($('.t-tr-view')).not.toBeNull(); expect(trView(n)).toBe('orig');
   });
   it('chưa bật dịch thì không làm gì', async () => { save(); await tick(10_000); expect(calls).toEqual([]); });
@@ -82,7 +82,7 @@ describe('việc dịch', () => {
   });
   it('bị bản ghi mới cắt ngang nhiều lần, hay lỗi lẻ tẻ xen giữa các câu dịch được: không coi là hỏng', async () => {
     auto = null; await run(1300); for (let i = 0; i < 4; i++) { rec.active = true; yieldTranslate(); await tick(3000); rec.active = false; await tick(4000); }
-    expect(toasts()).toEqual([]); n.transcript = Array.from({ length: 5 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); let k = 0; auto = a => (k++ % 2 ? vi1(a) : null); asks.at(-1)!.done(null); await tick(20_000); expect(trs()).not.toContain(null); expect(toasts()).toEqual([]);
+    expect(asks).toHaveLength(5); expect(asks.at(-1)!.a.text).toBe(EN[0]); expect(toasts()).toEqual([]); n.transcript = Array.from({ length: 5 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); let k = 0; auto = a => (k++ % 2 ? vi1(a) : null); asks.at(-1)!.done(null); await tick(20_000); expect(trs()).not.toContain(null); expect(toasts()).toEqual([]);
   });
   it('app thoát giữa chừng: phần đã dịch nằm trong dữ liệu đã lưu, lần sau dịch tiếp phần còn lại', async () => {
     n.transcript = Array.from({ length: 30 }, (_, i) => L('spk2', `Line number ${i}.`, i * 5)); auto = null; await run(1300);
@@ -106,12 +106,28 @@ describe('việc dịch', () => {
     // model trả câu không dùng được hai lần (có và không có câu trước): ghi lại, hiện câu gốc, không hỏi lại mãi
     ['câu trả về không dùng được', 5, () => { auto = () => ''; }, ['', '', '']],
     ['server không chạy được', 0, () => { startOk = false; }, [null, null, null]],
-    ['hết giờ hay server thoát ba lần', 3, () => { auto = () => null; }, [null, null, null]],
+    ['ba dòng liên tiếp, mỗi dòng ba lần không có câu trả lời', 9, () => { auto = () => null; }, [null, null, null]],
   ])('%s', async (_n, sent, set, want) => {
     set(); const seen: string[] = []; n.tr = { on: true }; save(); for (let i = 0; i < 30; i++) { await tick(1000); seen.push(...toasts()); } await tick(30_000); expect(asks).toHaveLength(sent); expect(trs()).toEqual(want); expect(seen.some(x => x.includes('was not translated'))).toBe(want[0] === null);
     // Người dùng bấm Dịch lần nữa thì thử lại
     startOk = true; auto = vi1; translateNote(n); await tick(5000); expect(trs()).toEqual(EN.map(x => 'VI ' + x));
   });
+  it('một dòng luôn quá hạn: bỏ qua dòng đó, mọi dòng khác vẫn dịch xong và xem được; bấm Dịch hay sửa dòng thì thử lại', async () => {
+    n.transcript = Array.from({ length: 10 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); auto = a => (a.text === 'Line 2.' ? null : vi1(a)); render(); await run(15_000);
+    expect(trs().map((x: any, i: number) => (x ? '' : i)).filter((x: any) => x !== '')).toEqual([2]); expect(n.tr.done).toBe(true); expect(toasts()).toEqual([]); expect($('.t-tr-view')).not.toBeNull(); expect(trState(n).state).toBe('none'); expect(asks.filter(x => x.a.text === 'Line 2.')).toHaveLength(3);
+    save(); await tick(10_000); expect(asks.filter(x => x.a.text === 'Line 2.')).toHaveLength(3); // không hỏi lại mãi trong phiên
+    click($('[data-action="t-tr-view"][data-value="tr"]')); expect($('.t-line[data-i="2"] .t-text')!.textContent).toBe('Line 2.');
+    n.transcript[2][1] = 'Line two.'; save(); await tick(5000); expect(trs()[2]).toBe('VI Line two.');
+    n.transcript[4][1] = 'Line 2.'; save(); await tick(10_000); expect(trs()[4]).toBeNull(); auto = vi1; translateNote(n); await tick(5000); expect(trs()).not.toContain(null);
+  });
+  it('các dòng quá hạn rải rác, giữa chúng có dòng dịch được: không bỏ ghi chú', async () => {
+    n.transcript = Array.from({ length: 10 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); auto = a => (/[1357]\.$/.test(a.text) ? null : vi1(a)); await run(30_000); expect(trs().filter(Boolean)).toHaveLength(6); expect(n.tr.done).toBe(true); expect(toasts()).toEqual([]);
+  });
+  it('ba dòng đầu đều không có câu trả lời: dừng ở đó, không thử cả ghi chú; bấm Dịch lại thì một dòng hỏng nữa chưa đủ để dừng', async () => {
+    n.transcript = Array.from({ length: 10 }, (_, i) => L('spk2', `Line ${i}.`, i * 5)); auto = () => null; await run(30_000); expect(asks).toHaveLength(9); expect(trState(n).state).toBe('none');
+    auto = a => (a.text === 'Line 0.' ? null : vi1(a)); translateNote(n); await tick(15_000); expect(trs().filter(Boolean)).toHaveLength(9);
+  });
+  it('ghi chú ngắn, không dòng nào có câu trả lời: báo lỗi, không coi là dịch xong', async () => { n.transcript = n.transcript.slice(0, 2); auto = () => null; const seen: string[] = []; n.tr = { on: true }; save(); for (let i = 0; i < 12; i++) { await tick(1000); seen.push(...toasts()); } expect(seen.some(x => x.includes('was not translated'))).toBe(true); expect(n.tr.done).toBeUndefined(); });
   it('model bị xoá giữa chừng: dừng, không báo lỗi', async () => { auto = null; await run(1300); row = { ...row, state: 'none' }; setList(list()); asks[0]!.done(null); await tick(20_000); expect(toasts()).toEqual([]); expect(asks.length).toBeLessThanOrEqual(2); });
   it('câu hỏng khi kèm câu trước: hỏi lại không kèm câu trước', async () => { auto = a => (a.before.length ? '' : vi1(a)); await run(); expect(trs()).toEqual(EN.map(x => 'VI ' + x)); });
 });
@@ -140,6 +156,22 @@ describe('bản dịch gắn với chữ của dòng', () => {
   it('chép lại cả file: mọi dòng được dịch lại, công tắc ẩn tới khi có bản dịch mới', async () => {
     auto = null; n.transcript = ['New one.', 'New two.'].map((x, i) => L('spk2', x, i)); expect(trReady(n)).toBe(false); save(); await tick(1500); expect(n.tr.done).toBeUndefined(); asks[0]!.done('a'); await tick(); expect(trReady(n)).toBe(false); asks[1]!.done('b'); await tick(3000); expect(trReady(n)).toBe(true);
   });
+  const rows = () => [...document.querySelectorAll('#transcript-list .t-line')].map(l => [...l.querySelectorAll('.t-text')].map(x => x.textContent));
+  it('dừng giữa chừng, chọn Bản dịch, dịch tiếp: công tắc ở lại; xong thì mọi dòng là bản dịch', async () => {
+    n.transcript = EN.map((x, i) => L('spk2', x, i * 5)); n.tr = { on: true }; auto = null; render(); save(); await tick(1300); asks[0]!.done('VI 1'); await tick(); stopNoteTranslate(n); await tick(1000); click($('[data-action="t-tr-view"][data-value="tr"]')); expect(rows()).toEqual([['VI 1'], [EN[1]], [EN[2]]]);
+    asks = []; click($('[data-action="t-tr-start"]')); await tick(100); expect($('[data-value="tr"]')!.getAttribute('aria-pressed')).toBe('true'); asks[0]!.done('VI 2'); await tick(); expect(rows()[1]).toEqual(['VI 2']); expect($('[data-value="tr"]')).not.toBeNull(); asks[1]!.done('VI 3'); await tick(3000);
+    expect(rows()).toEqual([['VI 1'], ['VI 2'], ['VI 3']]); expect(n.tr).toEqual({ on: true, done: true, view: 'tr' }); expect(notesOk([JSON.parse(JSON.stringify({ ...n, tr: { ...n.tr, open: true } }))])).toBe(true);
+  });
+  it.each(['tr', 'both'])('đang xem %s mà cả lời thoại được chép lại: dịch xong thì các dòng theo đúng công tắc; dòng đang sửa và nút đang có focus giữ nguyên', async v => {
+    click($(`[data-action="t-tr-view"][data-value="${v}"]`)); auto = null; n.transcript = ['New one.', 'New two.', 'New three.'].map((x, i) => L('spk2', x, i)); save(); render(); await tick(1500); expect(rows()).toEqual([['New one.'], ['New two.'], ['New three.']]);
+    startEdit(n.id, 1); const f = $('[data-tedit]')!; f.focus(); f.textContent = 'New tw'; asks[0]!.done('a'); await tick(); asks[1]!.done('b'); await tick(); asks[2]!.done('c'); await tick(3000);
+    expect($(`[data-value="${v}"]`)!.getAttribute('aria-pressed')).toBe('true'); const line = (i: number) => rows()[i]; expect([line(0), line(2)]).toEqual(v === 'tr' ? [['a'], ['c']] : [['New one.', 'a'], ['New three.', 'c']]); expect($('[data-tedit]')).toBe(f); expect(document.activeElement).toBe(f); expect(f.textContent).toBe('New tw');
+    // Lời thoại lại được thay mà màn không vẽ lại: các dòng về bản gốc trong lúc dịch
+    ui.tEdit = null; f.remove(); n.transcript.forEach((l: any, i: number) => { l[1] = `Again ${i}.`; }); save(); await tick(1500); expect(line(0)).toEqual(['Again 0.']);
+  });
+  it('dịch xong trong lúc nút tên người nói của một dòng đang có focus: dòng đó vẫn đổi, focus ở lại nút', async () => {
+    n.tr = { on: true, view: 'tr' }; n.transcript = [L('spk2', 'New one.', 0)]; auto = null; render(); save(); await tick(1500); $<HTMLButtonElement>('.t-line .t-spk')!.focus(); asks[0]!.done('a'); await tick(3000); expect(rows()).toEqual([['a']]); expect(document.activeElement).toBe($('.t-line .t-spk'));
+  });
   it('xoá lời thoại: bỏ trạng thái dịch', () => { const b = document.createElement('button'); b.dataset.action = 'clear-transcript'; b.dataset.note = n.id; $('#view')!.append(b); click(b); $('[data-action="confirm-ok"]')!.click(); expect(n.transcript).toEqual([]); expect(n.tr).toBeUndefined(); });
 });
 
@@ -159,7 +191,7 @@ describe('dữ liệu', () => {
     const f = readBackup(makeBackup()) as any; expect(f.ok, f.msg).toBe(true); expect(restoreBackup(f.data)).toBe('saved'); const m: any = state.notes.find(x => x.id === n.id); expect(m.transcript).toEqual(n.transcript); expect(m.transcript[0][4]).toBeNull(); expect(m.tr).toEqual({ on: true, done: true, view: 'both' }); expect(m.terms).toEqual(n.terms); expect(state.trash![0]!.transcript[0]![5]).toEqual({ s: EN[0], t: 'VI ' + EN[0] });
   });
   it.each([[null, true], [{ s: 1, t: 'x' }, false], [{ s: 'a', t: 'b' }, true], [{ s: 'a', t: 'b', c: 1 }, true], ['x', false]])('phần tử thứ 6 %j: đúng dạng = %s', (x, ok) => { expect(notesOk([{ ...blankNote('a'), transcript: [['me', 'a', 0, 1, null, x]] }])).toBe(ok); });
-  it.each([['tr', { on: 'yes' }], ['tr', { view: 'x' }], ['captions', [[1, 2]]], ['terms', { add: [1] }]])('trường %s sai dạng: file sao lưu bị từ chối, dữ liệu cũ nâng phiên bản thì bỏ trường', (k, v) => {
+  it.each([['tr', { on: 'yes' }], ['tr', { view: 'x' }], ['tr', { open: 1 }], ['captions', [[1, 2]]], ['terms', { add: [1] }]])('trường %s sai dạng: file sao lưu bị từ chối, dữ liệu cũ nâng phiên bản thì bỏ trường', (k, v) => {
     const bad = { ...blankNote('a'), transcript: [['me', 'a', 0, 1, null, { s: 2 }]], [k]: v }; expect(notesOk([{ ...bad, transcript: [] }])).toBe(false);
     const s: any = migrate({ ...JSON.parse(JSON.stringify(fresh())), notes: [bad], schemaVersion: 14 }); expect(s.schemaVersion).toBe(15); expect(s.notes[0][k]).toBeUndefined(); expect(s.notes[0].transcript).toEqual([['me', 'a', 0, 1, null]]);
   });
@@ -183,7 +215,19 @@ describe('cách xem, dấu khác phụ đề, sao chép và xuất', () => {
     click($('[data-action="copy-transcript"]')); await tick(); expect(copied).toContain(`${EN[0]}\nVI ${EN[0]}`); view('orig'); click($('[data-action="copy-transcript"]')); await tick(); expect(copied).not.toContain('VI ');
   });
   it('ẩn tên khi chia sẻ áp cho cả bản dịch', () => { n.transcript = [['spk2', 'Lan will test it.', 0, 1, null, { s: 'Lan will test it.', t: 'Lan sẽ thử.' }]]; n.tr = { on: true, done: true, view: 'tr' }; const html = sharePage(n, { transcript: true, redact: true } as any, {}).join(''); expect(html).toContain('sẽ thử'); expect(html).not.toContain('Lan sẽ'); });
-  it('đang tìm ở cách xem Bản dịch: hiện cả bản gốc, vì chỗ khớp nằm trong bản gốc', () => { view('tr'); ui.tBar = { id: n.id, q: 'ship', rep: '', cur: 0 } as any; render(); expect(text()[1]).toEqual([EN[1], 'VI ' + EN[1]]); });
+  const find = (q: string) => { const i = $<HTMLInputElement>('#t-find-q')!; i.value = q; findInput(i); }; const count = () => $('.t-find-count')!.textContent; const marks = () => [...document.querySelectorAll('#transcript-list mark')].map(x => x.textContent);
+  it('Tìm khi xem Bản dịch: thấy chữ của bản dịch; dòng khớp ở bản gốc hiện thêm bản gốc, dòng khác vẫn là bản dịch', () => {
+    n.transcript[0][5].t = 'Chào buổi sáng.'; n.transcript[1][5].t = 'Thứ Sáu ta phát hành.'; view('tr'); openFindBar(n.id); expect(text()[0]).toEqual(['Chào buổi sáng.']);
+    find('buoi sang'); expect(count()).toBe('1/1'); expect(marks()).toEqual(['buổi sáng']); expect(text()[0]).toEqual(['Chào buổi sáng.']);
+    find('ship'); expect(count()).toBe('1/1'); expect(marks()).toEqual(['ship']); expect(text()).toEqual([['Chào buổi sáng.'], [EN[1], 'Thứ Sáu ta phát hành.'], [EN[2]]]); expect($('[data-value="tr"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+  it('Tìm khi xem Song song: đếm cả hai bên, bản gốc trước; khi xem Bản gốc thì không đếm chữ của bản dịch', () => {
+    view('both'); openFindBar(n.id); find('good'); expect(count()).toBe('1/2'); expect(marks()).toEqual(['Good', 'Good']); find('vi good'); expect(count()).toBe('1/1'); closeFindBar(); view('orig'); openFindBar(n.id); find('vi good'); expect(count()).toBe('0/0');
+  });
+  it('Thay chỉ sửa bản gốc: chỗ khớp ở bản dịch thì báo rõ, không đổi chữ nào', () => {
+    view('both'); openFindBar(n.id); find('good'); ui.tBar.rep = 'Nice'; const tr = JSON.stringify(n.transcript.map((l: any) => l[5])); findStep(1); replaceOne(); expect(toasts().at(-1)).toContain('This text is in the translation'); expect(n.transcript[0][1]).toBe(EN[0]);
+    find('vi good'); replaceAll(); expect(toasts().at(-1)).toContain('This text is in the translation'); expect(JSON.stringify(n.transcript.map((l: any) => l[5]))).toBe(tr); find('good'); replaceOne(); expect(n.transcript[0][1]).toBe('Nice morning.');
+  });
   it.each(['orig', 'tr', 'both'])('sửa dòng ở cách xem %s: ô sửa chứa bản gốc', v => { view(v); startEdit(n.id, 0); expect($('[data-tedit]')!.textContent).toBe(EN[0]); });
   it('ghi chú trong thùng rác: đổi được cách xem, không có nút dịch hay menu', () => { n.tr.stopped = true; n.transcript[0][5] = undefined; const box = document.createElement('div'); box.innerHTML = readOnly(transcriptPaneHtml(n)); expect(box.querySelectorAll('[data-action="t-tr-view"]')).toHaveLength(3); expect(box.querySelector('[data-action="t-menu"], [data-action="t-tr-start"]')).toBeNull(); });
   it('trong lúc dịch lại, focus ở nút của dải không mất', async () => { view('tr'); const b = $<HTMLButtonElement>('[data-action="t-tr-view"][data-value="tr"]')!; b.focus(); n.transcript[0][1] = 'Hi all.'; save(); await tick(5000); expect((document.activeElement as HTMLElement).dataset.value).toBe('tr'); });

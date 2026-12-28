@@ -45,7 +45,7 @@ import { noteFolderItems } from './folders';
 import { tagClusterHtml } from './tags';
 import { langCode, WHISPER_LANGS, type WhisperLang } from '../transcript/whisper-lang';
 import { lineReader } from '../transcript/translated';
-import { rowText, termsItem, tMenuButton, trBarHtml } from './transcript-tr';
+import { rowText, rowView, termsItem, tMenuButton, trBarHtml } from './transcript-tr';
 import { lineToolsHtml, rowClass, rowName, rowTr, stage, stageOn } from '../recording/live-stage';
 import { canTranslate, translateMenuItem } from '../recording/live-translate';
 import { recSpeakers, renderRecLive } from './rec-live';
@@ -318,7 +318,7 @@ export function transcriptPaneHtml(n) {
   const wait = waitState(n);
   // Lời thoại dài chỉ render một cửa sổ dòng quanh chỗ đang xem (transcript/window.ts, #72)
   const w = n.transcript.length ? tWindow(n) : null; const lines = w ? windowLines(n, w) : '';
-  const body = lines ? `<div class="transcript" data-part="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" ${windowAttrs(n, w!)}>${lines}</div>`
+  const body = lines ? `<div class="transcript" data-part="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" data-tr="${esc(rowView(n))}" ${windowAttrs(n, w!)}>${lines}</div>`
     // Đang chép lời bằng whisper (#223): báo đang tạo và tiến độ, không báo "Chưa có lời thoại". Tiến độ cập nhật tại chỗ (data-wprogress), không vẽ lại
     : n.tsource === 'whisper-pending' && whisperRunning(n.id) ? `<div class="listen-state">${mascot('processing')}<strong data-wprogress="${esc(n.id)}" aria-live="polite">${whisperProgressText(n.id)}</strong><span class="small">${t('editor.t.creatingHint')}</span><button class="btn btn-sm" data-action="whisper-cancel" data-note="${esc(n.id)}">${t('common.cancel')}</button></div>`
     // Chờ model chép lời hay chờ tới lượt (#321): báo tiến độ, không mời ghi âm
@@ -535,11 +535,12 @@ export function tLine(line, i, n, tab = 0, playing = false, colors?: Map<string,
   const whoHtml = n && !inTrash(n) ? `<button type="button" class="t-spk" data-action="t-speaker" data-note="${esc(n.id)}" data-i="${esc(i)}" tabindex="-1" aria-haspopup="menu" aria-label="${t('transcript.edit.speakerBtn', { name: esc(who0) })}"><strong>${name}</strong></button>` : `<strong>${name}</strong>`;
   const edited = lineEdited(line) ? `<span class="t-edited">${t('transcript.edit.edited')}</span>` : '';
   // Bản dịch sau cuộc họp (#287) theo cách xem đang chọn. Sửa thì luôn sửa bản gốc
+  const found = (s: string) => (n && ui.tFind && ui.tFind.id === n.id ? highlight(s, ui.tFind.sq) : esc(s));
   const x = rowText(n, line); const fixed = x.changed ? `<span class="t-edited t-tr-changed">${t('transcript.tr.changed')}</span>` : '';
   const guess = n && isGuess(n, who) ? `<span class="t-guess">${t('transcript.voice.tag')}</span>` : '';
   const body = editingLine(n, line)
     ? `<span class="t-text is-editing" contenteditable="plaintext-only" tabindex="-1" role="textbox" aria-multiline="false" aria-label="${t('transcript.edit.fieldLabel', { n: i + 1, name: esc(who0) })}" aria-describedby="t-edit-hint" data-tedit="${esc(i)}" spellcheck="false">${esc(text)}</span><span class="sr-only" id="t-edit-hint">${t('transcript.edit.hint')}</span>`
-    : `<span class="t-text"${!x.both && x.lang ? ` lang="${esc(x.lang)}"` : ''}>${n && ui.tFind && ui.tFind.id === n.id ? highlight(x.text, ui.tFind.sq) : esc(x.text)}</span>${x.tr ? `<span class="t-text t-side" lang="${esc(x.lang)}">${esc(x.tr)}</span>` : ''}`;
+    : `<span class="t-text"${!x.both && x.lang ? ` lang="${esc(x.lang)}"` : ''}>${found(x.text)}</span>${x.tr ? `<span class="t-text t-side" lang="${esc(x.lang)}">${found(x.tr)}</span>` : ''}`;
   // Lúc đang ghi (#287): bản dịch ngay sau câu gốc, live-stage.ts điền khi tới
   const tr = n ? rowTr(n, line) : null;
   const cur = n && barCurLine(n) === i ? ' is-find-cur' : '';

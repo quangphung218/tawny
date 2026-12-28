@@ -169,6 +169,7 @@ export default {
   'find.replace': 'Replace',
   'find.replaceAll': 'Replace all',
   'find.none': 'No matches.',
+  'find.origOnly': 'This text is in the translation. You can replace only the original text.',
   'find.emptyLine': 'Not replaced: the line would be empty.',
   'find.replacedOne': 'Replaced 1 match.',
   'find.replacedAll': 'Replaced {count, plural, one {# match} other {# matches}} in {lines, plural, one {# line} other {# lines}}.',

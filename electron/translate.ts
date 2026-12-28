@@ -23,6 +23,8 @@ const READY_MS = 60_000;
 const MAX_CRASHES = 3;
 /** Một câu lâu hơn chừng này thì renderer đã bỏ (LATE_MS ở src/transcript/translate.ts) */
 const ANSWER_MS = 10_000;
+/** Câu của việc 'note': máy không có GPU cần tới 10 giây cho một câu dài (đo trên M2 chỉ dùng CPU, #287) */
+const NOTE_ANSWER_MS = 30_000;
 /** Việc 'note' không gửi câu nào lâu chừng này: trang đã nạp lại hay bị lỗi, server không được chạy tiếp */
 export const NOTE_IDLE_MS = 60_000;
 export type TranslateFor = 'live' | 'note';
@@ -118,7 +120,7 @@ export function translateRec(active: boolean) { if (recording && !active) void s
 async function answer(a: TranslateAsk, signal: AbortSignal): Promise<string | null> {
   if (!(await ensure()) || !running(server) || signal.aborted) return null;
   const { base, key } = server;
-  const res = await fetch(base + '/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(requestBody(a)), signal: AbortSignal.any([signal, AbortSignal.timeout(ANSWER_MS)]) });
+  const res = await fetch(base + '/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(requestBody(a)), signal: AbortSignal.any([signal, AbortSignal.timeout(a.note ? NOTE_ANSWER_MS : ANSWER_MS)]) });
   if (!res.ok) { await res.body?.cancel(); return null; }
   const c = ((await res.json()) as any)?.choices?.[0];
   // Hết số token tối đa: câu dịch bị cắt giữa chừng

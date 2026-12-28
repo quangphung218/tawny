@@ -14,8 +14,8 @@ export function dropTranslation(n: Note) { delete n.tr; delete n.captions; }
 export function lineTranslation(l: TranscriptLine): LineTranslation | null { const x = l[5]; return x && x.s === l[1] ? x : null; }
 /** Dòng chưa được dịch. Dòng không có chữ cái nào thì không cần */
 export const needsTranslation = (l: TranscriptLine) => !lineTranslation(l) && /\p{L}/u.test(l[1]);
-/** Có công tắc cách xem: đã dịch hết ít nhất một lần, hay người dùng đã dừng giữa chừng, và còn dòng có bản dịch */
-export function trReady(n: Lines): boolean { return !!(n.tr?.done || n.tr?.stopped) && n.transcript.some(l => lineTranslation(l)?.t); }
+/** Có công tắc cách xem: đã dịch hết ít nhất một lần, hay người dùng đã dừng giữa chừng (open: rồi dịch tiếp), và còn dòng có bản dịch */
+export function trReady(n: Lines): boolean { return !!(n.tr?.done || n.tr?.stopped || n.tr?.open) && n.transcript.some(l => lineTranslation(l)?.t); }
 export function trView(n: Lines): TrView { return n.tr?.view && trReady(n) ? n.tr.view : 'orig'; }
 
 export interface ShownLine { text: string; /** bản dịch đi kèm, chỉ khi xem song song */ tr: string }

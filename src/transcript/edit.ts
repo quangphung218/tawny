@@ -18,6 +18,7 @@ import { render } from '../router';
 import { focusTLine } from '../screens/editor';
 import { t } from '../i18n';
 import { trackOf } from './channels';
+import { lineTranslation, trView } from './translated';
 import { diarizeRunning } from './diarize';
 import { liveTailBusy, needsRedo } from './live';
 import { whisperRunning } from './whisper';
@@ -255,7 +256,8 @@ export function newSpeakerSubmit(f: HTMLFormElement) {
 /* ---------- Tìm và thay ----------
    ui.tBar = { id, q, rep, cur, offer }: thanh tìm của khung lời thoại. Tô chỗ khớp dùng chung ui.tFind (#74) với
    cùng luật gấp dấu như ô tìm ghi chú (data/search.ts). */
-export type TMatch = { line: number; start: number; end: number };
+/** tr: chỗ khớp nằm trong bản dịch (#287) */
+export type TMatch = { line: number; start: number; end: number; tr?: true };
 /** Mọi chỗ khớp trong lời thoại. Lọc dòng bằng chữ đã gấp trước (rẻ) rồi mới tính vị trí (đắt) */
 export function transcriptMatches(lines: Line[], q: SearchQuery | null): TMatch[] {
   const out: TMatch[] = []; if (!q || !q.needle) return out;
@@ -289,7 +291,19 @@ export function keepMatch(n: any, change: () => void) {
   const k = transcriptMatches(n.transcript, q).findIndex(x => x.line === i && x.start === m.start); if (k >= 0) b.cur = k;
 }
 function barQuery() { return ui.tBar ? searchQuery(ui.tBar.q, true) : null; }
-export function barMatches(n: any) { const b = bar(n); return b ? transcriptMatches(n.transcript, searchQuery(b.q, true)) : []; }
+/** Mọi chỗ khớp của thanh tìm. Đang xem bản dịch thì tìm cả trong bản dịch (#287); trong một dòng, bản gốc đứng trước */
+export function barMatches(n: any): TMatch[] {
+  const b = bar(n); if (!b) return [];
+  const orig: string[] = n.transcript.map((l: Line) => l[1]); const tr: string[] = trView(n) === 'orig' ? [] : n.transcript.map((l: Line) => lineTranslation(l)?.t || '');
+  const same = (x: string[], y: string[]) => x.length === y.length && x.every((s, i) => s === y[i]);
+  if (found && found.q === b.q && same(found.orig, orig) && same(found.tr, tr)) return found.out;
+  const q = searchQuery(b.q, true); const find = (x: string[]) => transcriptMatches(x.map(s => ['', s] as Line), q); const inTr = find(tr).map(m => ({ ...m, tr: true as const }));
+  const out = inTr.length ? [...find(orig), ...inTr].sort((x, y) => x.line - y.line) : find(orig); found = { q: b.q, orig, tr, out }; return out;
+}
+/** Lượt tìm gần nhất. Mỗi dòng vẽ ra hỏi lại một lần (barCurLine), tìm lại cả lời thoại dài mỗi lần thì gõ ở ô Tìm bị chậm */
+let found: { q: string; orig: string[]; tr: string[]; out: TMatch[] } | null = null;
+/** Thay chỉ sửa bản gốc: bản dịch do model viết, sửa bản gốc thì app dịch lại */
+const onlyOriginal = () => toast(t('transcript.find.origOnly'), 'info', 4000);
 /** Dòng của chỗ khớp đang chọn (tLine tô nền), -1 nếu không có */
 export function barCurLine(n: any) { const b = bar(n); if (!b) return -1; const ms = barMatches(n); return ms.length ? ms[Math.min(b.cur, ms.length - 1)].line : -1; }
 function syncHighlight(n: any) {
@@ -336,8 +350,8 @@ export function findStep(dir: 1 | -1) {
 export function replaceOne() {
   const b = ui.tBar; if (!b) return; const n = noteById(b.id); const q = barQuery(); if (!n || !q) return;
   if (editBlocked(n.id)) { blockedToast(); return; }
-  const ms = transcriptMatches(n.transcript, q); if (!ms.length) return;
-  const m = ms[Math.min(b.cur, ms.length - 1)];
+  const ms = barMatches(n); if (!ms.length) return;
+  const m = ms[Math.min(b.cur, ms.length - 1)]!; if (m.tr) { onlyOriginal(); return; }
   const { changes, count } = replaceIn(n.transcript, q, b.rep, m);
   if (!count) { toast(t('transcript.find.emptyLine'), 'info', 3000); return; }
   touched(n, changes.length); save(); render(); revealCur(n, false);
@@ -347,7 +361,7 @@ export function replaceAll() {
   const b = ui.tBar; if (!b) return; const n = noteById(b.id); const q = barQuery(); if (!n || !q) return;
   if (editBlocked(n.id)) { blockedToast(); return; }
   const { changes, count } = replaceIn(n.transcript, q, b.rep);
-  if (!count) { toast(t('transcript.find.none'), 'info', 2500); return; }
+  if (!count) { if (barMatches(n).some(m => m.tr)) onlyOriginal(); else toast(t('transcript.find.none'), 'info', 2500); return; }
   touched(n, changes.length); save();
   const word = cleanText(b.rep);
   b.cur = 0; b.offer = count >= VOCAB_MIN && word && !inVocab(word) ? word : '';

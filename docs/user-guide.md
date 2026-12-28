@@ -423,7 +423,7 @@ Tawny can translate the full transcript of a note after the meeting. English and
 - If **Translate** was on during the recording, the translation starts automatically when the transcript is ready.
 - If not, open the **⋯** menu of the transcript and select **Translate the transcript** (*Dịch lời thoại*).
 
-When the translation is ready, select a view above the transcript: **Original** (*Bản gốc*), **Translation** (*Bản dịch*), or **Side by side** (*Song song*). Copy and export use the selected view.
+When the translation is ready, select a view above the transcript: **Original** (*Bản gốc*), **Translation** (*Bản dịch*), or **Side by side** (*Song song*). Copy and export use the selected view. In **Translation** and **Side by side**, **Find and replace in transcript** also finds text in the translation. **Replace** changes only the original text.
 
 - A line with **Changed from the live caption** has a different translation than the caption that you saw during the meeting.
 - If you edit a line, Tawny translates only that line again.
