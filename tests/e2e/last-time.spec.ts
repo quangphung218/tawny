@@ -3,7 +3,7 @@ import { BASE_SETTINGS, FAKE_MEDIA_ARGS, INTERVIEW_ID, noteOf, openApp, passPrec
 
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
-/* #276: họp lặp. Trang chủ hiện việc còn mở của buổi trước dưới dải Cuộc họp tiếp theo; bắt đầu ghi thì ghi chú mới có mục
+/* #276: họp lặp. Trang chủ hiện việc còn mở của buổi trước ở thẻ trong vùng màu (#352); bắt đầu ghi thì ghi chú mới có mục
    "From last time". openApp: giờ cố định 2026-10-02 13:45, dữ liệu mẫu. Cuộc họp tiếp theo là ghi chú lịch 14:00 (INTERVIEW_ID):
    đổi thành "Weekly product sync" và thêm buổi tuần trước cùng tiêu đề, cùng người dự, đã tóm tắt. */
 const PREV = 'n-weekly-prev';
@@ -26,34 +26,34 @@ const ITEMS = [
   { text: 'Check the login bug on Android tablets with the QA team before Friday', done: false },
   { text: 'Share last sprint numbers', done: false },
 ];
-const box = (page: Page) => page.locator('#view .next-strip .last-open');
+const box = (page: Page) => page.locator('#view .home-hero .last-open');
 
-test('Trang chủ hiện "Open from last time (3)"; tích một việc thì số giảm và việc trong ghi chú cũ xong', async ({ page }) => {
+test('Trang chủ hiện "Still open from last time" với 3 việc; tích một việc thì cả hai danh sách và ghi chú cũ cùng đổi', async ({ page }) => {
   await openApp(page);
   await seedWeekly(page, ITEMS);
-  await expect(box(page).locator('h3')).toHaveText('Open from last time (3)');
+  await expect(box(page).locator('h2')).toHaveText('Still open from last time');
   await expect(box(page).locator('.check-text-main')).toHaveText([ITEMS[0].text, ITEMS[2].text, ITEMS[3].text]);
-  await expect(box(page).locator('.last-open-head a')).toHaveAttribute('href', `#/note/${PREV}`);
+  await expect(box(page).locator('h2 a')).toHaveAttribute('href', `#/note/${PREV}`);
   await box(page).locator('label.check').first().click();
-  await expect(box(page).locator('h3')).toHaveText('Open from last time (2)');
   await expect(box(page).locator('input').first()).toBeChecked();
+  await expect(page.locator(`.home-side input[data-note="${PREV}"][data-index="0"]`)).toBeChecked();
   await expect.poll(async () => (await noteOf(page, PREV)).enhanced.actions[0].done).toBe(true);
   // Tải lại: đã lưu, khối vẽ lại với 2 việc
   await page.reload();
-  await expect(box(page).locator('h3')).toHaveText('Open from last time (2)');
+  await expect(box(page).locator('.check-text-main')).toHaveText([ITEMS[2].text, ITEMS[3].text]);
 });
 
 test('buổi trước không còn việc mở: không có khối', async ({ page }) => {
   await openApp(page);
   await seedWeekly(page, ITEMS.map(a => ({ ...a, done: true })));
-  await expect(page.locator('#view .next-strip')).toBeVisible();
+  await expect(page.locator('#view .home-hero')).toBeVisible();
   await expect(box(page)).toHaveCount(0);
 });
 
-test('bắt đầu ghi từ dải Cuộc họp tiếp theo: ghi chú mới có mục "From last time", một lần', async ({ page }) => {
+test('bắt đầu ghi từ vùng màu: ghi chú mới có mục "From last time", một lần', async ({ page }) => {
   await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
   await seedWeekly(page, ITEMS);
-  await page.locator('#view .next-strip a.btn[href*="rec=1"]').click();
+  await page.locator('#view .home-hero a.btn[href*="rec=1"]').click();
   await passPrecheck(page);
   await waitRecording(page);
   const area = page.locator('#notes-area');
@@ -73,7 +73,7 @@ test('360px: khối nằm trong màn, chữ xuống dòng, không bị cắt', a
   const b = await box(page).boundingBox();
   expect(b!.x).toBeGreaterThanOrEqual(0);
   expect(b!.x + b!.width).toBeLessThanOrEqual(360);
-  const clipped = await box(page).evaluate(root => [...root.querySelectorAll<HTMLElement>('h3, a, .check-text-main')]
+  const clipped = await box(page).evaluate(root => [...root.querySelectorAll<HTMLElement>('h2, a, .check-text-main')]
     .filter(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > root.getBoundingClientRect().right + 1).map(el => el.textContent));
   expect(clipped).toEqual([]);
 });

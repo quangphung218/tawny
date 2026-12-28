@@ -32,7 +32,7 @@ describe.each([
   it('Trang chủ, Ghi chú, Việc cần làm: không dòng nào có nhãn Mẫu', () => {
     for (const hash of ['#/home', '#/notes', '#/tasks']) {
       open(hash);
-      expect($$('.note-row, .today-row, .task-group-title').length, hash).toBeGreaterThan(0);
+      expect($$('.note-row, .result, .task-group-title').length, hash).toBeGreaterThan(0);
       expect(document.body.innerHTML, hash).not.toMatch(/badge-sample|row-badges/);
     }
     open('#/notes');

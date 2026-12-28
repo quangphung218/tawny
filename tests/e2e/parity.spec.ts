@@ -109,7 +109,7 @@ async function dropCalmLayer(ctx: BrowserContext) {
 }
 /* #188: Trang chủ dựng lại (đầu màn: ngày, lời chào, một nút Ghi âm; dải Cuộc họp tiếp theo; Hôm nay + Gần đây | Việc cần làm),
    bỏ thẻ số liệu, Mẹo nhanh và khung Hỏi. Cả màn cố ý khác prototype: bỏ hẳn nội dung màn ở #/home và ảnh bảng lệnh (vẫn so thanh bên,
-   thanh dưới và khung). Hành vi do tests/unit/home-today.test.ts và tests/e2e/home.spec.ts kiểm, độ tương phản do a11y.spec.ts.
+   thanh dưới và khung). #352 đổi tiếp màn này (vùng màu, đường chấm của ngày, Vừa họp xong): vẫn bỏ cả màn. Hành vi do tests/unit/home-today.test.ts, home-day.test.ts và tests/e2e/home.spec.ts kiểm, độ tương phản do a11y.spec.ts.
    Ô nhập của bảng lệnh đổi chữ gợi ý ("Tìm hoặc hỏi…", vì ⌘K nhận cả câu hỏi): ẩn (giữ chỗ). */
 const HOME_188 = ['#view > .screen'];
 const PALETTE_INPUT_188 = ['#palette-root .palette-input'];

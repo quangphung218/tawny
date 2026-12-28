@@ -63,7 +63,7 @@ test('OB-05 gõ tên rồi bấm Bắt đầu bằng chuột: vào Trang chủ, 
   await expect(page).toHaveURL(/#\/home$/);
   await expect(page.locator('#app')).toBeVisible();
   await expect(toastWith(page, 'Welcome, Alex Morgan. You can change calendars, note templates and language in Settings.')).toBeVisible();
-  await expect(page.locator('#home-title')).toContainText('Alex Morgan');
+  await expect(page.locator('#home-hello')).toContainText('Alex Morgan');
   const s = await settingsOf(page);
   expect(s.onboarded).toBe(true);
   expect(s.name).toBe('Alex Morgan');

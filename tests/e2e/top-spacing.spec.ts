@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { firstBoxGap, firstTextGap, MIN_GAP } from './top-gap';
 
 /* #214: chữ đầu tiên của mỗi màn chính cách đỉnh vùng nội dung (.main) từ 24px trở lên.
-   Khổ ≥1024px bỏ đệm trên của .screen; các màn bù bằng .screen-head hay .editor (var(--s6)), Trang chủ bù ở screen-home.css.
+   Khổ ≥1024px bỏ đệm trên của .screen; các màn bù bằng .screen-head hay .editor (var(--s6)), Trang chủ có đệm của vùng màu (screen-home.css).
    Cách đo: tests/e2e/top-gap.ts. Ghi chú đang ghi âm: tests/e2e/recording/status-live.spec.ts. */
 const STORE_KEY = 'tawny-v1';
 

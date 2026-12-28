@@ -55,3 +55,10 @@ describe('meetingLang × uiLang × language × prompt đã lưu', () => {
     expect(isDefaultPrompt(CUSTOM)).toBe(false);
   });
 });
+
+describe('quyết định ngắn cho dòng kết quả ở Trang chủ (#352)', () => {
+  it.each([['en', /quyet_dinh as one short sentence.*15 words at most.*keep every number, name and date.*Split.*drop none/], ['vi', /quyet_dinh thành một câu ngắn.*tối đa 15 từ.*giữ đủ con số, tên và ngày.*tách thành nhiều mục, không bỏ ý nào/]] as const)('%s: xin câu ngắn, không bỏ ý; khuôn JSON giữ nguyên', (lang, rule) => {
+    expect(tIn(lang, 'prompts.timeRule')).toMatch(rule);
+    const shape = JSON.parse(tIn(lang, 'prompts.schema')); expect(Object.keys(shape)).toEqual(['tong_quan', 'diem_chinh', 'quyet_dinh', 'viec_can_lam', 'cau_hoi', 'thu_muc']); expect(shape.quyet_dinh).toEqual(['...']);
+  });
+});

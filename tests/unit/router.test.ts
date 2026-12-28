@@ -11,6 +11,8 @@ import { focusKey, go, render, route } from '../../src/router';
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
 const view = () => document.querySelector('#view')!;
 /** HTML trang chủ sau khi trình duyệt phân tích (để so với #view). */
+/* Đường chấm của ngày vẽ sau render() (screens/home-day.ts), nên bỏ nội dung của nó khi so với HTML của màn */
+const homeInView = () => { const d = view().cloneNode(true) as HTMLElement; const box = d.querySelector('#day-box')!; expect(box.childElementCount).toBe(2); box.innerHTML = ''; return d.innerHTML; };
 const homeHtml = () => { const d = document.createElement('div'); d.innerHTML = renderHome(); return d.innerHTML; };
 
 describe('router: route() đọc hash dạng #/<tên>/<tham số> (ban-giao-dev mục 3)', () => {
@@ -66,7 +68,7 @@ describe('router: render() chọn màn theo route', () => {
 
   it('mỗi route chính vẽ đúng màn vào #view', () => {
     open('#/home');
-    expect(view().innerHTML).toBe(homeHtml());
+    expect(homeInView()).toBe(homeHtml());
     open('#/note/n-retro');
     expect((document.querySelector('#note-title-input') as HTMLInputElement).value).toBe(state.notes.find(n => n.id === 'n-retro')!.title);
     open('#/note/khong-co');
@@ -75,7 +77,7 @@ describe('router: render() chọn màn theo route', () => {
 
   it('route lạ vẽ trang chủ, không báo lỗi', () => {
     open('#/khong-ton-tai/123');
-    expect(view().innerHTML).toBe(homeHtml());
+    expect(homeInView()).toBe(homeHtml());
     expect(ui.current).toBe('#/khong-ton-tai/123');
   });
 

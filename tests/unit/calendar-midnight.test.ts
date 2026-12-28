@@ -44,37 +44,36 @@ describe('cuộc họp kết thúc lúc 0 giờ', () => {
     });
   }
 
-  it('Trang chủ hiện dải cuộc họp hiện tại với nút Ghi âm', () => {
+  it('Trang chủ hiện cuộc họp hiện tại với nút Ghi âm', () => {
     const n = synced(`${D1}T22:23`, `${D2}T00:00`);
     at(`${D1}T22:33`); history.replaceState(null, '', '#/home'); render();
-    const strip = document.querySelector<HTMLElement>('.next-strip')!;
+    const strip = document.querySelector<HTMLElement>('.home-hero')!;
     expect(strip.dataset.status).toBe('ongoing');
     expect(strip.querySelector(`a[href="#/note/${n.id}?rec=1"]`)).not.toBeNull();
   });
 });
 
 describe('cuộc họp kéo qua 0 giờ', () => {
-  it('sau 0 giờ vẫn đang diễn ra, nằm trong Hôm nay, không nằm trong Gần đây; hết giờ thì về Gần đây', () => {
+  it('sau 0 giờ vẫn đang diễn ra, nằm trên đường chấm của ngày, không nằm trong Vừa họp xong; hết giờ thì vào Vừa họp xong', () => {
     const n = synced(`${D1}T23:00`, `${D2}T01:00`);
     expect(n).toMatchObject({ date: D1, start: '23:00', end: '01:00', endDate: D2 });
     at(`${D2}T00:30`); history.replaceState(null, '', '#/home'); render();
     expect(meetingStatus(n)).toBe('ongoing');
     expect(ongoingCalNote()?.id).toBe(n.id);
-    const strip = document.querySelector<HTMLElement>('.next-strip')!;
-    expect(strip.textContent).toContain('Started 90 min ago · 23:00');
-    expect(document.querySelectorAll('.today-list .today-row')).toHaveLength(1);
-    expect(document.querySelector('.home-main .note-row')).toBeNull();
+    expect(document.querySelector('#home-when')?.textContent).toBe('Started 90 min ago');
+    expect(document.querySelectorAll('#day-list a')).toHaveLength(1);
+    expect(document.querySelector('.result')).toBeNull();
     expect(document.querySelector('.nav-item[href="#/home"] .nav-count')?.textContent).toBe('1');
     at(`${D2}T01:00`); render();
-    expect(document.querySelector('.next-strip')).toBeNull();
-    expect(document.querySelectorAll('.home-main .note-row')).toHaveLength(1);
+    expect(document.querySelector<HTMLElement>('.home-hero')?.dataset.status).not.toBe('ongoing');
+    expect(document.querySelectorAll('.result')).toHaveLength(1);
   });
 
-  it('cuộc họp từ hôm trước đứng trước cuộc họp chưa tới giờ của hôm nay trong dải Cuộc họp tiếp theo', () => {
+  it('cuộc họp từ hôm trước đứng trước cuộc họp chưa tới giờ của hôm nay trong vùng màu', () => {
     const a = synced(`${D1}T23:00`, `${D2}T01:00`);
     state.notes.push({ ...a, id: 'cal-sang', start: '09:00', end: '09:30', date: D2, endDate: undefined });
     at(`${D2}T00:30`); history.replaceState(null, '', '#/home'); render();
-    expect(document.querySelector('.next-strip a')?.getAttribute('href')).toBe(`#/note/${a.id}`);
+    expect(document.querySelector('.home-hero h1 a')?.getAttribute('href')).toBe(`#/note/${a.id}`);
   });
 
   it('dài hơn một ngày: chưa kết thúc cho tới đúng ngày kết thúc', () => {
@@ -85,13 +84,15 @@ describe('cuộc họp kéo qua 0 giờ', () => {
     at(`${D3}T10:00`); expect(meetingStatus(n)).toBe('empty');
   });
 
-  it('ca trực nhiều ngày: không chiếm dải Cuộc họp tiếp theo của cuộc họp khác, ghi âm nhanh không ghi vào đó', () => {
+  it('ca trực nhiều ngày: không chiếm vùng màu của cuộc họp khác, ghi âm nhanh không ghi vào đó', () => {
     const shift = synced(`${D1}T09:00`, `${D3}T09:00`);
     at(`${D2}T13:45`); history.replaceState(null, '', '#/home'); render();
-    expect(document.querySelector('.next-strip a')?.getAttribute('href')).toBe(`#/note/${shift.id}`);
+    // Chỉ còn ca trực: Ghi âm tạo ghi chú mới, ca trực mở được từ đường chấm của ngày
+    expect(document.querySelector('.home-hero h1 a')).toBeNull(); expect(document.querySelector<HTMLElement>('#view .btn-primary')?.dataset.action).toBe('new-rec');
+    expect(document.querySelector(`#day-list a[href="#/note/${shift.id}"]`)).not.toBeNull();
     expect(ongoingCalNote()).toBeNull();
     state.notes.push({ ...shift, id: 'cal-hop', start: '14:00', end: '14:30', date: D2, endDate: undefined }); render();
-    expect(document.querySelector('.next-strip a')?.getAttribute('href')).toBe('#/note/cal-hop');
+    expect(document.querySelector('.home-hero h1 a')?.getAttribute('href')).toBe('#/note/cal-hop');
     at(`${D2}T13:55`); expect(ongoingCalNote()?.id).toBe('cal-hop');
   });
 

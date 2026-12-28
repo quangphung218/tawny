@@ -49,11 +49,11 @@ export function lastMatching(n: Note, notes: Note[] = state.notes): Note | null 
 }
 
 export interface OpenFromLast { prev: Note; items: { action: ActionItem; index: number }[] }
-/** Việc còn mở của buổi trước. Không có buổi trước, hoặc buổi đó không còn việc mở: null. */
-export function openFromLast(n: Note, notes: Note[] = state.notes): OpenFromLast | null {
+/** Việc còn mở của buổi trước. Không có buổi trước, hoặc buổi đó không còn việc mở: null. keep: việc đã xong mà vẫn giữ (vừa tích ở Trang chủ). */
+export function openFromLast(n: Note, notes: Note[] = state.notes, keep: (prev: Note, a: ActionItem) => boolean = () => false): OpenFromLast | null {
   const prev = lastMatching(n, notes);
   if (!prev) return null;
-  const items = (prev.enhanced?.actions || []).map((action, index) => ({ action, index })).filter(x => !x.action.done);
+  const items = (prev.enhanced?.actions || []).map((action, index) => ({ action, index })).filter(x => !x.action.done || keep(prev, x.action));
   return items.length ? { prev, items } : null;
 }
 

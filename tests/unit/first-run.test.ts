@@ -112,7 +112,7 @@ describe('first-run: chỉ ob-finish tạo settings.firstRun', () => {
     expect($('.sample-bar')?.textContent).toContain(`Viewing ${makeNotes().length} sample notes. Notes you create won’t be deleted.`);
     expect($('.sample-bar [data-action="sample-clear"]')?.textContent).toBe('Delete sample data');
     expect($('.start-card')).toBeNull();
-    expect($('[data-action="new-rec"]')?.closest('.home-head')).not.toBeNull();
+    expect($('[data-action="new-rec"]')?.closest('.home-hero')).not.toBeNull();
   });
 
   it('người dùng đã onboard từ trước không thấy dải mẫu', () => {

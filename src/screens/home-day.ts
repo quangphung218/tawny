@@ -1,8 +1,7 @@
 import { nowMinutes, todayISO } from '../core/clock';
 import { $, esc, setText } from '../core/dom';
 import { rec } from '../core/state';
-import { sortedNotes } from '../data/query';
-import { isLongEvent, meetingStatus, minutesPastEnd, minutesPastStart } from '../data/query';
+import { isLongEvent, meetingStatus, minutesPastEnd, minutesPastStart, sortedNotes } from '../data/query';
 import type { Note } from '../data/types';
 import { onWindowShown, windowHidden } from '../desktop/window-shown';
 import { t } from '../i18n';
@@ -10,7 +9,7 @@ import { waveColumns, waveReach } from '../recording/wave';
 import { render } from '../router';
 import { mascot } from '../shell/widgets';
 import { bars, readTalk } from '../transcript/strip';
-import { helloText, homeNow, type HomeNow, todayMeetings, whenText } from './home';
+import { helloText, homeLeft, homeNow, recorded, todayMeetings, whenText } from './home';
 
 /* =====================================================================
    ĐƯỜNG CHẤM CỦA NGÀY (#352): mỗi cuộc họp hôm nay ở đúng giờ của nó trên mép dưới của vùng màu, cú đứng ở giờ hiện tại.
@@ -73,7 +72,7 @@ const ownState = (n: Note): DayState => (rec.active && rec.noteId === n.id ? 'li
 /** Cuộc họp trong lịch và ghi chú tự tạo của hôm nay, theo giờ */
 export function dayEntries(): Entry[] {
   const now = nowMinutes(); const day = todayISO();
-  const meetings = todayMeetings().map((note): Entry => ({ id: note.id, note, state: meetingStatus(note) as DayState, long: isLongEvent(note), from: now - minutesPastStart(note), to: now - minutesPastEnd(note) }));
+  const meetings = todayMeetings().map((note): Entry => ({ id: note.id, note, state: recorded(note) ? (note.enhanced ? 'done' : 'raw') : meetingStatus(note) as DayState, long: isLongEvent(note), from: now - minutesPastStart(note), to: now - minutesPastEnd(note) }));
   const own = sortedNotes().filter(n => n.date === day && !n.calendar && n.start).map((note): Entry => { const from = now - minutesPastStart(note); const state = ownState(note); return { id: note.id, note, state, from, to: state === 'live' ? now : from + (note.duration || 0) }; });
   return [...meetings, ...own].map(x => { const from = clamp(x.from, 0, 1439); return { ...x, from, to: clamp(x.to, from, 1440) }; }).sort((a, b) => a.from - b.from);
 }
@@ -83,10 +82,16 @@ const WAVE = { step: 5, dot: 3, height: 34 };
 const waves = new WeakMap<Note, { key: string; d: string }>();
 /** Số lần đọc lại lời thoại để tính sóng, cho test */
 export const dayStats = { reads: 0 };
-/** Đường vẽ của sóng rộng w px. Nhớ theo ghi chú: lời thoại dài chỉ đọc lại khi nó hay bề rộng đổi. '' khi lời thoại không có mốc giờ. */
+/** Dấu của lời thoại: dòng bị sửa tại chỗ (sửa câu, đổi người nói, xoá dòng, chép lại) nên object ghi chú không cho biết nó đã đổi */
+function mark(n: Note): string {
+  let h = n.transcript.length; const add = (v: number) => { h = (Math.imul(h, 31) + Math.round(v * 100)) | 0; };
+  for (const [who, text, from, to] of n.transcript) { add(String(text).length); add(from ?? -1); add(to ?? -1); add(String(who).length); add(String(who).charCodeAt(String(who).length - 1) || 0); }
+  return `${n.transcript.length}|${h}`;
+}
+/** Đường vẽ của sóng rộng w px. Nhớ theo ghi chú: lời thoại dài chỉ đọc lại khi nó, file ghi âm hay bề rộng đổi. '' khi lời thoại không có mốc giờ. */
 function wavePath(n: Note, w: number): string {
-  if (!n.transcript.length) return ''; const { count, x0 } = waveColumns(w + 16, WAVE); const last = n.transcript[n.transcript.length - 1]!;
-  const key = `${count}|${Math.round(w)}|${n.transcript.length}|${last[2]}|${last[3]}|${String(last[1]).length}`; const hit = waves.get(n); if (hit?.key === key) return hit.d;
+  if (!n.transcript.length) return ''; const { count, x0 } = waveColumns(w + 16, WAVE);
+  const key = `${count}|${Math.round(w)}|${n.audio?.duration || 0}|${mark(n)}`; const hit = waves.get(n); if (hit?.key === key) return hit.d;
   dayStats.reads++; const mid = WAVE.height / 2; const n1 = (v: number) => Math.round(v * 10) / 10;
   const d = bars(readTalk(n.transcript, n.audio?.duration || 0), count).map((b, i) => { const r = waveReach(b.height, WAVE) - WAVE.dot / 2; return `M${n1(x0 - 8 + i * WAVE.step)} ${n1(mid - r)}v${n1(Math.max(0.01, 2 * r))}`; }).join('');
   waves.set(n, { key, d }); return d;
@@ -94,7 +99,7 @@ function wavePath(n: Note, w: number): string {
 
 /* ---------- Phần vẽ ---------- */
 /** Khung của đường chấm trong HTML của màn; nội dung do drawDay vẽ khi biết bề rộng */
-export const dayHtml = (now: HomeNow) => `<section class="home-day" data-ground="${now.kind === 'live' ? 'blue' : now.kind === 'soon' || now.kind === 'ongoing' ? 'sun' : 'calm'}" aria-label="${t('home.day')}"><div id="day-box" data-keep></div></section>`;
+export const dayHtml = () => `<section class="home-day" aria-label="${t('home.day')}"><div id="day-box" data-keep></div></section>`;
 const past = (s: DayState) => s === 'done' || s === 'raw' || s === 'empty';
 const px = (v: number) => `${Math.round(v * 10) / 10}px`;
 
@@ -112,7 +117,7 @@ let drawn = '';
 
 /** Vẽ đường chấm. walk: cú đi tới chỗ mới (chỉ khi sang phút); còn lại cú ở ngay chỗ đúng. HTML không đổi thì không đụng trang. */
 export function drawDay(walk = false) {
-  const box = $('#day-box') as HTMLElement | null; if (!box) { stop(); return; }
+  const box = $('#day-box') as HTMLElement | null; if (!box) { stop(); homeLeft(); return; }
   const W = box.clientWidth || Math.max(280, innerWidth - 96); const now = homeNow(); const items = dayEntries(); const range = dayRange(items); const boxes = layout(items, range, W);
   const target = now.note && now.kind !== 'later' ? items.findIndex(e => e.id === now.note!.id) : -1; const nextUp = now.note ? items.findIndex(e => e.id === now.note!.id) : -1;
   const times = labels(boxes, W, nextUp).map((x, i) => (items[i]!.state === 'live' ? null : x)); // cuộc đang ghi có đồng hồ ở vùng màu
@@ -132,8 +137,8 @@ export function drawDay(walk = false) {
 /** Cú cao hơn đệm dưới của vùng màu: nút hay thẻ nằm đúng trên đầu cú thì vùng màu cao thêm (class has-owl) */
 function makeRoom(box: HTMLElement, x: number, size: number) {
   const hero = $('.home-hero') as HTMLElement | null; if (!hero) return; hero.classList.remove('has-owl');
-  const b = box.getBoundingClientRect(); if (!b.width) return; const left = b.left + x; const top = hero.getBoundingClientRect().bottom - size;
-  const hit = [...hero.querySelectorAll('h1, .hero-meta, .hero-acts > *, .last-open')].some(el => { const r = el.getBoundingClientRect(); return r.right > left - 6 && r.left < left + size + 6 && r.bottom > top; });
+  const b = box.getBoundingClientRect(); if (!b.width) return; const left = b.left + x; const line = b.top + b.height / 2; const top = line - size;
+  const hit = [...hero.querySelectorAll('h1, .hero-meta, .hero-acts > *, .last-open')].some(el => { const r = el.getBoundingClientRect(); return r.right > left - 6 && r.left < left + size + 6 && r.bottom > top && r.top < line; });
   hero.classList.toggle('has-owl', hit);
 }
 
