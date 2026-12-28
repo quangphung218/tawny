@@ -66,7 +66,9 @@ export function setKey(profiles: Profiles, id: string, value: string) {
   profiles[id] = { ...(profiles[id] || {}), key: value };
 }
 
-export function deleteKey(profiles: Profiles, id: string) {
-  if (keysInKeychain()) bridge()!.secrets!.delete(id);
+/** Trả false khi key vẫn còn trên đĩa (không ghi được secrets.json) */
+export function deleteKey(profiles: Profiles, id: string): boolean {
+  const gone = !keysInKeychain() || (bridge()!.secrets!.delete(id) as unknown) !== false;
   if (profiles[id]) delete profiles[id].key;
+  return gone;
 }

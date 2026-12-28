@@ -74,7 +74,7 @@ const isDefaultName = (s: string) => !!defaultName(s);
 const isCap = (w: string) => /^\p{Lu}/u.test(w);
 /** Ẩn tên: mỗi người thành "Người N" theo thứ tự nói, rồi người dự, rồi người làm, rồi người làm ngoài danh sách người dự;
     hai id cùng tên là một người, cùng luật với trang của một người (data/people.ts). */
-function names(n: Note, redact: boolean, page: PageText): Names {
+export function names(n: Note, redact: boolean, page: PageText): Names {
   if (!redact) {
     // Tên app tự đặt ("Tôi", "Người bên kia 2") cũng theo ngôn ngữ biên bản, kể cả khi model trả tên đó làm người làm
     const local = (name: string) => { const d = defaultName(name.trim()); return d ? page(d.key, d.n ? { n: d.n } : undefined) : name; };
