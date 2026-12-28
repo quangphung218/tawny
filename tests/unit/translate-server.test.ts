@@ -93,5 +93,6 @@ describe('chữ gửi và nhận', () => {
   it.each([['An', 'And then we ship it.', 'Rồi mình phát hành.'], ['My', 'My team is done.', 'Nhóm tôi xong rồi.'], ['Will', 'Will you join?', 'Bạn có tham gia không?']])('tên %s trùng một phần hay cả một từ tiếng Anh: "%s" vẫn có bản dịch', (name, text, vi) => {
     const a = parseAsk({ id: 1, text, names: [name] })!; expect(a.names).toEqual([]); expect(cleanAnswer(vi, a)).toBe(vi); expect(cleanAnswer(vi, { text, names: name === 'An' ? ['An'] : [] })).toBe(vi);
   });
+  it.each([['The', 'Bản gốc: The', ''], ['The', 'Translation: Cái', ''], ['OK.', 'ok.', ''], ['Source: the finance team.', 'Nguồn: đội tài chính.', 'Nguồn: đội tài chính.'], ['The source is clear.', 'Nguồn đã rõ.', 'Nguồn đã rõ.']])('mẩu câu %j, trả về %j → %j', (text, raw, want) => { expect(cleanAnswer(raw, { text, names: [] })).toBe(want); });
   it.each([['', ''], ['  Xin chào Lan. ', 'Xin chào Lan.'], ['"Xin chào Lan."', 'Xin chào Lan.'], ['Xin chào chị Hoa lan.', ''], ['[Source Text] Lan', ''], ['Lan '.repeat(60), '']])('câu trả về %j → %j', (raw, want) => { expect(cleanAnswer(raw, { text: 'Hello Lan.', names: ['Lan'] })).toBe(want); });
 });

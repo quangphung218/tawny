@@ -36,11 +36,14 @@ export function requestBody(a: Omit<TranslateAsk, 'id'>) {
   return { messages: [{ role: 'user', content: promptOf(a) }], stream: false, temperature: 0, repeat_penalty: 1.05, max_tokens: Math.min(512, 48 + Math.ceil(a.text.length * 0.8)) };
 }
 
-/** Bản dịch dùng được, '' thì giữ câu gốc: rỗng, nhắc lại đề bài, dài bất thường, hay mất một tên có trong câu gốc. */
+/** Nhãn model tự thêm khi không dịch được mẩu câu quá ngắn: "The" → "Bản gốc: The" (đo với model thật) */
+const LABEL = /^(bản gốc|bản dịch|câu gốc|văn bản( gốc| nguồn)?|nguồn|dịch|source( text)?|translation)\s*:/i;
+/** Bản dịch dùng được, '' thì giữ câu gốc: rỗng, y hệt câu gốc, nhắc lại đề bài, dài bất thường, hay mất một tên có trong câu gốc. */
 export function cleanAnswer(raw: unknown, a: Pick<TranslateAsk, 'text' | 'names'>): string {
   let s = str(raw, 4000);
   if (!/^["“]/.test(a.text)) s = s.replace(/^["“](.*)["”]$/, '$1').trim();
   if (!s || /\[(Source Text|Background Information)\]|translates to|Translate the following/i.test(s)) return '';
+  if (s.toLowerCase() === a.text.toLowerCase() || (LABEL.test(s) && !a.text.includes(':'))) return '';
   if (s.length > a.text.length * 3 + 60) return '';
   return a.names.every(n => !hasWord(a.text, n) || hasWord(s, n)) ? s : '';
 }
