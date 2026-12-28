@@ -28,6 +28,7 @@ import { ob, setObLang } from '../screens/onboarding';
 import { finishOnboarding } from './click';
 import { tagEditFocusOut, tagEditInput, tagMenuFocusOut } from '../screens/tags';
 import { validateTemplateForm } from '../screens/templates';
+import { submitTerm } from '../screens/transcript-tr';
 import { renderSidebar } from '../shell';
 import { importFile } from '../transcript/import';
 import { editFocusOut, findInput, newSpeakerSubmit } from '../transcript/edit';
@@ -154,6 +155,7 @@ export function onSubmit(e) {
       break;
     }
     case 't-spk-new': newSpeakerSubmit(f); break;
+    case 'term': { const n = noteById(f.dataset.note); if (n) submitTerm(f, n); break; }
     case 'chat': { const q = f.q.value; f.q.value = ''; if (ui.chatDraft) delete ui.chatDraft[f.dataset.note]; sendChat(f.dataset.note, q); break; }
     case 'template': { const btn = $('[data-action="tpl-save"]'); if (btn) btn.click(); break; }
   }

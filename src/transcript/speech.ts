@@ -8,11 +8,12 @@ import { media } from '../recording/capture';
 import { appendLine, scheduleLine } from '../recording/live';
 import { render } from '../router';
 import { t } from '../i18n';
+import { langCode } from './whisper-lang';
 
 /* ---------- Nhận dạng giọng nói của trình duyệt (Web Speech) ---------- */
 // Electron có webkitSpeechRecognition nhưng không nhận dạng được (không có dịch vụ của Google): bản desktop coi như không có.
 export const SpeechRec = isDesktop() ? null : (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-export function speechLang(n?: Note) { return noteLang(n) === 'en' ? 'en-US' : 'vi-VN'; }
+export function speechLang(n?: Note) { return { vi: 'vi-VN', en: 'en-US', ja: 'ja-JP' }[langCode(noteLang(n)) || 'vi']; }
 
 export function speechStart(n, local) {
   try {

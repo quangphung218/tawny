@@ -155,7 +155,7 @@ function whisperStepsHtml() {
 export function whisperForm(wav: Blob, lg: string) {
   const fd = new FormData(); fd.append('file', wav, 'tawny.wav');
   const vocab = recCfg().vocab.split('\n').map(x => x.trim()).filter(Boolean).join(', ');
-  for (const [k, v] of inferenceFields(lg === 'auto' ? 'auto' : lg === 'en' ? 'en' : 'vi', vocab)) fd.append(k, v);
+  for (const [k, v] of inferenceFields(lg === 'auto' ? 'auto' : langCode(lg) || 'vi', vocab)) fd.append(k, v);
   return fd;
 }
 /** Gửi một đoạn của lời thoại trực tiếp; đếm vào whisperBusy() như request cả file (#56). Lỗi HTTP thì ném.
@@ -592,7 +592,7 @@ async function afterTranscript(n, opts: Record<string, any>, loadSys: () => Prom
   if (!state.notes.includes(n)) return;
   // Bản desktop: lời thoại phải tới file trên đĩa (noteWritten) rồi mới xoá file ghi âm
   // Ngôn ngữ có thể sai (langDiffers): giữ file để còn chép lại được
-  if (opts.drop && n.audio && langDiffers(n)) toast(t('transcript.keptAudio', { lang: esc(t(`editor.lang.name.${noteLang(n) === 'en' ? 'en' : 'vi'}`)) }), 'info', 6000);
+  if (opts.drop && n.audio && langDiffers(n)) toast(t('transcript.keptAudio', { lang: esc(t(`editor.lang.name.${langCode(noteLang(n)) || 'vi'}`)) }), 'info', 6000);
   else if (opts.drop && saveResult() && await noteWritten(n.id)) { dropAudio(n); save(); render(); }
   // Chỉ báo bước cuối: còn tóm tắt nối sau thì tóm tắt báo. Tóm tắt không chạy (chưa chọn model: hộp Chưa có AI) thì báo lời thoại đã xong.
   // Báo cả khi người dùng bấm tay (#173): tiến trình chính chỉ hiện khi cửa sổ ẩn, thu nhỏ hay không focus (electron/notify.ts)

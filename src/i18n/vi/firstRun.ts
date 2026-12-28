@@ -10,6 +10,7 @@ const vi: AreaShape<'firstRun'> = {
   'model.text': 'Tạo lời thoại cần một model chép lời. Tải model nên dùng (~{size} MB) một lần.',
   'model.partVi': 'phần nghe tiếng Việt',
   'model.partEn': 'phần nghe tiếng Anh',
+  'model.partJa': 'phần nghe tiếng Nhật',
   'model.partAuto': 'phần nghe',
   'model.get': 'Tải về',
   'model.resume': 'Tải tiếp',

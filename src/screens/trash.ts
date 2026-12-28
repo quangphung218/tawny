@@ -41,7 +41,7 @@ export function trashRow(n: TrashedNote, sq: SearchQuery | null) {
 }
 
 /** Nút được giữ khi đọc ghi chú trong thùng rác. Mọi nút khác của trang ghi chú bị bỏ, kể cả nút thêm sau này. */
-const READ_ACTIONS = new Set(['seek', 'seek-line', 'strip-seek', 'copy-transcript']);
+const READ_ACTIONS = new Set(['seek', 'seek-line', 'strip-seek', 'copy-transcript', 't-tr-view']);
 /** Phần tử chỉ có nghĩa khi sửa hay chép lời được */
 const EDIT_ONLY = '.enh-hint:not(.ver-old), .enh-stale, [data-lang-wait], #transcript-body .listen-state > :not(.mascot)';
 /** HTML của trang ghi chú, bỏ mọi chỗ sửa: nút, ô soạn, ô tick */

@@ -10,14 +10,14 @@ import { LiveSession } from '../../src/transcript/live';
 import { SEG_RATE, type Segment, type Track } from '../../src/transcript/segmenter';
 
 /* #363: cài đặt mặc định (languageFollowsUi). "Người khác" được tự nhận ngôn ngữ trong 30 giây có lời đầu tiên rồi khoá, "Bạn" theo ngôn ngữ app. */
-type L = 'vi' | 'en';
+type L = 'vi' | 'en' | 'ja';
 const seg = (track: Track | undefined, start: number, seconds: number): Segment => ({ track, start, pcm: new Float32Array(seconds * SEG_RATE) });
 /** whisper-server giả: xác suất ngôn ngữ là của âm thanh, không theo ngôn ngữ được gửi; câu trả về kèm ngôn ngữ đã dùng để chép */
 const server = (probs: Record<string, number>, name = Object.entries(probs).sort((a, b) => b[1] - a[1])[0][0]) => {
   const langs: string[] = [];
   return { langs, send: async (lang: string) => { langs.push(lang); const used = lang === 'auto' ? name : lang; return { language: used, detected_language: name, language_probabilities: probs, segments: [{ start: 0, end: 1, text: ' ' + used }] }; } };
 };
-const VI = { vi: 0.95, en: 0.01 }, EN = { en: 0.95, vi: 0.01 }, JA = { ja: 0.9, en: 0.04, vi: 0.005 };
+const VI = { vi: 0.95, en: 0.01 }, EN = { en: 0.95, vi: 0.01 }, JA = { ja: 0.9, en: 0.04, vi: 0.005 }, ZH = { zh: 0.9, en: 0.04, ja: 0.03, vi: 0.005 };
 let n: any;
 const app = (language: string, follows = true) => { state.settings.language = language; if (follows) state.settings.languageFollowsUi = true; else delete state.settings.languageFollowsUi; n = blankNote('Họp'); n.recLang = language; n.audio = { channels: 'mic+system' }; };
 const live = () => new LiveLangs({ lang: (t, at) => trackLang(n, t!, at), lock: (t, l) => lockTrackLang(n, t, l) });
@@ -26,7 +26,7 @@ const text = (d: any) => d.segments[0].text.trim();
 beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; });
 
 describe('mặc định, bên kia nói thứ tiếng khác ngôn ngữ app', () => {
-  for (const [ui, other, probs] of [['vi', 'en', EN], ['en', 'vi', VI]] as [L, L, Record<string, number>][]) it(`app ${ui}, bên kia ${other}: chữ ra đúng tiếng từ đoạn đầu, khoá sau 30 giây; Bạn giữ ngôn ngữ app`, async () => {
+  for (const [ui, other, probs] of [['vi', 'en', EN], ['en', 'vi', VI], ['vi', 'ja', JA], ['en', 'ja', JA]] as [L, L, Record<string, number>][]) it(`app ${ui}, bên kia ${other}: chữ ra đúng tiếng từ đoạn đầu, khoá sau 30 giây; Bạn giữ ngôn ngữ app`, async () => {
     app(ui); const l = live(); const them = server(probs), me = server(ui === 'vi' ? VI : EN); const out: string[] = [];
     for (let i = 0; i < 5; i++) { await l.ask(seg('me', i * 10, 4), me.send); out.push(text(await l.ask(seg('them', i * 10 + 4, 6), them.send))); if (i === 3) expect(trackLang(n, 'them')).toBe('auto'); }
     expect(out).toEqual(Array(5).fill(other)); expect(trackLang(n, 'them')).toBe(other); expect(trackLangAuto(n, 'them')).toBe(true);
@@ -54,7 +54,7 @@ describe('mặc định, bên kia nói thứ tiếng khác ngôn ngữ app', () 
 
 describe('không đủ để nhận ra vi hay en: dùng ngôn ngữ cuộc họp', () => {
   for (const ui of ['vi', 'en'] as L[]) it(`bên kia nói tiếng thứ ba, app ${ui}`, async () => {
-    app(ui); const l = live(); const s = server(JA); for (let i = 0; i < 6; i++) await l.ask(seg('them', i * 8, 6), s.send);
+    app(ui); const l = live(); const s = server(ZH); for (let i = 0; i < 6; i++) await l.ask(seg('them', i * 8, 6), s.send);
     expect(n.trackLang).toEqual({ them: [{ from: 0, lang: ui, auto: true }] }); expect(trackLang(n, 'them')).toBe(ui); expect(new Set(s.langs)).toEqual(new Set([ui])); expect(await stop(l)).toEqual({ ok: true, lines: 2 });
   });
   for (const [ui, probs] of [['vi', EN], ['en', VI]] as [L, Record<string, number>][]) it(`bên kia chỉ nói một câu rất ngắn, app ${ui}: khoá ngôn ngữ cuộc họp khi dừng, không chép lại`, async () => {

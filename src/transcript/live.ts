@@ -1,6 +1,7 @@
 import type { Note, TranscriptLine } from '../data/types';
 import { Bleed } from './bleed';
 import { joinSegments, SEG_RATE, type Segment, Segmenter, type Track } from './segmenter';
+import { joinText } from '../core/cjk';
 import { dropClipped, dropEcho, dropOverlap } from './whisper-lines';
 
 /* =====================================================================
@@ -142,7 +143,7 @@ export class LiveSession {
       const held = l.held; l.held = null; const len = s.pcm.length / SEG_RATE;
       if (s.clipped) { const cut = dropClipped(got); got = cut.lines; if (cut.held) l.held = this.shift(cut.held, s.start, len); }
       // Chữ của đoạn ngay trước, kể cả khi đoạn đó không ra chữ nào ('')
-      const tail = l.tail; l.tail = got.map(x => x[1]).join(' ');
+      const tail = l.tail; l.tail = got.reduce((a, x) => joinText(a, x[1]), '');
       if (s.overlap) { const seam = dropOverlap(got, tail, s.overlap, held?.[1], held ? held[2]! - s.start : undefined); got = seam.lines; if (seam.back && held) this.emit(l, held); }
       const lines = got.map(x => this.shift(x, s.start, len));
       for (const x of s.track === 'me' ? this.notEcho(lines) : lines) this.emit(l, x);
@@ -179,7 +180,7 @@ export function mergeTurns(lines: TranscriptLine[], gap = 1.5): TranscriptLine[]
     if (p && p[0] === l[0] && l[2] != null && l[2] - pEnd <= gap) {
       // Cờ sửa tay (#153, phần tử thứ 5) của dòng gộp: có ở dòng nào thì giữ
       const f = (p[4] || 0) | (l[4] || 0);
-      const m: TranscriptLine = [p[0], `${p[1]} ${l[1]}`.trim(), p[2], Math.max(pEnd, l[3] ?? l[2])]; if (f) m[4] = f;
+      const m: TranscriptLine = [p[0], joinText(p[1], l[1]), p[2], Math.max(pEnd, l[3] ?? l[2])]; if (f) m[4] = f;
       out[out.length - 1] = m; continue;
     }
     out.push([...l] as TranscriptLine);

@@ -31,6 +31,7 @@
     "test:parity": "playwright test tests/e2e/parity.spec.ts",
     "test:wer": "vitest run --config tests/wer/vitest.config.ts tests/wer/wer.test.ts",
     "test:live-latency": "vitest run --config tests/wer/vitest.config.ts tests/wer/live-latency.test.ts",
+    "test:translate-note": "vitest run --config tests/wer/vitest.config.ts tests/wer/translate-note.test.ts",
     "test:translate-latency": "vitest run --config tests/wer/vitest.config.ts tests/wer/translate-latency.test.ts",
     "extract:prototype": "node scripts/extract-prototype.mjs",
     "icons:build": "node scripts/build-icons.mjs",

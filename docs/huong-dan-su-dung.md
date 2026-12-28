@@ -281,7 +281,7 @@ Màn đang ghi có các phần sau:
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
 - Khi ghi cả hai bên, app tự nhận ngôn ngữ của người khác trong 30 giây có lời đầu tiên của họ. Giọng bạn theo ngôn ngữ cuộc họp. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app dùng ngôn ngữ đó cho cả hai bên.
-- Để đổi ngôn ngữ trong lúc ghi, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt** hoặc **Tiếng Anh**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
+- Để đổi ngôn ngữ trong lúc ghi, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt**, **Tiếng Anh** hoặc **Tiếng Nhật**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
 - Để dịch lời người khác, bấm **Dịch**. Xem [Dịch trực tiếp](#dịch-trực-tiếp).
 - Nếu bên kia không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
 - **Chỉ ghi giọng bạn**: app không thu được giọng người khác. Nếu có nút **Bật**, bấm nút đó. App đổi nguồn thu và mở mục quyền nếu cần. Thay đổi có tác dụng từ bản ghi sau.
@@ -438,19 +438,43 @@ App họp gồm Zoom, Microsoft Teams, Slack (huddle), Webex, FaceTime và trìn
 
 ### Dịch trực tiếp
 
-Tawny dịch được câu tiếng Anh của người khác sang tiếng Việt trong lúc ghi. Phần dịch chạy ngay trên máy của bạn. Tawny không gửi lời thoại ra ngoài.
+Tawny dịch được câu tiếng Anh và tiếng Nhật của người khác sang tiếng Việt trong lúc ghi. Phần dịch chạy ngay trên máy của bạn. Tawny không gửi lời thoại ra ngoài.
 
 1. Bắt đầu ghi cả micro và giọng người khác.
 2. Bấm **Dịch** trên thanh ghi âm. Khi cửa sổ hẹp, bấm **+** rồi chọn **Dịch sang tiếng Việt**.
 3. Lần đầu, app hỏi tải model dịch (khoảng 1,3 GB). Bấm **Tải và bật dịch**. Nút hiện phần trăm đã tải.
 
-Câu tiếng Anh hiện trước. Khi có bản dịch, bản dịch vào chỗ câu đó, còn câu tiếng Anh lên trên với cỡ chữ nhỏ. Nếu bản dịch tới muộn hơn 8 giây, app chỉ giữ câu tiếng Anh.
+Câu gốc hiện trước. Khi có bản dịch, bản dịch vào chỗ câu đó, còn câu gốc lên trên với cỡ chữ nhỏ. Nếu bản dịch tới muộn hơn 8 giây, app chỉ giữ câu gốc.
 
 - Để tắt, bấm **Dịch** lần nữa. Nếu bấm lúc đang tải, app tạm dừng tải. Bấm lại để tải tiếp.
 - App chỉ dịch các câu tới sau khi bật.
-- Ghi chú giữ lời thoại tiếng Anh. App không lưu bản dịch.
+- Sau cuộc họp, app dịch lại cả lời thoại. Xem [Dịch lời thoại](#dịch-lời-thoại).
 - Để huỷ tải hoặc xoá model, vào **Cài đặt** › **Model AI** › **Dịch trực tiếp**.
 - Nút không hiện khi app chỉ ghi micro, hoặc khi chưa có model chép lời.
+
+### Dịch lời thoại
+
+Tawny dịch được cả lời thoại của ghi chú sau cuộc họp. Tiếng Anh và tiếng Nhật được dịch sang tiếng Việt. Tiếng Việt được dịch sang tiếng Anh. Phần dịch chạy ngay trên máy của bạn.
+
+- Nếu bạn bật **Dịch** trong lúc ghi, app tự dịch khi lời thoại đã xong.
+- Nếu không, mở menu **⋯** của khung Lời thoại rồi chọn **Dịch lời thoại**.
+
+Khi dịch xong, chọn cách xem ở phía trên lời thoại: **Bản gốc**, **Bản dịch** hoặc **Song song**. Sao chép và xuất file theo cách xem đang chọn.
+
+- Dòng có ghi **Đã sửa so với phụ đề** là dòng có bản dịch khác với phụ đề bạn đã thấy trong cuộc họp.
+- Khi bạn sửa một dòng, app chỉ dịch lại dòng đó.
+- Dòng nào không dịch được thì hiện câu gốc.
+- App không dịch trong lúc đang ghi. Nếu bạn thoát app, lần mở sau app dịch tiếp.
+- Bản tóm tắt vẫn dùng lời thoại gốc, vì bản dịch có thể sai.
+
+### Tên và thuật ngữ
+
+Tawny giữ nguyên các từ trong danh sách này khi dịch. App lấy tên từ lịch, tiêu đề và ghi chú của bạn.
+
+1. Trong lúc ghi, bấm **+** rồi chọn **Tên và thuật ngữ**. Sau cuộc họp, mở menu **⋯** của khung Lời thoại.
+2. Để thêm một từ, gõ từ đó rồi bấm **Thêm**. Để bỏ một từ, bấm **×**.
+
+Danh sách dùng được cả với tên viết bằng chữ Nhật. Nếu danh sách có "Lan", bản dịch của "ランさん" ghi "Lan".
 
 ### Cửa sổ lời thoại trực tiếp
 
@@ -571,9 +595,9 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 - Dòng trên lời thoại cho biết lời thoại tạo bằng gì. Khi whisper.cpp chép xong file ghi âm, dòng này ghi "Đã chép lời".
 - Để chạy whisper.cpp lại trên file ghi âm, bấm ⋯ › **Tạo lại lời thoại**.
 - Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu bạn và người khác nói hai thứ tiếng, dòng này ghi cả hai.
-- Nếu bạn chưa tự chọn ngôn ngữ cuộc họp, app chỉ tự nhận ngôn ngữ của người khác. Khi họ nói quá ít hoặc nói thứ tiếng thứ ba, app dùng ngôn ngữ cuộc họp.
-- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm ⋯ rồi chọn **Chép lại bằng tiếng Anh** hoặc **Chép lại bằng tiếng Việt**.
-- Khi app ghi cả hai bên, hai nút trên dùng một ngôn ngữ cho cả hai bên. Để quay lại, bấm **Tự nhận lại ngôn ngữ**.
+- Nếu bạn chưa tự chọn ngôn ngữ cuộc họp, app chỉ tự nhận ngôn ngữ của người khác. Khi họ nói quá ít hoặc nói một thứ tiếng khác, app dùng ngôn ngữ cuộc họp.
+- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh hoặc tiếng Nhật rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm ⋯ rồi chọn mục **Chép lại bằng** thứ tiếng đúng.
+- Khi app ghi cả hai bên, các nút này dùng một ngôn ngữ cho cả hai bên. Để quay lại, bấm **Tự nhận lại ngôn ngữ**.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tốc độ phát**: chọn 1×, 1,25×, 1,5× hoặc 2×.
 - **Tải file ghi âm**: lưu file về máy.
@@ -970,7 +994,7 @@ Mở **Cài đặt** ở thanh bên. Các mục:
 | --- | --- |
 | Chung | Tên hiển thị, ngôn ngữ giao diện, chế độ màu (sáng, tối hoặc theo hệ thống). Khi đổi ngôn ngữ giao diện, ngôn ngữ cuộc họp đổi theo. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app giữ lựa chọn đó. Ghi chú đang chờ chép lời giữ ngôn ngữ lúc ghi. Để đổi, mở ghi chú rồi bấm **Đổi sang tiếng Việt** hoặc **Đổi sang tiếng Anh**. Trên Mac, menu **Xem** › **Đổi giao diện sáng/tối** đổi nhanh. |
 | Ghi âm và micro | Chọn micro, quyền âm thanh máy, **Ghi thử 10 giây**, chất lượng, **Thư mục nhập tự động** (bản desktop) |
-| Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
+| Model AI | Model chép lời và ngôn ngữ cuộc họp (Tiếng Việt, English, Tiếng Nhật, Tự nhận diện), model tóm tắt và hỏi đáp, **Tách người nói**, **Agent trên máy**, **Đổi nhà cung cấp** |
 | Mẫu ghi chú | Các mẫu, mẫu mặc định, **Tự xử lý sau khi ghi** |
 | Lịch và tự phát hiện | **Lịch trên máy Mac**, **Hỏi khi có cuộc họp** và lựa chọn cho từng app họp, tự đổi sang micro mới cắm |
 | Tích hợp | Bản desktop: nối, gửi thử và ngắt Slack, Notion |

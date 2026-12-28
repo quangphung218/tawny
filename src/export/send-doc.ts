@@ -5,6 +5,7 @@ import type { Note } from '../data/types';
 import { MEDIA_RE } from '../media/store';
 import type { SendDoc, SendSection } from '../platform/bridge';
 import { lineTime } from '../transcript/times';
+import { lineReader } from '../transcript/translated';
 import { hashText } from './md-folder';
 import { dueDate, meetingTime, pageLang, pageText } from './page-text';
 import { names, type ShareOptions } from './share-page';
@@ -14,7 +15,7 @@ import { names, type ShareOptions } from './share-page';
    ảnh trong Ghi chú của tôi còn lại chú thích, như trang web khi tắt Ảnh. Tiến trình chính đổi ra dạng của từng nơi (electron/send-*.ts). */
 export function sendDoc(n: Note, o: ShareOptions): SendDoc {
   const lang = pageLang(n); const page = pageText(lang); const { who, owner, label, text } = names(n, o.redact, page);
-  const comma = lang === 'ja' ? '、' : ', '; const sections: SendSection[] = [];
+  const line = lineReader(n); const comma = lang === 'ja' ? '、' : ', '; const sections: SendSection[] = [];
   const list = (arr: unknown): string[] => (Array.isArray(arr) ? arr : []).map(x => String(x || '').trim()).filter(Boolean).map(text);
   const add = (kind: 'text' | 'bullets', title: string, items: string[]) => { if (items.length) sections.push({ kind, title, items }); };
 
@@ -34,7 +35,7 @@ export function sendDoc(n: Note, o: ShareOptions): SendDoc {
     add('bullets', page('exporter.page.open'), list(e.questions));
   }
   if (o.notes && n.raw.trim()) add('text', page('exporter.myNotes'), text(n.raw.trim().replace(MEDIA_RE, (_m, cap: string) => `[${(!o.redact && cap) || page('media.caption.default')}]`)).split(/\n{2,}/).filter(x => x.trim()));
-  if (o.transcript && n.transcript.length) sections.push({ kind: 'lines', title: page('exporter.transcript'), lines: n.transcript.map((l, i) => ({ time: fmtTimer(lineTime(l, i)), who: who(l[0]), text: text(l[1]) })) });
+  if (o.transcript && n.transcript.length) sections.push({ kind: 'lines', title: page('exporter.transcript'), lines: n.transcript.map((l, i) => ({ time: fmtTimer(lineTime(l, i)), who: who(l[0]), text: text(line(l)) })) });
 
   const people = (n.attendees || []).map(who); const folder = o.filed && n.folder ? folderOf(n.folder) : null;
   const tags = (o.redact || !o.filed ? [] : n.tags || []).filter(x => String(x || '').trim());

@@ -1,10 +1,11 @@
 /* ---------- Ngôn ngữ gửi whisper: Tự nhận diện nghiêng về tiếng Việt, khoá theo cuộc họp (#63) ----------
-   whisper-server không có tuỳ chọn "chỉ chọn vi hoặc en". Chế độ auto dò một lần trên đoạn có tiếng đầu tiên
-   (detect_language), chọn vi trừ khi en hơn hẳn, rồi gửi cả file với ngôn ngữ cố định đó. Không phụ thuộc DOM:
+   whisper-server không có tuỳ chọn "chỉ chọn vi, en hoặc ja". Chế độ auto dò một lần trên đoạn có tiếng đầu tiên
+   (detect_language), chọn vi trừ khi en hay ja hơn hẳn, rồi gửi cả file với ngôn ngữ cố định đó. Không phụ thuộc DOM:
    tests/wer dùng lại đúng các hàm này. */
 
-export type WhisperLang = 'vi' | 'en';
-/** English chỉ thắng khi xác suất ít nhất gấp đôi tiếng Việt (EN_MARGIN của Minuta) */
+export type WhisperLang = 'vi' | 'en' | 'ja';
+export const WHISPER_LANGS: readonly WhisperLang[] = ['vi', 'en', 'ja'];
+/** Tiếng Anh, tiếng Nhật chỉ thắng khi xác suất ít nhất gấp đôi tiếng Việt (EN_MARGIN của Minuta) */
 export const EN_MARGIN = 2;
 /** Độ dài đoạn gửi đi để dò ngôn ngữ: whisper chỉ nghe 30 giây đầu của đoạn này */
 export const DETECT_SECONDS = 30;
@@ -13,25 +14,25 @@ export const MIN_DETECT_S = 3;
 /** RMS của khung 30 ms coi là có tiếng (gấp vài lần nền của micro còn sống, ngưỡng 0,0015 ở ensureLiveMic) */
 export const SPEECH_RMS = 0.01;
 
-/** Mã vi/en từ giá trị whisper trả ("vietnamese", "english", "vi", "en"); khác thì '' */
+/** Mã vi/en/ja từ giá trị whisper trả ("vietnamese", "english", "japanese" hay mã); khác thì '' */
 export function langCode(v: unknown): WhisperLang | '' {
   const s = String(v || '').toLowerCase().trim();
-  return s === 'vi' || s === 'vietnamese' ? 'vi' : s === 'en' || s === 'english' ? 'en' : '';
+  return s === 'vi' || s === 'vietnamese' ? 'vi' : s === 'en' || s === 'english' ? 'en' : s === 'ja' || s === 'japanese' ? 'ja' : '';
 }
 
-/** Chọn vi hoặc en từ verbose_json của request dò. Có language_probabilities thì so xác suất (khoá thiếu là 0,
+/** Chọn vi, en hoặc ja từ verbose_json của request dò. Có language_probabilities thì so xác suất (khoá thiếu là 0,
     server bỏ mọi khoá ≤ 0,001); không có thì theo tên ngôn ngữ server nhận ra; ngôn ngữ khác hay không rõ thì vi. */
 export function pickLang(data: any): WhisperLang {
   const probs = data && typeof data.language_probabilities === 'object' && data.language_probabilities;
   if (probs) {
     const p = (k: string) => { const v = Number(probs[k]); return Number.isFinite(v) && v > 0 ? v : 0; };
-    const vi = p('vi'); const en = p('en');
-    if (vi || en) return en > 0 && en >= EN_MARGIN * vi ? 'en' : 'vi';
+    const vi = p('vi'); const other = p('ja') > p('en') ? 'ja' : 'en'; const o = p(other);
+    if (vi || o) return o > 0 && o >= EN_MARGIN * vi ? other : 'vi';
   }
   return langCode(data && (data.detected_language || data.language)) || 'vi';
 }
 
-/** Thứ tiếng nghe được trong âm thanh của một request, không phụ thuộc ngôn ngữ được gửi; '' khi server không trả xác suất hay là tiếng khác vi, en */
+/** Thứ tiếng nghe được trong âm thanh của một request, không phụ thuộc ngôn ngữ được gửi; '' khi server không trả xác suất hay là tiếng khác vi, en, ja */
 export function heardLang(data: any): WhisperLang | '' {
   const probs = Object.entries<number>(data?.language_probabilities || {}); return langCode(probs.sort((a, b) => b[1] - a[1])[0]?.[0]);
 }
@@ -49,9 +50,9 @@ export class LangVote {
   }
   private of(k: string) { return this.sum.get(k) || 0; }
   get pick(): WhisperLang {
-    if (!this.meeting) return pickLang({ language_probabilities: { vi: this.of('vi'), en: this.of('en') } });
-    const other = this.meeting === 'vi' ? 'en' : 'vi'; const p = this.of(other);
-    return this.seconds >= MIN_DETECT_S && p >= Math.max(...this.sum.values()) && p >= EN_MARGIN * this.of(this.meeting) ? other : this.meeting;
+    if (!this.meeting) return pickLang({ language_probabilities: Object.fromEntries(WHISPER_LANGS.map(l => [l, this.of(l)])) });
+    const [other] = WHISPER_LANGS.filter(l => l !== this.meeting).sort((a, b) => this.of(b) - this.of(a)); const p = this.of(other!);
+    return this.seconds >= MIN_DETECT_S && p >= Math.max(...this.sum.values()) && p >= EN_MARGIN * this.of(this.meeting) ? other! : this.meeting;
   }
   get done() { return this.seconds >= DETECT_SECONDS; }
   /** Chép một đoạn khi chưa chốt. Có meeting thì gửi bằng ngôn ngữ đang đoán, vì xác suất trong phản hồi không phụ thuộc ngôn ngữ được gửi: bên kia nói
@@ -66,17 +67,16 @@ export class LangVote {
   }
 }
 
-/** Ngôn ngữ đã khoá cho ghi chú: chỉ khi lần chạy trước tự dò (auto: true) và ra vi/en.
+/** Ngôn ngữ đã khoá cho ghi chú: chỉ khi lần chạy trước tự dò (auto: true) và ra vi/en/ja.
     Ghi chú cũ lưu lang là tên đầy đủ hay 'auto' không có cờ auto nên dò lại. */
 export function lockedLang(w: any): WhisperLang | '' {
   return w && w.auto === true ? langCode(w.lang) : '';
 }
 
-/** Ngôn ngữ cho lần chạy này: ép (nút Chép lại bằng …) → Cài đặt vi/en → đã khoá → 'detect' (phải dò) */
+/** Ngôn ngữ cho lần chạy này: ép (nút Chép lại bằng …) → Cài đặt vi/en/ja → đã khoá → 'detect' (phải dò) */
 export function planLang(setting: unknown, w: any, force?: unknown): WhisperLang | 'detect' {
   const f = langCode(force); if (f) return f;
-  if (setting === 'en') return 'en';
-  if (setting !== 'auto') return 'vi';
+  if (setting !== 'auto') return langCode(setting) || 'vi';
   return lockedLang(w) || 'detect';
 }
 

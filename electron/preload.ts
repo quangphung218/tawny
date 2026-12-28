@@ -124,12 +124,12 @@ contextBridge.exposeInMainWorld('tawny', {
     import: () => ipcRenderer.invoke('tawny:wmodels-import'),
     onProgress: (cb: (row: unknown) => void) => { wmodelsListener = cb; },
   },
-  // Dịch trực tiếp trên máy (#287, electron/translate.ts): start khi ghi có bật dịch, line trả '' khi lỗi
+  // Dịch trực tiếp trên máy (#287, electron/translate.ts): who: 'live' lúc ghi, 'note' khi dịch lời thoại của ghi chú; line trả '' khi model trả câu không dùng được, null khi chưa có câu trả lời
   translate: {
-    start: (): Promise<boolean> => ipcRenderer.invoke('tawny:translate-start'),
+    start: (who?: string): Promise<boolean> => ipcRenderer.invoke('tawny:translate-start', who),
     line: (ask: unknown): Promise<string> => ipcRenderer.invoke('tawny:translate-line', ask),
     abort(id: number) { ipcRenderer.send('tawny:translate-abort', id); },
-    stop() { ipcRenderer.send('tawny:translate-stop'); },
+    stop(who?: string) { ipcRenderer.send('tawny:translate-stop', who); },
   },
   // Mở mục quyền micro của macOS hay Windows (onboarding, #65). Linux không có trang chung: không có hàm này.
   // Mục Âm thanh (thiết bị vào, mức micro) khi micro gửi im lặng trong lúc ghi (#67), cùng điều kiện nền tảng.

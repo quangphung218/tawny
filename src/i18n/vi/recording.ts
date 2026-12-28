@@ -213,7 +213,7 @@ const vi: AreaShape<'recording'> = {
   'translate.offline': 'Mất mạng',
   'translate.wait': 'Đang dịch…',
   'translate.getTitle': 'Tải model dịch?',
-  'translate.getText': 'Câu tiếng Anh của người khác sẽ có bản dịch tiếng Việt. Cần tải {size} một lần.',
+  'translate.getText': 'Câu tiếng Anh, tiếng Nhật của người khác sẽ có bản dịch tiếng Việt. Ghi xong, Tawny dịch lại cả lời thoại. Cần tải {size} một lần.',
   'translate.getOk': 'Tải và bật dịch',
 };
 export default vi;

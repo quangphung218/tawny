@@ -254,7 +254,7 @@ To control the recording:
 - To take a screenshot or record the screen, click **+**.
 - To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
 - When Tawny records both sides, it detects the language of the other people from their first 30 seconds of speech. Your voice uses the meeting language. If you selected a meeting language yourself, Tawny uses it for both sides.
-- To change a language during the recording, click **+** and open **Your language** or **Others' language**. Select **Vietnamese** or **English**. The change applies from the current sentence. This works when Tawny records both sides.
+- To change a language during the recording, click **+** and open **Your language** or **Others' language**. Select **Vietnamese**, **English**, or **Japanese**. The change applies from the current sentence. This works when Tawny records both sides.
 - To translate the other people, click **Translate**. See [Live translation](#live-translation).
 - **Ask**, **Send minutes** (or **Export**), **Template** and **Summarize** are hidden during a recording. They come back when you stop.
 - You can go to other screens. The recording bar at the bottom has **Back** and **Stop**.
@@ -402,19 +402,43 @@ The meeting apps are Zoom, Microsoft Teams, Slack (huddles), Webex, FaceTime, an
 
 ### Live translation
 
-Tawny can translate the English sentences of the other people to Vietnamese during a recording. The translation runs on your computer. Tawny does not send the text to a server.
+Tawny can translate the English and Japanese sentences of the other people to Vietnamese during a recording. The translation runs on your computer. Tawny does not send the text to a server.
 
 1. Start a recording that has your microphone and the other people.
 2. Click **Translate** (*Dịch*) in the recording bar. In a narrow window, click **+**, then **Translate to Vietnamese**.
 3. The first time, Tawny asks to download the translation model (about 1.3 GB). Click **Download and turn on**. The button shows the progress.
 
-The English sentence shows first. When the translation is ready, it replaces the sentence, and the English text moves above it in small letters. If a translation takes more than 8 seconds, Tawny keeps only the English sentence.
+The original sentence shows first. When the translation is ready, it replaces the sentence, and the original text moves above it in small letters. If a translation takes more than 8 seconds, Tawny keeps only the original sentence.
 
 - To stop the translation, click **Translate** again. If you click it during the download, the download pauses. Click it again to continue.
 - Tawny translates only the sentences that come after you turn it on.
-- The note keeps the English transcript. Tawny does not save the translation.
+- After the meeting, Tawny translates the full transcript again. Refer to [Translate the transcript](#translate-the-transcript).
 - To cancel the download or to delete the model, open **Settings** › **AI models** › **Live translation**.
 - The button does not show if Tawny records only your microphone, or if there is no speech model.
+
+### Translate the transcript
+
+Tawny can translate the full transcript of a note after the meeting. English and Japanese become Vietnamese. Vietnamese becomes English. The translation runs on your computer.
+
+- If **Translate** was on during the recording, the translation starts automatically when the transcript is ready.
+- If not, open the **⋯** menu of the transcript and select **Translate the transcript** (*Dịch lời thoại*).
+
+When the translation is ready, select a view above the transcript: **Original** (*Bản gốc*), **Translation** (*Bản dịch*), or **Side by side** (*Song song*). Copy and export use the selected view.
+
+- A line with **Changed from the live caption** has a different translation than the caption that you saw during the meeting.
+- If you edit a line, Tawny translates only that line again.
+- If Tawny cannot translate a line, the line shows the original text.
+- The translation waits while you record. If you quit Tawny, the translation continues the next time.
+- The summary uses the original transcript. A translation can contain errors.
+
+### Names and terms
+
+Tawny does not translate the words in this list. The list has the names from the calendar event, the title, and your notes.
+
+1. During a recording, click **+**, then **Names and terms** (*Tên và thuật ngữ*). After the meeting, open the **⋯** menu of the transcript.
+2. To add a word, type it and click **Add**. To remove a word, click **×**.
+
+The list also applies to names in Japanese text. If the list has "Lan", the translation of "ランさん" shows "Lan".
 
 ### Live transcript window
 
@@ -533,12 +557,12 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
 - The line above the transcript tells how Tawny made it. After whisper.cpp transcribes a recording, the line says "Transcribed".
 - The panel has a copy button for the full transcript. The ⋯ menu has **Transcribe again**, **Playback speed** and **Download recording**.
 - Under this line, the panel shows the language that whisper.cpp used. If you and the other people speak different languages, it shows both.
-  - If you did not select a meeting language, Tawny detects only the language of the other people. If it hears too little speech, or a third language, it uses the meeting language.
+  - If you did not select a meeting language, Tawny detects only the language of the other people. If it hears too little speech, or a different language, it uses the meeting language.
   - With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech one time.
-  - Tawny selects Vietnamese, unless English is clearly more probable.
+  - Tawny selects Vietnamese, unless English or Japanese is clearly more probable.
   - If Tawny recorded both sides, it selects one language for you and one for the other people.
   - Tawny keeps that language for the full meeting, also when you transcribe it again.
-  - If the language is wrong, open ⋯ and click **Transcribe again in English** or **Transcribe again in Vietnamese**. If Tawny recorded both sides, these buttons use one language for both sides. To go back, click **Detect the language again**.
+  - If the language is wrong, open ⋯ and click **Transcribe again in** the correct language. If Tawny recorded both sides, these items use one language for both sides. To go back, click **Detect the language again**.
 - Tawny removes lines that whisper often writes by mistake on silence or noise. These include YouTube outros ("Thanks for watching", "subscribe to the channel"), sound labels such as "[Music]", and lines with only punctuation.
 - To rename speakers, open the **⋯** menu of the note and choose **Name speakers**. **Delete transcript** is in the same menu.
   - The name fields suggest the people in the calendar event first, then names from your other notes.
@@ -902,7 +926,7 @@ The **Settings** screen has these sections:
 | --- | --- |
 | General | Display name, interface language, color mode (light, dark or system). When you change the interface language, the meeting language changes too, unless you selected a meeting language yourself. A note that waits for its transcript keeps the language from the time of the recording. To change it, open the note and select **Use English** or **Use Vietnamese**. On a Mac, **View › Toggle Light/Dark Appearance** switches quickly. |
 | Recording and microphone | Microphone, test, source, quality, import folder (desktop) |
-| AI models | Speech model and meeting language (Vietnamese, English, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
+| AI models | Speech model and meeting language (Vietnamese, English, Japanese, auto), summary and Q&A model, speaker separation, local agents, **Change provider** |
 | Templates | Templates, default template, process after recording |
 | Calendar and auto-detect | Mac calendar, send tasks to Reminders (Mac), **Ask when a meeting starts** and the choice for each meeting app, switch to a newly connected microphone |
 | Integrations | Desktop: connect, test, and disconnect Slack and Notion |

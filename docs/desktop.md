@@ -299,13 +299,13 @@ Khi chép lại, app chia file thành các đoạn tối đa 30 giây. Đoạn n
 
 ### Dịch trực tiếp
 
-App dịch câu tiếng Anh của "Người khác" sang tiếng Việt trong lúc ghi (#287, #328, #329). Mặc định tắt (`recording.translate`). Model là Hy-MT3 1.8B (GGUF, Apache-2.0, 1,35 GB), chạy bằng `llama-server` của llama.cpp. Không có chữ nào ra khỏi máy.
+App dịch câu tiếng Anh và tiếng Nhật của "Người khác" sang tiếng Việt trong lúc ghi (#287, #328, #329). Mặc định tắt (`recording.translate`). Model là Hy-MT3 1.8B (GGUF, Apache-2.0, 1,35 GB), chạy bằng `llama-server` của llama.cpp. Không có chữ nào ra khỏi máy.
 
 1. `LiveSession` chép xong một câu. Câu gốc hiện ngay.
-2. `src/recording/live-translate.ts` chọn câu cần dịch: track "Người khác" và ngôn ngữ đã dùng để chép là `en`.
-3. `Translator` (`src/transcript/translate.ts`) xếp hàng và gửi một request một lúc. Câu mới nhất đi trước. Request kèm 4 câu trước và các tên có trong câu (người dự, từ điển riêng).
+2. `src/recording/live-translate.ts` chọn câu cần dịch: track "Người khác" và ngôn ngữ đã dùng để chép là `en` hoặc `ja`.
+3. `Translator` (`src/transcript/translate.ts`) xếp hàng và gửi một request một lúc. Câu mới nhất đi trước. Request kèm 4 câu trước và các tên có trong câu (danh sách Tên và thuật ngữ, từ điển riêng).
 4. `electron/translate.ts` soạn đề bài (`translate-text.ts`) và gọi `llama-server`. Câu trả về rỗng, quá dài hay mất tên thì app bỏ.
-5. Bản dịch thay chỗ câu gốc ở màn đang ghi và cửa sổ nổi. App chỉ giữ bản dịch trong bộ nhớ, không ghi vào ghi chú.
+5. Bản dịch thay chỗ câu gốc ở màn đang ghi và cửa sổ nổi. App lưu câu dịch đã hiện vào `n.captions`, để sau cuộc họp đánh dấu các dòng có bản dịch khác.
 
 Các luật của hàng đợi:
 
@@ -313,13 +313,34 @@ Các luật của hàng đợi:
 - Whisper đang chép một đoạn thì app huỷ request dịch và gửi lại sau. Mỗi câu nhường một lần. Mỗi lượt bận nhường tối đa 2,5 giây (`HOLD_MS`).
 - Lỗi dịch không hiện thông báo và không đụng tới phần ghi hay chép lời.
 
-`llama-server` chỉ chạy khi đang ghi và có bật dịch:
+`llama-server` chỉ chạy khi đang ghi có bật dịch (`live`), hoặc khi đang dịch lời thoại của một ghi chú (`note`):
 
 - Server nghe ở 127.0.0.1, cổng trống bất kỳ. Mỗi lần chạy có key mới, truyền qua biến môi trường `LLAMA_API_KEY`.
 - Tham số giới hạn tài nguyên (`llamaArgs`): ngữ cảnh 2048 token, một slot, tối đa 4 luồng CPU, không giữ prompt trong RAM (`--cache-ram 0`).
-- Khi dừng ghi, tắt dịch, renderer thoát hay thoát app, tiến trình chính dừng server. Tiến trình chính tự theo trạng thái ghi, không chờ renderer báo.
+- Khi không còn việc nào cần server, renderer thoát hay thoát app, tiến trình chính dừng server. Việc `note` không gửi câu nào trong 60 giây thì tiến trình chính coi như đã xong. Tiến trình chính tự theo trạng thái ghi, không chờ renderer báo.
 - Server thoát giữa chừng thì câu sau chạy lại server, tối đa 3 lần trong một lượt.
 - Log ở `<userData>/logs/llama-server.log`. Log không có lời thoại.
+
+#### Dịch lời thoại sau cuộc họp
+
+`src/transcript/translate-note.ts` dịch lời thoại của ghi chú ở nền, mỗi lúc một ghi chú, mỗi request một câu.
+
+1. Ghi chú có `n.tr.on` và còn dòng chưa có bản dịch đúng với chữ hiện tại thì được dịch.
+2. App chờ khi đang ghi, chép lời, tách người nói hay tóm tắt, và khi hộp Xem lại đang mở.
+3. Tiếng Việt được dịch sang tiếng Anh. Thứ tiếng khác được dịch sang tiếng Việt (`targetOf`).
+4. Bản dịch nằm ở phần tử thứ 6 của dòng: `{ s: câu gốc, t: bản dịch, c?: 1 }`. `c` là dấu khác phụ đề. App lưu mỗi 5 giây.
+5. `s` khác chữ hiện tại thì bản dịch không hiện, và dòng đó được dịch lại.
+
+Các luật khác:
+
+- `t` rỗng nghĩa là model trả câu không dùng được. Dòng đó hiện câu gốc.
+- Server không trả lời 3 lần liên tiếp thì app thôi ghi chú đó trong phiên và hiện một thông báo.
+- Bản tóm tắt, chữ gửi agent và thư mục Markdown luôn dùng bản gốc. Sao chép và xuất file theo cách xem.
+- Danh sách Tên và thuật ngữ ở `src/data/terms.ts`. Ghi chú chỉ lưu từ người dùng thêm và bỏ (`n.terms`). `src/data/kana.ts` nhận ra tên viết bằng katakana.
+
+Đo với model thật: `TRANSLATE_MODEL=<file .gguf> npm run test:translate-note`. Kết quả ở [reports/translate-after-meeting-2026-12-28.md](reports/translate-after-meeting-2026-12-28.md).
+
+#### Model và server dịch
 
 Model tải bằng trình tải của model whisper (`electron/whisper-download.ts`, `TRANSLATE_MODEL`) vào `<userData>/models/translate`. Xoá toàn bộ dữ liệu dừng server và làm rỗng log, nhưng giữ model đã tải (như model whisper).
 

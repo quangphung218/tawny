@@ -14,7 +14,8 @@ const vi: AreaShape<'onboarding'> = {
   'lang.label': 'Bạn thường họp bằng tiếng gì?',
   'lang.vi': 'Tiếng Việt',
   'lang.en': 'Tiếng Anh',
-  'lang.auto': 'Cả hai',
+  'lang.ja': 'Tiếng Nhật',
+  'lang.auto': 'Nhiều thứ tiếng',
   statusLabel: 'Đã tìm thấy',
   'stt.title': 'Lời thoại',
   'stt.ready': '{name}, sẵn sàng.', // {name} = sttLabel() (#215, #222)

@@ -15,6 +15,7 @@ import { bridge } from '../platform/bridge';
 import { keyMask, keysInKeychain, keyUnreadable } from '../platform/secrets';
 import { aiPage, render } from '../router';
 import { getLocale, LANGUAGE_NAMES, t } from '../i18n';
+import { langCode } from '../transcript/whisper-lang';
 import { hasModelManager, modelsTableHtml, translateModelHtml } from '../desktop/whisper-models';
 import { models, onModels } from '../desktop/model-status';
 import { agentsAvailable, agentsSection } from '../agents/view';
@@ -25,7 +26,7 @@ import { diarizeStatusHtml } from '../desktop/diarize-models';
    ===================================================================== */
 // Tên ngôn ngữ theo giao diện ("Tiếng Anh", không phải tên gọi của ô chọn "English", #177). Tên đứng đầu dòng gợi ý nên viết hoa chữ đầu.
 const langName = (l: string) => {
-  const name = l === 'auto' ? t('aiScreen.langAuto') : t(`editor.lang.name.${l === 'en' ? 'en' : 'vi'}`);
+  const name = l === 'auto' ? t('aiScreen.langAuto') : t(`editor.lang.name.${langCode(l) || 'vi'}`);
   return name.charAt(0).toLocaleUpperCase(getLocale()) + name.slice(1);
 };
 export let aiKeyVisible = { stt: false, llm: false };
@@ -165,7 +166,7 @@ export function aiSectionHtml(sw: SwFn, row: RowFn, sel: SelFn, language: string
   const chat = cfg.llm.chat && cfg.llm.chat.on && cfg.llm.chat.model ? ` · ${t('settings.ai.chatModel', { model: esc(cfg.llm.chat.model) })}` : '';
   const line = (label: string, slot: 'stt' | 'llm') => `<span class="ai-row-hint"><span>${label}</span>${slotStatus(slot)}</span>`;
   return `<section class="card settings-section" id="s-ai"><h2>${icon('sparkles')}${t('common.aiModels')}</h2>
-    <div class="settings-row" data-ai-row="stt"><div class="od-field"><strong>${t('settings.ai.stt')}</strong>${line(esc(sttLabel()), 'stt')}</div><div class="od-fixed">${sel('lang-select', 'language', t('settings.transcript.langLabel'), [['vi', LANGUAGE_NAMES.vi], ['en', LANGUAGE_NAMES.en], ['auto', t('settings.transcript.langAuto')]], language)}</div></div>
+    <div class="settings-row" data-ai-row="stt"><div class="od-field"><strong>${t('settings.ai.stt')}</strong>${line(esc(sttLabel()), 'stt')}</div><div class="od-fixed">${sel('lang-select', 'language', t('settings.transcript.langLabel'), [['vi', LANGUAGE_NAMES.vi], ['en', LANGUAGE_NAMES.en], ['ja', '日本語'], ['auto', t('settings.transcript.langAuto')]], language)}</div></div>
     <div class="settings-row" data-ai-row="llm"><div class="od-field"><strong>${t('settings.ai.llm')}</strong>${line(esc(llmLabel()) + chat, 'llm')}${note ? `<span class="small ai-row-note" data-ai-note>${icon('info', 'icon icon-sm')}${note}</span>` : ''}</div></div>
     ${isDesktop() ? `<div class="settings-row">${sw('recording.diarizeLocal', t('settings.transcript.diarizeTitle'), t('settings.transcript.diarizeHint'), rc.diarizeLocal)}${rc.diarizeLocal ? diarizeStatusHtml() : ''}</div>` : ''}
     ${agentsAvailable() ? row(t('agents.section.title'), t('settings.ai.agentsHint'), `<a class="btn btn-sm btn-ghost" href="#/settings/ai#ai-agents">${t('settings.ai.agentsOpen')}</a>`) : ''}

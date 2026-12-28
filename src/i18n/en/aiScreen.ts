@@ -114,7 +114,7 @@ export default {
   'wm.importUnknown': '{file} is not a speech model. Choose a ggml-*.bin file. Nothing was copied.',
   'wm.importError': 'Could not copy {file}. Check that the file can be opened and the disk has space.',
   'wm.importBusy': 'This model is being downloaded or another file is being imported. Try again when it finishes.',
-  'tr.title': 'Live translation',
-  'tr.sub': 'Translates English sentences from other people to Vietnamese during a recording.',
+  'tr.title': 'Translation',
+  'tr.sub': 'Translates English and Japanese sentences from other people to Vietnamese during a recording, and translates the transcript after the meeting.',
   'tr.removeActive': 'The current recording uses this model. Turn off the translation first.',
 } satisfies Record<string, string>;

@@ -22,6 +22,8 @@ export const FILLER = new Set((
   'the a and to for my our please channel community video videos next see you thanks thank watching'
 ).split(' '));
 
+/** Lời cảm ơn đã xem video mà whisper bịa trên đoạn im lặng tiếng Nhật (#287) */
+const JA_OUTRO = /^(最後まで)?ご視聴(いただき)?(本当に)?ありがとうございま(した|す)[。！!]*$/u;
 /** Tín hiệu từ whisper đi kèm đoạn: độ tin của đoạn, và đoạn liền trước có cùng chữ */
 export type HallucinationSignal = { noSpeechProb?: unknown; avgLogprob?: unknown; repeated?: boolean };
 /** Ngưỡng mỗi tín hiệu riêng lẻ (silentSeg cần cả hai cùng lúc) */
@@ -52,6 +54,7 @@ export function isHallucination(text: string, sig?: HallucinationSignal) {
   if (!/[\p{L}\p{N}]/u.test(s)) return true;
   if (/^\[[^\]]*\]$/.test(s) || /^\([^)]*\)$/.test(s) || /^\*\*[^*]*\*\*$/.test(s)) return true;
   if (/^[♪♫🎵🎶]/u.test(s)) return true;
+  if (JA_OUTRO.test(s.replace(/\s+/g, ''))) return true;
   const w = words(s);
   const strong = HALLUCINATION_PHRASES.map(words).filter(k => w.includes(k));
   const short = HALLUCINATION_SHORT.map(words).filter(k => w.includes(k));

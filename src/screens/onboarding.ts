@@ -63,7 +63,7 @@ async function autoGet() {
   if (!held && wantsModel() && whisperModelMissingNow() && !downloadingModel()) await downloadRecommended();
 }
 /* ---------- Ngôn ngữ cuộc họp ---------- */
-const LANGS = ['vi', 'en', 'auto'] as const;
+const LANGS = ['vi', 'en', 'ja', 'auto'] as const;
 function langHtml() {
   return `<fieldset class="ob-lang"><legend>${t('onboarding.lang.label')}</legend><div class="src-grid ob-langs">${LANGS.map(l => { const on = state.settings.language === l;
     return `<label class="option-card src-card${on ? ' is-selected' : ''}"><input class="sr-only" type="radio" name="ob-lang" value="${esc(l)}" data-action="ob-lang"${on ? ' checked' : ''}><strong>${t(`onboarding.lang.${l}`)}</strong></label>`; }).join('')}</div></fieldset>`;

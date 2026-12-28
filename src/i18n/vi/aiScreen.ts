@@ -116,8 +116,8 @@ const vi: AreaShape<'aiScreen'> = {
   'wm.importUnknown': '{file} không phải model chép lời. Chọn file ggml-*.bin. Chưa chép gì.',
   'wm.importError': 'Không chép được {file}. Kiểm tra file mở được và ổ đĩa còn chỗ.',
   'wm.importBusy': 'Model này đang tải hoặc đang nhập file khác. Thử lại khi xong.',
-  'tr.title': 'Dịch trực tiếp',
-  'tr.sub': 'Dịch câu tiếng Anh của người khác sang tiếng Việt trong lúc ghi.',
+  'tr.title': 'Dịch lời thoại',
+  'tr.sub': 'Dịch câu tiếng Anh, tiếng Nhật của người khác sang tiếng Việt trong lúc ghi, và dịch lời thoại sau cuộc họp.',
   'tr.removeActive': 'Bản đang ghi còn dùng model này. Hãy tắt dịch trước.',
 };
 export default vi;

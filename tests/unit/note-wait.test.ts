@@ -340,7 +340,7 @@ describe('màn chào', () => {
     const en = $<HTMLInputElement>('.ob-langs input[value="auto"]')!; en.checked = true; onChange({ target: en });
     expect(state.settings.language).toBe('auto'); expect(state.settings.languageFollowsUi).toBeUndefined();
     expect(JSON.parse(mem.get('tawny-v1')!).settings.language).toBe('auto');
-    expect(picked()).toBe('auto'); expect($('.ob-langs .is-selected')!.textContent).toBe('Both');
+    expect(picked()).toBe('auto'); expect($('.ob-langs .is-selected')!.textContent).toBe('Several languages');
     expect($<HTMLInputElement>('#ob-name')).toBe(name); expect(name.value).toBe('Lan');
     expect(text('#ob-stt')).toContain('Downloading the speech model… 10%');
     changeUiLang('vi'); expect(state.settings.language).toBe('auto');

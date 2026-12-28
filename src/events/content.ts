@@ -4,6 +4,10 @@ import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
 import { save } from '../data/save';
+import { anyNote } from '../data/trash';
+import type { MeetLang } from '../data/types';
+import { dropTerm, openTerms, openTMenu, setTrView } from '../screens/transcript-tr';
+import { stopNoteTranslate, translateNote } from '../transcript/translate-note';
 import { onAgentClick } from '../agents/view';
 import { docPicker, exportDoc, flushDocInput, onDocInput, printDoc, removeDoc, runDoc } from '../docs/view';
 import { t } from '../i18n';
@@ -37,7 +41,13 @@ export function onContentClick(e: MouseEvent) {
     case 'media-insert': if (n) pickImages(n.id); break;
     case 'rec-capture-menu': if (n) recCaptureMenu(n.id, btn); break;
     case 'rec-translate': toggleTranslate(); break;
-    case 'rec-lang': if (n) setRecLang(n, btn.dataset.track as 'me' | 'them', btn.dataset.lang as 'vi' | 'en'); break;
+    case 'rec-lang': if (n) setRecLang(n, btn.dataset.track as 'me' | 'them', btn.dataset.lang as MeetLang); break;
+    case 't-menu': if (n) openTMenu(n, btn); break;
+    case 't-tr-start': if (n) translateNote(n); break;
+    case 't-tr-stop': if (n) stopNoteTranslate(n); break;
+    case 't-tr-view': { const x = anyNote(btn.dataset.note || ''); if (x) setTrView(x, btn.dataset.value || ''); break; }
+    case 'terms-open': if (n) openTerms(n); break;
+    case 'term-remove': if (n) dropTerm(n, btn.dataset.value || ''); break;
     case 'media-shot': if (n) void captureScreen(n.id); break;
     case 'media-clip': if (n) void toggleClip(n.id); break;
     case 'media-auto': if (n) void toggleAutoShot(n.id); break;

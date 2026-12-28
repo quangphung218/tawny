@@ -236,6 +236,14 @@ export function scrollerOf(list: HTMLElement): Scroller {
   }
   return { el: document.scrollingElement, top: 0, bottom: window.innerHeight };
 }
+/** Vẽ lại lời thoại với chiều cao dòng khác (đổi cách xem bản dịch, #287): đo lại chiều cao, dòng đang đọc đứng yên trên màn hình */
+export function keepReading(n: Note, draw: () => void) {
+  const list = listOf(n); if (!list) { draw(); return; }
+  const top = scrollerOf(list).top; const at = rendered(list).find(l => l.getBoundingClientRect().bottom > top); const i = at?.dataset.i; const y = at?.getBoundingClientRect().top ?? 0;
+  delete list.dataset.h; draw(); measureWindow();
+  const now = listOf(n); const line = i === undefined ? null : now?.querySelector<HTMLElement>(`.t-line[data-i="${esc(i)}"]`); if (!line) return;
+  const d = line.getBoundingClientRect().top - y; const el = scrollerOf(now!).el; if (d && el) el.scrollTop += d;
+}
 function visibleIndex(list: HTMLElement, y: number, start: number, end: number, len: number) {
   const h = num(list.dataset.h, ROW_H); const padTop = start * h;
   if (y < padTop) return clamp(Math.floor(y / h), 0, len - 1);

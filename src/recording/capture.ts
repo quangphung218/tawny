@@ -53,6 +53,7 @@ import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-s
 import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
 import { t } from '../i18n';
+import { dropTranslation } from '../transcript/translated';
 import { scrubStorage } from '../data/compact';
 import { autoShotRecStarted, autoShotRecStopped } from '../media/auto-shot';
 
@@ -269,7 +270,7 @@ function dropAnalysers() { Object.assign(media, { ctx: null, analyser: null, mic
 export function beginRec(n, mode) {
   keepDraft(n.id); stampLang(n);
   // Phần còn chờ của bản ghi cũ (#330) không áp cho bản ghi mới: khoảng đã xoá, lượt chép lại và lựa chọn xoá file sau đó
-  newLines(n); stageStart(n.id); delete n.tGone; delete n.trackLang; delete n.whisperQueue;
+  newLines(n); stageStart(n.id); delete n.tGone; delete n.trackLang; delete n.whisperQueue; dropTranslation(n);
   // other: có thu người khác không (recording/sources.ts); otherWarn: đang nhắc kênh người khác im lặng (#285)
   // micGone (#361): micro đã bị ngắt, chỉ còn ghi người khác. warn: thông báo đang mở; closed: người dùng đã đóng
   Object.assign(rec, { noteId: n.id, active: true, paused: false, seconds: 0, lineIdx: 0, mode, speaker: 'me', micWarn: '', other: mode === 'real' ? media.other || '' : '', otherWarn: false, micGone: mode === 'real' && media.micOff ? 'warn' : '' }); media.micOff = false; media.micSilence = micSilenceStart(); media.otherSilence = otherSilenceStart();
