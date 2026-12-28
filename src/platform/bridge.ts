@@ -137,9 +137,9 @@ export type DiarizeResult = { ok: true; segments: [number, number, number][] } |
 
 /** Hồ sơ giọng nói (#154, electron/voice-store.ts): renderer không bao giờ nhận embedding. broken: không đọc được voices.json */
 export interface VoiceState { on: boolean; broken: boolean; profiles: { id: string; name: string; count: number; updatedAt: number }[] }
-/** to: các dòng của id vừa gộp hết sang người này. back: hoàn tác lần gộp đó. redo: giọng đã nhớ của id
-    có thể lẫn người khác, bỏ và tính lại. name null: không còn tên do người dùng đặt */
-export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: boolean; name: string | null }
+/** to: các dòng của id vừa gộp hết sang người này. back: hoàn tác lần gộp từ id sang to. redo: giọng đã nhớ của id
+    có thể lẫn người khác, cần tính lại. heard: vừa tính lại xong. Chỉ lệnh không có bốn cờ này là người dùng đặt tên. name null: không còn tên do người dùng đặt */
+export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: boolean; heard?: boolean; name: string | null }
 
 /** Cập nhật tự động (electron/update-policy.ts): install = tải nền rồi hỏi khởi động lại (Windows, AppImage); notify = chỉ báo,
     nút Download mở trang release (macOS, deb). disabled: bản này không cập nhật được (chạy từ mã nguồn, thiếu app-update.yml) */

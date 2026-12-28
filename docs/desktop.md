@@ -1186,7 +1186,10 @@ Các quy tắc:
 - Embedding không đi qua IPC, không vào log, file sao lưu hay yêu cầu mạng. Giọng của người chưa có tên chỉ nằm trong bộ nhớ của tiến trình chính.
 - Tên chung ("Người bên kia 1", "Người nói 2") và tên của chính người dùng không tạo hồ sơ.
 - Tên đặt trước khi tách người nói là gợi ý, vì lúc đó `spk2` là cả kênh máy. App chỉ lưu mẫu giọng khi ghi chú có `diarized`.
-- Khi các dòng của một người chuyển một phần sang người khác, app bỏ giọng đã nhớ. App tính lại từ file ghi âm theo các dòng còn lại, 8 giây sau lần sửa cuối.
+- App giữ tên người dùng gõ trước khi tách xong, kể cả khi giọng khớp tên khác. Ngoại lệ: giọng cho thấy tên đó là của người nói khác. Tên của lần tách trước (`splitNames`) thì theo giọng.
+- Chỉ lệnh đặt hay xác nhận tên lúc công tắc bật mới tạo mẫu giọng. Sửa dòng hay gộp người chỉ chuyển, thay hoặc bỏ mẫu đang có.
+- Khi các dòng của một người chuyển một phần sang người khác, app tính lại giọng theo các dòng còn lại. App làm việc này 8 giây sau lần sửa cuối. Mẫu cũ ở lại tới khi có mẫu mới.
+- Khi người dùng xoá mẫu giọng, app huỷ việc nghe lại đang chờ hay đang chạy của người đó.
 - Nếu bước này lỗi hay quá 120 giây, kết quả tách người nói vẫn dùng được.
 
 App điền tên khi cosine từ 0,60 trở lên và hơn hồ sơ thứ hai ít nhất 0,10. Hai số này chọn từ lần đo ngày 28/12/2026 với LibriSpeech test-clean (40 người, 87 chương, âm thanh nén Opus 16 kbit/s):

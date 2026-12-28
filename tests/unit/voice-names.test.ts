@@ -10,6 +10,7 @@ import { speakersModal, speakersSave } from '../../src/recording/review';
 import { tLine } from '../../src/screens/editor';
 import { diarizeNote } from '../../src/transcript/diarize';
 import { setSpeaker } from '../../src/transcript/edit';
+import { forgetSplit } from '../../src/transcript/voice-names';
 import { confirmGuess, LISTEN_MS, rejectGuess } from '../../src/transcript/voices';
 
 /* Nhận giọng (#154) ở renderer: tên gợi ý sau khi tách, xác nhận, bỏ, gộp, sửa dòng; đúng thay đổi nào được gửi sang tiến trình chính. */
@@ -64,10 +65,17 @@ describe('sau khi tách người nói', () => {
     confirmGuess(n.id, 'spk2'); expect(sent()).toEqual([[{ id: 'spk2', name: 'Lan' }]]); expect(n.guessed).toEqual({});
   });
   it('tách lại, thứ tự người nói đảo: tên theo giọng; giọng vẫn đúng thì tên giữ nguyên là đã xác nhận', async () => {
-    const n = note({ spk2: 'Lan', spk3: 'Hùng' }); bound = { names: { spk2: 'Hùng', spk3: 'Lan' }, kept: [] }; await split(n);
+    const n = note({ spk2: 'Lan', spk3: 'Hùng' }); n.diarized = 'a-1'; forgetSplit(n); expect(n.diarized).toBeUndefined(); bound = { names: { spk2: 'Hùng', spk3: 'Lan' }, kept: [] }; await split(n);
     expect(n.speakers).toEqual({ spk2: 'Hùng', spk3: 'Lan' });
-    const m = note({ spk2: 'Lan', spk3: 'Hùng' }); bound = { names: { spk3: 'Lan' }, kept: [] }; await split(m); expect(m.speakers).toEqual({ spk2: 'Other side 1', spk3: 'Lan' });
+    const m = note({ spk2: 'Lan', spk3: 'Hùng' }); m.diarized = 'a-1'; forgetSplit(m); bound = { names: { spk3: 'Lan' }, kept: [] }; await split(m); expect(m.splitNames).toBeUndefined(); expect(m.speakers).toEqual({ spk2: 'Other side 1', spk3: 'Lan' });
     const k = note({ spk2: 'Lan' }); bound = { names: {}, kept: ['spk2'] }; await split(k); expect(k.speakers.spk2).toBe('Lan'); expect(k.guessed).toBeUndefined();
+  });
+  it('chép lại rồi gõ tên mới trước khi tách xong: tên vừa gõ được giữ, tên của lần tách trước theo giọng', async () => {
+    const n = note({ spk2: 'Lan', spk3: 'Hùng' }); n.diarized = 'a-1'; forgetSplit(n); speakersModal(n); field('spk2').value = 'Phạm Lan'; speakersSave(n);
+    bound = { names: { spk2: 'Lan', spk3: 'Mai' }, kept: [] }; await split(n); expect(n.speakers).toEqual({ spk2: 'Phạm Lan', spk3: 'Mai' }); expect(n.guessed).toEqual(n.speakers);
+  });
+  it('ghi chú tách bằng bản cũ (không có diarized), chép lại: tên vẫn theo giọng', async () => {
+    const n = note({ spk2: 'Lan', spk3: 'Hùng' }); n.transcript[4][0] = 'spk3'; forgetSplit(n); n.transcript[4][0] = 'spk2'; bound = { names: { spk2: 'Hùng', spk3: 'Lan' }, kept: [] }; await split(n); expect(n.speakers).toEqual({ spk2: 'Hùng', spk3: 'Lan' });
   });
   it('gợi ý của lần tách trước không còn giọng khớp thì về tên mặc định', async () => {
     const n = note({ spk2: 'Lan' }); n.guessed = { spk2: 'Lan' }; await split(n); expect(n.speakers.spk2).toBe('Other side 1'); expect(n.guessed).toBeUndefined();
@@ -102,7 +110,7 @@ describe('xác nhận, bỏ, sửa', () => {
   it('chuyển hết dòng sang người khác là gộp; Hoàn tác trả lại', async () => {
     const n = await guessed(); confirmGuess(n.id, 'spk2'); confirmGuess(n.id, 'spk3'); voices.set.mockClear();
     setSpeaker(n.id, 4, 'spk2'); expect(sent()).toEqual([[{ id: 'spk3', to: 'spk2', name: 'Lan' }]]);
-    ([...document.querySelectorAll('#toast-root button')].filter(b => /Undo/.test(b.textContent!)).pop() as HTMLElement).click(); expect(sent()[1]).toEqual([{ id: 'spk3', back: true, name: 'Hùng' }]);
+    ([...document.querySelectorAll('#toast-root button')].filter(b => /Undo/.test(b.textContent!)).pop() as HTMLElement).click(); expect(sent()[1]).toEqual([{ id: 'spk3', to: 'spk2', back: true, name: 'Hùng' }]);
   });
   it('gộp vào người có tên chưa xác nhận: không thành mẫu giọng', async () => {
     const n = await guessed(); setSpeaker(n.id, 4, 'spk2'); expect(sent()).toEqual([[{ id: 'spk3', to: 'spk2', name: null }]]);
@@ -111,7 +119,7 @@ describe('xác nhận, bỏ, sửa', () => {
     const n = await guessed(); confirmGuess(n.id, 'spk2'); voices.set.mockClear(); need = ['spk2'];
     setSpeaker(n.id, 1, 'spk3'); expect(sent()).toEqual([[{ id: 'spk2', redo: true, name: 'Lan' }]]);
     await vi.advanceTimersByTimeAsync(LISTEN_MS + 10); expect(voices.listen).toHaveBeenCalledTimes(1);
-    expect(voices.listen.mock.calls[0][3]).toEqual({ spk2: [[10, 20]] }); expect(sent().at(-1)).toEqual([{ id: 'spk2', name: 'Lan' }]);
+    expect(voices.listen.mock.calls[0][3]).toEqual({ spk2: [[10, 20]] }); expect(sent().at(-1)).toEqual([{ id: 'spk2', name: 'Lan', heard: true }]);
   });
   it('đang xử lý việc khác thì chờ; đổi dòng trong lúc nghe thì nghe lại; bỏ tên thì thôi', async () => {
     const n = await guessed(); confirmGuess(n.id, 'spk2'); voices.set.mockClear(); need = ['spk2']; proc.noteId = 'khac';

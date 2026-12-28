@@ -68,18 +68,39 @@ describe('voices.json', () => {
     await s.set('n1', [{ id: 'spk2', name: null }]); expect(await people()).toEqual({});
     await s.set('n1', [{ id: 'spk2', name: 'Lan' }, { id: 'spk3', name: 'Hùng' }]);
     await s.set('n1', [{ id: 'spk3', to: 'spk2', name: 'Lan' }]); expect(await people()).toEqual({ Lan: 2 });
-    await s.set('n1', [{ id: 'spk3', back: true, name: 'Hùng' }]); expect(await people()).toEqual({ Lan: 1, 'Hùng': 1 });
+    await s.set('n1', [{ id: 'spk3', to: 'spk2', back: true, name: 'Hùng' }]); expect(await people()).toEqual({ Lan: 1, 'Hùng': 1 });
   });
   it('chuyển hết dòng sang chính người dùng: không thành hồ sơ', async () => {
     await s.enable(); await meeting('n1', [voice(LAN)]); await s.set('n1', [{ id: 'spk2', name: 'Lan' }]);
     await s.set('n1', [{ id: 'spk2', to: 'me', name: null }]); expect(await people()).toEqual({});
   });
-  it('redo: bỏ giọng có thể lẫn người khác và xin nghe lại', async () => {
+  it('redo: giọng chưa có tên thì bỏ; mẫu đã có tên ở lại tới khi có giọng mới', async () => {
     await s.enable(); await meeting('n1', [voice(LAN, 0.9)]);
     expect(await s.set('n1', [{ id: 'spk2', redo: true, name: null }])).toEqual({ need: [] });
     expect(await s.set('n1', [{ id: 'spk2', name: 'Lan' }])).toEqual({ need: ['spk2'] }); expect(await people()).toEqual({});
     s.add('n1', new Map([['spk2', voice(LAN)]]), s.gen); await s.set('n1', [{ id: 'spk2', name: 'Lan' }]); expect(await people()).toEqual({ Lan: 1 });
-    expect(await s.set('n1', [{ id: 'spk2', redo: true, name: 'Lan' }])).toEqual({ need: ['spk2'] }); expect(await people()).toEqual({});
+    expect(await s.set('n1', [{ id: 'spk2', redo: true, name: 'Lan' }])).toEqual({ need: ['spk2'] }); expect(await people()).toEqual({ Lan: 1 });
+    const heard = [{ id: 'spk2', name: 'Lan', heard: true }]; const old = saved().profiles[0].samples[0].embedding;
+    await s.set('n1', heard); expect(saved().profiles[0].samples[0].embedding).toEqual(old); // không nghe được gì mới
+    s.add('n1', new Map([['spk2', voice(LAN, 0.3)]]), s.gen); await s.set('n1', heard); expect(await people()).toEqual({ Lan: 1 }); expect(saved().profiles[0].samples[0].embedding).not.toEqual(old);
+    s.add('n1', new Map([['spk2', voice(HUNG)]]), s.gen); await s.set('n1', heard); expect(await people()).toEqual({ Lan: 1 }); // không ai xin nghe thì không nhận
+  });
+  it('xoá mẫu trong lúc đang nghe lại: giọng vừa nghe không được nhận, không giữ trong bộ nhớ, không xin nghe nữa', async () => {
+    await s.enable(); await meeting('n1', [voice(LAN)]); await s.set('n1', [{ id: 'spk2', name: 'Lan' }]); await s.set('n1', [{ id: 'spk2', redo: true, name: 'Lan' }]); expect(s.wanted('n1', 'spk2')).toBe(true);
+    await s.remove((await s.state()).profiles[0].id); s.add('n1', new Map([['spk2', voice(LAN)]]), s.gen);
+    expect(await s.set('n1', [{ id: 'spk2', name: 'Lan', heard: true }])).toEqual({ need: [] }); expect(s.wanted('n1', 'spk2')).toBe(false); expect(await people()).toEqual({});
+    expect(await s.set('n1', [{ id: 'spk2', name: 'Lan' }])).toEqual({ need: ['spk2'] }); expect(await people()).toEqual({});
+  });
+  it('gộp, nghe lại, rồi mới Hoàn tác: mẫu lẫn hai người bị bỏ, xin nghe lại từng người', async () => {
+    await s.enable(); await meeting('n1', [voice(LAN), voice(HUNG)]); await s.set('n1', [{ id: 'spk2', name: 'Lan' }, { id: 'spk3', name: 'Hùng' }]);
+    await s.set('n1', [{ id: 'spk2', redo: true, name: 'Lan' }]); expect(await s.set('n1', [{ id: 'spk2', to: 'spk3', name: 'Hùng' }])).toEqual({ need: ['spk3'] });
+    s.add('n1', new Map([['spk3', voice(LA)]]), s.gen); await s.set('n1', [{ id: 'spk3', name: 'Hùng', heard: true }]); expect(await people()).toEqual({ 'Hùng': 1 });
+    expect(await s.set('n1', [{ id: 'spk2', to: 'spk3', back: true, name: 'Lan' }])).toEqual({ need: ['spk3', 'spk2'] }); expect(await people()).toEqual({});
+  });
+  it('gộp Lan vào Hùng, xoá mẫu của Lan ở Cài đặt, rồi Hoàn tác: không tạo lại hồ sơ Lan', async () => {
+    await s.enable(); for (const n of ['n0', 'n1']) { await meeting(n, [voice(LAN), voice(HUNG)]); await s.set(n, [{ id: 'spk2', name: 'Lan' }, { id: 'spk3', name: 'Hùng' }]); }
+    await s.set('n1', [{ id: 'spk2', to: 'spk3', name: 'Hùng' }]); await s.remove((await s.state()).profiles.find(p => p.name === 'Lan')!.id);
+    await s.set('n1', [{ id: 'spk2', to: 'spk3', back: true, name: 'Lan' }]); expect(await people()).toEqual({ 'Hùng': 2 });
   });
   it('tách lại cùng ghi chú: giọng cũ còn đúng thì giữ, người nói mang giọng khác thì mẫu thôi gắn với người đó', async () => {
     await s.enable(); await meeting('n1', [voice(LAN), voice(HUNG)]); await s.set('n1', [{ id: 'spk2', name: 'Lan' }]);

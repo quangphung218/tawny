@@ -36,7 +36,7 @@ const isText = (x: unknown): x is string => typeof x === 'string' && x.length > 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const isRange = (x: unknown): x is Range => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite) && x[0] >= 0 && x[1] > x[0];
 function changesOf(x: unknown): VoiceChange[] {
-  return (Array.isArray(x) ? x : []).filter(c => isObj(c) && isText(c.id)).map(c => ({ id: c.id, ...(isText(c.to) ? { to: c.to } : {}), ...(c.back === true ? { back: true } : {}), ...(c.redo === true ? { redo: true } : {}), name: isText(c.name) ? c.name : null }));
+  return (Array.isArray(x) ? x : []).filter(c => isObj(c) && isText(c.id)).map(c => ({ id: c.id, ...(isText(c.to) ? { to: c.to } : {}), ...(c.back === true ? { back: true } : {}), ...(c.redo === true ? { redo: true } : {}), ...(c.heard === true ? { heard: true } : {}), name: isText(c.name) ? c.name : null }));
 }
 
 export function setupVoices(isAppUrl: (url: string) => boolean) {
@@ -54,7 +54,8 @@ export function setupVoices(isAppUrl: (url: string) => boolean) {
     listen: async (w, note, wav, seconds, people) => {
       if (!isText(note) || !(wav instanceof Uint8Array) || !wav.length || !isObj(people) || !await s.isOn()) return false;
       const gen = s.gen; const d = findDiarizer(); if (!d) return false;
-      const who = new Map(Object.entries(people).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(isRange)]));
+      const who = new Map(Object.entries(people).filter(([k]) => s.wanted(note, k)).map(([k, v]) => [k, (Array.isArray(v) ? v : []).filter(isRange)]));
+      if (!who.size) return false; // mẫu đã bị xoá trong lúc chờ
       const r = await runDiarize(`${w}:voices-${++last}`, wav, Number(seconds) || 0, { diarizer: d, quiet: true, start: job => listen(d, job.wav, who, v => s.add(note, v, gen)) });
       return r.ok;
     },

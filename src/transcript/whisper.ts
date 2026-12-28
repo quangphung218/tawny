@@ -27,6 +27,7 @@ import { mascot } from '../shell/widgets';
 import { render, route } from '../router';
 import { type Bleed, trackMutes } from './bleed';
 import { OTHER_NAME, OTHER_SPEAKER, speakerOf, trackOf } from './channels';
+import { forgetSplit } from './voice-names';
 import { HOP, type Track } from './segmenter';
 import { dropEcho, dropOverlap, whisperLines } from './whisper-lines';
 import { type Chunk, CHUNK_S, chunkWav, cutChunks, hasSound, type KeptChunk, langSecond, liveChunks, liveLines, mergeChunks, wavChunks } from './whisper-chunks';
@@ -525,7 +526,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     delete n.noSpeech; delete n.tGone;
     // Lời thoại đã có: hết chờ. Lỗi, huỷ hay app tắt giữa chừng thì giữ cờ chờ để Tự xoá không xoá file ghi âm (#56)
     delete n.whisperQueue;
-    delete n.diarized; // spk2 lại là cả kênh máy cho tới khi tách xong
+    forgetSplit(n);
     n.transcript = lines; n.tsource = 'whisper-local'; n.attendees = [...new Set(['me', ...n.attendees])];
     // Tên mặc định của người bên kia; tên người dùng đã đặt ở hộp Xem lại thì giữ khi chạy lại whisper
     if (lines.some(l => l[0] === OTHER_SPEAKER)) { n.speakers = n.speakers || {}; if (!n.speakers[OTHER_SPEAKER]) n.speakers[OTHER_SPEAKER] = OTHER_NAME; }

@@ -4,7 +4,7 @@ import { cosine, meanVoice, type Voice } from './voice-embed.js';
 
 /* Hồ sơ giọng nói (#154): <userData>/voices.json, quyền 0600, chỉ tiến trình chính đọc và ghi. Không import electron.
    - File có mặt là công tắc đang bật. Tắt hay Xoá toàn bộ là xoá file, nên không có trạng thái "đã tắt mà hồ sơ còn".
-   - Hồ sơ chỉ sinh ra từ set() khi renderer báo người dùng đã đặt tên. Mỗi mẫu nhớ ghi chú và người nói của nó, để đổi tên, gộp,
+   - Hồ sơ chỉ sinh ra từ set() khi renderer báo người dùng đã đặt tên lúc công tắc bật; sửa dòng hay gộp người không sinh hồ sơ. Mỗi mẫu nhớ ghi chú và người nói của nó, để đổi tên, gộp,
      xoá tên hay Hoàn tác chuyển đúng mẫu đó.
    - Giọng của người chưa đặt tên chỉ nằm trong bộ nhớ (pending), mất khi thoát app.
    - Mọi lần đọc rồi ghi đi qua một hàng đợi. erase() tăng gen trước: việc đang chạy từ trước đó không ghi lại được gì. */
@@ -18,14 +18,20 @@ interface Sample { note: string; /** người nói lúc tách */ spk: string; /*
 interface Profile { id: string; name: string; updatedAt: number; samples: Sample[] }
 interface Data { version: 1; model: string; profiles: Profile[] }
 interface Heard { spk: string; who: string; voice: Voice }
+/** Một lần gộp, để Hoàn tác trả đúng các giọng đã chuyển. saved: người bị gộp có mẫu trong hồ sơ. wanted: người đó đang chờ nghe lại.
+    stale: sau khi gộp đã nghe lại, không còn tách được giọng cũ */
+interface Merge { note: string; to: string; fromName: string; voices: Set<string>; saved: boolean; wanted: boolean; stale: boolean }
+const mergeKey = (note: string, from: string, to: string) => JSON.stringify([note, from, to]);
+const rounded = (v: number[]) => v.map(x => +x.toFixed(5));
+const voiceKey = (h: Heard) => JSON.stringify([h.spk, h.voice.embedding]);
 
 /** Thứ duy nhất renderer nhận được về một hồ sơ: không có embedding */
 export interface VoiceRow { id: string; name: string; count: number; updatedAt: number }
 export interface VoiceState { on: boolean; /** không đọc được voices.json: không nhận giọng, không ghi đè; xoá hết hoặc tắt được */ broken: boolean; profiles: VoiceRow[] }
-/** id: người nói đang giữ giọng. to: các dòng của id vừa gộp hết sang người này. back: hoàn tác lần gộp, id là người nói lúc tách.
-    redo: các dòng của id vừa đổi một phần, giọng đã nhớ có thể lẫn người khác: bỏ nó, tính lại từ file ghi âm.
+/** id: người nói đang giữ giọng. to: các dòng của id vừa gộp hết sang người này. back: hoàn tác lần gộp từ id sang to.
+    redo: các dòng của id vừa đổi một phần, giọng đã nhớ có thể lẫn người khác: tính lại từ file ghi âm. heard: vừa tính lại xong.
     name: tên người dùng đã đặt, null là không còn tên (tên chung, tên chưa xác nhận, hay chính người dùng) */
-export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: boolean; name: string | null }
+export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: boolean; heard?: boolean; name: string | null }
 /** names: tên gợi ý theo người nói. kept: người nói vẫn mang đúng giọng mà người dùng đã đặt tên ở lần tách trước của ghi chú này */
 export interface Bound { names: Record<string, string>; kept: string[] }
 
@@ -61,6 +67,10 @@ export class VoiceStore {
   gen = 0;
   private heard = new Map<string, Map<number, Voice>>();
   private pending = new Map<string, Heard[]>();
+  /** Ghi chú → người nói → tên: người dùng đã đặt tên lúc công tắc bật, mà app chưa có giọng hay giọng đang giữ có thể lẫn người khác.
+      Chỉ những người này được nghe lại. Xoá mẫu thì bỏ khỏi đây, nên việc nghe lại đang chờ hay đang chạy không tạo lại mẫu đã xoá. */
+  private wants = new Map<string, Map<string, string>>();
+  private merges = new Map<string, Merge>();
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private file: string, private model: string, private now: () => number = Date.now) {}
 
@@ -101,7 +111,7 @@ export class VoiceStore {
     this.forget();
     return this.run(async () => { this.forget(); await rm(`${this.file}.tmp`, { force: true }); await rm(this.file, { force: true }); });
   }
-  private forget() { this.gen++; this.heard.clear(); this.pending.clear(); }
+  private forget() { this.gen++; this.heard.clear(); this.pending.clear(); this.wants.clear(); this.merges.clear(); }
   /** Xoá hết hồ sơ, công tắc vẫn bật. File hỏng cũng thay bằng file trống. */
   clear(): Promise<void> {
     this.forget();
@@ -110,7 +120,11 @@ export class VoiceStore {
   remove(id: string): Promise<void> {
     return this.run(async () => {
       const d = await this.read(); if (d === null || d === 'bad') return;
-      const left = d.profiles.filter(p => p.id !== id); if (left.length !== d.profiles.length) await this.write({ ...d, profiles: left });
+      const gone = d.profiles.find(p => p.id === id); if (!gone) return;
+      const key = keyOf(gone.name);
+      for (const [note, w] of this.wants) for (const [who, name] of w) if (keyOf(name) === key) { w.delete(who); this.remember(note, (this.pending.get(note) || []).filter(h => h.who !== who)); }
+      for (const m of this.merges.values()) if (m.fromName === key) m.saved = m.wanted = false;
+      await this.write({ ...d, profiles: d.profiles.filter(p => p !== gone) });
     });
   }
 
@@ -131,6 +145,8 @@ export class VoiceStore {
         const same = list.find(h => h.spk === s.who && cosine(h.voice.embedding, s.embedding) >= MATCH);
         if (same) { list = list.filter(h => h !== same); kept.push(same.spk); busy.push(p.name); } else { s.note = s.spk = s.who = ''; changed = true; }
       }
+      for (const who of Object.keys(speakers)) this.wants.get(note)?.delete(who);
+      for (const [k, m] of this.merges) if (m.note === note) this.merges.delete(k);
       const names = matchVoices(new Map(list.map(h => [h.spk, h.voice.embedding])), profiles, busy);
       this.remember(note, list);
       if (changed) await this.write(d);
@@ -141,43 +157,79 @@ export class VoiceStore {
     this.pending.delete(note); if (list.length) this.pending.set(note, list);
     for (const k of this.pending.keys()) { if (this.pending.size <= NOTES_MAX) break; this.pending.delete(k); }
   }
-  /** Giọng tính lại từ file ghi âm cho ghi chú không còn trong bộ nhớ */
-  add(note: string, voices: Map<string, Voice>, gen: number) {
+  /** Người này còn cần nghe lại */
+  wanted(note: string, who: string) { return !!this.wants.get(note)?.has(who); }
+  /** Giọng tính lại từ file ghi âm, của những người còn cần nghe lại */
+  add(note: string, all: Map<string, Voice>, gen: number) {
     if (gen !== this.gen) return;
+    const voices = new Map([...all].filter(([who]) => this.wanted(note, who)));
     const old = (this.pending.get(note) || []).filter(h => !voices.has(h.who));
     this.remember(note, [...old, ...[...voices].map(([spk, voice]) => ({ spk, who: spk, voice }))]);
   }
 
-  /** Người dùng vừa đặt, đổi, xoá tên hay gộp người nói. need: người có tên mà app chưa có giọng (đặt tên sau khi mở lại app). */
+  /** Người dùng vừa đặt, đổi, xoá tên, hay vừa chuyển dòng giữa các người nói. need: người cần nghe lại từ file ghi âm.
+      Chỉ lệnh đặt tên (không to, back, redo, heard) mới đưa một người chưa có mẫu vào hồ sơ. Các lệnh khác chỉ chuyển, thay hay bỏ mẫu đang có. */
   set(note: string, changes: VoiceChange[]): Promise<{ need: string[] }> {
     return this.run(async () => {
       const d = await this.read(); if (d === null || d === 'bad') return { need: [] };
       if (!this.usable(d)) { d.model = this.model; d.profiles = []; }
-      const need: string[] = []; const before = JSON.stringify(d.profiles); const at = this.now();
-      for (const c of changes) {
-        const mine = (x: { spk: string; who: string }) => (c.back ? x.spk === c.id : x.who === c.id); const who = c.to || c.id;
-        const waiting = this.pending.get(note) || [];
-        if (c.redo) {
-          for (const p of d.profiles) p.samples = p.samples.filter(s => !(s.note === note && mine(s)));
-          this.remember(note, waiting.filter(h => !mine(h))); if (c.name && cleanName(c.name)) need.push(who);
-          continue;
-        }
-        const got: Heard[] = [
-          ...d.profiles.flatMap(p => p.samples).filter(s => s.note === note && mine(s)).map(s => ({ spk: s.spk, who, voice: { embedding: s.embedding, seconds: s.seconds } })),
-          ...waiting.filter(mine).map(h => ({ ...h, who })),
-        ];
-        const rest = waiting.filter(h => !mine(h));
-        for (const p of d.profiles) p.samples = p.samples.filter(s => !(s.note === note && mine(s)));
-        const name = c.name && cleanName(c.name);
-        if (!name) { this.remember(note, [...rest, ...got]); continue; }
-        this.remember(note, rest);
-        if (!got.length) { need.push(who); continue; }
-        this.learn(d, name, got.map(h => ({ note, spk: h.spk, who, at, seconds: h.voice.seconds, embedding: h.voice.embedding.map(x => +x.toFixed(5)) })), at);
-      }
+      const need: string[] = []; const before = JSON.stringify(d.profiles);
+      for (const c of changes) this.apply(d, note, c, need);
       d.profiles = d.profiles.filter(p => p.samples.length);
       if (JSON.stringify(d.profiles) !== before) await this.write(d);
       return { need };
     });
+  }
+  private apply(d: Data, note: string, c: VoiceChange, need: string[]) {
+    const wants = this.wants.get(note) || new Map<string, string>(); this.wants.set(note, wants);
+    const name = c.name && cleanName(c.name);
+    const ask = (who: string, as: string) => { wants.set(who, as); need.push(who); };
+    /** Lấy ra khỏi hồ sơ, hay khỏi giọng chưa có tên, các giọng của ghi chú này */
+    const take = (ok: (h: Heard) => boolean) => {
+      const out: Heard[] = [];
+      for (const p of d.profiles) p.samples = p.samples.filter(s => { const h = { spk: s.spk, who: s.who, voice: { embedding: s.embedding, seconds: s.seconds } }; if (s.note !== note || !ok(h)) return true; out.push(h); return false; });
+      return out;
+    };
+    const takeWaiting = (ok: (h: Heard) => boolean) => { const all = this.pending.get(note) || []; this.remember(note, all.filter(h => !ok(h))); return all.filter(ok).map(h => ({ ...h, voice: { ...h.voice, embedding: rounded(h.voice.embedding) } })); };
+    const keep = (who: string, got: Heard[], as: string | null) => {
+      const moved = got.map(h => ({ ...h, who }));
+      if (!as) this.remember(note, [...(this.pending.get(note) || []), ...moved]);
+      else if (moved.length) { const at = this.now(); this.learn(d, as, moved.map(h => ({ note, spk: h.spk, who, at, seconds: h.voice.seconds, embedding: h.voice.embedding })), at); }
+    };
+    const holder = (who: string) => d.profiles.find(p => p.samples.some(s => s.note === note && s.who === who));
+    const mine = (h: Heard) => h.who === c.id;
+
+    if (c.redo) {
+      takeWaiting(mine);
+      if (!name) { take(mine); wants.delete(c.id); } else if (wants.has(c.id) || holder(c.id)) ask(c.id, name); // mẫu cũ ở lại tới khi có mẫu mới
+      return;
+    }
+    if (c.back) {
+      const key = mergeKey(note, c.id, c.to || ''); const m = this.merges.get(key); if (!m || !c.to) return;
+      this.merges.delete(key); const to = c.to; const as = m.saved && name ? name : null;
+      if (m.stale) { // đã nghe lại khi còn gộp: mẫu của người nhận lẫn cả hai người, tính lại từng người
+        const p = holder(to); take(h => h.who === to); takeWaiting(h => h.who === to); if (p) ask(to, p.name); if (as) ask(c.id, as);
+        return;
+      }
+      const ours = (h: Heard) => h.who === to && m.voices.has(voiceKey(h));
+      keep(c.id, [...take(ours), ...takeWaiting(ours)], as); if (m.wanted && name) ask(c.id, name);
+      return;
+    }
+    if (c.to) {
+      const to = c.to; const from = holder(c.id); const wanted = wants.has(c.id); wants.delete(c.id);
+      const got = [...take(mine), ...takeWaiting(mine)];
+      this.merges.set(mergeKey(note, c.id, to), { note, to, fromName: from ? keyOf(from.name) : '', voices: new Set(got.map(voiceKey)), saved: !!from, wanted, stale: false });
+      const known = !!name && (wants.has(to) || !!holder(to)); keep(to, got, known ? name : null);
+      if (known && (wanted || wants.has(to))) ask(to, name);
+      return;
+    }
+    const stale = wants.has(c.id); const waiting = (this.pending.get(note) || []).some(mine);
+    if (c.heard && !(name && stale && waiting)) return; // không nghe được gì mới, hay mẫu đã bị xoá trong lúc nghe
+    const old = take(mine); const fresh = takeWaiting(mine);
+    if (stale && fresh.length) for (const m of this.merges.values()) if (m.note === note && m.to === c.id) m.stale = true;
+    if (!name) { wants.delete(c.id); keep(c.id, stale ? fresh : [...old, ...fresh], null); return; }
+    keep(c.id, stale && fresh.length ? fresh : [...old, ...fresh], name);
+    if (fresh.length || (old.length && !stale)) wants.delete(c.id); else ask(c.id, name);
   }
   private learn(d: Data, name: string, samples: Sample[], at: number) {
     let p = d.profiles.find(x => keyOf(x.name) === keyOf(name));

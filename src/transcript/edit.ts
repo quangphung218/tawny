@@ -22,7 +22,7 @@ import { diarizeRunning } from './diarize';
 import { liveTailBusy, needsRedo } from './live';
 import { whisperRunning } from './whisper';
 import { isGuess } from './voice-names';
-import { linesMoved } from './voices';
+import { linesMoved, namesChanged } from './voices';
 import { ensureLine } from './window';
 
 /* =====================================================================
@@ -241,7 +241,7 @@ export function newSpeakerSubmit(f: HTMLFormElement) {
   const n = noteById(noteId); if (!n || !n.transcript[i]) { closeModal(true); return; }
   if (editBlocked(n.id)) { closeModal(true); blockedToast(); return; }
   const id = addSpeaker(noteId, name); closeModal(true);
-  if (id) setSpeaker(noteId, i, id, run);
+  if (id && setSpeaker(noteId, i, id, run)) namesChanged(n, [id]);
 }
 
 /* ---------- Tìm và thay ----------

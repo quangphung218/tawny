@@ -32,13 +32,13 @@ function send(n: Note, changes: VoiceChange[]) {
 /** Người dùng vừa đặt, đổi, xoá tên hay xác nhận gợi ý của các người nói này */
 export function namesChanged(n: Note, ids: string[]) { send(n, ids.filter(id => id !== 'me').map(id => ({ id, name: givenName(n, id) }))); }
 /** Các dòng của `from` vừa chuyển sang `to`. Chuyển hết là gộp người: mẫu giọng đi theo. Chuyển một phần thì giọng đã nhớ của `from` có
-    thể lẫn người khác: bỏ, tính lại theo các dòng còn lại. Không còn file để tính lại thì giữ giọng đã có tên. Trả hàm gọi sau khi Hoàn tác. */
+    thể lẫn người khác: tính lại theo các dòng còn lại. Đây không phải đặt tên: người chưa có mẫu thì vẫn không có. Không còn file để tính lại thì giữ giọng đã có tên. Trả hàm gọi sau khi Hoàn tác. */
 export function linesMoved(n: Note, from: string, to: string): () => void {
   const has = (id: string) => n.transcript.some(l => l[0] === id);
   const redo = (id: string): VoiceChange[] => (id === 'me' || (!n.audio && givenName(n, id)) ? [] : [{ id, redo: true, name: has(id) ? givenName(n, id) : null }]);
   if (from !== 'me' && !has(from)) {
     send(n, [{ id: from, to, name: givenName(n, to) }]);
-    return () => send(n, [{ id: from, back: true, name: givenName(n, from) }]);
+    return () => send(n, [{ id: from, to, back: true, name: givenName(n, from) }]);
   }
   const part = () => send(n, [...redo(from), ...(to.startsWith('u-') ? redo(to) : [])]);
   part(); return part;
@@ -88,5 +88,5 @@ async function listen(noteId: string, ids: string[]) {
   // Dòng đã đổi người trong lúc nghe: giọng vừa tính có thể lẫn, làm lại
   const changes = Object.keys(people).map(id => ({ id, name: givenName(cur, id) }));
   if (JSON.stringify(cur.transcript.map(l => l[0])) !== seen) { send(cur, changes.map(c => ({ ...c, redo: true }))); return; }
-  await v.set(noteId, changes); voicesChanged();
+  await v.set(noteId, changes.map(c => ({ ...c, heard: true }))); voicesChanged();
 }

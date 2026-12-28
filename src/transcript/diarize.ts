@@ -82,8 +82,9 @@ async function runDiarize(noteId: string, n: Note, api: NonNullable<NonNullable<
   const ids = new Map<number, string>(); const lines = assignSpeakers(cur.transcript, res.segments, cur.audio?.duration || 0, ids);
   const who = new Map([...ids].map(([k, spk]) => [spk, k])); // người nói → số thứ tự, để nhận giọng (#154)
   if (cur.audio) cur.diarized = cur.audio.id;
+  const before = cur.splitNames; delete cur.splitNames;
   const others = [...new Set(lines.map(l => l[0]).filter(w => /^spk\d+$/.test(w)))];
-  if (others.length < 2) { if (await suggestNames(noteId, id, who)) render(); if (!noteById(noteId)) return false; saveResult(); toast(t('transcript.diarize.onlyOne'), 'info', 3000); return false; }
+  if (others.length < 2) { if (await suggestNames(noteId, id, who, before)) render(); if (!noteById(noteId)) return false; saveResult(); toast(t('transcript.diarize.onlyOne'), 'info', 3000); return false; }
   cur.transcript = lines;
   // Tên mặc định Người bên kia 1, 2…; tên người dùng đã đặt thì giữ
   cur.speakers = cur.speakers || {};
@@ -91,7 +92,7 @@ async function runDiarize(noteId: string, n: Note, api: NonNullable<NonNullable<
   for (const w of others) if (isGuess(cur, w)) delete cur.speakers[w];
   delete cur.guessed;
   for (const w of others) if (!cur.speakers[w] || (w === OTHER_SPEAKER && isOtherName(cur.speakers[w]))) cur.speakers[w] = t('transcript.otherSideN', { n: Number(w.slice(3)) - 1 });
-  await suggestNames(noteId, id, who);
+  await suggestNames(noteId, id, who, before);
   if (!noteById(noteId)) return false;
   saveResult(); render();
   toast(t('transcript.diarize.done', { count: others.length }), 'success', 3500);

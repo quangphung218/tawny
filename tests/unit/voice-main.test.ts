@@ -50,7 +50,8 @@ describe.skipIf(process.platform === 'win32')('IPC tawny:voices', () => {
   });
   it('nghe lại từ file ghi âm theo giờ của từng dòng', async () => {
     await ipc('enable', true); expect(await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan' }])).toEqual({ need: ['spk2'] });
-    expect(await ipc('listen', 'n1', WAV, 60, { spk2: [[0, 12]] })).toBe(true); expect(await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan' }])).toEqual({ need: [] });
+    expect(await ipc('listen', 'n1', WAV, 60, { spk3: [[0, 12]] })).toBe(false); expect(log()).toBe(''); // không ai cần nghe thì không chạy tiến trình
+    expect(await ipc('listen', 'n1', WAV, 60, { spk2: [[0, 12]], spk3: [[13, 30]] })).toBe(true); expect(log()).toContain('voices: 1 of 1 speakers heard'); expect(await ipc('set', 'n1', [{ id: 'spk2', name: 'Lan', heard: true }])).toEqual({ need: [] });
     expect((await ipc('state')).profiles).toMatchObject([{ name: 'Lan', count: 1 }]); expect(readdirSync(path.join(dirs.user, 'tmp'))).toEqual([]);
   });
   it('trang lạ và lệnh lạ bị từ chối; đầu vào sai dạng không làm hỏng file', async () => {
