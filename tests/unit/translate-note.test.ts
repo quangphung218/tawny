@@ -224,6 +224,9 @@ describe('cách xem, dấu khác phụ đề, sao chép và xuất', () => {
   it('Tìm khi xem Song song: đếm cả hai bên, bản gốc trước; khi xem Bản gốc thì không đếm chữ của bản dịch', () => {
     view('both'); openFindBar(n.id); find('good'); expect(count()).toBe('1/2'); expect(marks()).toEqual(['Good', 'Good']); find('vi good'); expect(count()).toBe('1/1'); closeFindBar(); view('orig'); openFindBar(n.id); find('vi good'); expect(count()).toBe('0/0');
   });
+  it('chữ của bản gốc hay bản dịch đổi trong lúc thanh tìm đang mở: số chỗ khớp theo chữ mới', () => {
+    view('both'); openFindBar(n.id); find('good'); expect(count()).toBe('1/2'); n.transcript[2] = L('spk2', 'Good job.', 10); render(); expect(count()).toBe('1/3'); n.transcript[2] = ['spk2', 'Good job.', 10, 12, null, { s: 'Good job.', t: 'VI good' }]; render(); expect(count()).toBe('1/4');
+  });
   it('Thay chỉ sửa bản gốc: chỗ khớp ở bản dịch thì báo rõ, không đổi chữ nào', () => {
     view('both'); openFindBar(n.id); find('good'); ui.tBar.rep = 'Nice'; const tr = JSON.stringify(n.transcript.map((l: any) => l[5])); findStep(1); replaceOne(); expect(toasts().at(-1)).toContain('This text is in the translation'); expect(n.transcript[0][1]).toBe(EN[0]);
     find('vi good'); replaceAll(); expect(toasts().at(-1)).toContain('This text is in the translation'); expect(JSON.stringify(n.transcript.map((l: any) => l[5]))).toBe(tr); find('good'); replaceOne(); expect(n.transcript[0][1]).toBe('Nice morning.');
