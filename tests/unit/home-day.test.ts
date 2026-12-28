@@ -77,6 +77,10 @@ describe('đường chấm: phần vẽ', () => {
     for (const id of ['a', 's']) { const el = $(`#day-list a[href="#/note/${id}"]`)!; el.focus(); render(); expect(document.activeElement).toBe(el); }
     vi.advanceTimersByTime(60_100); expect($('.home-hero')!.dataset.status).toBe('soon'); expect(document.activeElement).toBe($('#day-list a[href="#/note/s"]')); expect(document.activeElement!.className).toContain('is-soon');
   });
+  it('đang gõ ở ngoài màn (⌘K, hộp thoại) lúc cuộc họp đổi trạng thái: focus và chữ đứng yên', () => {
+    home([cal('s', { start: '14:06', end: '14:30' })]); const input = document.createElement('input'); document.body.append(input); input.focus(); input.value = 'tuần này';
+    vi.advanceTimersByTime(60_100); expect($('.home-hero')!.dataset.status).toBe('soon'); expect(document.activeElement).toBe(input); expect(input.value).toBe('tuần này'); input.remove();
+  });
   it('vào ra Trang chủ nhiều lần, vẽ lại nhiều lần: chỉ một hẹn giờ; địa chỉ lạ cũng là Trang chủ', () => {
     home([cal('s', { start: '16:00', end: '16:30' })]); const count = vi.getTimerCount();
     for (const h of ['#/tasks', '#/home', '#/tasks', '#/khong-co', '#/tasks', '#/home']) { history.replaceState(null, '', h); render(); render(); if (h === '#/khong-co') expect($('#day-list a')).not.toBeNull(); }
