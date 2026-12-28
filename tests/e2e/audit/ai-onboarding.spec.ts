@@ -185,7 +185,7 @@ test('OB-03 bỏ trống tên: không báo lỗi; vào app thì gọi "you"', as
   const errs = watchConsole(page);
   await freshStart(page);
   await finishWelcome(page);
-  await expect(page.locator('#home-title')).toHaveText(/, you!?$/);
+  await expect(page.locator('#home-hello')).toHaveText(/, you!/);
   await expect(toastWith(page, 'Welcome, you.')).toBeVisible();
   await expectLayoutSane(page, errs);
 });

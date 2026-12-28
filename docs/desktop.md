@@ -785,7 +785,7 @@ Bản web không kết nối nhà cung cấp trên mạng. Nút Kết nối kho�
 3. Mở `release/mac-arm64/Tawny.app`, hoặc cài từ file .dmg.
 4. Ở dải đầu Trang chủ hay Model AI › Chuyển giọng nói thành chữ, tải `small-q5_1` (khoảng 190 MB). Bản cài không có model. Tải xong, app tự dùng model này.
 5. Sau lần tạo lời thoại đầu, chạy `pgrep -fl whisper-server` để kiểm server đã chạy. Mở log ở mục trên. Log phải có dòng `whisper server listening`.
-6. Trong app, bấm Ghi âm ngay.
+6. Ở Trang chủ, bấm Ghi âm.
 7. Nói tiếng Việt khoảng 30 giây, rồi bấm Dừng ghi. Thanh dưới hiện "Đang tạo lời thoại". Sau đó app có lời thoại tiếng Việt thật, nguồn "whisper.cpp trên máy". Bước "Đang tóm tắt" cần Ollama hoặc LM Studio đang chạy, đã Kết nối và đã chọn model trong Model AI. App không có model mặc định.
 8. Thoát app bằng ⌘Q.
 9. Chạy `pgrep -fl whisper-server`. Lệnh không còn kết quả.
@@ -966,7 +966,7 @@ App đo kênh 1 mỗi giây (`src/recording/other-silence.ts`). Nếu RMS dướ
 2. Mở `release/mac-arm64/Tawny.app`.
 3. Ở Cài đặt › Ghi âm và micro, xem hàng "Âm thanh máy". Máy chưa cấp quyền phải hiện "Chưa bật".
 4. Mở một video hoặc cuộc họp có tiếng. Hoặc chạy `say "Xin chào, đây là thử thu âm thanh của máy"` trong Terminal.
-5. Ở Trang chủ, bấm Ghi âm ngay. Lần đầu, macOS hỏi quyền Micro, sau đó app hiện tờ "Ghi cả giọng người khác". Bấm Mở Cài đặt, bật Tawny rồi quay lại app. Trong 2 giây, tờ phải hiện "Đã bật" và nút Bắt đầu ghi. Không mở lại app.
+5. Ở Trang chủ, bấm Ghi âm. Lần đầu, macOS hỏi quyền Micro, sau đó app hiện tờ "Ghi cả giọng người khác". Bấm Mở Cài đặt, bật Tawny rồi quay lại app. Trong 2 giây, tờ phải hiện "Đã bật" và nút Bắt đầu ghi. Không mở lại app.
 6. Ghi khoảng 15 giây rồi bấm Dừng.
 7. Mở Ghi âm và nghe lại file. File phải có cả tiếng từ loa, không chỉ tiếng micro.
 8. Nếu màn đang ghi hiện "Chỉ ghi giọng bạn", bấm Bật. Bật Tawny ở mục Ghi màn hình và âm thanh hệ thống, rồi ghi lại.

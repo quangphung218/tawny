@@ -94,7 +94,6 @@ const vi: AreaShape<'events'> = {
   'action.restored': 'Đã khôi phục việc.',
   'action.done': 'Đã đánh dấu xong.',
   'action.reopened': 'Đã mở lại việc.',
-  'todo.open': '{count} mở',
   'resetDemo.title': 'Đặt lại dữ liệu demo?',
   'resetDemo.text': 'Mọi thay đổi về ghi chú, mẫu và cài đặt sẽ mất. Không thể hoàn tác.',
   'resetDemo.ok': 'Đặt lại',

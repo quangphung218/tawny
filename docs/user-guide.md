@@ -4,7 +4,7 @@ This guide shows you how to install Tawny, give it permissions, choose an AI mod
 
 Tawny records meetings and turns speech into text. It summarises each meeting into key points, decisions, and action items. The Vietnamese version of this guide is [huong-dan-su-dung.md](huong-dan-su-dung.md).
 
-> The interface is in Vietnamese or English. This guide gives button and menu names in English. The first time a name appears, the Vietnamese label follows in brackets, for example **Record now** (*Ghi âm ngay*). If your interface is in Vietnamese, use that label to find the item on screen.
+> The interface is in Vietnamese or English. This guide gives button and menu names in English. The first time a name appears, the Vietnamese label follows in brackets, for example **Record** (*Ghi âm*). If your interface is in Vietnamese, use that label to find the item on screen.
 
 ## Contents
 
@@ -12,6 +12,7 @@ Tawny records meetings and turns speech into text. It summarises each meeting in
 - [Complete the first launch](#complete-the-first-launch)
 - [Allow access to the microphone, system audio, and calendar](#allow-access-to-the-microphone-system-audio-and-calendar)
 - [Choose and connect an AI model](#choose-and-connect-an-ai-model)
+- [Use the Home screen](#use-the-home-screen)
 - [Record a meeting](#record-a-meeting)
 - [Calendar and meeting prompts](#calendar-and-meeting-prompts)
 - [Import an existing recording](#import-an-existing-recording)
@@ -43,7 +44,7 @@ Apple has not verified Tawny, so macOS blocks the first launch. Do steps 3 and 4
 
 ## Complete the first launch
 
-![Home: today’s meetings, recent notes and open action items](media/en-home.png)
+![Home: the next meeting, the day, the latest results and open tasks](media/en-home.png)
 
 On first launch, the app uses the language of your Mac. If your Mac is in Vietnamese, the app and the meeting language are Vietnamese. For other languages, both are English. To change them later, see [Settings](#settings).
 
@@ -184,15 +185,34 @@ Codex CLI works the same way. Choose the **Codex** card, which shows only when T
 - Set the creativity (temperature).
 - Edit the summary prompt. To reset the prompt, click **Restore the original prompt**.
 
+## Use the Home screen
+
+Home shows the next meeting first. The colour of the top area shows the state:
+
+| Colour | State |
+| --- | --- |
+| Yellow (purple in dark mode) | A meeting starts in 20 minutes or less, or is in progress |
+| Blue | Tawny records a meeting |
+| Lavender (purple in dark mode) | The next meeting is later, or there is no meeting |
+
+The dotted line below this area is your day:
+
+- A small wave is a finished meeting. A capsule with dots is a finished meeting without times in its transcript.
+- An empty capsule is a meeting that is not finished.
+- The owl stands at the current time. It sleeps when all meetings of the day are finished.
+- To open a note, click its wave or capsule. To see the name, point to it.
+
+**Latest results** (*Vừa họp xong*) shows the first decision of each finished meeting. If a decision is long, point to it to read the full text. If a meeting has a recording, a transcript, or notes but no summary, Home shows **No minutes yet** (*Chưa có biên bản*). A meeting with no content shows only on the dotted line.
+
 ## Record a meeting
 
 ### Start a recording
 
 You can start a recording in these ways:
 
-- On Home, click **Record now** (*Ghi âm ngay*). The app makes a note and records into it.
+- On Home, click **Record** (*Ghi âm*). If a meeting from your calendar is next, the app records into the note of that meeting. If not, the app makes a new note.
+- On Home, click **Record another meeting** (*Ghi cuộc họp khác*). The app makes a new note and records into it.
 - In a note, click **Record** in the toolbar, or press R.
-- Use an upcoming meeting card on Home.
 - On the floating card that shows when a meeting starts, click **Record** (*Ghi lại*).
 - Use the menu bar icon (**Start recording**).
 - From any app, press the global shortcut that you set in **Settings › Shortcuts**.
@@ -537,7 +557,7 @@ While the model writes, the note shows **Writing the minutes…** and **Cancel**
 
   The current version stays until you choose a different one.
 
-The **My notes** tab has the text that you typed. Click ⋯ › **Analysis** to see segments, words, speaking pace, who spoke most, and keywords. Tawny calculates these on your computer. If some meetings are not summarised yet, Home and Action items show **Summarise N pending meetings**.
+The **My notes** tab has the text that you typed. Click ⋯ › **Analysis** to see segments, words, speaking pace, who spoke most, and keywords. Tawny calculates these on your computer. If some meetings are not summarised yet, Action items shows **Summarise N pending meetings**.
 
 ## Track action items
 
@@ -549,7 +569,7 @@ Each summary extracts action items. The **Action items** screen collects them by
 - Filter by **Open**, **Done**, or **All**.
 - Delete an item with the bin. To undo, use the notification or press ⌘Z.
 
-To add an item, click **Add item** in the **Minutes** tab. Home shows open items on the right.
+To add an item, click **Add item** in the **Minutes** tab. Home shows up to 5 open items, with the person who does each one.
 
 ### See the page of one person
 
@@ -568,11 +588,11 @@ Tawny identifies a person by name. It ignores capital letters and extra spaces. 
 
 A meeting can repeat, for example a weekly sync. Tawny finds the last summarised note of the same meeting. A note matches when it comes from the same calendar event, or when it has the same title and most of the same attendees.
 
-- Before the meeting, the next meeting card on Home shows **Open from last time (N)**. It shows up to 5 open items and a link to the earlier note.
+- Before the meeting, Home shows the card **Still open from last time** (*Còn mở từ lần trước*). It shows up to 3 open items. To open the earlier note, click the name of the card.
 - Tick an item on Home to complete it in the earlier note.
 - When you start to record the meeting, Tawny adds the open items to the new note under **From last time**. An item for another person shows the name of that person. Tawny adds the items one time only.
 
-If no earlier note matches, or the earlier note has no open items, Home shows nothing.
+If no earlier note matches, or the earlier note has no open items, Home does not show the card.
 
 ### Send your tasks to Apple Reminders
 

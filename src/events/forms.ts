@@ -12,7 +12,7 @@ import { t } from '../i18n';
 import { applyPaper, applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { moveNote } from '../data/folders';
-import { noteById, openActionCount } from '../data/query';
+import { noteById } from '../data/query';
 import { flushSave, save, saveSoon } from '../data/save';
 import { pal, paletteItems, renderPaletteList } from '../overlays/palette';
 import { purgeOldAudio } from '../recording/files';
@@ -51,7 +51,7 @@ export function onChange(e) {
   // Tự chọn thư mục thì bỏ luôn gợi ý của AI, để về Không thư mục sau đó không hiện lại gợi ý cũ
   if (el.dataset.bind === 'folder') { moveNote(n, el.value); n.folderSuggest = null; save(); render(); return; }
   switch (a) {
-    case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') { homeTicked(el); const badge = $('#todo-count'); if (badge) badge.textContent = t('events.todo.open', { count: openActionCount() }); } if ((route().name === 'tasks' && ui.tasksStatus !== 'all') || route().name === 'person') setTimeout(render, 450); renderSidebar(); toast(el.checked ? t('events.action.done') : t('events.action.reopened'), 'info', 1500); break; }
+    case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') homeTicked(el); if ((route().name === 'tasks' && ui.tasksStatus !== 'all') || route().name === 'person') setTimeout(render, 450); renderSidebar(); toast(el.checked ? t('events.action.done') : t('events.action.reopened'), 'info', 1500); break; }
     case 'set-owner': { const act = n?.enhanced?.actions[+el.dataset.index]; if (!act || el.value === '=') break; act.owner = el.value || 'me'; delete act.otherOwner; if (el.value) delete act.noOwner; else act.noOwner = true; save(); render(); break; } // tên model giao hay "Chưa giao" không được đè lên người vừa chọn (#349, #350)
     case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save();
       // Bật Tách người nói (#56): model không có trong bản cài, tải lần đầu bật; vẽ lại để hiện dòng trạng thái tải

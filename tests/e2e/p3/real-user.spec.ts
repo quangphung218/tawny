@@ -29,7 +29,7 @@ async function switchOn(page: Page, key: string) {
 test('OB-02 onboarding nhập "Quang Phùng": app hiện tên đó, lời thoại của "me" ghi You (#351), không còn "Alex Morgan"', async ({ page }) => {
   await freshStart(page);
   await finishWelcome(page, 'Quang Phùng');
-  await expect(page.locator('#home-title')).toContainText('Quang Phùng');
+  await expect(page.locator('#home-hello')).toContainText('Quang Phùng');
   expect((await settingsOf(page)).name).toBe('Quang Phùng');
 
   await openNote(page, SHORT_ID);
@@ -50,7 +50,7 @@ test('OB-07 sau onboarding: Cài đặt › Lịch hai công tắc đều tắt;
   await page.reload();
   await expect(page.locator('#home-title')).toBeVisible();
   // #188: đầu Trang chủ chỉ ghi ngày (bỏ giờ); giờ 13:50 vẫn có hiệu lực ở dải Cuộc họp tiếp theo nếu có
-  await expect(page.locator('#view .home-date')).toBeVisible();
+  await expect(page.locator('#home-hello')).toBeVisible();
   await expect(detectCard(page)).toHaveCount(0);
   await expect(page.locator('#detect-root')).toBeEmpty();
 });
@@ -94,15 +94,14 @@ test('Trang chủ: Ghi âm ngay, Dừng, về Trang chủ thì mục Hôm nay c�
 
   await page.locator(`#sidebar :is(.nav-item, .rail-btn)[href="#/home"]`).click();
   await expect(page.locator('#home-title')).toBeVisible();
-  // Khối Hôm nay (#188): ghi chú tự ghi là một dòng today-row, cùng danh sách với cuộc họp lịch
-  const row = page.locator(`.home-grid .today-list a.today-row[href="#/note/${id}"]`);
+  // #352: ghi chú tự ghi ở "Vừa họp xong" và trên đường chấm của ngày, cùng danh sách với cuộc họp lịch
+  const row = page.locator(`.home-results a[href="#/note/${id}"]`);
   await expect(row).toHaveCount(1);
   await expect(row).toBeVisible();
   await expect(row.locator('strong')).toHaveText(title);
-  // Dừng ghi đã tự tóm tắt (bước trên chờ tab Đã tóm tắt), nên nhãn là Đã tóm tắt
-  await expect(row.locator('.badge')).toContainText('Summarized');
-  // Không lẫn sang Gần đây
-  await expect(page.locator(`section[aria-labelledby="recent-title"] a[href="#/note/${id}"]`)).toHaveCount(0);
+  // Dừng ghi đã tự tóm tắt (bước trên chờ tab Đã tóm tắt), nên có kết quả
+  await expect(row.locator('.result-text')).not.toHaveText('No minutes yet');
+  await expect(page.locator(`#day-list a[href="#/note/${id}"]`)).toHaveAttribute('aria-label', /, finished$/);
 });
 
 test('Tìm kiếm theo lời thoại: "two hours a day" ở ô tìm ghi chú và ở ⌘K đều ra "1:1 with Ben"', async ({ page }) => {

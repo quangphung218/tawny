@@ -20,7 +20,7 @@ async function openApp(page: Page, hash: string, viewport = { width: 1280, heigh
 }
 
 test('avatar trong chồng không che chữ viết tắt của avatar trước', async ({ page }) => {
-  await openApp(page, '#/home'); // #351: ghi chú cuộc họp ghi số người dự bằng chữ, chồng avatar còn ở Trang chủ
+  await openApp(page, '#/note/n-interview-lananh'); // Chồng avatar còn ở ghi chú chưa họp; cuộc họp đã xong ghi số người bằng chữ (#351), Trang chủ ghi tên (#352)
   const clipped = await page.evaluate(() => {
     const out: string[] = [];
     document.querySelectorAll('.avatar-stack').forEach(stack => {

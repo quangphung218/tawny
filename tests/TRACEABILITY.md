@@ -62,7 +62,7 @@ Chạy: `npm run test:e2e -- tests/e2e/p3/`. Dùng lại `openApp`, `freshStart`
 | OB-07 | Lịch sau onboarding | `e2e/p3/real-user.spec.ts` | |
 | PH-02 | Lịch tắt → không có thẻ | `e2e/p3/real-user.spec.ts` | |
 | PH-03 | Lịch bật, tắt "Cuộc họp trong lịch" → không có thẻ | `e2e/p3/real-user.spec.ts` | |
-| (P3) | Trang chủ › Ghi âm ngay → Dừng → Hôm nay có ghi chú vừa ghi | `e2e/p3/real-user.spec.ts` | Ghi bằng micro thật và whisper.cpp thật (test dùng micro giả, lời thoại mẫu và Ollama giả lập) |
+| (P3) | Trang chủ › Ghi âm → Dừng → Vừa họp xong và đường chấm của ngày có ghi chú vừa ghi | `e2e/p3/real-user.spec.ts` | Ghi bằng micro thật và whisper.cpp thật (test dùng micro giả, lời thoại mẫu và Ollama giả lập) |
 | (P3) | Tìm theo lời thoại ở ô tìm ghi chú và ⌘K | `e2e/p3/real-user.spec.ts` | |
 
 ## P13 · Menubar, popup nổi và tự dừng ghi

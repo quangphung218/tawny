@@ -28,7 +28,7 @@ async function onboard(page: Page) {
   await page.goto('/#/home');
   await expect(page.locator('#ob-name')).toBeVisible();
   await page.getByRole('button', { name: 'Start using Tawny' }).click();
-  await expect(page.locator('.home-head')).toBeVisible();
+  await expect(page.locator('.home-hero')).toBeVisible();
 }
 
 const banner = (page: Page) => page.getByRole('region', { name: 'Sample data' });
@@ -52,7 +52,7 @@ test('qua màn chào thì thấy dải dữ liệu mẫu một dòng, không có
     expect(h).toBeLessThanOrEqual(48);
     await expect(page.locator('.start-card, .start-steps, [data-action="first-run-dismiss"]')).toHaveCount(0);
     // Dải nằm trên đầu màn
-    const [barBox, headBox] = await Promise.all([bar.boundingBox(), page.locator('.home-head').boundingBox()]);
+    const [barBox, headBox] = await Promise.all([bar.boundingBox(), page.locator('.home-hero').boundingBox()]);
     expect(barBox!.y).toBeLessThan(headBox!.y);
     // Đồng ý chính sách ghi là hôm nay
     const s = await page.evaluate(k => JSON.parse(localStorage.getItem(k) as string).settings, STORE_KEY);
@@ -79,11 +79,10 @@ test('Xoá dữ liệu mẫu: các màn hiện trạng thái rỗng, Hoàn tác 
 
     // Trang chủ
     await expect(banner(page)).toHaveCount(0);
-    await expect(page.locator('.home-head [data-action="new-rec"]')).toBeFocused();
+    await expect(page.locator('.home-hero [data-action="new-rec"]')).toBeFocused();
     const toastEl = page.locator('#toast-root .toast', { hasText: `Deleted ${count} sample notes.` });
     await expect(toastEl).toBeVisible();
-    await expect(page.locator('.empty', { hasText: 'No notes yet' })).toBeVisible();
-    await expect(page.getByText('No tasks yet', { exact: true })).toBeVisible();
+    await expect(page.locator('#home-title')).toHaveText('Record your first meeting');
 
     // Ghi chú
     await page.evaluate(() => { location.hash = '#/notes'; });
@@ -110,7 +109,7 @@ test('dữ liệu mẫu chỉ báo một lần ở dải đầu Trang chủ, kh�
   try {
     await onboard(page);
     const sample = page.locator('.badge-sample');
-    await expect(page.locator('.today-row').first()).toBeVisible();
+    await expect(page.locator('#day-list a').first()).toBeVisible();
     await expect(banner(page)).toBeVisible();
     await expect(sample).toHaveCount(0);
 
@@ -126,11 +125,9 @@ test('dữ liệu mẫu chỉ báo một lần ở dải đầu Trang chủ, kh�
     await page.getByRole('dialog', { name: 'Delete sample data?' }).locator('[data-action="confirm-ok"]').click();
     await expect(banner(page)).toHaveCount(0);
     await expect(sample).toHaveCount(0);
-    // Gần đây rỗng theo thiết kế: không mascot, nút nhỏ Ghi chú mới
-    const recent = page.locator('section[aria-labelledby="recent-title"] .empty.empty-sm');
-    await expect(recent).toContainText('No notes yet');
-    await expect(recent.locator('.mascot')).toHaveCount(0);
-    await expect(recent.getByRole('link', { name: 'New note' })).toHaveAttribute('href', '#/new');
+    // Không còn ghi chú nào: màn lần đầu (#352)
+    await expect(page.locator('#home-title')).toHaveText('Record your first meeting');
+    await expect(page.getByRole('button', { name: 'Open an audio file' })).toBeVisible();
 
     // Ghi chú tự tạo sau khi xoá mẫu không có nhãn
     await page.evaluate(() => { location.hash = '#/new'; });
@@ -155,9 +152,9 @@ test('dữ liệu có onboarded=true nhưng không qua ob-finish thì không th�
       localStorage.setItem(k, JSON.stringify(s));
     }, STORE_KEY);
     await page.reload();
-    await expect(page.locator('.home-head')).toBeVisible();
+    await expect(page.locator('.home-hero')).toBeVisible();
     await expect(banner(page)).toHaveCount(0);
-    await expect(page.locator('.today-row').first()).toBeVisible();
+    await expect(page.locator('#day-list a').first()).toBeVisible();
     await expect(page.locator('.badge-sample')).toHaveCount(0);
     for (const [hash, row] of [['#/notes', '.note-row'], ['#/tasks', '.task-group-title']]) {
       await page.evaluate(h => { location.hash = h; }, hash);

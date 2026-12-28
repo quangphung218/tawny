@@ -225,7 +225,7 @@ test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N vi�
   await expect(page.locator('#view .action-list .check-text-main')).toHaveText(firstSix.slice(0, 5));
   // #188: Trang chủ không còn thẻ số liệu; tổng số việc mở đọc từ dòng "+ N việc nữa"
   const more = page.locator('#view a.action-more');
-  await expect(more).toHaveText(/^\+ [\d,.]+ more action items$/);
+  await expect(more).toHaveText(/^\+ [\d,.]+ more tasks$/);
   expect(Number((await more.textContent())!.replace(/\D/g, ''))).toBe(total - 5);
   await expect(more).toHaveAttribute('href', '#/tasks');
   // Tick một việc: việc đó mờ đi, lần vẽ sau có việc khác vào chỗ, vẫn chỉ 5 dòng

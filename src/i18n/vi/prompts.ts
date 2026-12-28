@@ -5,7 +5,7 @@ import type { AreaShape } from '../types';
 const vi: AreaShape<'prompts'> = {
   default: 'Bạn là trợ lý ghi chú cuộc họp. Dựa trên ghi chú tay và lời thoại, viết bằng tiếng Việt: tổng quan 3 câu, các điểm chính, quyết định, việc cần làm kèm hạn chót, câu hỏi còn mở. Ngắn gọn, không bịa thông tin.',
   outputLang: 'Viết toàn bộ bằng tiếng Việt.',
-  timeRule: 'Mỗi mục trong diem_chinh, quyet_dinh, cau_hoi và trường viec bắt đầu bằng mốc thời gian [mm:ss] của dòng lời thoại tương ứng, ví dụ "[12:40] Chốt dùng phương án hai". Không rõ mốc thì bỏ phần [mm:ss].',
+  timeRule: 'Mỗi mục trong diem_chinh, quyet_dinh, cau_hoi và trường viec bắt đầu bằng mốc thời gian [mm:ss] của dòng lời thoại tương ứng, ví dụ "[12:40] Chốt dùng phương án hai". Không rõ mốc thì bỏ phần [mm:ss]. Viết mỗi quyết định trong quyet_dinh thành một câu ngắn, nêu ngay điều đã chốt, tối đa 15 từ; giữ đủ con số, tên và ngày. Quyết định có nhiều ý thì tách thành nhiều mục, không bỏ ý nào.',
   jsonOnly: 'Chỉ trả lời bằng một đối tượng JSON hợp lệ theo đúng cấu trúc sau, không thêm chữ nào khác:',
   schema: '{"tong_quan":"3 câu","diem_chinh":["..."],"quyet_dinh":["..."],"viec_can_lam":[{"viec":"...","nguoi":"tên hoặc rỗng","han":"hạn hoặc rỗng"}],"cau_hoi":["..."],"thu_muc":"tên thư mục hoặc rỗng"}',
   rewriteJson: 'Viết lại CHỈ bằng JSON hợp lệ theo cấu trúc {schema}',

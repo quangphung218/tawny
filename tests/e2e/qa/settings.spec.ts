@@ -15,7 +15,7 @@ test('ST-01 đổi tên hiển thị thành "Trần Văn Đức": Trang chủ ch
   await expect.poll(async () => (await q.store()).settings.name).toBe('Trần Văn Đức');
   await q.quitAndReopen();
   await q.go('#/home');
-  await expect(q.page.locator('#view h1').first()).toContainText('Trần Văn Đức');
+  await expect(q.page.locator('#home-hello')).toContainText('Trần Văn Đức');
 });
 
 test('ST-01b xoá trống tên rồi Lưu: báo "Bạn chưa nhập tên.", tên cũ giữ nguyên', async () => {

@@ -13,6 +13,9 @@ const MEETING = '#/note/n-standup-0210';
 const MEETING_SIZES = ['14px', '17px', '19px', '23px', '24px'];
 const SCREENS = ['#/home', '#/notes', MEETING, '#/tasks', '#/recordings', '#/settings'];
 
+/* #352: Trang chủ dùng cỡ chữ lớn theo ảnh của issue (vùng màu, dòng kết quả) và có thêm thẻ "Còn mở từ lần trước" có bóng lệch. */
+const HOME_SIZES = ['17px', '21px', '26px', '52px', '62px', '74px'];
+
 test.use({ viewport: { width: 1280, height: 820 } });
 
 async function open(page: Page, hash: string, theme: 'light' | 'dark') {
@@ -62,7 +65,7 @@ for (const theme of ['light', 'dark'] as const) {
   for (const hash of SCREENS) {
     test(`design system: ${hash} (${theme})`, async ({ page }) => {
       await open(page, hash, theme);
-      const r = await audit(page); if (hash === MEETING) r.hard = r.hard.filter(x => !x.startsWith('div.pane.pane-notes ')); const allowed = hash === MEETING ? [...SIZES, ...MEETING_SIZES] : SIZES;
+      const r = await audit(page); if (hash === MEETING) r.hard = r.hard.filter(x => !x.startsWith('div.pane.pane-notes ')); const allowed = hash === MEETING ? [...SIZES, ...MEETING_SIZES] : hash === '#/home' ? [...SIZES, ...HOME_SIZES] : SIZES;
       expect(r.hard.length, `tối đa một sticker (bóng lệch cứng) mỗi màn: ${r.hard.join(' | ')}`).toBeLessThanOrEqual(1);
       const off = Object.fromEntries(Object.entries(r.sizes).filter(([s]) => !allowed.includes(s)).map(([s, els]) => [s, els.slice(0, 5)]));
       expect(off, 'cỡ chữ ngoài thang 13/15/16/20/30').toEqual({});

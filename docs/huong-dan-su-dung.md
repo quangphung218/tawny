@@ -8,6 +8,7 @@ Tawny ghi âm cuộc họp, chuyển lời nói thành chữ và tóm tắt thà
 - [Mở lần đầu](#mở-lần-đầu)
 - [Cấp quyền micro và âm thanh của máy](#cấp-quyền-micro-và-âm-thanh-của-máy)
 - [Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)
+- [Màn Trang chủ](#màn-trang-chủ)
 - [Ghi âm cuộc họp](#ghi-âm-cuộc-họp)
 - [Lịch và nhắc ghi âm](#lịch-và-nhắc-ghi-âm)
 - [Tải file ghi âm có sẵn lên](#tải-file-ghi-âm-có-sẵn-lên)
@@ -39,7 +40,7 @@ Apple chưa xác nhận Tawny, nên macOS chặn lần mở đầu. Nếu bạn 
 
 ## Mở lần đầu
 
-![Trang chủ: cuộc họp hôm nay, ghi chú gần đây và việc cần làm](media/vi-home.png)
+![Trang chủ: cuộc họp kế tiếp, đường chấm của ngày, kết quả mới nhất và việc còn mở](media/vi-home.png)
 
 Mở `Tawny` trong thư mục Ứng dụng. Lần đầu, app theo ngôn ngữ của máy Mac. Nếu máy dùng tiếng Việt, giao diện và ngôn ngữ cuộc họp là tiếng Việt. Nếu máy dùng ngôn ngữ khác, cả hai là tiếng Anh. Để đổi sau này, xem [Cài đặt](#cài-đặt).
 
@@ -217,15 +218,34 @@ Mở **Nâng cao** trong khối Tóm tắt và hỏi đáp:
 - **Độ sáng tạo**: thấp thì bám sát lời thoại, cao thì diễn đạt tự do hơn.
 - **Câu lệnh tóm tắt**: lời dặn gửi cho model. Bấm **Điền lại câu lệnh gốc** để quay về mặc định.
 
+## Màn Trang chủ
+
+Trang chủ hiện cuộc họp kế tiếp trước tiên. Màu của vùng trên cùng cho biết trạng thái:
+
+| Màu | Trạng thái |
+| --- | --- |
+| Vàng (tím mận ở giao diện tối) | Còn 20 phút trở xuống là tới giờ họp, hoặc cuộc họp đang diễn ra |
+| Xanh | Tawny đang ghi |
+| Tím nhạt (tím mận ở giao diện tối) | Cuộc họp kế tiếp còn lâu, hoặc không có cuộc họp |
+
+Đường chấm bên dưới là ngày hôm nay:
+
+- Sóng nhỏ là cuộc họp đã xong. Khung có chấm là cuộc họp đã xong mà lời thoại không có mốc giờ.
+- Khung trống là cuộc họp chưa xong.
+- Con cú đứng ở giờ hiện tại. Khi mọi cuộc họp hôm nay đã xong, cú ngủ.
+- Bấm vào sóng hoặc khung để mở ghi chú. Rê chuột lên để xem tên cuộc họp.
+
+**Vừa họp xong** hiện quyết định đầu tiên của mỗi cuộc họp đã xong. Nếu quyết định dài, rê chuột lên để đọc đủ. Cuộc họp có ghi âm, lời thoại hoặc ghi chú mà chưa tóm tắt thì hiện **Chưa có biên bản**. Cuộc họp không có nội dung chỉ hiện trên đường chấm.
+
 ## Ghi âm cuộc họp
 
 ### Bắt đầu ghi
 
 Có nhiều cách:
 
-- Trang chủ: bấm **Ghi âm ngay**. App tạo một ghi chú mới và ghi vào đó.
+- Trang chủ: bấm **Ghi âm**. Nếu lịch còn cuộc họp hôm nay, app ghi vào ghi chú của cuộc họp kế tiếp. Nếu không, app tạo ghi chú mới.
+- Trang chủ: bấm **Ghi cuộc họp khác**. App tạo ghi chú mới và ghi vào đó.
 - Trong một ghi chú: bấm **Ghi âm** trên thanh công cụ, hoặc nhấn phím R.
-- Thẻ cuộc họp sắp diễn ra ở Trang chủ: bấm **Ghi âm**.
 - Thẻ nổi khi vào họp (bản desktop trên Mac): bấm **Ghi lại**. Xem [Thẻ nổi khi vào họp](#thẻ-nổi-khi-vào-họp).
 - Icon Tawny trên menubar: chọn **Bắt đầu ghi**. Xem [Icon trên menubar](#icon-trên-menubar).
 
@@ -585,7 +605,7 @@ Mỗi lần tóm tắt, app tạo một phiên bản mới. Bấm ⋯ › **Phi�
 
 Tab **Ghi chú của tôi** có ghi chú tay bạn gõ. Bấm ⋯ › **Phân tích** để xem số đoạn, số từ, tốc độ nói, ai nói nhiều nhất và từ khoá. App tính ngay trên máy, không gửi tới model nào.
 
-Nếu còn ghi chú chưa tóm tắt, Trang chủ và màn Việc cần làm có nút **Tóm tắt N cuộc họp còn dở**.
+Nếu còn ghi chú chưa tóm tắt, màn Việc cần làm có nút **Tóm tắt N cuộc họp còn dở**.
 
 ## Việc cần làm
 
@@ -598,7 +618,7 @@ Mỗi bản tóm tắt rút ra việc cần làm. Màn **Việc cần làm** gom
 - Bấm biểu tượng thùng rác để xoá một việc. Nếu lỡ xoá, bấm **Hoàn tác** trên thông báo vừa hiện, hoặc nhấn ⌘Z.
 - Để thêm việc, bấm **Thêm việc** trong tab **Biên bản**.
 
-Trang chủ hiện các việc còn mở ở cột bên phải.
+Trang chủ hiện tối đa 5 việc còn mở, kèm tên người làm.
 
 ### Trang của một người
 
@@ -617,11 +637,11 @@ Tawny nhận ra một người theo tên, không phân biệt chữ hoa và kho�
 
 Cuộc họp có thể lặp lại, ví dụ họp tuần. Tawny tìm ghi chú đã tóm tắt gần nhất của cùng cuộc họp. Ghi chú khớp khi cùng sự kiện trong lịch, hoặc cùng tiêu đề và phần lớn người dự trùng nhau.
 
-- Trước giờ họp, dải cuộc họp tiếp theo ở Trang chủ hiện **Còn mở từ lần trước (N)**. Dải hiện tối đa 5 việc còn mở và link tới ghi chú cũ.
+- Trước giờ họp, Trang chủ hiện thẻ **Còn mở từ lần trước** với tối đa 3 việc. Bấm tên thẻ để mở ghi chú cũ.
 - Tích một việc ở Trang chủ để đánh dấu xong việc đó trong ghi chú cũ.
 - Khi bắt đầu ghi cuộc họp này, Tawny thêm các việc còn mở vào ghi chú mới, dưới mục **Từ lần trước**. Việc của người khác kèm tên người đó. Tawny chỉ thêm một lần.
 
-Nếu không có ghi chú khớp, hoặc ghi chú cũ không còn việc mở, Trang chủ không hiện gì.
+Nếu không có ghi chú khớp, hoặc ghi chú cũ không còn việc mở, Trang chủ không hiện thẻ này.
 
 ### Gửi việc sang Lời nhắc của Apple
 

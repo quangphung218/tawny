@@ -92,7 +92,6 @@ export default {
   'action.restored': 'Task restored.',
   'action.done': 'Marked as done.',
   'action.reopened': 'Task reopened.',
-  'todo.open': '{count} open',
   'resetDemo.title': 'Reset demo data?',
   'resetDemo.text': 'All changes to notes, templates and settings will be lost. This can’t be undone.',
   'resetDemo.ok': 'Reset',
