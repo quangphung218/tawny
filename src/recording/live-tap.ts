@@ -54,11 +54,11 @@ export class LiveLangs {
     if (lang !== 'auto' || !track) {
       if (track) this.used.set(track, lang);
       const data = await send(lang); const other = heardLang(data);
-      if (track === 'me' && other && other !== lang && data.segments?.length) this.odd.push({ from: s.start, to: s.start + s.pcm.length / SEG_RATE, heard: other });
+      if (track === 'me' && other && other !== lang && data.segments?.length) this.odd.push({ from: s.start + (s.overlap || 0), to: s.start + s.pcm.length / SEG_RATE, heard: other });
       return data;
     }
     const v = this.votes.get(track) || new LangVote(langCode(this.sink.lang())); this.votes.set(track, v);
-    const heard = await v.hear(send, () => s.pcm.length / SEG_RATE - (s.overlap || 0)); let data = heard.data;
+    const heard = await v.hear(send, () => (s.again ? 0 : s.pcm.length / SEG_RATE - (s.overlap || 0))); let data = heard.data;
     if (heard.lang === null) return data;
     const pick = v.pick; if (heard.lang !== pick) data = await send(pick);
     this.used.set(track, pick);
@@ -95,7 +95,7 @@ export async function startLiveTap(ctx: AudioContext, src: AudioNode, stereoIsSy
     const langs = new LiveLangs(sink);
     const ask = async (s: Segment, signal: AbortSignal, lang: string) => {
       await warm; const wav = toWav(s.pcm);
-      return model.run(base => whisperSegment(wav, signal, lang, base, base ? undefined : ms => model.timed(ms)), signal);
+      return model.run(base => whisperSegment(wav, signal, lang, base, base || s.again ? undefined : ms => model.timed(ms)), signal);
     };
     const session = new LiveSession({
       async transcribe(s, prev, signal) { return whisperLines(await langs.ask(s, lang => ask(s, signal, lang)), speakerOf(s.track), prev); },

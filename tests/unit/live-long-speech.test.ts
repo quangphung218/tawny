@@ -1,9 +1,9 @@
 import './helpers/env';
 import { describe, expect, it } from 'vitest';
 import type { TranscriptLine } from '../../src/data/types';
-import { JOIN_MAX_S, LiveSession, mergeTurns } from '../../src/transcript/live';
+import { CONTEXT_S, JOIN_MAX_S, type LiveDeps, LiveSession, mergeTurns } from '../../src/transcript/live';
 import { HOP, joinSegments, MAX_HOPS, type Segment, Segmenter, SEG_RATE, SOFT_HOPS } from '../../src/transcript/segmenter';
-import { dropClipped, dropOverlap, whisperLines } from '../../src/transcript/whisper-lines';
+import { dropClipped, dropKnown, dropOverlap, whisperLines } from '../../src/transcript/whisper-lines';
 import { liveChunks, liveLines } from '../../src/transcript/whisper-chunks';
 
 /* #330: nói liền mạch thì cắt ở khoảng nghỉ ngắn, không có khoảng nghỉ thì cắt ở chỗ nhỏ tiếng nhất; không mất chữ, không lặp chữ. */
@@ -43,8 +43,24 @@ describe('Segmenter: nói liền mạch', () => {
     const cut = end(segments(a)[0]);
     expect(cut).toBeGreaterThan(0.5 + 2.5 + 0.42 + 1.2); expect(cut).toBeLessThan(0.5 + 2.5 + 0.42 + 1.2 + 0.7);
   });
-  it('đoạn chưa tới 6 giây: khoảng nghỉ 0,6 giây không cắt; khoảng nghỉ ngắn 0,25 giây chỉ cắt khi đoạn đã dài hơn', () => {
-    expect(segments(speech([0.5, 0], [2.4, 0.2], [0.6, 0], [2.2, 0.2], [1.5, 0]))).toHaveLength(1);
+  /** Giây đã nghe khi đoạn đầu tiên đóng */
+  function firstCut(a: Float32Array) { const s = new Segmenter(); for (let i = 0; i < a.length; i += HOP) if (s.push(a.slice(i, i + HOP)).length) return (i + HOP) / SEG_RATE; return Infinity; }
+  it('câu xong rồi nghỉ 0,45 giây: cắt ngay trong lúc nghỉ, không chờ câu sau (#330)', () => {
+    const a = speech([0.5, 0], [3, 0.2], [0.45, 0], [3, 0.2], [0.45, 0], [3, 0.2], [1.5, 0]);
+    expect(firstCut(a)).toBeGreaterThan(3.5 + 0.38); expect(firstCut(a)).toBeLessThan(3.5 + 0.45);
+    const segs = segments(a); expect(segs).toHaveLength(3); expect(segs.map(g => !!g.joined)).toEqual([false, true, true]); expectAllHeard(a, segs);
+  });
+  it('câu ngắn ("Vâng.") rồi nghỉ 0,45 giây: chờ câu sau, không thành đoạn riêng', () => {
+    const a = speech([0.5, 0], [1.2, 0.2], [0.45, 0], [2, 0.2], [1.5, 0]); expect(segments(a)).toHaveLength(1);
+  });
+  it('nghỉ 1,2 giây: cùng âm thanh trong đoạn như khi đóng vì im 800 ms, câu sau không nối vào câu trước (#330 check 5)', () => {
+    const a = speech([0.5, 0], [3, 0.2], [1.2, 0], [3, 0.2], [1.5, 0]); const segs = segments(a);
+    expect(segs).toHaveLength(2); expect(segs.some(g => g.joined)).toBe(false);
+    // 8 bước lùi lại, tiếng nói, 8 bước im ở cuối; đoạn đủ dài hay chưa đều như nhau
+    const short = segments(speech([0.5, 0], [1.5, 0.2], [1.2, 0]))[0];
+    for (const g of segs) expect(g.pcm.length - short.pcm.length).toBeGreaterThanOrEqual(at(1.5) - HOP), expect(g.pcm.length - short.pcm.length).toBeLessThanOrEqual(at(1.5) + HOP);
+  });
+  it('khoảng nghỉ ngắn 0,25 giây chỉ cắt khi đoạn đã dài hơn 6 giây', () => {
     const s = new Segmenter(); const a = speech([0.5, 0], [4, 0.2], [0.25, 0], [6, 0.2]); let first = 0;
     for (let i = 0; i < a.length && !first; i += HOP) if (s.push(a.slice(i, i + HOP)).length) first = i / SEG_RATE - 0.25;
     expect(first).toBeGreaterThan(SOFT_HOPS * HOP / SEG_RATE + 0.5); expect(first).toBeLessThan(MAX_HOPS * HOP / SEG_RATE + 0.1);
@@ -117,6 +133,103 @@ describe('bỏ chữ lặp ở chỗ cắt', () => {
     const cut = (...l: string[]) => { const r = dropClipped(l.map(x => line(x))); return [text(r.lines), r.held?.[1]]; };
     expect(cut('mới làm báo cơ.')).toEqual(['mới làm báo', 'cơ.']); expect(cut('Xong.', 'Vậy')).toEqual(['Xong.', 'Vậy']);
     expect(cut('Vâng.')).toEqual(['Vâng.', undefined]); expect(cut()).toEqual(['', undefined]);
+  });
+});
+
+describe('dropKnown: bỏ chữ của các câu gửi kèm (#330)', () => {
+  const line = (text: string, a = 0, b = 7): TranscriptLine => ['me', text, a, b];
+  const cut = (heard: string | TranscriptLine[], known: string) => dropKnown(typeof heard === 'string' ? [line(heard)] : heard, known, 4, 3)?.map(l => l[1]).join(' ') ?? null;
+  it.each([
+    ['nghe lại y hệt', 'Mình đồng ý. Anh Nam gọi đối tác.', 'Mình đồng ý.', 'Anh Nam gọi đối tác.'],
+    ['nghe lại khác dấu và dấu câu', 'chi phí máy chủ tháng này tăng khá nhiều, chúng ta cần tìm hiểu', 'Chị phí mái chủ thắng này tăng há nhiều.', 'chúng ta cần tìm hiểu'],
+    ['chữ cuối câu trước nghe ra số', 'xem bản thử vào thứ sáu. Mình nghĩ nên chốt', 'xem bản thử vào thứ 6.', 'Mình nghĩ nên chốt'],
+    ['câu trước có thêm một chữ bịa ở cuối: chữ đầu câu mới không mất', 'gửi danh sách lỗi chiều nay, chi phí tăng', 'gửi danh sách lỗi chiều nay ạ.', 'chi phí tăng'],
+    ['câu trước thiếu một chữ ở cuối: chữ đó chưa hiện ở đâu nên giữ lại', 'làm xong báo cáo rồi. Phần thanh toán', 'làm xong báo cáo', 'rồi. Phần thanh toán'],
+    ['câu mới lặp lại câu trước: còn một lần', 'đúng rồi anh, đúng rồi anh', 'đúng rồi anh', 'đúng rồi anh'],
+    ['chữ bịa ở cuối câu trước giống chữ đầu câu mới: chỗ có dấu câu là chỗ chia', 'mới làm báo cáo. Anh Nam gọi đối tác', 'mới làm báo cáo à', 'Anh Nam gọi đối tác'],
+    ['số đọc thành chữ, không có dấu câu', 'xem bản thử vào thứ sáu mình nghĩ nên chốt', 'xem bản thử vào thứ 6', 'mình nghĩ nên chốt'],
+    ['tiếng Nhật, không có dấu cách', '来週の会議は月曜日です。資料を送ります。', '来週の会議は月曜日です。', '資料を送ります。'],
+    ['nghe ra chữ khác hẳn: không tin', 'một câu hoàn toàn không liên quan gì cả', 'gửi danh sách lỗi chiều nay', null],
+    ['không còn chữ nào cho câu mới', 'Mình đồng ý.', 'Mình đồng ý.', ''],
+    ['whisper không nghe ra gì: không tin', '', 'Mình đồng ý.', null],
+  ])('%s', (_n, heard, known, want) => { expect(cut(heard, known)).toBe(want); });
+  it('mốc tính từ đầu đoạn mới; dòng có cả câu cũ và câu mới bắt đầu ở đầu đoạn mới', () => {
+    expect(dropKnown([line('Mình đồng ý.', 0, 3.5), line('Anh Nam gọi', 4.5, 6), line('đối tác.', 6, 7)], 'Mình đồng ý.', 4, 3)).toEqual([line('Anh Nam gọi', 0.5, 2), line('đối tác.', 2, 3)]);
+    expect(dropKnown([line('Mình đồng ý, anh Nam gọi', 0, 6.5)], 'Mình đồng ý.', 4, 3)).toEqual([line('anh Nam gọi', 0, 2.5)]);
+    expect(dropKnown([line('Mình đồng ý, anh Nam gọi', 0, 3.8)], 'Mình đồng ý.', 4, 3)).toEqual([line('anh Nam gọi', 0, 3)]);
+  });
+  it('whisper chia dòng ngay sau chữ đầu của câu mới: chữ đó không thành một dòng riêng', () => {
+    expect(dropKnown([line('vào thứ sáu. mình', 0, 4.4), line('nghĩ nên chốt.', 4.4, 7)], 'vào thứ sáu.', 4, 3)).toEqual([line('mình nghĩ nên chốt.', 0, 3)]);
+    expect(dropKnown([line('vào thứ sáu. Vâng.', 0, 4.4), line('Mình chốt.', 4.4, 7)], 'vào thứ sáu.', 4, 3)?.map(l => l[1])).toEqual(['Vâng.', 'Mình chốt.']);
+  });
+});
+
+describe('LiveSession: gửi kèm câu trước (#330)', () => {
+  const S = ['Mình đồng ý với phương án này.', 'Anh Nam liên hệ bên đối tác.', 'Tài liệu phải viết lại hết.', 'Cảm ơn mọi người đã tham gia.'];
+  /** Các câu dài `say` giây, cách nhau `gap` giây. Whisper giả trả mọi câu có trong âm thanh nó nhận; `hear` sửa chữ của request thứ k */
+  async function run(gap: number, opts: { hear?: (text: string, k: number) => string; deps?: Partial<LiveDeps> } = {}) {
+    const say = 2.5; const sent: { seg: Segment; prev: TranscriptLine | null }[] = []; const out: TranscriptLine[] = [];
+    const s = new LiveSession({
+      async transcribe(seg, prev) {
+        const k = sent.push({ seg, prev }) - 1;
+        const inside = S.filter((_, i) => { const mid = 0.5 + i * (say + gap) + say / 2; return mid > seg.start && mid < end(seg); }).join(' '); const text = opts.hear ? opts.hear(inside, k) : inside;
+        return text ? [['me', text, 0, seg.pcm.length / SEG_RATE]] : [];
+      },
+      onLine: l => { out.push(l); }, ...opts.deps,
+    });
+    const a = speech([0.5, 0], ...S.flatMap((): [number, number][] => [[say, 0.2], [gap, 0]]), [1, 0]);
+    for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); }
+    const r = await s.finish(); expect(r.ok).toBe(true);
+    return { a, sent, out, text: out.map(l => l[1]) };
+  }
+  it('câu cách nhau 0,45 giây: request có cả câu trước, không quá 8 giây; mỗi câu hiện đúng một lần, đúng mốc', async () => {
+    const { a, sent, out, text } = await run(0.45); expect(text).toEqual(S); expect(sent).toHaveLength(4);
+    expect(sent.map(x => Math.round((x.seg.overlap || 0) / 2.95))).toEqual([0, 1, 1, 1]);
+    for (const { seg, prev } of sent) { expect(seg.pcm.length / SEG_RATE).toBeLessThanOrEqual(CONTEXT_S); if (seg.overlap) expect(prev).toBeNull(); }
+    // Âm thanh gửi đi đúng là âm thanh của bản ghi ở mốc đó (phần im đã bỏ là mẫu 0)
+    for (const { seg } of sent) { let far = 0; for (let i = 0; i < seg.pcm.length; i++) far = Math.max(far, Math.abs(seg.pcm[i] - a[at(seg.start) + i])); expect(far).toBeLessThan(0.001); }
+    out.forEach((l, i) => { expect(l[2]!).toBeGreaterThan(0.5 + i * 2.95 - 0.3); expect(l[2]!).toBeLessThanOrEqual(0.5 + i * 2.95); expect(l[3]!).toBeLessThan(0.5 + i * 2.95 + 2.5 + 0.4); });
+  });
+  /** Gửi `a` vào LiveSession; whisper giả trả mỗi đoạn một câu khác nhau. onSend chạy khi có request */
+  async function sentOf(a: Float32Array, onSend?: (s: LiveSession, k: number) => void) {
+    const sent: Segment[] = []; const s: LiveSession = new LiveSession({ transcribe: async g => { const k = sent.push(g); onSend?.(s, k); return [['me', `alpha${k} bravo${k} charlie${k}`, 0, g.pcm.length / SEG_RATE]]; }, onLine: () => {} });
+    for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); } await s.finish(); return sent;
+  }
+  it('tiếng gõ 0,1 giây ngay sau câu: lượt gửi kèm không ra chữ mới thì không gửi riêng tiếng đó', async () => {
+    const say = async (heard: (k: number) => string) => {
+      const sent: Segment[] = []; const out: string[] = []; const s = new LiveSession({ transcribe: async g => { const x = heard(sent.push(g)); return x ? [['me', x, 0, g.pcm.length / SEG_RATE]] : []; }, onLine: l => { out.push(l[1]); } });
+      const a = speech([0.5, 0], [3, 0.2], [0.5, 0], [0.1, 0.2], [1.5, 0]); for (let i = 0; i < a.length; i += 1600) { s.feed(a.slice(i, i + 1600)); for (let k = 0; k < 8; k++) await Promise.resolve(); } await s.finish(); return { sent, out };
+    };
+    const { sent, out } = await say(k => (k < 3 ? S[0] : 'Hẹn gặp lại.')); expect(sent).toHaveLength(2); expect(sent[1].overlap).toBeGreaterThan(0); expect(out).toEqual([S[0]]);
+    // Tiếng ngắn mà là lời thật ("ạ") thì vẫn hiện
+    expect((await say(k => (k < 2 ? S[0] : `${S[0]} Ạ.`))).out).toEqual([S[0], 'Ạ.']);
+  });
+  it('nói liền không nghỉ: đoạn đã lặp lại 1 giây thì không gửi kèm thêm', async () => {
+    const sent = await sentOf(speech([0.5, 0], [30, 0.3], [1, 0])); expect(sent.length).toBeGreaterThan(4);
+    for (const g of sent.slice(1)) expect(g.overlap).toBeCloseTo(1, 1);
+    // Dừng ngay sau chỗ cắt: phần cuối rất ngắn, cả hai đoạn chưa tới 8 giây
+    const end2 = await sentOf(speech([0.5, 0], [7.45, 0.3])); expect(end2).toHaveLength(2); expect(end2[1].overlap).toBeCloseTo(1, 1);
+  });
+  it('sau khoảng nghỉ thường là lời mới: không gửi kèm câu trước khoảng nghỉ đó', async () => {
+    const sent = await sentOf(speech([0.5, 0], [2, 0.2], [1, 0], [2, 0.2], [0.45, 0], [2, 0.2], [1.5, 0]));
+    expect(sent[2].overlap).toBeGreaterThan(0); expect(sent[2].start).toBeGreaterThan(3); expect(sent[2].start).toBeLessThan(3.5);
+  });
+  it('xoá ghi chú trong lúc gửi kèm: không gửi lại nữa', async () => {
+    const sent = await sentOf(speech([0.5, 0], [2.5, 0.2], [0.45, 0], [2.5, 0.2], [1.5, 0]), (s, k) => { if (k === 2) s.abort(); }); expect(sent).toHaveLength(2); expect(sent[1].overlap).toBeGreaterThan(0);
+  });
+  it('nghỉ 1,2 giây: mỗi câu một request riêng như trước', async () => {
+    const { sent, text } = await run(1.2); expect(text).toEqual(S); expect(sent.every(x => !x.seg.overlap)).toBe(true); expect(sent.slice(1).every(x => x.prev)).toBe(true);
+  });
+  it('nghe lại câu trước ra chữ khác hẳn, hay bỏ mất câu mới: gửi lại riêng câu mới, không mất và không lặp chữ', async () => {
+    for (const bad of ['một câu hoàn toàn không liên quan gì tới cuộc họp', S[0]]) {
+      const { sent, text } = await run(0.45, { hear: (x, k) => (k === 1 ? bad : x) }); expect(text).toEqual(S); expect(sent).toHaveLength(5); expect(sent[2].seg.overlap).toBeUndefined(); expect(sent.map(x => !!x.seg.again)).toEqual([false, false, true, false, false]); expect(sent[2].seg.start).toBeGreaterThan(sent[1].seg.start);
+    }
+  });
+  it('đoạn trước không ra chữ: không gửi kèm nó', async () => {
+    const { sent, text } = await run(0.45, { hear: (x, k) => (k === 0 ? '' : x) }); expect(text).toEqual(S.slice(1)); expect(sent[1].seg.overlap).toBeUndefined();
+  });
+  it('hai câu khác ngôn ngữ: không gửi kèm', async () => {
+    const { sent, text } = await run(0.45, { deps: { sameLang: () => false } }); expect(text).toEqual(S); expect(sent.every(x => !x.seg.overlap)).toBe(true);
   });
 });
 

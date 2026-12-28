@@ -2,7 +2,7 @@ import type { Note, TranscriptLine } from '../data/types';
 import { Bleed } from './bleed';
 import { joinSegments, SEG_RATE, type Segment, Segmenter, type Track } from './segmenter';
 import { joinText } from '../core/cjk';
-import { dropClipped, dropEcho, dropOverlap } from './whisper-lines';
+import { dropClipped, dropEcho, dropKnown, dropOverlap } from './whisper-lines';
 
 /* =====================================================================
    LỜI THOẠI TRỰC TIẾP (#61): chia đoạn (segmenter.ts), gửi từng đoạn đã đóng cho whisper-server, một request một lúc, theo thứ tự.
@@ -12,7 +12,8 @@ import { dropClipped, dropEcho, dropOverlap } from './whisper-lines';
    Không gọi mạng, không đụng DOM: recording/live-tap.ts nối với whisper-server và khung lời thoại qua LiveDeps.
    ===================================================================== */
 export interface LiveDeps {
-  /** Lời thoại của một đoạn, mốc tính từ đầu đoạn. prev: dòng cuối đã có của track đó (lọc câu lặp nối qua hai đoạn). Lỗi thì ném. */
+  /** Lời thoại của một đoạn, mốc tính từ đầu đoạn. prev: dòng cuối đã có của track đó (lọc câu lặp nối qua hai đoạn), null khi đoạn có kèm
+      các câu trước: `overlap` giây đầu là phần kèm. Lỗi thì ném. */
   transcribe(seg: Segment, prev: TranscriptLine | null, signal: AbortSignal): Promise<TranscriptLine[]>;
   /** Dòng mới, mốc đã cộng đầu đoạn (giây trong file ghi). track: kênh đã nghe ra dòng này, thiếu khi chỉ ghi micro */
   onLine(line: TranscriptLine, track?: Track): void;
@@ -27,6 +28,9 @@ export interface LiveDeps {
 /** Các đoạn cắt từ cùng một lời nói mà đang chờ thì ghép lại thành một request, dài tối đa chừng này giây. Một request tốn gần như
     nhau dù đoạn ngắn hay dài, nên khi model không theo kịp, số request không nhiều hơn lúc chưa cắt (#330). */
 export const JOIN_MAX_S = 25;
+/** Đoạn nối liền lời đang nói thì gửi kèm âm thanh các đoạn ngay trước, tổng cộng tối đa chừng này giây (#330). Whisper nghe một câu ngắn đứng riêng
+    thì sai dấu nhiều hơn khi nghe cả câu trước. Chữ của phần kèm bị bỏ (dropKnown). Phần kèm dài hơn không làm chữ đúng hơn mà tốn thêm thời gian. */
+export const CONTEXT_S = 8;
 
 /** redo: lời thoại đã đủ dòng nhưng cần chép lại cả file sau khi dừng (recording/live-tap.ts finishLive) */
 export type LiveResult = { ok: boolean; lines: number; redo?: boolean };
@@ -34,9 +38,12 @@ export type LiveResult = { ok: boolean; lines: number; redo?: boolean };
 /** Một lượt nói đã nghe mà chưa có chữ (giây trong file ghi) */
 export interface Turn { track: Track; from: number; to: number }
 
-/** Một track đang nghe. last, tail, held: dòng cuối, chữ của đoạn ngay trước, và chữ bị cắt đang chờ đoạn sau nghe lại */
-interface Lane { track?: Track; seg: Segmenter; last: TranscriptLine | null; tail: string; held: TranscriptLine | null; sent: boolean }
-const lane = (seg: Segmenter, track?: Track): Lane => ({ track, seg, last: null, tail: '', held: null, sent: false });
+/** Đoạn đã chép và chữ nghe được của nó, trước khi bỏ chữ lặp */
+interface Heard { seg: Segment; text: string }
+/** Một track đang nghe. last, tail, held: dòng cuối, chữ của đoạn ngay trước, và chữ bị cắt đang chờ đoạn sau nghe lại.
+    heard: các đoạn liền nhau gần nhất của lời đang nói */
+interface Lane { heard: Heard[]; track?: Track; seg: Segmenter; last: TranscriptLine | null; tail: string; held: TranscriptLine | null; sent: boolean }
+const lane = (seg: Segmenter, track?: Track): Lane => ({ track, seg, heard: [], last: null, tail: '', held: null, sent: false });
 /** Số dòng gần nhất của "Người khác" được so với câu của "Bạn" (dropEcho) */
 const RECENT = 12;
 
@@ -128,6 +135,28 @@ export class LiveSession {
       s = joinSegments(s, q.splice(i, 1)[0]);
     }
   }
+  /** Các đoạn ngay trước `s` để gửi kèm. Đoạn lặp lại âm thanh (overlap) chỉ có thể là đoạn đầu: nó và đoạn bị cắt trước nó dài hơn CONTEXT_S. null khi `s` mở đầu một lời nói, đã lặp lại âm thanh (overlap), hay còn đoạn khác đang chờ */
+  private context(l: Lane, s: Segment): { seg: Segment; text: string; sec: number } | null {
+    if (!s.joined || s.overlap || this.queue.length) return null;
+    const end = s.start + s.pcm.length / SEG_RATE; let from = l.heard.length;
+    while (from > 0) {
+      const h = l.heard[from - 1];
+      if (!h.text || end - h.seg.start > CONTEXT_S || this.deps.sameLang?.(h.seg, s) === false) break;
+      from--;
+    }
+    const used = l.heard.slice(from); if (!used.length) return null;
+    const sec = s.start - used[0].seg.start; const seg = [...used.slice(1).map(h => h.seg), s].reduce(joinSegments, used[0].seg);
+    return { seg: { ...seg, overlap: sec }, text: used.reduce((a, h) => joinText(a, h.text), ''), sec };
+  }
+  private async transcribe(l: Lane, s: Segment): Promise<TranscriptLine[]> {
+    const ctx = this.context(l, s);
+    if (ctx) {
+      const got = dropKnown(await this.deps.transcribe(ctx.seg, null, this.ctrl.signal), ctx.text, ctx.sec, s.pcm.length / SEG_RATE);
+      // Không chắc, hay không ra chữ mới: gửi lại riêng đoạn này để không mất chữ. Tiếng quá ngắn thì tin lượt đầu: nghe riêng tiếng đó whisper hay bịa chữ
+      if (!this.ok || got?.length || (got && s.brief)) return got || [];
+    }
+    return this.deps.transcribe(ctx ? { ...s, again: true } : s, l.last, this.ctrl.signal);
+  }
   private async pump() {
     if (this.busy || !this.ok) { if (!this.ok) { this.wake(); this.tell(false); } return; }
     const s = this.take();
@@ -136,8 +165,9 @@ export class LiveSession {
     this.busy = true; this.sending = s;
     const l = this.lanes.find(x => x.track === s.track)!; l.sent = true;
     try {
-      let got = await this.deps.transcribe(s, l.last, this.ctrl.signal); this.sending = null;
+      let got = await this.transcribe(l, s); this.sending = null;
       if (!this.ok) return;
+      l.heard = [...(s.joined ? l.heard : []), { seg: s, text: got.reduce((a, x) => joinText(a, x[1]), '') }].filter(h => s.start - h.seg.start < CONTEXT_S);
       // Đoạn này không nghe lại đoạn trước (đoạn ở giữa đã bị bỏ): chữ bị cắt không còn ai nghe lại
       if (!s.overlap) this.release(l);
       const held = l.held; l.held = null; const len = s.pcm.length / SEG_RATE;

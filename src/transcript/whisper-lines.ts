@@ -89,6 +89,48 @@ function repeated(words: { key: string }[], prev: string): number {
   }
   return drop;
 }
+/* ---------- Câu trước gửi kèm làm ngữ cảnh (#330) ---------- */
+/** Nghe lại phần gửi kèm mà khác hơn chừng này phần chữ đã có thì không tin chỗ chia */
+const KNOWN_OFF = 0.35;
+/** Bỏ sót hay thêm một chữ. Rẻ hơn thay bằng chữ khác hẳn: chữ cuối câu trước bị nghe sót thì không lấy chữ đầu câu mới thế vào */
+const SKIP_COST = 0.7;
+/** Người nói nghỉ ở chỗ chia nên whisper hay đặt dấu câu ở đó: hai chỗ gần như nhau thì lấy chỗ có dấu câu */
+const MARK_GAIN = 0.3;
+/** Request có âm thanh của `sec` giây trước đoạn này, chữ của phần đó đã hiện là `known`. Trả các dòng của riêng đoạn này, mốc tính từ đầu đoạn
+    (dài `len` giây). [] khi phần gửi kèm khớp mà không có chữ nào cho đoạn này. null khi chữ nghe lại khác nhiều nên không biết chia ở đâu. */
+export function dropKnown(lines: TranscriptLine[], known: string, sec: number, len: number): TranscriptLine[] | null {
+  const words = lines.flatMap((l, i) => splitWords(l[1]).map(w => ({ i, w, key: foldVi(bare(w)) })));
+  const old = splitWords(known).map(w => foldVi(bare(w))).filter(Boolean);
+  // cost[j]: `known` khác j chữ đầu của `words` bao nhiêu
+  const gap = (key: string) => (key ? SKIP_COST : 0);
+  let cost = [0]; for (const x of words) cost.push(cost[cost.length - 1] + gap(x.key));
+  for (const k of old) {
+    const next = [cost[0] + SKIP_COST];
+    words.forEach((x, j) => { next.push(Math.min(cost[j + 1] + SKIP_COST, next[j] + gap(x.key), cost[j] + unlike(k, x.key))); });
+    cost = next;
+  }
+  const score = (j: number) => cost[j] - (j && /[\p{P}]$/u.test(words[j - 1].w) ? MARK_GAIN : 0);
+  let cut = 0; for (let j = 1; j <= words.length; j++) if (score(j) <= score(cut)) cut = j;
+  if (cost[cut] > Math.max(SKIP_COST, old.length * KNOWN_OFF)) return null;
+  const out = lines.map((l, i) => {
+    const m = [...l] as TranscriptLine; const from = Math.max(l[2] ?? 0, sec) - sec;
+    m[1] = words.slice(cut).filter(x => x.i === i).reduce((a, x) => joinText(a, x.w), ''); m[2] = from; m[3] = Math.max(from, (l[3] ?? 0) - sec);
+    return m;
+  }).filter(l => l[1]);
+  // Whisper chia dòng ngay sau chữ đầu của đoạn này ("… thứ sáu. Mình" / "nghĩ nên chốt"): phần còn lại đó không đứng riêng một dòng
+  if (out.length > 1 && cut && words[cut - 1].i === words[cut].i && !/[.?!。？！]$/u.test(out[0][1])) { const rest = out.shift()!; out[0][1] = joinText(rest[1], out[0][1]); out[0][2] = rest[2]; }
+  // Whisper báo dòng cuối hết trước cả khi đoạn này bắt đầu: dòng dài tới hết đoạn
+  const last = out[out.length - 1]; if (last && last[3]! <= last[2]!) last[3] = Math.max(last[2]!, len);
+  return out;
+}
+/** Hai chữ không dấu khác nhau bao nhiêu: 0 là giống, 1 là khác hẳn. "6" và "sáu" có thể là một chữ */
+function unlike(a: string, b: string): number {
+  if (a === b) return 0; if (/\d/.test(a) !== /\d/.test(b)) return 0.5;
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))); row = next; }
+  return row[b.length] / Math.max(a.length, b.length, 1);
+}
+
 /** Tách chữ cuối của câu. Tiếng Nhật: từ cuối theo Intl.Segmenter, kèm dấu câu sau nó */
 function lastWord(s: string): [text: string, word: string] {
   const [, text = '', word = ''] = /^(.*?)\s*(\S+)\s*$/s.exec(s) || []; if (!hasCjk(word)) return [text, word];

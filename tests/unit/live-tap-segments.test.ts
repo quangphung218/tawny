@@ -48,6 +48,17 @@ describe('live-tap: chỉ gửi đoạn đã đóng (#330)', () => {
   });
 });
 
+describe('live-tap: đoạn gửi kèm câu trước phải gửi lại riêng (#330)', () => {
+  it('chỉ tính một lần vào tốc độ của model: một câu gửi lại không làm app chuyển sang model nhỏ', async () => {
+    let now = 0; const clock = vi.spyOn(performance, 'now').mockImplementation(() => now); const texts = ['Câu một của họ.', 'chữ khác hẳn không liên quan', 'Câu hai của họ.']; const timed: number[] = [];
+    vi.stubGlobal('fetch', vi.fn(async () => { now += 3000; return new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: ` ${texts[fetches++]}` }] }), { status: 200 }); }));
+    const tap = (await startLiveTap(ctx, src, false, { onLine() {}, lang: () => 'vi' }))!; vi.spyOn(tap.model, 'timed').mockImplementation(ms => { timed.push(ms); });
+    const mic = Float32Array.from({ length: 16000 * 8 }, (_, i) => { const t = i / 16000; return (t > 0.5 && t < 3) || (t > 3.45 && t < 6) ? 0.3 * Math.sin(i / 3) : 0; });
+    for (let i = 0; i < mic.length; i += 1600) { FakeWorkletNode.last!.port.onmessage!({ data: { mic: mic.slice(i, i + 1600) } } as MessageEvent); await flush(); }
+    await tap.session.finish(); clock.mockRestore(); expect(fetches).toBe(3); expect(timed).toHaveLength(2);
+  });
+});
+
 describe('live-tap: hai track (#287)', () => {
   it('server chậm, người dùng đổi ngôn ngữ giữa câu dài: phần trước và sau chỗ đổi không ghép vào một request', async () => {
     const run = async (cut: number) => {

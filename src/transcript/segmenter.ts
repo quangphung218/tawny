@@ -2,7 +2,8 @@
    CHIA ĐOẠN TIẾNG NÓI CHO LỜI THOẠI TRỰC TIẾP (#61). Thuần: nhận mẫu 16 kHz, trả các đoạn đã đóng; transcript/live.ts gửi
    từng đoạn cho whisper-server. Luật theo Minuta (local_asr.rs Segmenter): bước 32 ms; mở đoạn lùi 256 ms trước bước có tiếng
    đầu tiên; đóng sau 800 ms im; bỏ đoạn có dưới 192 ms tiếng.
-   Nói liền mạch (#330): đoạn mở từ 6 giây thì cắt ở khoảng nghỉ dài nhất đã có, đoạn càng dài thì khoảng nghỉ cần càng ngắn.
+   Nói liền mạch (#330): đoạn đã có 2 giây mà người nói nghỉ 400 ms thì cắt ngay, để chữ của câu không phải chờ câu sau.
+   Đoạn mở từ 6 giây thì cắt ở khoảng nghỉ dài nhất đã có, đoạn càng dài thì khoảng nghỉ cần càng ngắn.
    Tới 7,5 giây mà không có khoảng nghỉ nào thì cắt ở chỗ nhỏ tiếng nhất; đoạn sau lặp lại phần cuối đoạn trước (overlap) để không
    mất chữ nằm ở chỗ cắt, transcript/live.ts bỏ chữ lặp.
    Tiếng hay im theo RMS của bước so với sàn tiếng ồn tự học (chỉ học ở bước im), không thấp hơn MIN_RMS.
@@ -47,8 +48,10 @@ export type Track = 'me' | 'them';
     pcm: mẫu 16 kHz của kênh đang nghe. track: kênh nào, chỉ có ở bản ghi hai kênh.
     joined: nối liền đoạn ngay trước (cắt giữa lời đang nói, không có 800 ms im ở giữa).
     clipped: cắt khi đang nói, không có khoảng nghỉ; chữ cuối có thể bị cụt, đoạn sau lặp lại phần này.
-    overlap: số giây ở đầu đoạn đã có trong đoạn trước. */
-export interface Segment { start: number; pcm: Float32Array; track?: Track; joined?: boolean; clipped?: boolean; overlap?: number }
+    overlap: số giây ở đầu đoạn đã có trong đoạn trước.
+    brief: tiếng nói ngắn tới mức đứng riêng thì đã bị bỏ (tiếng gõ bàn, tiếng ho); giữ vì có thể là phần cuối của lời đang nói.
+    again: gửi lại đoạn mà request trước đã có (live.ts): không tính thêm lần nữa vào phiếu ngôn ngữ và tốc độ của model. */
+export interface Segment { start: number; pcm: Float32Array; track?: Track; joined?: boolean; clipped?: boolean; overlap?: number; brief?: boolean; again?: boolean }
 
 const rms = (a: Float32Array) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / Math.max(1, a.length)); };
 function concat(parts: Float32Array[]) { const n = parts.reduce((s, p) => s + p.length, 0); const out = new Float32Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
@@ -143,9 +146,13 @@ export class Segmenter {
     if (drop > 0 && !c.overlap) { c.hops.splice(0, drop); c.start += drop * HOP / SEG_RATE; }
   }
 
-  /** Đoạn dài mà người nói chưa nghỉ đủ 800 ms: cắt ở khoảng nghỉ dài nhất, hết 7,5 giây thì cắt ở chỗ nhỏ tiếng nhất */
+  /** Đoạn đủ dài mà người nói chưa nghỉ đủ 800 ms: cắt ngay khi nghỉ PAUSE_FROM; không có thì từ 6 giây cắt ở khoảng nghỉ dài nhất, hết 7,5 giây
+      thì cắt ở chỗ nhỏ tiếng nhất */
   private cutLong(c: Open): Segment | null {
-    const n = c.hops.length; if (n < SOFT_HOPS) return null;
+    const n = c.hops.length; const said = n - c.quiet;
+    // Giữ phần im ở cuối bằng lúc đóng vì im: nghỉ dài hơn 800 ms thì đoạn này có đúng âm thanh như khi đóng vì im, chỉ đóng sớm hơn
+    if (said >= MIN_PART && c.quiet >= PAUSE_FROM) return this.split(c, said + TAIL_HOPS, 0);
+    if (n < SOFT_HOPS) return null;
     const need = Math.max(PAUSE_TO, Math.round(PAUSE_FROM - (PAUSE_FROM - PAUSE_TO) * (n - SOFT_HOPS) / PAUSE_EASE));
     // Đang nghỉ: chờ nói tiếp hay đủ 800 ms im. Câu kết thúc bằng khoảng nghỉ thường thì đóng y như câu ngắn
     if (c.quiet && n < MAX_HOPS) return null;
@@ -192,7 +199,7 @@ export class Segmenter {
     const part = c.hops.slice(from);
     return {
       start: c.start + from * HOP / SEG_RATE, pcm: concat(this.echo?.found ? muted(part) : part.map(h => h.pcm)),
-      ...(this.track ? { track: this.track } : {}), ...(c.joined ? { joined: true } : {}), ...(c.overlap ? { overlap: c.overlap * HOP / SEG_RATE } : {}),
+      ...(this.track ? { track: this.track } : {}), ...(c.joined ? { joined: true } : {}), ...(c.overlap ? { overlap: c.overlap * HOP / SEG_RATE } : {}), ...(c.speech < MIN_SPEECH_HOPS ? { brief: true } : {}),
     };
   }
 
@@ -210,5 +217,5 @@ export class Segmenter {
 export function joinSegments(a: Segment, b: Segment): Segment {
   const gap = Math.round((b.start - a.start) * SEG_RATE) - a.pcm.length;
   const pcm = new Float32Array(a.pcm.length + gap + b.pcm.length); pcm.set(a.pcm); pcm.set(gap < 0 ? b.pcm.subarray(-gap) : b.pcm, a.pcm.length + Math.max(0, gap));
-  return { ...a, clipped: b.clipped, pcm };
+  return { ...a, clipped: b.clipped, brief: a.brief && b.brief, pcm };
 }

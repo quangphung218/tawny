@@ -51,6 +51,15 @@ describe('hai track, hai người nói', { timeout: 30_000 }, () => {
     // Hai track lần lượt được chép: không track nào chờ track kia nói hết
     expect(new Set(sent.slice(0, 2).map(s => s.track)).size).toBe(2);
   });
+  it('còn đoạn của người kia đang chờ: không gửi kèm câu trước, để hàng chờ không dài thêm (#330)', async () => {
+    const them = voice(12, [[0.5, 3], [3.5, 6]], 2), me = hiss(voice(12, [[3.2, 5.7]], 1)); const sent: Segment[] = []; let open: (() => void) | null = null;
+    const run = async (hold: boolean) => {
+      sent.length = 0; const s = new LiveSession({ async transcribe(g) { sent.push(g); if (hold && sent.length === 1) await new Promise<void>(r => { open = r; }); return [[speakerOf(g.track), g.track === 'me' ? 'Mình đồng ý.' : `Câu ${'một hai ba'.split(' ')[sent.length - 1]} của họ.`, 0, g.pcm.length / RATE]]; }, onLine: () => {} });
+      for (let i = 0; i < me.length; i += 1600) { if (i / RATE === 8) open?.(); s.feed(me.slice(i, i + 1600), them.slice(i, i + 1600)); await flush(); } await s.finish();
+    };
+    await run(true); expect(sent.map(g => g.track)).toEqual(['them', 'them', 'me']); expect(sent[1].joined).toBe(true); expect(sent[1].overlap).toBeUndefined();
+    await run(false); expect(sent.find(g => g.overlap)?.track).toBe('them');
+  });
   it('chỉ có micro: một track không tên, mọi dòng là của Bạn', async () => {
     const me = voice(12, [[1, 9]], 1); const { me: a, sent } = await record(hiss(me), null, [{ ref: me, prefix: 'v' }]);
     expect(a).toEqual(words('v', 1, 9)); expect(sent.every(s => s.track === undefined)).toBe(true);
@@ -116,6 +125,15 @@ describe('ngôn ngữ của từng track', () => {
     state.settings.language = 'en'; const l = langs(); const s = server('vi');
     await l.ask(seg('me', 0, 5), s.send); await l.ask(seg('them', 0, 5), s.send); l.close();
     expect(s.langs).toEqual(['en', 'en']); expect(n.trackLang).toBeUndefined(); expect(l.wrong).toBe(false);
+  });
+  it('đoạn gửi lại riêng không được tính thêm vào 30 giây nghe để khoá ngôn ngữ (#330)', async () => {
+    const l = langs(); const s = server('vi');
+    for (let i = 0; i < 4; i++) { await l.ask({ ...seg('them', i * 5, 7), overlap: 2 }, s.send); await l.ask({ ...seg('them', i * 5 + 2, 5), again: true }, s.send); }
+    expect(trackLang(n, 'them')).toBe('auto'); await l.ask(seg('them', 20, 10), s.send); expect(trackLang(n, 'them')).toBe('vi');
+  });
+  it('đoạn của Bạn gửi kèm câu trước: chỉ phần của đoạn mới được xét có phải tiếng lọt vào không (#330)', async () => {
+    const heard = async (from: number) => { const l = new LiveLangs({ lang: t => (t === 'them' ? 'en' : 'vi') }); await l.ask({ ...seg('me', 10, 7), overlap: 4 }, server('en').send); l.close(a => a < from); return l.wrong; };
+    expect(await heard(14)).toBe(false); expect(await heard(14.1)).toBe(true);
   });
   it('Tự nhận: mỗi track khoá ngôn ngữ của nó khi nghe đủ 30 giây, sau đó gửi thẳng', async () => {
     const l = langs(); const vi = server('vi'), en = server('en');
