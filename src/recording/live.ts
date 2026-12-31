@@ -106,9 +106,9 @@ export function pushMark(n, at: number, shown = at) {
 function drawMarks(n, at = -1) {
   const row = $('#marks-row'); if (row && route().name === 'note' && route().arg.split('?')[0] === n.id) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); showMark(row, n.marks.findIndex(m => m.t === at)); }
 }
-/** Mốc giờ một cuộc họp khác bắt đầu trong lúc đang ghi ghi chú này (#398). Mỗi cuộc họp một mốc */
+/** Mốc giờ một cuộc họp khác bắt đầu trong lúc đang ghi ghi chú này (#398). Mỗi cuộc họp một mốc: ghé qua rồi về, lần sau mới vào thật thì mốc dời tới lần đó */
 export function markNext(n: Note, at: number, b: Note) {
-  n.marks = n.marks || []; if (n.marks.some(m => m.next === b.id)) return;
+  n.marks = (n.marks || []).filter(m => m.next !== b.id);
   n.marks.push({ t: at, label: t('recording.markNext', { title: b.title }), next: b.id }); n.marks.sort((x, y) => x.t - y.t); save(); drawMarks(n, at);
 }
 /** Người dùng chọn Ghi tiếp: phần sau mốc vẫn thuộc ghi chú này. */
