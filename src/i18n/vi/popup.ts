@@ -24,6 +24,8 @@ const vi: AreaShape<'popup'> = {
   'end.title': 'Cuộc họp đã kết thúc?',
   'end.sub': 'Tawny vẫn đang ghi.',
   'end.keep': 'Ghi tiếp',
+  'end.nextSub': '“{title}” đã bắt đầu.',
+  'end.switch': 'Dừng và ghi “{title}”',
   'after.busy': 'Đang viết biên bản',
   'after.notes': 'Biên bản đã sẵn sàng',
   'after.openNotes': 'Mở biên bản',

@@ -526,6 +526,13 @@ Khi bạn rời phòng họp, app họp tắt micro. Sau 3 giây, cửa sổ n�
 - **Dừng ghi**: dừng bản ghi.
 - **Ghi tiếp**: ẩn câu hỏi, ghi tiếp. Nếu sau đó bạn vào một cuộc họp khác, Tawny hỏi lại.
 
+Nếu một cuộc họp khác trong lịch bắt đầu và bạn vào họp, câu hỏi có tên cuộc họp đó:
+
+- **Dừng và ghi**: dừng bản ghi này, ghi cuộc họp mới vào ghi chú riêng.
+- **Ghi tiếp**: ẩn câu hỏi tới khi bản ghi này kết thúc.
+
+Nếu bạn không trả lời, ghi chú có mốc giờ mà cuộc họp mới có thể bắt đầu.
+
 Nếu app họp bật lại micro trong 2 phút, câu hỏi tự mất. Nếu bạn vào một cuộc họp khác, câu hỏi ở lại. Bấm **Dừng ghi** để cuộc họp mới có ghi chú riêng. Nếu bạn không trả lời, bản ghi tự dừng khi đủ số phút im lặng trong Cài đặt. App đặt **Không ghi** không làm hiện câu hỏi.
 
 ## Tải file ghi âm có sẵn lên

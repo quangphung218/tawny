@@ -15,12 +15,12 @@ import { proc } from '../processing';
 import { media, micGoneClose, recLevels } from '../recording/capture';
 import { lineName, lineVoice } from '../recording/line-voice';
 import { translating } from '../recording/live-translate';
-import { go } from '../router';
+import { openNote } from '../router';
 import { t } from '../i18n';
 import { liveTailBusy } from '../transcript/live';
 import { lineTr } from '../transcript/translate';
 import { whisperRunning, whisperTranscribe } from '../transcript/whisper';
-import { cardFloats, det, popupAction } from './index';
+import { cardFloats, det, nextMeeting, popupAction } from './index';
 import { VoiceMeter } from './voices';
 
 /* =====================================================================
@@ -82,11 +82,11 @@ function wanted(): PopupView | null {
     const disk = diskWarn(); if (!disk) comp.disk = '';
     // comp.disk: cảnh báo đĩa mà người dùng đã thấy lúc bấm Ẩn
     if (!det.end && (comp.front || (comp.hidden === rec.noteId && rec.micGone !== 'warn' && disk === comp.disk))) return null;
-    const n = noteById(rec.noteId); const mine = comp.app.id === rec.noteId; const app = mine ? comp.app.name : '';
+    const n = noteById(rec.noteId); const mine = comp.app.id === rec.noteId; const app = mine ? comp.app.name : ''; const next = nextMeeting()?.title;
     return {
       kind: 'bar', title: (n?.calendar ? [app || n.meetApp, n.title].filter(Boolean).join(' · ') : n?.title) || '',
       // Chưa có model, hay chép trực tiếp vừa lỗi: chữ chỉ có sau khi dừng, không báo "Đang nghe…"
-      live: n?.tsource !== 'whisper-pending' || !!media.live?.session.ok, other: rec.micGone ? 'them' : rec.other || '', quiet: !!rec.otherWarn && !rec.paused, end: det.end || '',
+      live: n?.tsource !== 'whisper-pending' || !!media.live?.session.ok, other: rec.micGone ? 'them' : rec.other || '', quiet: !!rec.otherWarn && !rec.paused, end: det.end || '', note: rec.noteId || '', ...(next ? { next } : {}),
       // Cửa sổ chính có thể đang ẩn: cảnh báo micro im lặng (recording/mic-warn.ts) phải hiện cả ở đây
       warn: rec.micGone === 'warn' ? 'lost' : rec.mode === 'real' && !rec.paused ? rec.micWarn || '' : '', remind: mine && recCfg().consentAsk && rec.seconds < REMIND_SEC, ...(translating() ? { tr: true } : {}), ...(disk ? { disk } : {}), theme: theme(),
     };
@@ -140,7 +140,7 @@ function sendLines() {
   const by = all.slice(from).map(l => { const x = lineTr(l); return { voice: lineVoice(l), who: lineName(n!, l), tr: x?.tr || '', ...(x?.wait ? { wait: true } : {}) }; });
   const key = `${rec.noteId}|${all.length}|${last ? last[1] : ''}|${by.map(b => b.voice + b.who + b.tr + (b.wait ? '…' : '')).join('|')}`; if (key === comp.lines) return;
   comp.lines = key;
-  api()!.lines?.(all.slice(from).map((l, i): PopupLine => ({ id: from + i, text: l[1], t: Math.floor(l[2] || 0), ...by[i]! })));
+  api()!.lines?.(all.slice(from).map((l, i): PopupLine => ({ id: from + i, text: l[1], t: Math.floor(l[2] || 0), ...by[i]!, note: rec.noteId || '' })));
 }
 
 /* ---------- Sau khi dừng ghi ---------- */
@@ -148,7 +148,7 @@ function sendLines() {
     Tự dừng (reason khác 'user'): báo cả khi người dùng đã ẩn cửa sổ nổi hay vừa rời cửa sổ chính chưa đủ FRONT_MS;
     đang ở cửa sổ chính thì hộp thoại hay thông báo ở đó đã nói, syncCompanion bỏ kết quả này. */
 export function companionStopped(n: Note | null | undefined, reason: StopReason) {
-  comp.after = null; det.end = ''; comp.stopped = n?.id || '';
+  comp.after = null; det.end = ''; det.run = null; comp.stopped = n?.id || '';
   if (!n || !api()) return;
   const why = reason === 'user' ? null : STOP_STATE[reason];
   if (why && comp.blur) { clearTimeout(comp.blur); comp.blur = null; comp.front = false; }
@@ -202,7 +202,7 @@ export function companionDone(n: Note, kind: DoneKind): boolean {
 
 function openResult(id: string) {
   comp.after = null; comp.stopped = ''; if (comp.last?.id === id) comp.last = null;
-  const n = noteById(id); if (n) { if (n.enhanced) ui.noteTab = 'enhanced'; go('note/' + id); }
+  const n = noteById(id); if (n) openNote(id, n.enhanced ? 'enhanced' : undefined);
   syncCompanion();
 }
 function retry(id: string, redo: After['redo']) {
@@ -236,6 +236,7 @@ export function trayCompanion(): TrayCompanion {
   return {
     ask: rec.active ? (det.end ? 'end' : '') : c && detectCfg().on ? (app && !BROWSERS.has(app) ? 'always' : 'card') : '',
     hidden: rec.active && comp.hidden === rec.noteId,
+    ...(nextMeeting() ? { next: nextMeeting()!.title } : {}),
     last: rec.active || !l ? '' : l.state === 'notes' ? 'notes' : l.state === 'failed' ? 'failed' : 'transcript',
   };
 }

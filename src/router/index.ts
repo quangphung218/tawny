@@ -35,6 +35,12 @@ import { ensureLine, measureWindow, scrollToLine } from '../transcript/window';
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
 export function go(path: string) { location.hash = '#/' + path; }
+/** Người dùng bấm mở ghi chú từ ngoài cửa sổ chính (cửa sổ nổi, thông báo macOS). Đang ở đúng ghi chú đó thì địa chỉ không đổi, không có
+    hashchange nào, nên tự vẽ lại để tab được chọn hiện ra (#390) */
+export function openNote(id: string, tab?: 'enhanced') {
+  if (tab) { ui.noteTab = tab; ui.editorPane = 'notes'; ui.tabNote = id; }
+  const was = location.hash; go('note/' + id); if (location.hash === was) render();
+}
 /** Trang Cài đặt chính (không phải trang con #/settings/ai): chỗ vẽ lại khi trạng thái nền đổi (updater, tự phát hiện, quyền)
     chỉ vẽ ở trang này, để không đè ô đang gõ trên form nhà cung cấp (#189) */
 export function settingsHome() { const r = route(); return r.name === 'settings' && !r.arg; }

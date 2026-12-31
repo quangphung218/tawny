@@ -35,7 +35,7 @@ async function startRec() {
 }
 
 beforeEach(async () => {
-  freezeTime(); mem.clear(); db.clear(); mountApp();
+  freezeTime(true); mem.clear(); db.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true; state.settings.autoEnhance = false;
   privCfg().persistAsked = true; recCfg().countdown = false;
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null, fromCard: false });
@@ -168,7 +168,7 @@ describe('hai cuộc họp liền nhau, chưa trả lời câu hỏi kết thúc
   /** A đang ghi, người dùng rời A và không trả lời; sau `gap` ms app bật micro lại */
   async function leaveAndJoin(gap: number, choice: 'ask' | 'always', withB = true) {
     // fresh() có sẵn cuộc họp mẫu trong lịch hôm nay
-    state.notes.length = 0; freezeTime(); state.settings.calendars = { macos: true }; recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0; shownCards = [];
+    state.notes.length = 0; freezeTime(true); state.settings.calendars = { macos: true }; recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0; shownCards = [];
     const show = (window as any).tawny.popup.show; (window as any).tawny.popup.show = (v: PopupView) => { if (v.kind === 'card') shownCards.push(v); show(v); };
     setMeetChoice('Zoom', choice);
     const a = cal('a', '13:42', '13:50'); const b = withB ? cal('b', '13:52', '14:30') : null;
@@ -210,7 +210,7 @@ describe('hai cuộc họp liền nhau, chưa trả lời câu hỏi kết thúc
 
   /** Ghi A, rời A lúc `left` phút sau khi vào, bấm Ghi tiếp khi chưa vào cuộc họp nào, `gap` phút sau app bật micro lại */
   async function keepThenJoin(choice: 'ask' | 'always', gap: number, bStart: string) {
-    state.notes.length = 0; freezeTime(); state.settings.calendars = { macos: true }; recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0; shownCards = [];
+    state.notes.length = 0; freezeTime(true); state.settings.calendars = { macos: true }; recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0; shownCards = [];
     const show = (window as any).tawny.popup.show; (window as any).tawny.popup.show = (v: PopupView) => { if (v.kind === 'card') shownCards.push(v); show(v); };
     setMeetChoice('Zoom', choice); cal('a', '13:42', '13:50'); cal('b', bStart, '14:30');
     mic('Zoom'); if (choice === 'ask') act('rec'); await vi.advanceTimersByTimeAsync(2 * MIN);
@@ -236,7 +236,7 @@ describe('hai cuộc họp liền nhau, chưa trả lời câu hỏi kết thúc
   });
 
   it('rớt mạng cuối cuộc họp A, vào lại trong 2 phút, B gần giờ hơn nhưng chưa bắt đầu: câu hỏi tự mất', async () => {
-    state.notes.length = 0; freezeTime(); recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0;
+    state.notes.length = 0; freezeTime(true); recCfg().precheck = false; recCfg().source = 'mic'; recCfg().silenceMin = 0;
     cal('a', '13:30', '14:00'); mic('Zoom'); act('rec'); await vi.advanceTimersByTimeAsync(7 * MIN); expect(rec.noteId).toBe('a');
     cal('b', '13:58', '14:30');
     mic(); await vi.advanceTimersByTimeAsync(20_000); expect(asking()).toBe('Zoom');

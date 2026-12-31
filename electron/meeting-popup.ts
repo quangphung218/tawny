@@ -14,13 +14,13 @@ type Theme = 'light' | 'dark';
 /** Nội dung cửa sổ chính gửi; khớp PopupView, PopupLive, PopupLine ở src/platform/bridge.ts */
 export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: Theme }
-  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: string; disk?: 'low' | 'fail'; theme: Theme }
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; next?: string; note?: string; warn: string; disk?: 'low' | 'fail'; theme: Theme }
   | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; why?: StopState; theme: Theme };
 type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
 type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 'unsaved' | StopState;
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: '' | 'me' | 'them' | 'both'; writing: boolean }
-export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string; wait?: boolean }
-export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
+export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string; wait?: boolean; note?: string }
+export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'switch' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 
 export const AUTO_HIDE_MS = 10_000;
 /** Biên bản hay lời thoại đã sẵn sàng: hiện chừng này. Các trạng thái có STAYS là true thì ở lại tới khi người dùng bấm */
@@ -43,7 +43,7 @@ export function parsePopupView(raw: unknown): PopupView | null {
     const app = str(c.app, 80).trim(); if (!app && !title) return null;
     return { kind: 'card', app, title, always: c.always === true && !!app, theme };
   }
-  if (c.kind === 'bar') return { kind: 'bar', title, live: c.live === true, other: str(c.other, 10), quiet: c.quiet === true, remind: c.remind === true, end: str(c.end, 80).trim(), warn: c.warn === 'zero' || c.warn === 'quiet' || c.warn === 'lost' ? c.warn : '', ...(c.tr === true ? { tr: true } : {}), ...(c.disk === 'low' || c.disk === 'fail' ? { disk: c.disk } : {}), theme };
+  if (c.kind === 'bar') return { kind: 'bar', title, live: c.live === true, other: str(c.other, 10), quiet: c.quiet === true, remind: c.remind === true, end: str(c.end, 80).trim(), ...(str(c.next, 120).trim() ? { next: str(c.next, 120).trim() } : {}), ...(str(c.note, 80) ? { note: str(c.note, 80) } : {}), warn: c.warn === 'zero' || c.warn === 'quiet' || c.warn === 'lost' ? c.warn : '', ...(c.tr === true ? { tr: true } : {}), ...(c.disk === 'low' || c.disk === 'fail' ? { disk: c.disk } : {}), theme };
   if (c.kind === 'after' && typeof c.state === 'string' && Object.hasOwn(STAYS, c.state)) return { kind: 'after', state: c.state as AfterState, title, line: str(c.line, 400).trim(), kept: c.kept === 'audio' || c.kept === 'all' ? c.kept : '', step: Math.min(2, count(c.step)), ...(typeof c.why === 'string' && Object.hasOwn(STAYS, c.why) ? { why: c.why as StopState } : {}), theme };
   return null;
 }
@@ -63,11 +63,11 @@ export function parsePopupLines(raw: unknown): PopupLine[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(-MAX_LINES).flatMap(x => {
     const c = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>; const text = str(c.text, 4000).trim();
-    return text ? [{ id: count(c.id), text, t: count(c.t), voice: c.voice === 'me' || c.voice === 'them' ? c.voice : '' as const, who: str(c.who, 80), tr: str(c.tr, 4000).trim(), ...(c.wait === true ? { wait: true } : {}) }] : [];
+    return text ? [{ id: count(c.id), text, t: count(c.t), voice: c.voice === 'me' || c.voice === 'them' ? c.voice : '' as const, who: str(c.who, 80), tr: str(c.tr, 4000).trim(), ...(c.wait === true ? { wait: true } : {}), ...(str(c.note, 80) ? { note: str(c.note, 80) } : {}) }] : [];
   });
 }
 
-const ACTIONS = new Set<unknown>(['rec', 'dismiss', 'always', 'stop', 'keep', 'mark', 'hide', 'warn-close', 'open', 'later', 'retry'] satisfies PopupAction[]);
+const ACTIONS = new Set<unknown>(['rec', 'dismiss', 'always', 'stop', 'switch', 'keep', 'mark', 'hide', 'warn-close', 'open', 'later', 'retry'] satisfies PopupAction[]);
 /** Nút trên trang popup; 'timeout' do tiến trình chính gửi nên không nhận từ trang */
 export const isPopupAction = (a: unknown): a is PopupAction => ACTIONS.has(a);
 

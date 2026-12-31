@@ -32,10 +32,11 @@ if (!(globalThis as any).CSS) vi.stubGlobal('CSS', { escape: (s: string) => Stri
 vi.stubGlobal('requestAnimationFrame', () => 0);
 vi.stubGlobal('cancelAnimationFrame', () => {});
 
-/** Đóng băng giờ ở 2026-10-02 13:45. Chỉ giả các hàm hẹn giờ và Date, để Promise và sự kiện của jsdom chạy như thường. */
+/** Đóng băng giờ ở 2026-10-02 13:45. Chỉ giả các hàm hẹn giờ và Date, để Promise và sự kiện của jsdom chạy như thường.
+    uptime: giả cả performance.now(), cho code đo khoảng thời gian. Không bật mặc định: test đo tốc độ cần đồng hồ thật. */
 export const FROZEN = new Date('2026-10-02T13:45:00');
-export function freezeTime() {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+export function freezeTime(uptime = false) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', ...(uptime ? ['performance' as const] : [])] });
   vi.setSystemTime(FROZEN);
 }
 

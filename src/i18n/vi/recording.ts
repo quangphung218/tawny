@@ -125,6 +125,7 @@ const vi: AreaShape<'recording'> = {
   'quickTitle': 'Ghi âm {time} {date}',
   'segments': '{count} đoạn',
   'markN': 'Đánh dấu {n}',
+  'markNext': '“{title}” có thể bắt đầu từ đây',
   'marked': 'Đã đánh dấu ở {time}.',
   'sampleScript.1': 'Mình bắt đầu nhé, hôm nay cần chốt mấy việc chính.',
   'sampleScript.2': 'Mình đã xem tài liệu từ hôm qua, có vài điểm cần làm rõ.',

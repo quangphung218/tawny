@@ -490,6 +490,13 @@ When you leave a call, the meeting app turns off the microphone. After 3 seconds
 - **Stop recording** (*Dừng ghi*) stops the recording.
 - **Keep recording** (*Ghi tiếp*) hides the question. If you then join a different meeting, Tawny asks again.
 
+If a different meeting from your calendar starts and you join it, the question shows the name of that meeting:
+
+- **Stop and record** (*Dừng và ghi*) stops this recording and records the new meeting in its own note.
+- **Keep recording** hides the question until this recording ends.
+
+If you do not answer, the note shows the time at which the new meeting may start.
+
 If the app turns on the microphone again in 2 minutes, the question goes away. If you join a different meeting, the question stays. Click **Stop recording** to give the new meeting its own note. If you do not answer, the recording stops at the silence limit from Settings. An app that is set to **Never record** does not cause the question.
 
 ## Import an existing recording

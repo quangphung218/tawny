@@ -22,6 +22,8 @@ export default {
   'end.title': 'Did the meeting end?',
   'end.sub': 'Tawny is still recording.',
   'end.keep': 'Keep recording',
+  'end.nextSub': '“{title}” started.',
+  'end.switch': 'Stop and record “{title}”',
   'after.busy': 'Writing the notes',
   'after.notes': 'The notes are ready',
   'after.openNotes': 'Open the notes',

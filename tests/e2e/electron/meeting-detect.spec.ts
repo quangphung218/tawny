@@ -185,6 +185,34 @@ test('Ghi lại khi cửa sổ chính ẩn: ghi trong 2 giây, lời thoại hi�
   await expect.poll(async () => !!(await noteOf(page, await currentNoteId(page))).audio).toBe(true);
 });
 
+/* #398: A (Zoom) hết giờ đúng lúc B (Google Meet) bắt đầu, người dùng vào B khi app chưa thấy A kết thúc */
+const PLAN_A = { ...SPRINT, id: 'plan-a', title: 'Họp kế hoạch A', start: todayAt(10, 0).toISOString(), end: todayAt(10, 31).toISOString(), location: 'https://zoom.us/j/123456789' };
+const CLIENT_B = { ...SPRINT, id: 'client-b', title: 'Họp khách hàng B', start: todayAt(10, 31).toISOString() };
+const byTitle = (page: Page, title: string) => page.evaluate(x => (window as any).tawny.notes.load().notes.find((n: any) => n.title === x), title);
+async function recordPlanA() {
+  const { page } = await open({ events: [PLAN_A, CLIENT_B], ready: true }); await hideMain(); micUsers(ZOOM); const p = await popup();
+  await expect(p.locator('.s-sub')).toHaveText('Zoom · Họp kế hoạch A'); await p.waitForTimeout(400); await p.locator('[data-act="rec"]').click(); await expect(timer(p)).toBeVisible({ timeout: 5000 }); await p.waitForTimeout(2000);
+  return { page, p };
+}
+test('vào B bằng trình duyệt khi còn ở Zoom: hỏi trong 10 giây, có tên B; Dừng và ghi B cho hai ghi chú, cửa sổ chính không mở', async () => {
+  test.setTimeout(90_000);
+  const { page, p } = await recordPlanA(); const t0 = Date.now(); micUsers([...ZOOM, ...CHROME]); await p.waitForTimeout(4000); micUsers(CHROME);
+  const go = p.locator('[data-act="switch"]'); await expect(go).toHaveText('Stop and record “Họp khách hàng B”', { timeout: 10_000 }); const took = Date.now() - t0;
+  test.info().annotations.push({ type: 'note', description: `vào B tới khi hỏi: ${took} ms` }); console.log(`vào B tới khi hỏi: ${took} ms`); expect(took).toBeLessThan(10_000);
+  await expectFits(p); await shots(p, 'end-next'); await go.click();
+  await expect(p.locator('.is-end')).toHaveCount(0); await expect(timer(p)).toHaveText(/^00:0[0-4]$/, { timeout: 5000 }); await expect.poll(async () => !!(await byTitle(page, 'Họp kế hoạch A')).audio).toBe(true);
+  expect(await mainVisible()).toEqual([false]); expect((await byTitle(page, 'Họp khách hàng B')).audio).toBeFalsy();
+  await p.waitForTimeout(1500); await p.locator('[data-act="stop"]').click(); await expect.poll(async () => !!(await byTitle(page, 'Họp khách hàng B')).audio, { timeout: 10_000 }).toBe(true);
+});
+test('rời Zoom 1,5 giây rồi vào B cũng bằng Zoom, không trả lời: ghi chú A có mốc giờ và tên B', async () => {
+  test.setTimeout(90_000);
+  const { page, p } = await recordPlanA(); micUsers([]); await p.waitForTimeout(1500); const t0 = Date.now(); micUsers(ZOOM);
+  await expect(p.locator('[data-act="switch"]')).toBeVisible({ timeout: 10_000 }); console.log(`vào lại Zoom tới khi hỏi: ${Date.now() - t0} ms`);
+  await p.waitForTimeout(1000); await p.locator('[data-act="stop"]').click(); await expect.poll(async () => !!(await byTitle(page, 'Họp kế hoạch A')).audio, { timeout: 10_000 }).toBe(true);
+  const a = await byTitle(page, 'Họp kế hoạch A'); expect(a.marks).toHaveLength(1); expect(a.marks[0].label).toContain('Họp khách hàng B');
+  await page.evaluate(id => { location.hash = '#/note/' + id; }, a.id); await page.keyboard.press('Escape'); const row = page.locator('[data-next-mark]'); await expect(row).toContainText('“Họp khách hàng B” may start here'); await expect(row.locator('[data-action="seek"]')).toHaveText(/^00:0[1-9]$/);
+});
+
 test('chưa qua bước kiểm tra: Ghi lại mở cửa sổ chính cho đúng bước đó, xong thì ghi', async () => {
   test.setTimeout(90_000);
   const { page } = await open();

@@ -57,7 +57,7 @@ async function stop() { recStop('user', { silentReview: true }); await tick(50);
 
 installSaveFlush();
 beforeEach(async () => {
-  freezeTime(); mem.clear(); h.db.clear(); mountApp(); ud = mkdtempSync(path.join(tmpdir(), 'tawny-disk-')); store = createNotesStore(ud);
+  freezeTime(true); mem.clear(); h.db.clear(); mountApp(); ud = mkdtempSync(path.join(tmpdir(), 'tawny-disk-')); store = createNotesStore(ud);
   full = false; free = 100e9; hang = null; view = null; notify.mockClear(); told.length = 0;
   replaceState(fresh()); state.notes = []; state.settings.onboarded = true; state.settings.autoEnhance = false; privCfg().persistAsked = true;
   Object.assign(recCfg(), { countdown: false, precheck: false, consentAsk: false, source: 'mic' }); ui.reviewing = null;
