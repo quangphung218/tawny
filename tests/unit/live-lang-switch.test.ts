@@ -50,6 +50,14 @@ describe('đoạn gửi kèm câu trước có một bộ xác suất chung', ()
     await put([[4, 'vi'], [3, 'en']], 3.5); await put([[4, 'vi'], [3, 'en'], [3, 'en']], 3.5); await put([[3, 'en'], [3, 'en'], [3, 'en']], 3.5); await put([[4, 'en']], 4.5); return l;
   };
   it('dừng ghi: chỗ đổi lùi về đúng câu đầu của tiếng mới, và cả file được chép lại', async () => { const l = await run(); expect(trackLang(n, 'them', 37)).toBe('vi'); expect(await stop(l)).toMatchObject({ redo: true }); expect(Math.abs(trackLangCuts(n, 'them')[0] - 36)).toBeLessThan(0.2); expect([trackLang(n, 'them', 35), trackLang(n, 'them', 37), trackLang(n, 'them')]).toEqual(['vi', 'en', 'en']); });
+  it('một câu tiếng Anh nằm giữa hai câu Việt ngay trước chỗ đổi: không kéo câu Việt sau nó sang tiếng Anh', async () => {
+    app('vi'); const l = live(); let at = 0; const put = async (parts: [number, 'vi' | 'en'][], own: number) => { const pcm = sound(parts); const overlap = pcm.length / SEG_RATE - own; await server(l, { track: 'them', start: at - overlap, pcm, ...(overlap ? { overlap, joined: true } : {}) }); at += own; };
+    for (let i = 0; i < 8; i++) await put([[4, 'vi']], 4.5);
+    // Giây 36: Việt 4, Anh 2, Việt 4 trong các đoạn gửi kèm; tiếng Anh thật sự bắt đầu ở giây 47,5
+    await put([[4, 'vi'], [4, 'vi']], 4.5); await put([[4, 'vi'], [2, 'en']], 2.5); await put([[2, 'en'], [4, 'vi']], 4.5); const turn = at;
+    for (let i = 0; i < 4; i++) await put([[4, 'en']], 4.5);
+    await stop(l); expect(trackLangCuts(n, 'them')).toHaveLength(1); expect(Math.abs(trackLangCuts(n, 'them')[0] - turn)).toBeLessThan(0.2);
+  });
   it('câu cuối của tiếng cũ nghe không rõ (whisper thật: vi 0,07, en 0,2): chỗ đổi không dời, không chép lại', async () => {
     app('vi'); const l = live(); let at = 0; const put = async (parts: [number, 'vi' | 'en' | 'faint'][], own: number) => { const pcm = sound(parts); const overlap = pcm.length / SEG_RATE - own; await server(l, { track: 'them', start: at - overlap, pcm, ...(overlap ? { overlap, joined: true } : {}) }); at += own; };
     for (let i = 0; i < 8; i++) await put([[4, 'vi']], 4.5);
@@ -63,10 +71,14 @@ describe('đoạn gửi kèm câu trước có một bộ xác suất chung', ()
 it('switchAt: đúng như xét lần lượt từng mẩu, với mọi dãy có một chỗ đổi và mẩu không rõ ở bất cứ đâu', async () => {
   for (let count = 0; count <= 7; count++) for (let turn = 0; turn <= count; turn++) for (let mask = 0; mask < 2 ** count; mask++) {
     const list = Array.from({ length: count }, (_, i) => (mask >> i & 1 ? (i % 2 ? 'faint' : 'unsure') : i < turn ? 'vi' : 'en')); const probe = async (i: number) => ({ language_probabilities: P[list[i]!] });
-    const first = list.indexOf('en'); const end = first < 0 ? count : first; const start = list.lastIndexOf('vi') + 1;
-    expect([list, await switchAt(count, probe, 'vi', 'en'), await switchAt(count, probe, 'vi', 'en', 'to')]).toEqual([list, end, start]);
+    const first = list.indexOf('en'); const end = first < 0 ? count : first;
+    expect([list, await switchAt(count, probe, 'vi', 'en')]).toEqual([list, end]);
   }
   let asked = 0; expect(await switchAt(8, async i => { asked++; return { language_probabilities: i < 5 ? P.vi : P.en }; }, 'vi', 'en')).toBe(5); expect(asked).toBeLessThanOrEqual(4);
+});
+it('switchAt: trước đó còn một câu của tiếng mới thì vẫn lấy chỗ đổi cuối', async () => {
+  for (const [list, want] of [['vveve', 4], ['vevvee', 4], ['evvvve', 5], ['vevev', 5], ['ve?ve?e', 4], ['eevee', 3]] as [string, number][])
+    expect([list, await switchAt(list.length, async i => ({ language_probabilities: ({ v: P.vi, e: P.en } as any)[list[i]!] || P.unsure }), 'vi', 'en')]).toEqual([list, want]);
 });
 
 describe('không đổi khi không chắc (#363)', () => {

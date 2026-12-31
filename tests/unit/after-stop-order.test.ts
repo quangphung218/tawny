@@ -141,6 +141,10 @@ describe('#393: người khác đổi tiếng giữa cuộc họp', { timeout: 6
       const parts: Parts = Array.from({ length: 22 }, (_, i) => [1 + i * 4, 4 + i * 4]); speaks = (_w, at) => (at < turn + 0.5 ? from : to); faint = at => at >= unclear && at < unclear + 4; recording(90, [], parts); await run();
       expect(text(OTHER_SPEAKER)).toEqual(parts.flatMap(([a, b]) => words('e', a, b)));
     });
+  for (const [name, old, now] of [['vi', 4, 4], ['vi', 12, 4], ['vi', 16, 7], ['en', 12, 4], ['en', 22, 4]].map(([l, a, b]) => [`${a} câu ${l} rồi ${b} câu tiếng kia`, [l, a], b]) as [string, ['vi' | 'en', number], number][])
+    it(`${name}: đúng từng chữ, cả khi đoạn cuối chỉ có tiếng mới hay chỗ nối cắt ngang câu mới`, { timeout: 120_000 }, async () => {
+      const [first, k] = old; const other = first === 'vi' ? 'en' : 'vi'; expect([await talk(k + now, t => (t < 0.5 + k * 4 ? first : other)), n.trackLang.them.map((x: any) => x.lang)]).toEqual([[], [first, other]]);
+    });
   it('chỉ một thứ tiếng: không gửi thêm request nào', async () => { speaks = () => 'vi'; recording(60, [], [[1, 8], [9, 17], [18, 27], [31, 40], [41, 57]]); await run(); expect(sent).toHaveLength(2); expect(n.trackLang.them).toEqual([{ from: 0, lang: 'vi', auto: true }]); });
   it('người dùng chọn ngôn ngữ từ giây 40: chép lại không ghi đè', async () => { recording(60, [], THEM); setTrackLang(n, 'them', 'en', 40); await run(); expect(n.trackLang.them.filter((x: any) => x.auto && x.from >= 40)).toEqual([]); expect(trackLang(n, 'them', 45)).toBe('en'); });
   it('người dùng đã tự chọn: không nhận lại', async () => { recording(60, [], THEM); setTrackLang(n, 'them', 'en'); await run(); expect(new Set(sent.map(s => s.lang))).toEqual(new Set(['en'])); });

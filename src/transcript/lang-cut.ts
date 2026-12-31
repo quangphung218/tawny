@@ -6,7 +6,7 @@ import { WHISPER_LANGS, type WhisperLang } from './whisper-lang';
 /* =====================================================================
    TÌM CHỖ ĐỔI TIẾNG BÊN TRONG ÂM THANH ĐÃ CHÉP (#393). whisper chỉ trả một bộ xác suất ngôn ngữ cho cả request. Chỗ đổi nằm giữa request (đoạn 30 giây của
    lượt chép cả file, hay đoạn trực tiếp gửi kèm câu trước) thì một phía bị chép bằng tiếng của phía kia. Khi đã biết trước là tiếng A, sau là tiếng B thì
-   chia âm thanh ở các khoảng nghỉ rồi hỏi whisper từng mẩu theo cách chia đôi: 8 mẩu tốn 3 request. Track chỉ nói một thứ tiếng thì không tốn gì.
+   chia âm thanh ở các khoảng nghỉ rồi hỏi whisper từng mẩu, lùi từ phía tiếng mới tới mẩu đầu tiên rõ là tiếng cũ. Track chỉ nói một thứ tiếng thì không tốn gì.
    ===================================================================== */
 /** Nghỉ từ chừng này bước (khoảng 0,25 giây) thì chia mẩu được */
 const PAUSE_HOPS = 8;
@@ -41,14 +41,11 @@ export function mixedLangs(data: any): boolean {
 }
 /** Phản hồi này nghe rõ là tiếng lang. Mẩu không rõ hay có xác suất thấp ở cả hai tiếng (câu Việt 2,8 giây: vi 0,07, en 0,21), nên so hai số với nhau thì sai */
 export const clearly = (data: any, lang: WhisperLang) => (Number(data?.language_probabilities?.[lang]) || 0) >= CLEAR;
-/** Chỗ đổi từ tiếng `from` sang tiếng `to`: số thứ tự mẩu đầu tiên của phần mới; bằng số mẩu khi không mẩu nào rõ là tiếng `to`. Các mẩu phải có tối đa một chỗ đổi.
-    Mẩu nghe không rõ không quyết định gì: xét mẩu rõ gần nhất sau nó. Mẩu không rõ nằm ngay chỗ đổi thì thuộc phần `unsure`. probe: phản hồi của whisper cho mẩu thứ i */
-export async function switchAt(count: number, probe: (i: number) => Promise<any>, from: WhisperLang, to: WhisperLang, unsure: 'from' | 'to' = 'from'): Promise<number> {
-  let lo = 0, hi = count, first = count;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1; let k = mid; let old = false;
-    for (; k < hi; k++) { const data = await probe(k); if (clearly(data, to)) { first = k; break; } if (clearly(data, from)) { old = true; break; } }
-    if (old) lo = k + 1; else hi = mid;
-  }
-  return unsure === 'from' ? first : lo;
+/** Chỗ đổi cuối cùng từ tiếng `from` sang tiếng `to`: số thứ tự mẩu đầu tiên của phần mới; bằng số mẩu khi mẩu rõ cuối cùng không phải tiếng `to`. Xét lùi từ mẩu
+    cuối và dừng ở mẩu đầu tiên rõ là tiếng cũ: trước đó có thể còn câu tiếng `to` khác (A, B, A, B), nên chia đôi thì sai. Mẩu nghe không rõ không dời chỗ đổi.
+    probe: phản hồi của whisper cho mẩu thứ i */
+export async function switchAt(count: number, probe: (i: number) => Promise<any>, from: WhisperLang, to: WhisperLang): Promise<number> {
+  let first = count;
+  for (let i = count - 1; i >= 0; i--) { const data = await probe(i); if (clearly(data, to)) first = i; else if (clearly(data, from)) break; }
+  return first;
 }
