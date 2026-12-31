@@ -1,3 +1,4 @@
+import { sourcesAt } from './helpers/sources';
 import { mem, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { footerTemplate } from '../../electron/share-pdf-footer';
@@ -13,7 +14,7 @@ const DEFAULTS: ShareOptions = { summary: true, transcript: false, notes: false,
 const SUMMARY = 'VinaTech đồng ý lịch phát hành bản 2.0 và nhận dùng thử với một phòng ban.';
 const act = (text: string, owner = 'me', over: Partial<ActionItem> = {}): ActionItem => ({ text, owner, done: false, ...over });
 const LINES: TranscriptLine[] = Array.from({ length: 60 }, (_, i) => [['me', 'Trần Quốc Dũng'][Math.floor(i / 9) % 2]!, 'phần này bàn về kế hoạch phát hành và dùng thử', i * 20, i * 20 + 12]);
-const enhanced = (over: Record<string, unknown> = {}) => ({ summary: SUMMARY, points: ['Còn hai ngày kiểm thử'], decisions: ['Phát hành vào thứ Sáu', 'Slack để tháng 1'], times: { decisions: [300, 900] }, questions: ['Có cần bản tiếng Nhật không?'],
+const enhanced = (over: Record<string, unknown> = {}) => ({ summary: SUMMARY, points: ['Còn hai ngày kiểm thử'], decisions: ['Phát hành vào thứ Sáu', 'Slack để tháng 1'], sources: sourcesAt(LINES, [300, 900]), questions: ['Có cần bản tiếng Nhật không?'],
   actions: [act('Chọn người đầu mối', 'Trần Quốc Dũng'), act('Gửi báo giá', 'me', { due: '2026-12-29' }), act('Gửi danh sách lỗi', 'Minh Thu', { due: '2026-12-24' })], ...over });
 const note = (over: Record<string, unknown> = {}, e: Record<string, unknown> = {}): Note => ({ id: 'n', title: 'Sprint review với VinaTech', date: '2026-12-24', start: '15:00', end: '15:45', calendar: false, attendees: ['me', 'Trần Quốc Dũng', 'Minh Thu'], folder: '', tags: [], template: 'general', duration: 20, raw: '', speakers: {},
   transcript: LINES, audio: { id: 'a', mime: 'audio/wav', size: 1, duration: 1200, createdAt: 1 }, enhanced: enhanced(e), ...over }) as unknown as Note;
@@ -28,7 +29,7 @@ beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.setting
 afterEach(() => { setLocale('en'); });
 
 describe('bảng Cases', () => {
-  it('đủ mục: đã chốt đứng đầu, rồi ai làm gì, tóm tắt, chi tiết, còn để ngỏ; mỗi quyết định có giờ một cờ', () => {
+  it('đủ mục: đã chốt đứng đầu, rồi ai làm gì, tóm tắt, chi tiết, còn để ngỏ; mỗi quyết định có câu gốc một cờ', () => {
     const d = page(note()); expect(texts(d, 'h2')).toEqual(['Đã chốt', 'Ai làm gì', 'Tóm tắt', 'Chi tiết', 'Còn để ngỏ']);
     expect(texts(d, '.decided li > span')).toEqual(['Phát hành vào thứ Sáu', 'Slack để tháng 1']); expect(texts(d, '.decided .flag text')).toEqual(['1', '2']);
     expect(wave(d).flags).toEqual(['1', '2']); expect(wave(d).tall).toBeGreaterThan(40); expect(wave(d, 'narrow').flags).toEqual(['1', '2']);
@@ -37,11 +38,11 @@ describe('bảng Cases', () => {
     const d = page(note({}, { decisions: [] })); expect(texts(d, 'h2')).toEqual(['Tóm tắt', 'Ai làm gì', 'Chi tiết', 'Còn để ngỏ']);
     expect(d.querySelector('.band .lead.big')!.textContent).toBe(SUMMARY); expect(wave(d).flags).toEqual([]); expect(wave(d).tall).toBeGreaterThan(40);
   });
-  it('quyết định không có giờ: vẫn có số, sóng không có cờ đó', () => {
-    const d = page(note({}, { times: { decisions: [null, 900] } })); expect(texts(d, '.decided .flag text')).toEqual(['1', '2']); expect(wave(d).flags).toEqual(['2']);
+  it('quyết định không có câu gốc: vẫn có số, sóng không có cờ đó', () => {
+    const d = page(note({}, { sources: sourcesAt(LINES, [null, 900]) })); expect(texts(d, '.decided .flag text')).toEqual(['1', '2']); expect(wave(d).flags).toEqual(['2']);
   });
   it('quyết định trống bị bỏ, số và giờ của quyết định sau vẫn khớp', () => {
-    const d = page(note({}, { decisions: ['A', '  ', 'C'], times: { decisions: [100, 500, 1100] } })); expect(texts(d, '.decided li > span')).toEqual(['A', 'C']); expect(wave(d).flags).toEqual(['1', '2']);
+    const d = page(note({}, { decisions: ['A', '  ', 'C'], sources: sourcesAt(LINES, [100, 500, 1100]) })); expect(texts(d, '.decided li > span')).toEqual(['A', 'C']); expect(wave(d).flags).toEqual(['1', '2']);
     const x = [...d.querySelectorAll('.wave .wide .flag')].map(f => +/translate\(([\d.]+)/.exec(f.getAttribute('transform')!)![1]!); expect(x[1]! - x[0]!).toBeCloseTo((1100 - 100) / 1200 * 770, 0);
   });
   it('không có hạn: "Chưa có hạn", chữ nhạt', () => { const due = page(note({}, { actions: [act('A')] })).querySelector('.due')!; expect([due.textContent, due.className]).toEqual(['Chưa có hạn', 'due none']); });
@@ -96,10 +97,10 @@ describe('sóng', () => {
   });
   it('mỗi cuộc họp một sóng khác', () => { const bars = (n: Note) => page(n).querySelector('.bars')!.getAttribute('d'); expect(bars(note())).not.toBe(bars(note({ transcript: LINES.slice(0, 20) }))); });
   it('cờ gần nhau thành một cờ; bản cho điện thoại gộp nhiều hơn', () => {
-    const d = page(note({}, { decisions: ['a', 'b', 'c'], times: { decisions: [300, 330, 400] } })); expect(wave(d).flags).toEqual(['1–2', '3']); expect(wave(d, 'narrow').flags).toEqual(['1–3']);
+    const d = page(note({}, { decisions: ['a', 'b', 'c'], sources: sourcesAt(LINES, [300, 330, 400]) })); expect(wave(d).flags).toEqual(['1–2', '3']); expect(wave(d, 'narrow').flags).toEqual(['1–3']);
   });
-  it('bản tóm tắt chưa có mốc: đoán như màn ghi chú, không ghi vào ghi chú', () => {
-    const n = note({ transcript: [...LINES, ['me', 'Chốt phát hành phiên bản mới vào thứ Sáu nhé', 1190, 1195]] }, { times: undefined, decisions: ['Chốt phát hành phiên bản mới vào thứ Sáu'] }); const before = JSON.stringify(n);
+  it('bản tóm tắt chưa lưu câu gốc: tìm như màn ghi chú, không ghi vào ghi chú', () => {
+    const n = note({ transcript: [...LINES, ['me', 'Chốt phát hành phiên bản mới vào thứ Sáu nhé', 1190, 1195]] }, { sources: undefined, decisions: ['Chốt phát hành phiên bản mới vào thứ Sáu'] }); const before = JSON.stringify(n);
     expect(wave(page(n)).flags).toEqual(['1']); expect(JSON.stringify(n)).toBe(before);
   });
   it('tắt bản tóm tắt: còn sóng, không có chữ hay cờ nào của bản tóm tắt', () => { const d = page(note(), { summary: false, transcript: true }); expect(wave(d).flags).toEqual([]); expect(texts(d, 'h2')).toEqual(['Lời thoại']); expect(d.body.textContent).not.toContain('Slack để tháng 1'); });

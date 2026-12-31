@@ -11,7 +11,7 @@ import { enterReading, stageBefore, syncStage } from '../recording/live-stage';
 import { renderAI } from '../screens/ai';
 import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
-import { createNote, fillAudio, focusTLine, markFound, renderEditor, revealFound } from '../screens/editor';
+import { createNote, fillAudio, focusTLine, markFound, renderEditor, revealFound, saveSources } from '../screens/editor';
 import { drawStrip, isMeeting } from '../screens/note-strip';
 import { afterDraw } from '../screens/strip-motion';
 import { noteHit, searchQuery, transcriptHit } from '../data/search';
@@ -157,7 +157,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
     // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc.
     // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
-    pinPanes(isMeeting(n)); syncStage(); drawStrip(); afterDraw();
+    pinPanes(isMeeting(n)); syncStage(); drawStrip(); afterDraw(); saveSources(n);
     // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
     if (qs && /(?:^|&)q=/.test(qs)) {
       history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;

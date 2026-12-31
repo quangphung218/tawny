@@ -3,7 +3,7 @@ import { esc } from '../core/dom';
 import { personKeys, unassigned } from '../data/people';
 import type { ActionItem, Note } from '../data/types';
 import { bars, flagLabel, flags, readTalk, type Talk } from '../transcript/strip';
-import { decisionTimes } from '../transcript/times';
+import { sourceTimes } from '../transcript/quotes';
 import { dueDate, type PageLang, type PageText } from './page-text';
 
 /* ---------- Phần biên bản của trang chia sẻ (#350) ----------
@@ -75,8 +75,8 @@ const flagIcon = (n: number) => `<svg class="flag" viewBox="0 0 36 48" aria-hidd
 /** top: sóng và khối màu (nằm ngay dưới tên cuộc họp); rest: các mục còn lại */
 export function minutesHtml(n: Note, v: MinutesView): { wave: string; band: string; rest: string } {
   const { t, text } = v; const e = v.summary ? n.enhanced : null; const say = (s: string) => esc(text(s));
-  const times = e ? decisionTimes(n) : [];
-  // Bỏ quyết định trống trước khi đánh số; giờ lấy theo vị trí gốc
+  const times = e ? sourceTimes(n, e) : [];
+  // Bỏ quyết định trống trước khi đánh số; giờ là của câu gốc (#394), không có câu gốc thì không có cờ, như dải trên ghi chú
   const decisions = (e?.decisions || []).map((d, i) => ({ text: String(d || '').trim(), at: times[i] ?? null })).filter(d => d.text);
   const groups = e ? taskGroups(e.actions || [], v.owner) : []; const summary = String(e?.summary || '').trim(); const points = filled(e?.points); const open = filled(e?.questions);
   const flat = !!summary && !decisions.length && !groups.length && !points.length && !open.length;

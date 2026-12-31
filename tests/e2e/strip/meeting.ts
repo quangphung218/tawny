@@ -14,14 +14,16 @@ const SPANS: [number, number, string[]][] = [
   [40, 160, ['me', 'spk2', 'spk3']], [160, 700, ['spk3']], [700, 810, ['me', 'spk2']], [810, 1330, ['spk2']], [1440, 1600, ['spk4', 'spk2', 'me']],
   [1600, 1830, ['spk4']], [1990, 2370, ['spk3', 'spk4', 'me', 'spk2']], [2370, 2500, ['spk2']], [2500, 2690, ['me']],
 ];
+/** Câu gốc của ba quyết định (#394), đúng giờ của cờ */
+const REAL: Line[] = [['me', 'Mình chốt phát hành bản 2.0 vào thứ Sáu 25 tháng 12 nhé.', 755, 762], ['spk2', 'Bản này cần PDF trước, Slack để tháng 1 cũng được.', 1450, 1457], ['spk4', 'VinaTech dùng thử với 20 người trước.', 2300, 2307]];
 export function transcript(scale = 1): Line[] {
   const out: Line[] = [['me', 'Anh Dũng nghe rõ không ạ?', 1, 3], ['spk2', 'Rõ em nhé.', 4, 6], ['me', 'Hôm nay mình chốt phạm vi bản 2.0 và lịch dùng thử nhé.', 7, 13],
     ['spk2', 'Bên anh quan tâm nhất là xuất biên bản để gửi cho ban giám đốc.', 14, 20], ['me', 'Em có ghi âm để làm biên bản, mọi người đồng ý nhé?', 21, 25], ['spk2', 'Ừ, đồng ý.', 26, 28], ['spk3', 'Vâng, em chia sẻ màn hình luôn ạ.', 29, 34]];
   for (const [a, b, who] of SPANS) {
     const one = who.length === 1; const step = one ? 11 : 9;
     for (let t = a, k = 0; t < b; t += step, k++) {
-      if (t <= 1450 && t + step > 1450 && !one) out.push(['spk2', 'Bản này cần PDF trước, Slack để tháng 1 cũng được.', 1450, 1457]);
-      else out.push([who[k % who.length]!, words(one ? 26 + (k * 7) % 9 : 4 + (k * 5) % 7, k), t, t + step - 1]);
+      const real = REAL.find(r => t <= r[2]! && t + step > r[2]!);
+      if (real) out.push([...real]); else out.push([who[k % who.length]!, words(one ? 26 + (k * 7) % 9 : 4 + (k * 5) % 7, k), t, t + step - 1]);
     }
   }
   return scale === 1 ? out : out.map(([w, x, f, e]) => [w, x, Math.round(f! * scale), Math.round(e! * scale)]);

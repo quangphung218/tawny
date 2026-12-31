@@ -1,3 +1,4 @@
+import { sourcesAt } from './helpers/sources';
 import { freezeTime, mountApp } from './helpers/env';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,7 +40,7 @@ describe('ghi chú nào có dải', () => {
   it('file chữ không có giờ: không hiện giờ đoán', () => { expect(hasTimes(note())).toBe(true); expect(hasTimes(note({ transcript: [['me', 'a'], ['me', 'b']] }))).toBe(false); });
 });
 it('đánh số như trang biên bản: bỏ dòng trống, giữ vị trí gốc; số trên trang và trên file là một', () => {
-  const n = note(); n.enhanced.decisions = ['', 'Một', '  ', 'Hai']; n.enhanced.times = { decisions: [1, 10, null, 20] };
+  const n = note(); n.enhanced.decisions = ['', 'Một', '  ', 'Hai']; n.enhanced.sources = sourcesAt(n.transcript, [0, 10, null, 20]);
   expect(numbered(n, n.enhanced)).toEqual([{ i: 1, text: 'Một', at: 10, n: 1 }, { i: 3, text: 'Hai', at: 20, n: 2 }]); expect(numbered(n, null)).toEqual([]);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200); open(n); const page = document.createElement('div'); const m = minutesHtml(n, { lang: 'vi', t: (k => k) as any, owner: () => '', text: s => s, summary: true }); page.innerHTML = m.wave + m.band;
   const text = (root: ParentNode, sel: string) => [...root.querySelectorAll(sel)].map(x => x.textContent!.trim());
@@ -61,7 +62,7 @@ describe('người làm', () => {
 });
 describe('dữ liệu trong dải đều qua esc', () => {
   it('tên, quyết định, dấu và id có thẻ HTML không thành phần tử', () => {
-    const x = '"><img src=x onerror=1>'; const n = note({ speakers: { spk2: x }, marks: [{ t: 12, label: x }], shots: [{ id: x, t: 15 }] }); n.enhanced.decisions = [x]; n.enhanced.actions[0].text = x; n.enhanced.actions.push({ text: 'y', owner: 'me', otherOwner: x, done: false });
+    const x = '"><img src=x onerror=1>'; const n = note({ speakers: { spk2: x }, marks: [{ t: 12, label: x }], shots: [{ id: x, t: 15 }] }); n.enhanced.decisions = [x]; n.enhanced.sources = sourcesAt(n.transcript, [10]); n.enhanced.actions[0].text = x; n.enhanced.actions.push({ text: 'y', owner: 'me', otherOwner: x, done: false });
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200); open(n); drawStrip(); expect(document.querySelector('.strip-flag')!.getAttribute('aria-label')).toContain(x); expect(document.querySelectorAll('.is-meet img[src="x"]')).toHaveLength(0);
     expect(document.querySelector('.strip-star')!.getAttribute('aria-label')).toContain(x);
   });

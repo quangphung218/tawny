@@ -18,7 +18,8 @@ import { waveColumns, waveReach, type WaveSize } from '../recording/wave';
 import { render } from '../router';
 import { mascot } from '../shell/widgets';
 import { bars, type Bar, chapters, flagLabel, flags, readTalk, type Talk } from '../transcript/strip';
-import { decisionTimes, lineTime } from '../transcript/times';
+import { sourceTimes } from '../transcript/quotes';
+import { lineTime } from '../transcript/times';
 import { ensureLine, lineAt, markPlaying, scrollToLine } from '../transcript/window';
 import { viewedSummary } from './editor';
 import { landStrip } from './strip-motion';
@@ -130,11 +131,12 @@ function areaText(n: Note, a: Area, room: number, px: number): { name: string; t
 }
 
 interface Decision { n: number; text: string; at: number | null }
-/** Các quyết định đánh số như trang biên bản (export/minutes-page.ts): bỏ dòng trống trước khi đánh số, giờ theo vị trí gốc.
+/** Các quyết định đánh số như trang biên bản (export/minutes-page.ts): bỏ dòng trống trước khi đánh số. Giờ là của câu gốc, không
+    phải giờ AI ghi: cờ, số và nút nghe phát cùng một câu; không có câu gốc thì không có cờ.
     Tóm tắt nhanh không có quyết định nào, chỉ có câu có thể là quyết định: dải không có cờ (#394) */
 export function numbered(n: Note, e: any): (Decision & { i: number })[] {
-  if (!e || isLocalSummary(e)) return []; const times = decisionTimes({ transcript: n.transcript, enhanced: e }); const timed = hasTimes(n);
-  return (e.decisions || []).map((d: unknown, i: number) => ({ i, text: String(d || '').trim(), at: timed && typeof times[i] === 'number' ? times[i] as number : null })).filter((d: any) => d.text).map((d: any, k: number) => ({ ...d, n: k + 1 }));
+  if (!e || isLocalSummary(e)) return []; const times = sourceTimes(n, e);
+  return (e.decisions || []).map((d: unknown, i: number) => ({ i, text: String(d || '').trim(), at: times[i] ?? null })).filter((d: any) => d.text).map((d: any, k: number) => ({ ...d, n: k + 1 }));
 }
 const decisionLabel = (d: Decision) => t('editor.strip.decision', { n: d.n, time: fmtTimer(d.at || 0), text: d.text });
 

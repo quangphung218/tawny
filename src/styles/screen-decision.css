@@ -32,3 +32,28 @@
   .decided.is-maybe > li { gap: 10px; padding: 10px; }
   .decided.is-maybe .dec-text { font-size: 16px; line-height: 25px; }
 }
+
+/* ---------- Câu gốc cạnh quyết định ---------- */
+.dec-main { min-width: 0; }
+.is-meet .enh-decided .dec-text { display: block; }
+.dec-quotes { min-width: 0; }
+.quote { display: flex; align-items: center; gap: 14px; background: var(--v); color: var(--ink); }
+.quote-text { display: block; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 500 17px/26px var(--font-body); text-align: left; overflow-wrap: anywhere; }
+button.quote-text { cursor: pointer; }
+.quote-text strong { font: 700 17px/26px var(--font-display); }
+.quote-time { padding-right: 2px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.quote-text:focus-visible, .quote-link:focus-visible { outline: var(--ring); outline-offset: 2px; }
+@media (hover: hover) { button.quote-text:hover .quote-said { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } }
+.quote-link { min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 700 15px/24px var(--font-body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.quote.is-none { flex-wrap: wrap; gap: 0 14px; background: none; color: var(--ink-2); font-size: 16px; line-height: 28px; }
+/* Từ 6 quyết định: câu gốc hai dòng, bấm thì mở hết */
+.decided[data-size="s"] .quote:not(.is-full) > .quote-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.decided[data-size="s"] .quote-play { width: 36px; height: 36px; }
+.decided[data-size="s"] :is(.quote-text, .quote-text strong) { font-size: 15px; line-height: 22px; }
+/* Mảnh 1: câu nằm dưới quyết định, trong tờ biên bản */
+.is-meet .decided:not(.is-maybe) { gap: 18px; }
+.decided:not(.is-maybe) li { grid-template-columns: auto minmax(0, 1fr); }
+.dec-quotes { grid-column: 2; margin-top: 8px; }
+.dec-quotes > .quote:not(.is-none) { padding: 10px 14px; border-radius: 12px; }
+.dec-quotes > .quote + .quote { margin-top: 6px; }
+.dec-quotes > .quote-link { margin-top: 4px; }

@@ -17,6 +17,7 @@ import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { patchSumState } from '../screens/editor';
 import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
+import type { Enhanced } from '../data/types';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, type LlmError, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { llmErrorHtml, streamErrorText } from './providers';
@@ -25,6 +26,7 @@ import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
 import { fitScreens, SCREEN_TOTAL_MAX, screenBlock, screensOf, sizeOf, type Sent } from './screen-text';
 import type { Locale } from '../i18n';
+import { findSources } from '../transcript/quotes';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
 import { parseDue } from './due';
 import { canSummarizeLocally, isLocalSummary, LOCAL_PROVIDER, localSummary } from './local-summary';
@@ -114,9 +116,12 @@ export function toEnhanced(j, n) {
   // Tên không khớp đúng một người dự: owner là 'me' kèm otherOwner, nên việc không tự sang Lời nhắc (#156)
   const l = meetingLang(n); const extra = a => { const due = parseDue(a.han, n.date, l); return { ...(due ? { due } : {}), ...ownerFor(n, a.nguoi) }; };
   const acts = Array.isArray(j.viec_can_lam) ? j.viec_can_lam : [];
-  return attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions: arr(j.quyet_dinh),
+  // Câu gốc (#394) tìm theo giờ AI ghi trong [mm:ss], trước khi attachTimes bỏ phần đó và đoán giờ cho mục không ghi
+  const decisions = arr(j.quyet_dinh); const given = decisions.map(d => parseTimePrefix(d).t);
+  const e: Enhanced = attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions,
     actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', noOwner: true, done: false } : { text: a.han ? p(l, 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), done: false, ...extra(a) }).filter(a => a.text),
     questions: arr(j.cau_hoi) });
+  e.sources = findSources(n, e.decisions, given); return e;
 }
 export const CHUNK_CHARS = 6000;
 /** Các phần của lời thoại, from: giây của dòng đầu phần */
