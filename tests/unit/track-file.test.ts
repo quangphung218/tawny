@@ -49,7 +49,7 @@ beforeEach(() => {
     const pcm = new Float32Array((v.byteLength - 44) / 2); for (let i = 0; i < pcm.length; i++) pcm[i] = v.getInt16(44 + i * 2, true) / 32768;
     sent.push({ lang, name: file.name, seconds: pcm.length / RATE });
     const { text } = find(pcm); const own = real[text[0]?.text.trim()[0] || 'v'];
-    return new Response(JSON.stringify({ language: lang === 'auto' ? own : lang, language_probabilities: { vi: own === 'vi' ? 0.9 : 0.05, en: own === 'en' ? 0.9 : 0.05 }, segments: text }), { status: 200 });
+    return new Response(JSON.stringify({ language: lang === 'auto' ? own : lang, language_probabilities: { vi: own === 'vi' ? 0.98 : 0.001, en: own === 'en' ? 0.98 : 0.001 }, segments: text }), { status: 200 });
   }));
   n = blankNote('Họp'); n.tsource = 'whisper-pending'; n.audio = { id: 'a-1', mime: 'audio/webm', size: 10, duration: LEN, createdAt: Date.now(), channels: 'mic+system' }; h.db.set('a-1', new Blob(['x'])); state.notes.unshift(n);
 });

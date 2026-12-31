@@ -150,6 +150,11 @@ describe('có quyền: hai thanh mức âm', () => {
     await tick(15_000); expect($('[data-other-warn]')).not.toBeNull();
   });
 
+  it('tạm dừng: đưa các khối đang giữ vào trước khi lời thoại trực tiếp ngừng nhận (#404)', async () => {
+    await record(); const did: string[] = []; media.live = { sound: { end: () => did.push('end') }, session: { pause: () => did.push('pause'), resume: () => did.push('resume'), abort() {}, turns: [] }, node: { port: { postMessage() {} }, disconnect() {} } } as any;
+    recTogglePause(); recTogglePause(); media.live = null; expect(did).toEqual(['end', 'pause', 'resume']);
+  });
+
   it('context bị treo (suspended): không đo, không nhắc', async () => {
     await record(); (media.ctx as any).state = 'suspended'; await tick(90_000);
     expect($('[data-other-warn]')).toBeNull();
