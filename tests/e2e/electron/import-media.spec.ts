@@ -85,6 +85,17 @@ test('video không có tiếng: báo rõ, không tạo ghi chú', async () => {
   expect((await notes()).length).toBe(before);
 });
 
+// #403: bản ghi điện thoại bị cụt (AirDrop đứt), 0 byte, byte bất kỳ. MP4 bị cắt mất phần moov ở cuối như m4a của Ghi âm
+const whole = readFileSync(path.join(FIX, 'tone-2s.mp4'));
+for (const [name, bytes] of [['cut.m4a', whole.subarray(0, whole.length / 4)], ['empty.m4a', Buffer.alloc(0)], ['random.m4a', Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 73 + 41) % 256))]] as const) {
+  test(`${name}: một câu nói rõ file hỏng, không tạo ghi chú, không mở hộp lỗi`, async () => {
+    const before = (await notes()).length; await page.evaluate(() => { document.querySelector('#toast-root')!.innerHTML = ''; });
+    await pick(name, 'audio/mp4', bytes);
+    await expect(page.locator('#toast-root .toast')).toHaveText('Tawny can’t read this file. It is empty or not complete. Copy it from your phone again.', { timeout: 20_000 });
+    await expect(page.locator('#modal-root .modal')).toHaveCount(0); expect((await notes()).length).toBe(before); expect(page.url()).toContain('#/home');
+  });
+}
+
 test('file lời thoại mở từ Finder/Dock (open-file): ghi chú có lời thoại theo người nói; file 0 byte thì báo', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'tawny-open-vtt-'));
   try {
