@@ -1,6 +1,7 @@
 import { state } from '../core/state';
 import { titleKey } from '../docs/templates';
 import { allLocales, t } from '../i18n';
+import { attendeesOf } from './attendees';
 import { ownerName } from './people';
 import { whoName } from './query';
 import type { ActionItem, Note } from './types';
@@ -17,7 +18,7 @@ export const LAST_TIME_MAX = 3;
 
 /** Người dự trừ chính mình, theo tên đã chuẩn hoá (ghi chú từ lịch lưu tên, dữ liệu mẫu lưu id) */
 function people(n: Note): Set<string> {
-  return new Set((n.attendees || []).filter(id => id !== 'me').map(id => titleKey(whoName(n, id))).filter(Boolean));
+  return new Set(attendeesOf(n).filter(id => id !== 'me').map(id => titleKey(whoName(n, id))).filter(Boolean));
 }
 
 /** Hai ghi chú là hai buổi của cùng một cuộc họp: cùng chuỗi lịch, hoặc cùng tiêu đề và hơn nửa người dự trùng */

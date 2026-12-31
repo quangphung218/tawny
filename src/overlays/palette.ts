@@ -6,6 +6,7 @@ import { rec, state, ui } from '../core/state';
 import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
 import { t } from '../i18n';
+import { attendeesOf } from '../data/attendees';
 import { openActions, sortedNotes } from '../data/query';
 import { allPeople, personPath } from '../data/people';
 import { foldVi } from '../core/fold';
@@ -33,7 +34,7 @@ export function paletteItems(q: string) {
   const notes = sortedNotes().filter(n => noteMatches(n, sq)).slice(0, ql ? 6 : 4)
     .map(n => { const hit = noteHit(n, sq); const snip = hit && hit.field !== 'title' ? snippetParts(hit, 20, 60) : null;
       return { group: t('overlays.palette.groupNotes'), icon: n.calendar ? 'calendar' : 'notes', title: n.title,
-        sub: snip ? `${t(('notes.hit.' + hit.field) as any)}${hit.t != null ? ' ' + fmtTimer(hit.t) : ''} · ${snip.pre}${snip.match}${snip.post}` : `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${t('overlays.palette.people', { count: n.attendees.length })}`,
+        sub: snip ? `${t(('notes.hit.' + hit.field) as any)}${hit.t != null ? ' ' + fmtTimer(hit.t) : ''} · ${snip.pre}${snip.match}${snip.post}` : `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${t('overlays.palette.people', { count: attendeesOf(n).length })}`,
         run: () => go('note/' + n.id + (sq ? '?q=' + encodeURIComponent(sq.text) : '')) }; });
   const tasks = openActions().filter(x => has(x.action.text + ' ' + x.note.title)).slice(0, ql ? 5 : 3)
     .map(x => ({ group: t('overlays.palette.groupTasks'), icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));

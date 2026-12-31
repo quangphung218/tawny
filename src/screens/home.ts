@@ -5,6 +5,7 @@ import { dayOffsetISO, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon } from '../core/dom';
 import { fmtDate, fmtDayShort, fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
+import { attendeesOf } from '../data/attendees';
 import { allPeople, ownerName, personKeys, personPath } from '../data/people';
 import { allActions, dateGroup, folderOf, greetName, greeting, inToday, isLongEvent, meetingStatus, minutesOf, minutesPastStart, noteById, sortedNotes, whoName } from '../data/query';
 import type { ActionItem, Note } from '../data/types';
@@ -108,7 +109,7 @@ const newRec = () => `<button type="button" class="btn btn-primary" data-action=
 function meta(n: Note, live: boolean) {
   // Cửa sổ hẹp chỉ hiện giờ bắt đầu (.span-end ẩn)
   const span = live || !n.start ? '' : `${esc(n.start)}${n.end ? `<span class="span-end"> ${esc(t('home.range', { to: n.end }))}</span>` : ''}`;
-  const ids = n.attendees.filter(id => id !== 'me'); let who = '';
+  const ids = attendeesOf(n).filter(id => id !== 'me'); let who = '';
   if (ids.length) {
     const key = personKeys(); const known = new Set(allPeople().map(p => p.key));
     const names = ids.slice(0, HOME_NAMES).map(id => { const name = String(whoName(n, id)); const k = key(name); return known.has(k) ? `<a href="#/${esc(personPath(k))}">${esc(name)}</a>` : `<span>${esc(name)}</span>`; });

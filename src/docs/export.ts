@@ -1,5 +1,6 @@
 import { esc } from '../core/dom';
 import { fmtDate } from '../core/format';
+import { attendeesOf } from '../data/attendees';
 import { whoName } from '../data/query';
 import type { Note } from '../data/types';
 import { t } from '../i18n';
@@ -16,7 +17,7 @@ const y = (s: string) => JSON.stringify(String(s ?? ''));
 /** Markdown của tài liệu: front-matter (tiêu đề, ngày, giờ, người dự, mẫu, trạng thái, model) rồi từng mục theo thứ tự của mẫu */
 export function docMarkdown(n: Note): string {
   const d = n.doc; if (!d) return '';
-  const people = (n.attendees || []).map(id => whoName(n, id));
+  const people = attendeesOf(n).map(id => whoName(n, id));
   const by = docByLabel(d);
   const front = ['---', `title: ${y(n.title)}`, `date: ${y(n.date)}`, n.start ? `time: ${y(n.start)}` : '', `attendees: [${people.map(y).join(', ')}]`, `template: ${y(d.name)}`, `status: ${y(t('docs.meta.status'))}`, by ? `generated_by: ${y(by)}` : '', '---'].filter(Boolean).join('\n');
   const body = d.sections.map(s => `## ${s.title}\n\n${s.empty || !s.body.trim() ? `_${t('docs.empty')}_` : s.body.trim()}\n`).join('\n');
@@ -48,7 +49,7 @@ function shotsHtml(n: Note, imgs: Record<string, string>): string {
     imgs: id ảnh → data URL (media/export.ts printImages), để PDF có ảnh của mục và ảnh chụp màn hình (#58). */
 export function docPrintHtml(n: Note, imgs: Record<string, string> = {}): string {
   const d = n.doc; if (!d) return '';
-  const people = (n.attendees || []).map(id => whoName(n, id)).join(', ');
+  const people = attendeesOf(n).map(id => whoName(n, id)).join(', ');
   const sec = d.sections.map(s => `<section><h2>${esc(s.title)}</h2>${s.empty || !s.body.trim() ? `<p class="empty">${esc(t('docs.empty'))}</p>` : `<div class="body">${bodyHtml(s.body.trim(), imgs)}</div>`}</section>`).join('') + shotsHtml(n, imgs);
   return `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(n.title)}</title><style>
 body{font:11pt/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;color:#111;margin:18mm}

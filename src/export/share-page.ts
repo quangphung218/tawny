@@ -3,6 +3,7 @@ import { slug } from '../core/files';
 import { fmtTimer } from '../core/format';
 import { isCompound, knownCalls, nameReplacer, nameWord, ownerNames, soleName, splitOwner } from '../data/owner-names';
 import { outsideOwner, ownerName, personKeys } from '../data/people';
+import { attendeesOf } from '../data/attendees';
 import { folderOf, personName, whoName } from '../data/query';
 import { isSpeakerId } from '../data/speaker-names';
 import type { ActionItem, Note, TranscriptLine } from '../data/types';
@@ -192,7 +193,7 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
 
   const name = label(n.title); const title = esc(name); const comma = lang === 'ja' ? '、' : ', ';
   // Mỗi tên một khối: xuống dòng giữa hai người, không cắt giữa một tên
-  const people = (n.attendees || []).map((id, i, all) => `<span class="name">${esc(who(id))}${i < all.length - 1 ? comma.trim() : ''}</span>`).join(comma.trim() === comma ? '' : ' ');
+  const people = attendeesOf(n).map((id, i, all) => `<span class="name">${esc(who(id))}${i < all.length - 1 ? comma.trim() : ''}</span>`).join(comma.trim() === comma ? '' : ' ');
   const folder = o.filed && n.folder ? folderOf(n.folder) : null;
   // Ẩn tên thì bỏ nhãn và chú thích ảnh: app lưu nhãn bằng chữ thường, chú thích lấy từ tên file, không phân biệt được tên người với từ thường
   const tags = (o.redact || !o.filed ? [] : n.tags || []).filter(x => String(x || '').trim());
