@@ -5,7 +5,7 @@ import { ui } from '../core/state';
 import { toast } from '../core/toast';
 import { setEditorPane } from '../core/pane';
 import { scrollPos } from '../core/scroll';
-import { callWords } from '../data/owner-names';
+import { callWords, SYLLABLE } from '../data/owner-names';
 import { anyNote, inTrash } from '../data/trash';
 import { whoName } from '../data/query';
 import { cleanName, placeholderTest } from '../data/speaker-names';
@@ -73,8 +73,6 @@ function textWidth(s: string, px: number, weight = 700): number {
   if (!ruler) return s.length * px * 0.56;
   ruler.font = `${weight} ${px}px Quicksand, system-ui, sans-serif`; return ruler.measureText(s).width;
 }
-/** Một âm tiết tiếng Việt, không tính dấu */
-const SYLLABLE = /^(?:ngh|[cgknpt]h|ng|tr|gi|qu|[bcdghklmnprstvx])?[aeiouy]{1,3}(?:ch|nh|ng|[cmnpt])?$/i;
 /** Tên gọi: "Trần Quốc Dũng" là "Dũng", "Carlos Vega" là "Carlos". callWords trả hai từ khi không có họ để biết thứ tự ("Minh Thu"):
     tên gồm toàn âm tiết tiếng Việt thì lấy từ cuối. Nhãn chung như "Người bên kia" không rút gọn. */
 export function shortName(name: string): string {

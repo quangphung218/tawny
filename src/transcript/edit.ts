@@ -1,7 +1,7 @@
 import { recCfg } from '../config/recording';
 import { announce } from '../core/announce';
 import { $, esc } from '../core/dom';
-import { foldVi } from '../core/fold';
+import { hasTerm, matchText } from '../core/fold';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
 import { moveTasks, onlyHolder, personOf, tasksLeft } from '../data/people';
@@ -262,8 +262,7 @@ export type TMatch = { line: number; start: number; end: number; tr?: true };
 export function transcriptMatches(lines: Line[], q: SearchQuery | null): TMatch[] {
   const out: TMatch[] = []; if (!q || !q.needle) return out;
   lines.forEach((l, i) => {
-    const s = String(l[1] || ''); const hay = q.folded ? foldVi(s.normalize('NFC')) : s.normalize('NFC').toLowerCase();
-    if (!hay.includes(q.needle)) return;
+    const s = String(l[1] || ''); if (!hasTerm(matchText(s, q.folded), q.needle)) return;
     for (const [start, end] of findAll(s, q)) out.push({ line: i, start, end });
   });
   return out;

@@ -4,6 +4,7 @@ import type { AreaShape } from '../types';
 const vi: AreaShape<'overlays'> = {
   confirm: 'Xác nhận',
   'palette.groupNotes': 'Ghi chú',
+  'palette.all': 'Tất cả {count} kết quả',
   'palette.groupTasks': 'Việc cần làm',
   'palette.groupAsk': 'Hỏi',
   'palette.ask': 'Hỏi Tawny: {q}',

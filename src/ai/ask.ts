@@ -1,4 +1,4 @@
-import { foldVi, hasDiacritics } from '../core/fold';
+import { foldVi, hasDiacritics, hasTerm, matchText, spellings } from '../core/fold';
 import { fmtDate, fmtTimer } from '../core/format';
 import { allLocales, getLocale, type Locale } from '../i18n';
 import { ownerName } from '../data/people';
@@ -52,6 +52,8 @@ export function askKeywords(q: string): string[] { return askTerms(q).words.map(
 
 const COUNT_MAX = 20;
 const count = (hay: string, kw: string) => { let k = 0; let i = hay.indexOf(kw); while (i >= 0 && k < COUNT_MAX) { k++; i = hay.indexOf(kw, i + kw.length); } return k; };
+/** Cộng mọi cách viết: "thuỳ" và "thùy" là một từ (#396) */
+const countAll = (hay: string, kw: string) => Math.min(COUNT_MAX, spellings(kw).reduce((k, x) => k + count(hay, x), 0));
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 /** Như count nhưng chỉ tính nguyên từ. Dùng cho chữ đã gập: "gia" (giá) không khớp "gian", "giao". */
 function countWord(hay: string, kw: string, max = COUNT_MAX) {
@@ -64,15 +66,15 @@ function countWord(hay: string, kw: string, max = COUNT_MAX) {
 }
 const daysBetween = (a: string, b: string) => Math.abs((Date.parse(a) - Date.parse(b)) / 86400000) || 0;
 
-/** Chữ để so: nfc (NFC, chữ thường, còn dấu) và folded (đã gập dấu) */
+/** Chữ để so: nfc (matchText: NFC, chữ thường, còn dấu) và folded (đã gập dấu) */
 interface Folds { nfc: string; folded: string }
-const foldsOf = (s: unknown): Folds => { const nfc = String(s || '').normalize('NFC').toLowerCase(); return { nfc, folded: foldVi(nfc) }; };
+const foldsOf = (s: unknown): Folds => { const nfc = matchText(String(s || ''), false); return { nfc, folded: foldVi(nfc) }; };
 const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 /** Số lần khớp đúng như câu hỏi đã gõ. Câu hỏi không có dấu nào thì không cho biết dấu nào đúng, nên khớp nguyên từ sau khi gập cũng là
     đúng. Gập dấu làm "giá" trùng "gia", "già"; hai từ liền nhau ("bao gia" → "báo giá") mới chắc, nên một cặp nặng
     hơn một từ lặp tới COUNT_MAX lần. */
 function exactHits(f: Folds, q: Terms): number {
-  return total(q.words.map(w => (q.accented ? count(f.nfc, w.low) : Math.max(count(f.nfc, w.low), countWord(f.folded, w.fold)))))
+  return total(q.words.map(w => (q.accented ? countAll(f.nfc, w.low) : Math.max(count(f.nfc, w.low), countWord(f.folded, w.fold)))))
     + 2 * COUNT_MAX * total(q.pairs.map(p => countWord(f.folded, p) + countWord(f.nfc, p)));
 }
 /** Số lần khớp nguyên từ sau khi gập dấu: ghi chú gõ không dấu, hay khác dấu với câu hỏi */
@@ -106,8 +108,8 @@ function matchLines(lines: string[], q: Terms): number[][] {
   const strong: number[] = [], plain: number[] = [], loose: number[] = [];
   if (q.words.length || q.pairs.length) lines.forEach((line, i) => {
     const f = foldsOf(line);
-    if (q.words.some(w => w.typed && f.nfc.includes(w.low)) || q.pairs.some(p => countWord(f.folded, p, 1))) strong.push(i);
-    else if (q.words.some(w => f.nfc.includes(w.low))) plain.push(i);
+    if (q.words.some(w => w.typed && hasTerm(f.nfc, w.low)) || q.pairs.some(p => countWord(f.folded, p, 1))) strong.push(i);
+    else if (q.words.some(w => hasTerm(f.nfc, w.low))) plain.push(i);
     else if (q.words.some(w => countWord(f.folded, w.fold, 1))) loose.push(i);
   });
   if (!q.accented) return [strong, [...plain, ...loose].sort((a, b) => a - b)];

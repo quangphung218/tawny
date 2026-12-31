@@ -8,9 +8,11 @@ import { resolvedTheme, toggleTheme } from '../core/theme';
 import { t } from '../i18n';
 import { openActions, sortedNotes } from '../data/query';
 import { allPeople, personPath } from '../data/people';
-import { foldVi } from '../core/fold';
+import { hasTerm, matchText } from '../core/fold';
+import { scrollSet } from '../core/scroll';
 import { fmtTimer } from '../core/format';
-import { noteHit, noteMatches, searchQuery, snippetParts } from '../data/search';
+import { type Hit, noteFolds, searchNotes, searchQuery, snippetParts } from '../data/search';
+import type { Note } from '../data/types';
 import { recStop } from '../recording/capture';
 import { recNow } from '../recording/live';
 import { go, render, route } from '../router';
@@ -25,16 +27,35 @@ import { closeModal } from './modal';
    COMMAND PALETTE — Ctrl/⌘ + K
    ===================================================================== */
 export const pal: { q: string; idx: number; items: any[]; focus: any; kb: boolean } = { q: '', idx: 0, items: [], focus: null, kb: true };
+/** Số ghi chú hiện khi có từ khoá; nhiều hơn thì có hàng "Tất cả N kết quả" */
+const NOTES_MAX = 6;
+/** Gấp sẵn chữ của kho ngay khi mở ⌘K, từng đợt dưới 8 ms, để phím đầu tiên không phải chờ cả kho (#401). Đóng ⌘K thì dừng. */
+function warmSearch() {
+  const left = [...state.notes];
+  const step = () => { const t0 = performance.now(); while (left.length && performance.now() - t0 < 8) void noteFolds(left.pop()!).folded; if (left.length && $('#palette-input')) setTimeout(step); };
+  setTimeout(step);
+}
+/** Mở màn Ghi chú với cùng từ khoá. Bỏ thư mục, nhãn, bộ lọc đang chọn để màn có đúng số kết quả đã ghi ở hàng này. */
+function allResults(text: string) {
+  Object.assign(ui, { searchQuery: text, notesFilter: 'all', notesFolder: 'all', notesTag: '' }); ui.scroll['#/notes'] = 0;
+  if (route().name !== 'notes') { go('notes'); return; }
+  // Ô tìm có thể đang giữ focus (mở ⌘K từ đó): vẽ lại không đổi chữ của ô đang focus
+  const box = $('#notes-search') as HTMLInputElement | null; if (box) box.value = text;
+  render(); scrollSet(0);
+}
 export function paletteItems(q: string) {
   const ql = q.trim().toLowerCase(); const dark = resolvedTheme() === 'dark';
   // Từ khoá không dấu khớp cả chữ có dấu (#74). Ghi chú khớp ngoài tiêu đề: dòng phụ là mục khớp và đoạn trích; mở thì đến dòng lời thoại khớp
   // Nhiều từ (#235): việc cần làm và lệnh khớp khi có đủ mọi từ, như ghi chú
-  const sq = searchQuery(ql); const has = (s: string) => { if (!sq) return true; const hay = sq.folded ? foldVi(s) : s.normalize('NFC').toLowerCase(); return sq.terms.every(t => hay.includes(t)); };
-  const notes = sortedNotes().filter(n => noteMatches(n, sq)).slice(0, ql ? 6 : 4)
-    .map(n => { const hit = noteHit(n, sq); const snip = hit && hit.field !== 'title' ? snippetParts(hit, 20, 60) : null;
+  const sq = searchQuery(ql); const has = (s: string) => { if (!sq) return true; const hay = matchText(s, sq.folded); return sq.terms.every(t => hasTerm(hay, t)); };
+  // Xếp theo mục khớp rồi mới cắt (#401): ghi chú khớp ở tiêu đề luôn đứng trước ghi chú chỉ nhắc tới từ đó
+  const hits: { note: Note; hit: Hit | null }[] = sq ? searchNotes(sortedNotes(), sq) : sortedNotes().slice(0, 4).map(note => ({ note, hit: null }));
+  const notes = hits.slice(0, NOTES_MAX)
+    .map(({ note: n, hit }) => { const when = `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''}`; const snip = hit && hit.field !== 'title' ? snippetParts(hit, 20, 60) : null;
       return { group: t('overlays.palette.groupNotes'), icon: n.calendar ? 'calendar' : 'notes', title: n.title,
-        sub: snip ? `${t(('notes.hit.' + hit.field) as any)}${hit.t != null ? ' ' + fmtTimer(hit.t) : ''} · ${snip.pre}${snip.match}${snip.post}` : `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${t('overlays.palette.people', { count: n.attendees.length })}`,
+        sub: `${when} · ` + (snip ? `${t(('notes.hit.' + hit.field) as any)}${hit.t != null ? ' ' + fmtTimer(hit.t) : ''} · ${snip.pre}${snip.match}${snip.post}` : t('overlays.palette.people', { count: n.attendees.length })),
         run: () => go('note/' + n.id + (sq ? '?q=' + encodeURIComponent(sq.text) : '')) }; });
+  const all = sq && hits.length > notes.length ? [{ group: t('overlays.palette.groupNotes'), icon: 'search', title: t('overlays.palette.all', { count: hits.length }), sub: '', run: () => allResults(q.trim()) }] : [];
   const tasks = openActions().filter(x => has(x.action.text + ' ' + x.note.title)).slice(0, ql ? 5 : 3)
     .map(x => ({ group: t('overlays.palette.groupTasks'), icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));
   // Người (#313) đứng sau ghi chú: Enter vẫn mở ghi chú khớp đầu tiên
@@ -58,7 +79,7 @@ export function paletteItems(q: string) {
   if (!ql) return [...cmds.slice(0, 4), ...notes, ...tasks];
   // #188: một ô cho cả tìm và hỏi. Có ghi chú thì luôn có hàng "Hỏi Tawny: …"; chữ trông như câu hỏi (hay không khớp gì) thì hàng này
   // lên đầu nên Enter là hỏi, không thì đứng cuối để Enter vẫn mở ghi chú khớp đầu tiên.
-  const found = [...notes, ...people, ...tasks, ...cmds];
+  const found = [...notes, ...all, ...people, ...tasks, ...cmds];
   if (!state.notes.length) return found;
   const text = q.trim();
   const ask = { group: t('overlays.palette.groupAsk'), icon: 'chat', title: t('overlays.palette.ask', { q: text }), sub: t('overlays.palette.askSub'), ask: true,
@@ -82,7 +103,7 @@ export function openPalette() {
     <div class="palette-list" id="palette-list" role="listbox" aria-label="${t('overlays.palette.results')}"></div>
     <div class="palette-foot"><span><span class="kbd">↑</span> <span class="kbd">↓</span> ${t('overlays.palette.select')}</span><span><span class="kbd">Enter</span> ${t('overlays.palette.open')}</span><span><span class="kbd">Esc</span> ${t('overlays.palette.close')}</span></div>
   </div></div>`;
-  document.body.style.overflow = 'hidden'; syncInert(); renderPaletteList(); $('#palette-input').focus();
+  document.body.style.overflow = 'hidden'; syncInert(); renderPaletteList(); $('#palette-input').focus(); warmSearch();
 }
 export function closePalette() { const root = $('#palette-root'); if (!root.firstElementChild) return; root.innerHTML = ''; document.body.style.overflow = ''; syncInert(); const back = pal.focus; pal.focus = null; focusBack(back, pal.kb); }
 export function runPalette(i: number) { const it = pal.items[i]; if (!it) return; closePalette(); it.run(); }

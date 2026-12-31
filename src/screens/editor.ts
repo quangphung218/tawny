@@ -16,7 +16,7 @@ import { nowHM, todayISO } from '../core/clock';
 import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
-import { highlight } from '../data/search';
+import { highlight, rangesIn, type SearchQuery } from '../data/search';
 import { folders } from '../data/folders';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { pickTemplate } from '../docs/templates';
@@ -189,6 +189,27 @@ function sendExtraHtml(n) {
   if (!ui.send?.panel || ui.send.id !== n.id) return '';
   const raw = n.raw.trim().replace(MEDIA_RE, (_m, cap) => `[${cap || t('media.caption.default')}]`); const media = previewHtml(n);
   return raw || media ? `<div class="send-extra">${raw ? `<section data-part="notes"><h3>${t('exporter.myNotes')}</h3><div class="send-notes">${esc(raw)}</div></section>` : ''}${media}</div>` : '';
+}
+type Found = { sq: SearchQuery; tab: string };
+/** Chữ của biên bản có từ khoá: từng mục sửa được, kèm các đoạn khớp */
+const foundInMinutes = (sq: SearchQuery) => $$('.enhanced [data-enh]').map((el: HTMLElement) => ({ el, ...rangesIn(el.textContent || '', sq) })).filter(x => x.ranges.length);
+/** Mở từ kết quả tìm (#395): đưa chữ khớp vào tầm nhìn. Ghi chú của tôi là ô nhập: đặt con trỏ ngay sau chữ khớp, trình duyệt cuộn tới con
+    trỏ khi ô nhận focus. Không chọn chữ khớp: phím kế tiếp sẽ thay mất chữ đó. */
+export function revealFound({ sq, tab }: Found) {
+  if (tab === 'mine') {
+    const area = $('#notes-area') as HTMLTextAreaElement | null; const at = area && rangesIn(area.value, sq).best; if (!at) return;
+    area.setSelectionRange(at[1], at[1]); area.focus();
+    // Còn giữ Enter từ ⌘K: các phím lặp không được thêm dòng vào ghi chú
+    const held = (e: KeyboardEvent) => { if (e.repeat) e.preventDefault(); else area.removeEventListener('keydown', held); }; area.addEventListener('keydown', held); return;
+  }
+  const hits = foundInMinutes(sq); (hits.find(x => x.all) || hits[0])?.el.scrollIntoView({ block: 'center' });
+}
+/** Tô chữ khớp trong biên bản. Các mục này sửa được tại chỗ nên không chèn thẻ <mark>: chỉ đăng ký vùng tô, chữ trên trang giữ nguyên (states.css) */
+export function markFound() {
+  if (typeof Highlight !== 'function' || !CSS.highlights) return;
+  const f = ui.tFind as Found | null; CSS.highlights.delete('found'); if (f?.tab !== 'enhanced') return;
+  const ranges = foundInMinutes(f.sq).flatMap(({ el, ranges }) => { const text = el.firstChild; return el.childNodes.length === 1 && text instanceof Text ? ranges.map(([a, b]) => { const r = new Range(); r.setStart(text, a); r.setEnd(text, b); return r; }) : []; });
+  if (ranges.length) CSS.highlights.set('found', new Highlight(...ranges));
 }
 /** Số phút của cuộc họp cho dòng meta: file ghi âm nếu có, không thì thời lượng đã lưu. 0 thì không ghi. */
 export function noteMinutes(n) { return Math.round(n.audio ? n.audio.duration / 60 : n.duration || 0); }

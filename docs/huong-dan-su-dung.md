@@ -881,6 +881,11 @@ Nút **Mẫu** trong ghi chú hiện mẫu và lý do chọn, ví dụ "Mẫu: H
 
 **Tìm nhanh.** Ở bất cứ đâu, nhấn ⌘K hoặc bấm **Tìm nhanh** ở thanh bên. Gõ để tìm ghi chú, người, việc cần làm hoặc lệnh. Ví dụ, gõ "tạo" để thấy lệnh Tạo ghi chú mới. Dùng mũi tên lên, xuống để chọn. Nhấn Enter để mở, Esc để đóng.
 
+- Tìm nhanh hiện tối đa sáu ghi chú, mỗi hàng có ngày. Ghi chú khớp ở tiêu đề đứng đầu, rồi tới người, ghi chú và biên bản, cuối cùng là lời thoại.
+- Nếu còn ghi chú khác, bấm **Tất cả N kết quả**. Màn Ghi chú mở ra với cùng từ khoá.
+- Khi mở một kết quả, Tawny tới đúng chỗ có chữ đó trong **Ghi chú của tôi**, **Biên bản** hoặc lời thoại.
+- Hai cách đặt dấu thanh cho cùng kết quả, ví dụ "Thuỳ" và "Thùy". Dấu nháy thẳng và dấu nháy cong cũng vậy.
+
 ## Phím tắt
 
 Nhấn `?` để xem bảng phím tắt bất cứ lúc nào.
@@ -934,7 +939,7 @@ Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao v
 
 1. Bấm **Gửi biên bản** › **Chọn phần đưa vào…**. Bảng công tắc hiện cạnh ghi chú.
 2. Bật phần muốn gửi: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm, thư mục và nhãn. Vùng sáng đổi theo ngay. Tawny không nhớ lựa chọn này cho lần sau.
-3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2", cả trong tiêu đề, bản tóm tắt, ghi chú và lời thoại. Nhãn và chú thích ảnh được bỏ đi. Trong câu chữ, tên một từ chỉ được thay khi viết hoa chữ đầu. Trong tiêu đề và tên thư mục, tên một từ cũng được thay khi viết đúng như bạn đã gõ. Tên của người khác, tên viết tắt hay viết sai có thể vẫn còn. Đọc lại file trước khi gửi.
+3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2", cả trong tiêu đề, bản tóm tắt, ghi chú và lời thoại. Nhãn và chú thích ảnh được bỏ đi. Trong câu chữ, tên một từ chỉ được thay khi viết hoa chữ đầu. Trong tiêu đề và tên thư mục, tên một từ cũng được thay khi viết đúng như bạn đã gõ. Tên đầy đủ viết liền trong link, email hay tên tài khoản cũng được thay, ví dụ "carlosvega". Tên của người khác, tên viết tắt hay viết sai có thể vẫn còn. Tên tài khoản rút gọn như "cvega", hay có thêm chữ sau tên như "trandungit", cũng có thể còn. Đọc lại file trước khi gửi.
 4. Bấm **Lưu trang** hoặc **Lưu PDF**.
 
 Đầu trang có hình sóng của cuộc họp: cột cao là nhiều chữ, chấm là im lặng. Mỗi quyết định có mốc giờ là một lá cờ trên sóng. Bên dưới là các quyết định, việc của từng người kèm hạn, tóm tắt, chi tiết và câu hỏi còn để ngỏ. Nếu không có quyết định nào thì tóm tắt nằm ở đầu trang. Nhãn và ngày theo ngôn ngữ của bản tóm tắt (Việt, Anh hay Nhật), không theo ngôn ngữ của app. Cuối mỗi trang PDF có tên cuộc họp, ngày và số trang.
