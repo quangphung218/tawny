@@ -44,7 +44,7 @@ export default {
   'share.filed': 'Folder and tags',
   'share.noFiled': 'This note has no folder or tags',
   'share.redact': 'Hide names',
-  'share.redactHint': 'Speakers, attendees and task owners become Person 1, Person 2… in the title, summary, notes and transcript too. Tags and image captions are left out. Names of other people, nicknames and misspelled names can remain.',
+  'share.redactHint': 'Speakers, attendees and task owners become Person 1, Person 2… in the title, summary, notes and transcript too. Tags and image captions are left out. Names of other people, nicknames, misspelled names and short account names such as “cvega” can remain.',
   'share.person': 'Person {n}',
   'share.fileBase': 'Meeting',
   'share.size': 'Web page size: {size}',

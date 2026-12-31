@@ -1,4 +1,4 @@
-import { foldVi, hasDiacritics } from '../core/fold';
+import { foldVi, hasDiacritics, sameText, straight } from '../core/fold';
 import { allLocales } from '../i18n';
 import { cleanName } from './speaker-names';
 
@@ -34,11 +34,11 @@ const isJoin = (w: string) => JOINS.has(w) || (w.length > 1 && w === w.toUpperCa
 const PLACES = new Set('from of at in for bên từ của ở tại thuộc phòng'.split(' '));
 
 const WORD = /[\p{L}\p{M}\p{N}]+(?:['’](?!s(?![\p{L}\p{M}\p{N}]))[\p{L}\p{M}]+)*/giu;
-/** "O’Brien" và "O'Brien" là một */
-const straight = (s: string) => s.replace(/’/g, "'");
 interface Word { text: string; at: number }
 const wordsOf = (s: string): Word[] => [...s.matchAll(WORD)].map(m => ({ text: m[0], at: m.index }));
 const isCap = (w: string) => /^\p{Lu}/u.test(w);
+/** Một âm tiết tiếng Việt, không tính dấu */
+export const SYLLABLE = /^(?:ngh|[cgknpt]h|ng|tr|gi|qu|[bcdghklmnprstvx])?[aeiouy]{1,3}(?:ch|nh|ng|[cmnpt])?$/i;
 const isTitle = (w: string) => TITLES.has(w.toLowerCase());
 /** "An", "Ba" viết hoa chữ đầu, không có chữ thường đứng sau, là tên người: "An Vũ" khác "an engineer", "BA" */
 const isGiven = (w: string, next = '') => (w === 'An' || w === 'Ba' || (w === 'AN' && isCap(next))) && (!next || isCap(next));
@@ -297,6 +297,57 @@ export function mentionedNames(raw: string, people: string[]): string {
   return '';
 }
 
+/* ---------- Tên viết liền trong link, email, tên tài khoản (#397) ----------
+   "carlosvega", "thuypham", "lan.pham@acme.com", "Carlos%20Vega". Mỗi cụm từ của tên thành một chuỗi chữ và số không dấu, viết liền,
+   gồm cả tên đảo thứ tự. Tên ngắn viết liền có thể trùng một từ khác (Lê An: "lean", Đỗ An: "doan"), nên:
+   - trong link, email, sau @, hay viết hoa giữa chữ ("LeAn"): từ JOIN_LINK ký tự là đủ;
+   - trong câu thường: từ JOIN_TEXT ký tự và không phải một âm tiết tiếng Việt;
+   - nằm trong một chuỗi dài hơn ("carlosvegadev"): cả tên, từ JOIN_PART ký tự. Tên tiếng Việt mà phần còn lại cũng là âm tiết thì là một
+     người khác: "nguyenlananh" không phải Nguyễn Lan.
+   Một phần của tên phải có từ dùng để gọi người đó: "nguyenvan" không cho biết là ai.
+   Tên một từ chỉ tính khi là cả tên tài khoản: "lan@acme.com", "@lan", "github.com/lan". */
+const JOIN_LINK = 4; const JOIN_TEXT = 5; const JOIN_PART = 8;
+const bare = (s: string) => foldVi(s).replace(/[^\p{L}\p{N}]/gu, '');
+/** Phần liền không có khoảng trắng quanh một vị trí là link hay email */
+const LINK = /@|:\/\/|\/|[\p{L}\p{N}-]\.[a-z]{2,}(?:[/?#:]|$)/iu;
+type Joined = { person: string; exact: string; /** cả tên */ full: boolean; /** gồm toàn âm tiết tiếng Việt */ viet: boolean };
+const SYLLABLES = new RegExp(`^(?:${SYLLABLE.source.slice(1, -1)})+$`, 'i');
+/** Hàm tìm tên viết liền bắt đầu ở từ thứ i: số từ đã dùng và chữ thay; null khi không phải tên */
+function joinedNames(list: { calls: Call[]; person: string }[]) {
+  const whole = new Map<string, Joined>(); const single = new Map<string, Joined>(); let longest = 1;
+  const add = (to: Map<string, Joined>, words: string[], person: string, full: boolean) => { const k = bare(words.join('')); if (k && !to.has(k)) to.set(k, { person, exact: sameText(words.join('')).replace(/'/g, ''), full, viet: words.every(w => SYLLABLE.test(bare(w))) }); };
+  // Cả tên của một người đứng trước một phần tên của người khác
+  for (const full of [true, false]) for (const { calls, person } of list) { const called = new Set(calls.filter(c => c.full).flatMap(c => callWords(c.words))); for (const c of calls) {
+    if (c.full !== full || (!full && !c.words.some(w => called.has(w)))) continue;
+    const ws = c.words; longest = Math.max(longest, ws.length); if (ws.length < 2) { add(single, ws, person, full); continue; }
+    const first = ws[0]!; const last = ws[ws.length - 1]!;
+    for (const x of full ? [ws, [last, ...ws.slice(0, -1)], [...ws.slice(1), first], [last, first], [first, last]] : [ws]) add(whole, x, person, full);
+  } }
+  const long = [...whole].filter(([k, j]) => j.full && k.length >= JOIN_PART).map(([k]) => k).sort((a, b) => b.length - a.length); const part = long.length ? new RegExp(long.join('|'), 'gu') : null;
+  // Chữ có dấu phải đúng dấu của tên; chữ không dấu, hay tên trong lịch không dấu, thì so chữ đã gấp
+  const same = (text: string, j: Joined) => !hasDiacritics(text) || !hasDiacritics(j.exact) || sameText(text).replace(/[^\p{L}]/gu, '') === j.exact.replace(/[^\p{L}]/gu, '');
+  return (s: string, ws: Word[], i: number): { count: number; text: string } | null => {
+    const w = ws[i]!; const end = (k: number) => ws[k]!.at + ws[k]!.text.length;
+    let from = w.at; while (from > 0 && !/\s/.test(s[from - 1]!)) from--; let to = end(i); while (to < s.length && !/\s/.test(s[to]!)) to++;
+    const chunk = s.slice(from, to).replace(/[.,;:!?)\]}>"'”’]+$/u, ''); const link = LINK.test(chunk);
+    let run = 1; while (run < longest && i + run < ws.length && /^[-._+]$/.test(s.slice(end(i + run - 1), ws[i + run]!.at))) run++;
+    for (; run > 0; run--) {
+      const text = s.slice(w.at, end(i + run - 1)); const key = bare(text).replace(/^\d+|\d+$/g, ''); const j = whole.get(key);
+      const linked = link || text.includes('_') || (run === 1 && /\p{Ll}\p{Lu}/u.test(text));
+      if (j && same(text, j) && (linked ? key.length >= JOIN_LINK : run === 1 && key.length >= JOIN_TEXT && !SYLLABLE.test(key))) return { count: run, text: j.person };
+    }
+    const before = s[w.at - 1] || ''; const after = s.slice(end(i), end(i) + 2); const key = bare(w.text); const one = single.get(key.replace(/\d+$/, ''));
+    if (one && same(w.text, one) && ((after[0] === '@' && !/[\p{L}\p{N}._%+-]/u.test(before)) || (/[@/]/.test(before) && !/^(?:[\p{L}\p{N}_@+-]|\.[\p{L}\p{N}])/u.test(after) && (before === '@' || /:\/\/|\.[a-z]{2,}\//i.test(chunk.slice(0, w.at - from)))))) return { count: 1, text: one.person };
+    if (!part || !key.match(part)) return null;
+    const other = (j: Joined, rest: string[]) => j.viet && rest.some(x => SYLLABLES.test(x));
+    // Chỉ thay đúng phần là tên. Gấp chữ làm đổi độ dài (hiếm) thì không biết vị trí: thay cả từ
+    if (key.length !== w.text.length) return { count: 1, text: whole.get(key.match(part)![0])!.person };
+    let out = ''; let at = 0;
+    for (const m of key.matchAll(part)) { const to = m.index + m[0].length; const j = whole.get(m[0])!; if (same(w.text.slice(m.index, to), j) && !other(j, [key.slice(0, m.index), key.slice(to)])) { out += w.text.slice(at, m.index) + j.person; at = to; } }
+    return at ? { count: 1, text: out + w.text.slice(at) } : null;
+  };
+}
+
 /** Hàm thay mọi cách gọi trong câu chữ bằng tên thay thế. "Thuý" là "Thúy"; tên nhiều từ viết không dấu vẫn khớp; khác dấu là người khác. */
 export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: string) => string {
   const byFold = new Map<string, (Call & { text: string; person: string })[]>(); const starts = new Set<string>(); let longest = 0;
@@ -307,6 +358,7 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
   // Cùng cách viết: cả tên của một người đứng trước một phần tên của người khác
   for (const l of byFold.values()) l.sort((a, b) => Number(b.full) - Number(a.full));
   if (!longest) return s => s;
+  const joined = joinedNames(list);
   const named = (ws: string[]) => ws.every(w => isCap(w) || PARTICLES.has(w));
   const find = (ws: string[], beside: boolean) => {
     const text = straight(ws.join(' ')); const cap = named(ws); const many = ws.length > 1;
@@ -315,7 +367,7 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
     return hits.find(h => personKey(h.text) === personKey(text) && (cap || (many && named(h.words))))
       || (many ? hits.find(h => (cap || named(h.words)) && (!hasDiacritics(text) || (cap && !hasDiacritics(h.text)))) : undefined);
   };
-  return raw => {
+  const swap = (raw: string): string => {
     const s = raw.normalize('NFC'); const ws = wordsOf(s); let out = ''; let end = 0;
     const gap = (i: number) => s.slice(ws[i]!.at + ws[i]!.text.length, ws[i + 1]!.at);
     // Xuống dòng thì không còn là đứng cạnh: danh sách người dự hay ghi mỗi dòng một tên
@@ -330,6 +382,7 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
     const shout = s === s.toUpperCase();
     const compound = (i: number, run: number) => run < 3 && i + 1 < ws.length && near(i) && isCompound(ws[i]!.text, ws[i + 1]!.text);
     for (let i = 0; i < ws.length; i++) {
+      const tied = joined(s, ws, i); if (tied) { out += s.slice(end, ws[i]!.at) + tied.text; i += tied.count - 1; end = ws[i]!.at + ws[i]!.text.length; continue; }
       if (!starts.has(foldVi(straight(ws[i]!.text)))) continue;
       let run = 1; while (run < longest && i + run < ws.length && /^(?:\s+|-|\.\s*)$/.test(gap(i + run - 1))) run++;
       for (; run > 0; run--) {
@@ -341,4 +394,7 @@ export function nameReplacer(list: { calls: Call[]; person: string }[]): (s: str
     }
     return end ? out + s.slice(end) : raw;
   };
+  // Link mã hoá ("Carlos%20Vega", "Thu%C3%BD"): thay trên chữ đã giải mã; không có tên nào thì giữ link như cũ
+  const encoded = (link: string) => { try { const plain = decodeURIComponent(link); const hidden = swap(plain); return hidden === plain ? link : hidden; } catch { return link; } };
+  return raw => swap(raw.replace(/\S*%[0-9a-f]{2}\S*/gi, encoded));
 }

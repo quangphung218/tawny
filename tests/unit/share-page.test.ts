@@ -320,7 +320,7 @@ describe('Gửi biên bản (#350)', () => {
   });
   it('Ẩn tên: lời dặn về tên còn sót chỉ hiện khi đã bật', async () => {
     await open(); const h = () => box('redact').closest('label')!.querySelector<HTMLElement>('[data-hint]')!; expect(h().hidden).toBe(true);
-    toggle('redact'); expect(h().hidden).toBe(false); expect(h().textContent).toContain('Names of other people, nicknames and misspelled names can remain.');
+    toggle('redact'); expect(h().hidden).toBe(false); expect(h().textContent).toContain('Names of other people, nicknames, misspelled names and short account names such as “cvega” can remain.');
   });
   it('Lưu trang: file đúng lựa chọn, tên theo tiêu đề, bảng đóng, có thông báo', async () => {
     const got = saved(); await open(); toggle('audio'); toggle('redact'); go('html').click();
