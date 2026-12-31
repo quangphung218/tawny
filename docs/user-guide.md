@@ -336,6 +336,16 @@ You can lose up to about 5 seconds of audio before the stop.
 
 After you recover the recording, Tawny makes the transcript and the summary automatically.
 
+### If the disk is full
+
+When less than 500 MB is free, the recording screen and the floating window show **The disk is almost full**. If Tawny cannot save, they show a warning until the save is complete.
+
+1. Do not quit Tawny. It keeps the unsaved notes and audio in memory.
+2. Free up disk space.
+3. Wait for the warning to go away. Tawny tries to save again every 10 seconds.
+
+If you quit before that, Tawny asks first. If you close the app, you lose the parts that are not saved.
+
 ### After you stop recording
 
 By default, the app processes the recording. The bottom bar shows "Transcribing", then "Summarising".
@@ -922,7 +932,7 @@ To send the minutes:
   - To also remove the files that Tawny wrote in the Markdown folder, tick **Also delete the Markdown copies**.
   - Your other files in that folder stay.
 - To delete voice samples, use **Settings › Privacy › Recognize people you’ve named**. If you delete a note, its voice samples stay.
-- **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30, or 90 days.
+- **Settings › Privacy › Auto-delete recordings** removes audio after 7, 30, or 90 days. Tawny keeps a recording that has no transcript yet, unless it found no speech in it.
 
 ## Settings
 

@@ -47,10 +47,10 @@ function fakeAutoUpdater() {
 }
 
 /** Gọi setupUpdater như main.ts, chờ phần nạp electron-updater chạy xong, trả hàm gọi IPC tawny:updates */
-async function start(recording: () => boolean, states: unknown[] = []) {
+async function start(recording: () => boolean, states: unknown[] = [], unsaved = () => false) {
   const { setupUpdater } = await import('../../electron/updater');
   const win = { isDestroyed: () => false, webContents: { send: (_ch: string, s: unknown) => { states.push(s); } } };
-  setupUpdater({ isAppUrl: () => true, recording, window: () => win as any });
+  setupUpdater({ isAppUrl: () => true, recording, unsaved, window: () => win as any });
   await vi.waitFor(() => expect(h.au!.on).toHaveBeenCalled());
   const handler = h.handlers.get('tawny:updates')!;
   return (op: string, arg?: unknown) => handler({ senderFrame: { url: 'app://tawny/' } }, op, arg);
@@ -174,6 +174,18 @@ describe('setupUpdater: Restart to update', () => {
   });
 });
 
+describe('setupUpdater: còn thứ chưa lưu (#405)', () => {
+  it('restart trả unsaved, không gọi quitAndInstall; lưu xong thì cài được', async () => {
+    let unsaved = true;
+    const ipc = await start(() => false, [], () => unsaved);
+    await ipc('check');
+    expect(await ipc('restart')).toBe('unsaved');
+    expect(h.au!.quitAndInstall).not.toHaveBeenCalled();
+    unsaved = false;
+    expect(await ipc('restart')).toBe('restarting');
+  });
+});
+
 describe('electron/main.ts truyền trạng thái ghi thật', () => {
   const main = readFileSync(path.join(ROOT, 'electron/main.ts'), 'utf8');
   /** Phần cấp ngoài cùng của object trong lời gọi fn({ ... }) đầu tiên: bỏ chữ nằm trong ngoặc lồng, để recording của
@@ -192,6 +204,10 @@ describe('electron/main.ts truyền trạng thái ghi thật', () => {
   }
   it.each(['setupUpdater', 'onShortcutPress'])('%s nhận recording: trayRecording', fn => {
     expect(callArg(main, fn)).toMatch(/\brecording:\s*trayRecording\s*[,}]/);
+  });
+  it('setupUpdater nhận unsaved: hasUnsaved; renderer mất thì xoá trạng thái (#405)', () => {
+    expect(callArg(main, 'setupUpdater')).toMatch(/\bunsaved:\s*hasUnsaved\s*[,}]/);
+    expect(main.slice(main.indexOf('function onRendererGone'))).toMatch(/^[^}]*?[\s\S]{0,900}forgetUnsaved\(\)/);
   });
   it('bộ đọc nguồn nhận cách viết xuống dòng, object lồng', () => {
     const ok = /\brecording:\s*trayRecording\s*[,}]/;

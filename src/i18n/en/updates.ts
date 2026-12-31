@@ -23,6 +23,7 @@ export default {
   restart: 'Restart to update',
   retry: 'Retry',
   download: 'Release page',
+  unsavedBlocked: 'Some notes are not saved yet. Free up disk space, wait for Tawny to save them, then restart to update.',
   recordingBlocked: 'Stop recording first, then restart to update.',
   'notifyHint.darwin': 'This copy can’t update itself. Open the release page, download the DMG and drag Tawny to Applications.',
   'readyHint.darwin': 'After the update, macOS can ask again for some permissions.',

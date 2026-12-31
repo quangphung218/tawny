@@ -135,7 +135,7 @@ describe('thay hay tự xoá file ghi âm', () => {
   const cases: [string, (n: any) => unknown][] = [
     ['nhập file ghi âm đè', async n => { void importAudio(new File(['x'], 'm.m4a', { type: 'audio/mp4' }), { target: n.id } as any); await vi.waitFor(confirm); }],
     ['nhập lời thoại đè', async n => { void importTranscriptFile(new File(['Minh: chốt phương án hai'], 'a.txt'), { target: n.id }); await vi.waitFor(confirm); }],
-    ['tự xoá file quá hạn', () => { state.settings.recording = { ...state.settings.recording, keepDays: 1 } as any; purgeOldAudio(); }],
+    ['tự xoá file quá hạn', n => { n.transcript = [['me', 'a', 0, 1]]; save(); state.settings.recording = { ...state.settings.recording, keepDays: 1 } as any; purgeOldAudio(); }],
     ['khôi phục bản ghi dở vào ghi chú đã có file', async n => { Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: 'A', mime: 'audio/webm', seconds: 5 }, keys: ['pending-0'] }); await recoverSave(); }],
     ['hết hạn hoàn tác xoá ghi chú mẫu', n => { state.notes = state.notes.filter(x => x.id !== n.id); save(); dropSampleAudio([{ index: 0, note: n }]); }],
   ];
@@ -176,15 +176,16 @@ it('mọi chỗ xoá thẳng file ghi âm đều đã được soát', () => {
 it('mọi chỗ gán file ghi âm cho ghi chú đều ghi cờ chờ trước lần lưu kế tiếp', () => {
   const PLACES: Record<string, number> = {
     'recording/capture.ts': 1,    // dừng ghi
+    'recording/held.ts': 1,       // file chưa lưu được lúc dừng, giờ đã lưu (#405)
     'recording/recovery.ts': 1,   // khôi phục bản ghi dở
     'transcript/import.ts': 2,    // nhập file; thư mục nhập tự động
   };
   const root = path.join(import.meta.dirname, '../../src'); const found: Record<string, number> = {}; const missing: string[] = [];
   for (const f of readdirSync(root, { recursive: true }) as string[]) {
-    // replaceContent chỉ gán giúp: các chỗ gọi nó đưa `audio: { id` và được đếm ở đây
+    // replaceContent chỉ gán giúp: các chỗ gọi nó đưa `audio` khác null và được đếm ở đây
     if (!f.endsWith('.ts') || f.endsWith('voice-names.ts')) continue;
     const src = readFileSync(path.join(root, f), 'utf8'); const k = f.replaceAll('\\', '/');
-    for (const m of src.matchAll(/\.audio\s*=(?!=)|\baudio:\s*\{\s*id\b/g)) {
+    for (const m of src.matchAll(/\.audio\s*=(?!=)|\breplaceContent\(\w+, \{ audio\b(?!: null)|\baudio:\s*\{\s*id\b/g)) {
       found[k] = (found[k] || 0) + 1;
       if (!/whisperQueue(:| =)/.test(src.slice(m.index).split(/\b(?:save|saveResult|stored|finish)\(/)[0])) missing.push(`${k}:${src.slice(0, m.index).split('\n').length}`);
     }

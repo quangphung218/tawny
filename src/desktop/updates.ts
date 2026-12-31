@@ -77,6 +77,7 @@ export async function updatesRestart() {
   const api = bridge()?.updates; if (!api) return;
   const r = await api.restart().catch(() => 'not-ready' as const);
   if (r === 'recording') toast(t('updates.recordingBlocked'), 'info', 4000);
+  else if (r === 'unsaved') toast(t('updates.unsavedBlocked'), 'error', 6000);
 }
 export async function updatesDownload() {
   await bridge()?.updates?.download().catch(() => false);

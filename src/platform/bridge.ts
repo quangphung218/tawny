@@ -106,15 +106,16 @@ export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: fa
     card: hỏi ghi. app rỗng: chỉ có lịch; title: cuộc họp trong lịch, rỗng khi không khớp; always: có nút Luôn ghi.
     bar: đang ghi. live: có chép lời trực tiếp; other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc;
     warn: micro im lặng tuyệt đối ('zero'), gần như im lặng ('quiet'), hay đã bị ngắt mà vẫn ghi người khác ('lost', #361; đóng rồi thì other là 'them').
-    after: đã dừng ghi. line: một dòng của bản tóm tắt; step: số bước đã xong (lời thoại, biên bản); kept: phần chắc chắn đã lưu trên đĩa.
+    disk: ổ đĩa sắp đầy, hay chưa lưu được xuống đĩa (#405).
+    after: đã dừng ghi. unsaved: ghi chú hay file ghi âm chưa ở trên đĩa, why là lý do nếu app tự dừng ghi. line: một dòng của bản tóm tắt; step: số bước đã xong (lời thoại, biên bản); kept: phần chắc chắn đã lưu trên đĩa.
     StopState: bản ghi tự dừng, người dùng không bấm. lost-mic, lost-both: mất micro, hay mất cả micro lẫn âm thanh của người khác. */
 export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; tr?: boolean; theme: 'light' | 'dark' }
-  | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; theme: 'light' | 'dark' };
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; tr?: boolean; disk?: 'low' | 'fail'; theme: 'light' | 'dark' }
+  | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; why?: StopState; theme: 'light' | 'dark' };
 export type BarWarn = 'zero' | 'quiet' | 'lost';
 export type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
-export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | StopState;
+export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 'unsaved' | StopState;
 /** Đồng hồ, mức âm (0..1), kênh đang nói; writing: đã ngừng nói mà chữ chưa có. Tối đa 10 lần mỗi giây, không đổi thì không gửi */
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: Who; writing: boolean }
 export type Who = '' | 'me' | 'them' | 'both';
@@ -147,7 +148,7 @@ export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: b
 export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'verifying' | 'ready' | 'error';
 /** electron/update-policy.ts UpdateState: progress là % nguyên lúc downloading; error là lý do lỗi tải hay cài */
 export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string; progress?: number; error?: 'network' | 'verify' | 'disk' | 'install' | 'signature' }
-export type UpdateRestart = 'restarting' | 'recording' | 'not-ready';
+export type UpdateRestart = 'restarting' | 'recording' | 'unsaved' | 'not-ready';
 
 /** Lệnh từ menu ứng dụng (electron/app-menu.ts MENU_ACTIONS) */
 export type MenuAction =
@@ -241,6 +242,12 @@ export interface TawnyBridge {
   compactDone?(): Promise<boolean>;
   /** Ghi localStorage xuống đĩa ngay (session.flushStorageData), gọi sau mỗi lần lưu gộp khi gõ (#71, QA-001) */
   flushStorage?(): void;
+  /** Số byte còn trống của ổ đĩa chứa dữ liệu; null khi không đọc được (#405) */
+  diskFree?(): Promise<number | null>;
+  /** Báo còn thứ chưa lưu được: tiến trình chính hỏi trước khi thoát */
+  unsaved?(on: boolean): void;
+  /** File tải về bị lỗi giữa chừng (đĩa đầy); gọi lại thì thay hàm nghe cũ */
+  onDownloadFailed?(cb: (name: string) => void): void;
   /** Kho ghi chú dạng file của bản desktop (#160, electron/notes-store.ts, src/data/notes-store.ts) */
   notes?: NotesBridge;
   sysAudio?: {

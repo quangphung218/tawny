@@ -41,6 +41,7 @@ import { wipeUserData } from './wipe.js';
 import { CSP } from './csp.js';
 import { createCompactor, readRescue } from './storage-compact.js';
 import { createNotesStore } from './notes-store.js';
+import { closeQuestion, forgetUnsaved, hasUnsaved, setupDisk } from './disk.js';
 
 /* Vỏ desktop của Tawny (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -270,6 +271,8 @@ function setupSecrets() {
     e.sender.session.flushStorageData();
   });
 
+  setupDisk({ dir: app.getPath('userData'), session: session.defaultSession, allowed: isAppUrl });
+
   // Viết lại Local Storage sau khi xoá ghi chú / xoá lời thoại (#136, electron/storage-compact.ts, src/data/compact.ts)
   const compactor = createCompactor({
     userData: app.getPath('userData'),
@@ -484,7 +487,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!isAppUrl(url)) e.preventDefault(); });
   setupContextMenu(win);
 
-  // Thoát app khi đang ghi (app chặn beforeunload): hỏi lại bằng hộp xác nhận của hệ điều hành (GA-24).
+  // Thoát app khi đang ghi hay còn thứ chưa lưu được (#405; app chặn beforeunload): hỏi lại bằng hộp xác nhận của hệ điều hành (GA-24).
   win.webContents.on('will-prevent-unload', e => {
     // Hộp hỏi chờ người dùng bao lâu cũng được: dừng hạn chót. Hộp này cũng hiện khi tải lại trang hay đóng cửa sổ ngoài macOS:
     // chỉ đếm lại khi đang thoát thật
@@ -495,11 +498,12 @@ function createWindow() {
       win.show(); win.focus();
       if (IS_MAC) app.focus({ steal: true });
     }
+    const ask = closeQuestion(trayRecording());
     const choice = dialog.showMessageBoxSync(win, {
       type: 'warning', buttons: [t('closeRec.stay'), t('closeRec.close')], defaultId: 0, cancelId: 0,
-      message: t('closeRec.message'), detail: t('closeRec.detail'),
+      message: t(ask.message), detail: ask.detail.map(k => t(k)).join(' '),
     });
-    if (choice === 1) { e.preventDefault(); if (wasQuitting) quitDeadline.arm('closing main window (after quit-while-recording dialog)'); } // bỏ qua beforeunload, cho đóng
+    if (choice === 1) { e.preventDefault(); if (wasQuitting) quitDeadline.arm('closing main window (after quit question)'); } // bỏ qua beforeunload, cho đóng
     else quitting = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
   });
 
@@ -527,7 +531,7 @@ function onRendererGone(win: BrowserWindow, d: Electron.RenderProcessGoneDetails
   const recording = trayRecording();
   console.error(`[tawny] renderer gone (${d.reason}, code ${d.exitCode})${recording ? ' while recording' : ''}`);
   // Renderer đã mất: icon menubar và phím tắt không còn coi là đang ghi; không còn ghi chú nào đang mở (#177)
-  setTrayState({ active: false }); translateRec(false); void stopTranslate(); syncShotShortcut(); menuNote = false; setupMenu();
+  forgetUnsaved(); setTrayState({ active: false }); translateRec(false); void stopTranslate(); syncShotShortcut(); menuNote = false; setupMenu();
   // Cửa sổ nổi không tự ẩn lúc đang ghi (#288): bản ghi của trang này đã dừng
   closeMeetingNotice(); hidePopup();
   notice.set({ recording });
@@ -598,7 +602,7 @@ if (primary) app.whenReady().then(async () => {
   setupMenu();
   setupCrashNotice();
   // Cập nhật qua GitHub Releases (electron/updater.ts): kiểm sau 30 giây rồi mỗi 6 giờ; đang ghi âm thì không khởi động lại
-  setupUpdater({ isAppUrl, recording: trayRecording, window: () => mainWindow });
+  setupUpdater({ isAppUrl, recording: trayRecording, unsaved: hasUnsaved, window: () => mainWindow });
   // Âm thanh của máy qua tawny-helper; app thoát thì tắt helper
   setupSystemAudio(isAppUrl);
   app.on('will-quit', killSystemAudioNow);

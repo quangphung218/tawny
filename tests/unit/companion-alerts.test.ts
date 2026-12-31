@@ -6,6 +6,7 @@ import { recCfg } from '../../src/config/recording';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
+import { setLowSpace, setNotesUnsaved, setPartsUnsaved } from '../../src/data/unsaved';
 import { det, meet } from '../../src/detect';
 import { comp, companionDone, setFront, type StopReason, syncCompanion, trayCompanion } from '../../src/detect/companion';
 import { closeModal } from '../../src/overlays/modal';
@@ -55,6 +56,7 @@ beforeEach(async () => {
     popup: { show: (v: PopupView) => { view = v; }, hide: () => { view = null; }, live() {}, lines() {}, notify() {}, openMain() {}, onAction: (cb: typeof act) => { act = cb; } } };
 });
 afterEach(async () => {
+  setLowSpace(false); setPartsUnsaved(false); setNotesUnsaved(false);
   if (rec.active) recStop('user', { silentReview: true });
   closeModal(true); await tick(3000); delete (window as any).tawny; vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks();
 });
@@ -69,6 +71,7 @@ const ALERTS: Record<Exclude<keyof Bar, 'kind' | 'theme' | 'title' | 'live' | 't
   quiet: { 'người khác im lặng': () => { rec.otherWarn = true; } },
   other: { 'người khác đã dừng': () => { rec.other = 'ended'; }, 'không thu được người khác': () => { rec.other = 'off'; }, 'chờ quyền thu người khác': () => { rec.other = 'wait'; } },
   remind: { 'nhắc báo mọi người': () => { recCfg().consentAsk = true; comp.app = { id: rec.noteId!, name: 'Zoom' }; } },
+  disk: { 'ổ đĩa sắp đầy': () => setLowSpace(true), 'mẩu âm thanh chưa lưu được': () => setPartsUnsaved(true), 'ghi chú chưa lưu được': () => setNotesUnsaved(true) },
   end: { 'app họp đã tắt micro': () => { det.end = 'Zoom'; } },
 };
 describe('mỗi cảnh báo trong lúc ghi làm cửa sổ nổi khác bản ghi bình thường', () => {
@@ -110,6 +113,11 @@ describe('mỗi lần app tự dừng thì cửa sổ nổi nói lý do', () => 
       act('later'); await tick(3000); closeModal(true); ui.reviewing = null;
     }
   });
+  for (const k of REASONS) it(`${k}: bản ghi chưa lưu được (#405) thì cửa sổ nổi nói cả hai; lưu được thì còn lý do`, async () => {
+    await stopBy(k, () => setNotesUnsaved(true)); await tick(600); setNotesUnsaved(true); await tick(600); expect(title()).toBe('This meeting is not saved yet'); expect(seen()).toContain(STOPS[k].says);
+    setNotesUnsaved(false); await tick(600); expect(title()).toBe(STOPS[k].says);
+  });
+  it('mất micro và chưa lưu được trong lúc ghi: hiện cả hai cảnh báo', async () => { await start('mic-tab'); micLost(); setPartsUnsaved(true); syncCompanion(); expect(seen()).toContain('Microphone disconnected.'); expect(seen()).toContain('Not saved.'); });
   it('mỗi lý do một dòng riêng', () => { expect(new Set(REASONS.map(k => STOPS[k].says)).size).toBe(REASONS.length); });
   for (const k of ['silence', 'calendar'] as const) it(`${k}: đang hỏi "kết thúc?" mà không ai trả lời thì lý do thay câu hỏi`, async () => {
     await stopBy(k, () => { det.end = 'Zoom'; syncCompanion(); expect(title()).toBe('Did the meeting end?'); }); expect(title()).toBe(STOPS[k].says);

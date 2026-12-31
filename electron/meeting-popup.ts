@@ -14,10 +14,10 @@ type Theme = 'light' | 'dark';
 /** Nội dung cửa sổ chính gửi; khớp PopupView, PopupLive, PopupLine ở src/platform/bridge.ts */
 export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: Theme }
-  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: string; theme: Theme }
-  | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; theme: Theme };
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: string; disk?: 'low' | 'fail'; theme: Theme }
+  | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; why?: StopState; theme: Theme };
 type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
-type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | StopState;
+type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 'unsaved' | StopState;
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: '' | 'me' | 'them' | 'both'; writing: boolean }
 export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string; wait?: boolean }
 export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
@@ -43,13 +43,13 @@ export function parsePopupView(raw: unknown): PopupView | null {
     const app = str(c.app, 80).trim(); if (!app && !title) return null;
     return { kind: 'card', app, title, always: c.always === true && !!app, theme };
   }
-  if (c.kind === 'bar') return { kind: 'bar', title, live: c.live === true, other: str(c.other, 10), quiet: c.quiet === true, remind: c.remind === true, end: str(c.end, 80).trim(), warn: c.warn === 'zero' || c.warn === 'quiet' || c.warn === 'lost' ? c.warn : '', ...(c.tr === true ? { tr: true } : {}), theme };
-  if (c.kind === 'after' && typeof c.state === 'string' && Object.hasOwn(STAYS, c.state)) return { kind: 'after', state: c.state as AfterState, title, line: str(c.line, 400).trim(), kept: c.kept === 'audio' || c.kept === 'all' ? c.kept : '', step: Math.min(2, count(c.step)), theme };
+  if (c.kind === 'bar') return { kind: 'bar', title, live: c.live === true, other: str(c.other, 10), quiet: c.quiet === true, remind: c.remind === true, end: str(c.end, 80).trim(), warn: c.warn === 'zero' || c.warn === 'quiet' || c.warn === 'lost' ? c.warn : '', ...(c.tr === true ? { tr: true } : {}), ...(c.disk === 'low' || c.disk === 'fail' ? { disk: c.disk } : {}), theme };
+  if (c.kind === 'after' && typeof c.state === 'string' && Object.hasOwn(STAYS, c.state)) return { kind: 'after', state: c.state as AfterState, title, line: str(c.line, 400).trim(), kept: c.kept === 'audio' || c.kept === 'all' ? c.kept : '', step: Math.min(2, count(c.step)), ...(typeof c.why === 'string' && Object.hasOwn(STAYS, c.why) ? { why: c.why as StopState } : {}), theme };
   return null;
 }
-/** Mọi trạng thái sau khi dừng. true: không tự ẩn, vì còn đang chạy, lỗi, hay bản ghi tự dừng (#361, #366) */
+/** Mọi trạng thái sau khi dừng. true: không tự ẩn, vì còn đang chạy, lỗi, chưa lưu được (#405), hay bản ghi tự dừng (#361, #366) */
 const STAYS: Record<AfterState, boolean> = {
-  busy: true, notes: false, transcript: false, saved: false, failed: true,
+  busy: true, notes: false, transcript: false, saved: false, failed: true, unsaved: true,
   'lost-mic': true, 'lost-both': true, 'stop-error': true, 'stop-max': true, 'stop-silence': true, 'stop-calendar': true, 'stop-sleep': true,
 };
 export function parsePopupLive(raw: unknown): PopupLive | null {

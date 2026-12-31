@@ -385,7 +385,7 @@ Hàng chờ chép lời (`src/transcript/queue.ts`) chạy như sau:
 - Ghi chú đang chờ có nhãn "Chờ lời thoại" và khung tiến độ (`src/transcript/wait.ts`, #321). Lúc vừa ghi xong, nếu khung nằm ngoài màn hình, app mở khung Lời thoại hay cuộn tới khung. Nếu người dùng đang gõ, app chỉ hiện thông báo ngắn. Khung báo một trong bốn trạng thái: đang tải, bị dừng, chưa tải, chờ tới lượt. App chỉ đổi chữ trong khung, không vẽ lại màn, vì người dùng có thể đang gõ ghi chú. Nếu lượt chép bị lỗi hay bị huỷ, ghi chú không còn là đang chờ và có lại nút Tạo lời thoại.
 - Khi model sẵn sàng, app chép lời lần lượt ở nền, ghi chú cũ trước. Model sẵn sàng khi tải xong, khi chọn model, hay khi đã có lúc mở app. Nếu app đang xử lý ghi chú khác, hàng chờ phải chờ. Nếu người dùng đã đổi sang server tự chạy, app để nguyên hàng chờ. Ghi chú mất file ghi âm bị bỏ khỏi hàng chờ.
 - Tự xoá file ghi âm quá hạn bỏ qua ghi chú đang chờ. File đó là bản duy nhất của cuộc họp.
-- Tự xoá cũng bỏ qua file ghi âm chưa được chép, kể cả khi ghi chú không ở trong hàng chờ (`unheard`, `src/transcript/live.ts`).
+- Tự xoá cũng bỏ qua file ghi âm chưa được chép, kể cả khi ghi chú không ở trong hàng chờ (`unheard`, `src/transcript/live.ts`). Ghi chú không có dòng lời thoại nào thì tính là chưa được chép, trừ khi app đã nghe và không thấy tiếng nói (#402).
 
 App tắt trước khi chép lời xong (#358):
 
@@ -458,7 +458,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 ### Cửa sổ chính ẩn khi đóng
 
 - Trên macOS, bấm đóng (nút đỏ, ⌘W) chỉ ẩn cửa sổ (`shouldHideOnClose`, `electron/window-life.ts`). Renderer không bị huỷ. Nếu cửa sổ đang toàn màn hình, app thoát toàn màn hình rồi mới ẩn.
-- Cờ `quitting` (`electron/main.ts`) bật ở `before-quit` (⌘Q, Thoát Tawny trên menubar, `app.quit()`). Khi cờ bật, cửa sổ đóng thật. Nếu đang ghi, `will-prevent-unload` hỏi "Ở lại / Vẫn đóng". Nếu chọn Ở lại, `quitting` về `false` và lần đóng sau lại chỉ ẩn.
+- Cờ `quitting` (`electron/main.ts`) bật ở `before-quit` (⌘Q, Thoát Tawny trên menubar, `app.quit()`). Khi cờ bật, cửa sổ đóng thật. Nếu đang ghi hay còn thứ chưa lưu (#405), `will-prevent-unload` hỏi "Ở lại / Vẫn đóng". Nếu chọn Ở lại, `quitting` về `false` và lần đóng sau lại chỉ ẩn.
 - Thoát có hạn chót 10 giây, đếm từ `before-quit` đầu tiên (`QUIT_LIMIT_MS`, `createQuitDeadline` trong `electron/window-life.ts`, #137).
   - Nếu renderer không trả lời `beforeunload`, hay một bước `will-quit` không xong, app ghi bước đang dừng vào `userData/logs/quit.log`. Sau đó app ghi Local Storage xuống đĩa rồi gọi `app.exit(0)`.
   - Các tiến trình con (helper, whisper-server, tách người nói) được tắt ở `process.on('exit')`.
@@ -700,6 +700,9 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:popup-show`, `tawny:popup-place`, `tawny:popup-leave` | chính → popup | nội dung cần vẽ; góc và chiều cao tấm cao; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onPlace`, `onLeave` |
 | `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-drag`, `tawny:popup-act` | popup → chính | khung tờ giấy; rê chuột; kéo; nút đã bấm | `window.tawnyPopup.resize`, `hover`, `drag`, `act` |
 | `tawny:popup-action` | chính → cửa sổ chính | nút ở trên, thêm `'timeout'` (thẻ hay kết quả tự ẩn) và `'fallback'` (thông báo macOS không hiện được) | `window.tawny.popup.onAction` |
+| `tawny:disk-free` | cửa sổ chính → chính | số byte còn trống ở ổ chứa `userData`, `null` khi không đọc được (#405) | `window.tawny.diskFree` |
+| `tawny:unsaved` | cửa sổ chính → chính | `true` khi còn ghi chú hay file ghi âm chưa lưu được. Tiến trình chính dùng cho hộp hỏi lúc thoát và nút Khởi động lại để cập nhật. | `window.tawny.unsaved` |
+| `tawny:download-failed` | chính → cửa sổ chính | tên file tải về bị lỗi giữa chừng | `window.tawny.onDownloadFailed` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
 | `tawny:inbox` | cửa sổ chính → chính | `pick`, `icloud`, `state`, `off`, `next`, `read`, `done`, `fail`, `release` (#157). Renderer chỉ nhận mã lượt nhập, không gửi đường dẫn. | `window.tawny.inbox` |
@@ -1282,11 +1285,26 @@ npm run voices:measure      # lần đầu tải 347 MB, sau đó khoảng 1 ph�
 - **Khoá nháp**: mỗi phím còn ghi khoá nháp nhỏ `tawny-draft-v1` (`DRAFT_KEY`, `src/data/store.ts`). Khoá nháp chỉ chứa các ô đang chờ lưu gộp (`{ edits: [{ id, field, value }] }`), không chứa cả kho. Khi lưu gộp hay `save()` thành công, app bỏ nháp. Xoá toàn bộ và Đặt lại cũng bỏ nháp.
 - **Khôi phục nháp**: renderer có thể crash hay không phản hồi rồi tải lại trước lần lưu gộp (#87). Khi đó nháp vẫn còn, vì nháp đã nằm ở tiến trình storage của Chromium. Lúc mở, `load()` áp nháp vào ghi chú, ghi vào khoá chính rồi bỏ nháp. Nếu ghi chú của nháp không còn (đã xoá, dữ liệu đã đặt lại), app bỏ qua nháp.
 
+## Khi chưa lưu được xuống đĩa (#405)
+
+`src/data/unsaved.ts` giữ một trạng thái chung cho ghi chú, mẩu ghi âm và file ghi âm cuối. Màn ghi âm, ghi chú, cửa sổ nổi, thông báo và hộp hỏi lúc thoát đều đọc trạng thái này.
+
+1. `checkSpace()` đọc dung lượng trống khi bắt đầu ghi, rồi mỗi 15 giây. Dưới 500 MB thì app cảnh báo.
+2. Lần ghi nào hỏng thì app hiện cảnh báo "chưa lưu được". Cảnh báo ở lại tới khi lưu xong.
+3. Nếu file cuối không lưu được, `holdFile()` giữ file trong bộ nhớ. App cũng mở hộp Lưu để người dùng cất file ở ổ khác.
+4. App thử lưu lại mỗi 10 giây (`RETRY_MS`). `saveHeld()` chỉ ghi file khi ổ đĩa đủ chỗ cho file và 20 MB cho ghi chú.
+5. Khi lưu được, app gắn file vào ghi chú rồi chép lời như bình thường.
+
+- **Tự dừng**: nếu app tự dừng ghi và chưa lưu được, cửa sổ nổi nói cả hai (`why` trong nội dung `after`).
+- **Cập nhật**: nút Khởi động lại để cập nhật không chạy khi còn thứ chưa lưu.
+- **Renderer crash**: phần chỉ có trong bộ nhớ bị mất. Hộp khôi phục đọc các mẩu còn trên đĩa.
+
 ## Khôi phục bản ghi dở (#303)
 
 Spec ghi thông tin bản ghi dở vào khoá localStorage `tawny-pending-rec`. App không còn ghi khoá này. Chromium ghi `localStorage` xuống đĩa trễ, nên khi cả app bị tắt đột ngột, khoá thiếu hoặc cũ.
 
 - **Lưu**: mỗi 5 giây, `guardsOn()` ghi một mẩu `pending-<số>` và `pending-meta` vào IndexedDB `tawny-audio`. Hai khoá nằm trong một transaction. `pending-meta` gồm ghi chú, tên, định dạng, kênh và số giây tới hết mỗi mẩu.
+- **Nhiều bản ghi (#405)**: mỗi bản ghi chưa lưu xong giữ một chỗ riêng (`slotPrefix`). Tên khoá là `pending-`, `pending1-`, `pending2-`. Bản ghi sau chỉ ghi và xoá mẩu ở chỗ của nó. Hộp khôi phục hỏi lần lượt từng bản.
 - **Mở lại**: `checkRecovery()` đếm mẩu trong IndexedDB. Nếu các mẩu đã nằm trong file ghi âm của một ghi chú, app xoá chúng và không hỏi.
 - **Dữ liệu của 0.3.4**: không có `pending-meta`. App lấy tên và ghi chú từ `tawny-pending-rec` nếu còn. Thời lượng tính 5 giây cho mỗi mẩu.
 - **Thiếu mẩu giữa**: app ghép tới trước chỗ thiếu và báo trong hộp khôi phục.

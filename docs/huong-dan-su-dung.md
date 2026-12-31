@@ -375,6 +375,16 @@ Bạn có thể mất tối đa khoảng 5 giây cuối trước khi app tắt.
 
 Sau khi khôi phục, app tự tạo lời thoại rồi tóm tắt.
 
+### Khi ổ đĩa đầy
+
+Khi ổ đĩa còn dưới 500 MB, màn ghi âm và cửa sổ nổi báo **Ổ đĩa sắp đầy**. Nếu Tawny không lưu được, hai chỗ này hiện cảnh báo tới khi lưu xong.
+
+1. Không thoát Tawny. App đang giữ phần chưa lưu trong bộ nhớ.
+2. Giải phóng dung lượng ổ đĩa.
+3. Chờ cảnh báo mất. Tawny tự thử lưu lại mỗi 10 giây.
+
+Nếu bạn thoát trước lúc đó, app hỏi lại. Nếu bạn vẫn đóng, phần chưa lưu sẽ mất.
+
 ### Sau khi dừng
 
 Bấm **Dừng ghi**. Mặc định app tự xử lý: thanh dưới hiện "Đang tạo lời thoại", rồi "Đang tóm tắt". Trên bản desktop, app đã chép lời trong lúc họp. Vì vậy app chỉ chép nốt đoạn cuối ("Đang chép đoạn cuối…"). Nếu model bạn chọn chậm hơn lời nói trên máy này, app chép lại cả file sau khi dừng để lời thoại đúng hơn. Các dòng bạn đã sửa vẫn giữ nguyên. Để chép lại cả file, bấm **Tạo lại lời thoại**. Trong lúc chờ, bạn có thể làm việc khác hoặc bấm **Huỷ**.
@@ -990,7 +1000,7 @@ Gửi biên bản:
 - Mọi file ghi âm: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
 - Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá toàn bộ**. Để giữ ghi chú, bấm **Sao lưu** trước. Có thể đánh dấu **Xoá cả các bản Markdown Tawny đã ghi**. Khi đó, app xoá thêm các file này trong thư mục Markdown. Các file khác của bạn trong thư mục đó vẫn giữ.
 - Mẫu giọng: **Cài đặt** › **Quyền riêng tư** › **Nhận giọng người đã đặt tên**. Khi bạn xoá ghi chú, mẫu giọng lấy từ ghi chú đó vẫn giữ.
-- Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: vào **Cài đặt** › **Quyền riêng tư**. Chọn mức ở **Tự xoá file ghi âm**.
+- Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: vào **Cài đặt** › **Quyền riêng tư**. Chọn mức ở **Tự xoá file ghi âm**. Tawny giữ lại file chưa có lời thoại, trừ khi app đã nghe và không thấy tiếng nói.
 
 ## Cài đặt
 

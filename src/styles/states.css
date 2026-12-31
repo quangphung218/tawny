@@ -363,3 +363,6 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 .voice-list > li { padding: var(--s2) 0; min-width: 0; }
 .voice-list strong { overflow-wrap: anywhere; }
 .voice-note { padding-bottom: var(--s2); }
+/* #405 Chưa lưu được xuống đĩa: dấu hiệu trên đầu ghi chú, ở mọi tab */
+.note-unsaved { border-radius: var(--r-ctl); margin-bottom: var(--s2); }
+.note-unsaved[hidden] { display: none; }
