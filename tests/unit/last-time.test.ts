@@ -51,6 +51,9 @@ describe('sameMeeting', () => {
   it('cùng tiêu đề (không phân biệt dấu, hoa thường) và hơn nửa người dự trùng thì khớp', () => {
     expect(sameMeeting(next(), note('a', { title: 'WEEKLY  sync', attendees: ['me', 'an', 'Bình'] }))).toBe(true);
   });
+  it('buổi trước ghi cả hai nguồn: "Người bên kia" không làm lệch phần trùng (#391)', () => {
+    expect(sameMeeting(note('n', { attendees: ['me', 'An'] }), note('a', { attendees: ['me', 'An', 'spk2'], speakers: { spk2: 'Người bên kia' } }))).toBe(true);
+  });
   it('cùng tiêu đề nhưng khác người dự thì không khớp', () => {
     expect(sameMeeting(next(), note('a', { attendees: ['me', 'Dung', 'Em', 'Giang'] }))).toBe(false);
     // Đúng một nửa chưa phải phần lớn

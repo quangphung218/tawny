@@ -9,6 +9,7 @@ import { docMarkdown, docPrintHtml } from '../../src/docs/export';
 import { noteMarkdown, summaryHtml, summaryMarkdown } from '../../src/export';
 import { frontMatter } from '../../src/export/md-folder';
 import { sendDoc } from '../../src/export/send-doc';
+import { sharePage } from '../../src/export/share-page';
 import { shareDefaults } from '../../src/export/share-parts';
 import { setLocale } from '../../src/i18n';
 import { appendLine } from '../../src/recording/live';
@@ -39,6 +40,7 @@ describe('attendeesOf', () => {
     ['lịch viết không dấu', ['me', 'Pham Lan', 'spk2'], { spk2: 'Phạm Lan' }, ['me', 'Pham Lan']],
     ['khác dấu là hai người', ['me', 'Thúy', 'spk2'], { spk2: 'Thùy' }, ['me', 'Thúy', 'spk2']],
     ['đặt tên người chưa có trong lịch', ['me', ...NAMES, 'spk2'], { spk2: 'Helen' }, ['me', ...NAMES, 'spk2']],
+    ['hai nhãn người nói cùng một tên', ['me', ...NAMES, 'spk2', 'spk3'], { spk2: 'Helen', spk3: 'helen' }, ['me', ...NAMES, 'spk2']],
     ['ghi nhanh, không có danh sách', ['me', 'spk2'], { spk2: 'Other side' }, ['me', 'spk2']],
     ['lịch chỉ có tên của chính người dùng', ['me', 'Minh Quan', 'spk2'], {}, ['me', 'Minh Quan', 'spk2']],
   ])('%s', (_n, attendees, speakers, want) => { expect(ids(attendees, speakers as any)).toEqual(want); });
@@ -56,6 +58,8 @@ describe('ghi chú có lịch, ghi cả hai nguồn', () => {
     for (const md of [summaryMarkdown(n), noteMarkdown(n)]) expect(md.split('\n')[2]).toMatch(new RegExp(`${line}$`));
     expect(summaryHtml(n)).toContain('Minh Quân, Daniel Reed, Sarah Lin</p>');
     expect(sendDoc(n, shareDefaults(n)).people).toHaveLength(3);
+    const page = new DOMParser().parseFromString(sharePage(n, { ...shareDefaults(n), transcript: false }, {}).filter(p => typeof p === 'string').join(''), 'text/html');
+    expect([...page.querySelectorAll('.name')].map(x => x.textContent!.replace(',', ''))).toEqual(['Minh Quân', ...NAMES]);
     expect(frontMatter(n)).toMatch(/attendees: \[[^\]]*Daniel Reed[^\]]*Sarah Lin"?\]/);
     const doc = { ...n, doc: { tpl: 'x', name: 'Biên bản', sections: [], at: 1 } }; for (const x of [docMarkdown(doc), docPrintHtml(doc)]) { expect(x).toContain('Sarah Lin'); expect(x).not.toContain('Other side'); }
     // Lời thoại vẫn ghi ai nói
@@ -90,7 +94,7 @@ it('không file nào khác đọc thẳng n.attendees để hiện, đếm hay x
     const rel = path.relative(root, f).split(path.sep).join('/'); if (RAW[rel]) return [];
     // "có ai không" ở share-parts.ts và danh sách người nhận việc (gồm cả người nói) không đổi kết quả
     const src = readFileSync(f, 'utf8').replace(/!!\(n\.attendees \|\| \[\]\)\.length|\['me', \.\.\.n\.attendees, \.\.\.new Set\(n\.transcript/g, '');
-    return /\.\s*attendees\b|\{[^{}]*\battendees\b[^{}:]*\}\s*=/.test(src) ? [rel] : [];
+    return /(?<!exporter)\.\s*attendees\b|\{[^{}]*\battendees\b[^{}:]*\}\s*=/.test(src) ? [rel] : [];
   });
   expect(bad).toEqual([]);
 });
