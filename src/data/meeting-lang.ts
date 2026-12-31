@@ -35,18 +35,21 @@ export function trackLang(n: Tracked | null | undefined, track: Track, at = Infi
   if (s && (!s.auto || auto)) return s.lang;
   return auto ? 'auto' : langCode(noteLang(n)) || 'vi';
 }
-/** Ngôn ngữ đang dùng của track là do app tự nhận */
-export const trackLangAuto = (n: Tracked, track: Track) => !!spanAt(n, track, Infinity)?.auto && detects(n, track);
-/** Ngôn ngữ mà lời thoại hiện có của track đã được chép, '' khi chỉ có n.whisper.lang. Không đọc Cài đặt: Cài đặt có thể đã đổi sau khi chép. */
-export const usedTrackLang = (n: Tracked, track: Track) => spanAt(n, track, Infinity)?.lang || '';
+/** Ngôn ngữ đang dùng của track (tại giây `at`) là do app tự nhận */
+export const trackLangAuto = (n: Tracked, track: Track, at = Infinity) => !!spanAt(n, track, at)?.auto && detects(n, track);
+/** Ngôn ngữ mà lời thoại hiện có của track (tại giây `at`) đã được chép, '' khi chỉ có n.whisper.lang. Không đọc Cài đặt: Cài đặt có thể đã đổi sau khi chép. */
+export const usedTrackLang = (n: Tracked, track: Track, at = Infinity) => spanAt(n, track, at)?.lang || '';
 
 /** Người dùng chọn ngôn ngữ cho track, áp dụng từ giây `from`. Các lần chọn sau giây đó không còn. */
 export function setTrackLang(n: Note, track: Track, lang: LangSpan['lang'], from = 0) {
   n.trackLang = { ...n.trackLang, [track]: [...(n.trackLang?.[track] || []).filter(x => x.from < from), { from, lang }] };
 }
-/** App nhận ra ngôn ngữ của track: khoá từ đầu file. Phần người dùng đã chọn giữ nguyên. */
-export function lockTrackLang(n: Note, track: Track, lang: LangSpan['lang']) {
-  n.trackLang = { ...n.trackLang, [track]: [{ from: 0, lang, auto: true }, ...(n.trackLang?.[track] || []).filter(x => !x.auto && x.from > 0)] };
+/** App nhận ra ngôn ngữ của track: khoá từ đầu file, hay từ giây `from` khi track đổi tiếng giữa cuộc họp (#393). Phần người dùng đã chọn giữ nguyên. */
+export function lockTrackLang(n: Note, track: Track, lang: LangSpan['lang'], from = 0) {
+  // Người dùng đã chọn ngôn ngữ cho phần này: không ghi đè
+  const cur = spanAt(n, track, from); if (from > 0 && cur && !cur.auto) return;
+  const kept = (n.trackLang?.[track] || []).filter(x => (x.auto ? x.from < from : x.from > 0 || from > 0) && x.from !== from);
+  n.trackLang = { ...n.trackLang, [track]: [...kept, { from, lang, auto: true as const }].sort((a, b) => a.from - b.from) };
 }
 /** Vừa chép lại track mà không dùng ngôn ngữ tự nhận (người dùng đã tự chọn trong Cài đặt): bỏ kết quả nhận cũ */
 export function dropAutoLang(n: Note, track: Track) {

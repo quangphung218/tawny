@@ -89,23 +89,26 @@ export class Segmenter {
   get isOpen() { return !!this.cur; }
 
   /** Đưa thêm mẫu (độ dài bất kỳ); trả các đoạn vừa đóng. ref: kênh kia, cùng độ dài với pcm, chỉ dùng để tìm tiếng lọt vào. */
-  push(pcm: Float32Array, ref: Float32Array | null = null): Segment[] {
+  push(pcm: Float32Array, ref: Float32Array | null = null): Segment[] { return this.take(pcm, ref); }
+  /** Chừng này mẫu đã mất (#404): im lặng thế chỗ để mốc không lệch. Không phải tiếng nền của micro nên không dùng để học sàn tiếng ồn. */
+  skip(samples: number, ref: boolean): Segment[] { return this.take(new Float32Array(samples), ref ? new Float32Array(samples) : null, true); }
+  private take(pcm: Float32Array, ref: Float32Array | null, lost = false): Segment[] {
     const out: Segment[] = [];
     const m = this.rest.length ? concat([this.rest, pcm]) : pcm;
     const r = ref ? (this.restRef && this.restRef.length ? concat([this.restRef, ref]) : ref) : null;
     let i = 0;
     for (; i + HOP <= m.length; i += HOP) {
-      const seg = this.step(m.subarray(i, i + HOP).slice(), r ? r.subarray(i, i + HOP) : null);
+      const seg = this.step(m.subarray(i, i + HOP).slice(), r ? r.subarray(i, i + HOP) : null, lost);
       if (seg) out.push(seg);
     }
     this.rest = m.slice(i); this.restRef = r ? r.slice(i) : null;
     return out;
   }
 
-  private step(pcm: Float32Array, ref: Float32Array | null): Segment | null {
+  private step(pcm: Float32Array, ref: Float32Array | null, lost: boolean): Segment | null {
     const level = rms(pcm);
     const loud = level > Math.max(MIN_RMS, this.floor * SNR);
-    if (!loud) this.floor = this.floor * 0.95 + this.noise(level) * 0.05;
+    if (!loud && !lost) this.floor = this.floor * 0.95 + this.noise(level) * 0.05;
     if (this.echo && ref) this.echo.push(pcm, ref);
     const at = this.hop++; const speech = loud && (!this.echo || this.echo.own(at)); const h: Hop = { pcm, level, loud, speech };
     const c = this.cur;

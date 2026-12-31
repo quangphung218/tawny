@@ -10,7 +10,7 @@ import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
 import { addFromLast } from '../data/last-time';
 import { allNotes } from '../data/trash';
-import { lockTrackLang, mainLang, noteLang, setTrackLang, stampLang, trackLang } from '../data/meeting-lang';
+import { lockTrackLang, mainLang, noteLang, setTrackLang, stampLang, trackLang, trackLangAuto } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult, whenSaved } from '../data/save';
 import { downloadBlob, slug } from '../core/files';
 import { noteById, recPastCalendarEnd, uid } from '../data/query';
@@ -232,7 +232,8 @@ async function capture(n, micStream, micOnly = false, quick = false) {
       onDrop: line => { if (noteById(n.id) === n) dropLine(n, line); },
       onFix: (line, text, end) => { const was = line[1]; if (noteById(n.id) !== n || !fixLine(n, line, text, end)) return false; translateFixed(n, line, was); return true; },
       lang: (track, at) => (track ? trackLang(n, track, at) : noteLang(n)),
-      lock: (track, lang) => { if (noteById(n.id) === n) { lockTrackLang(n, track, lang); save(); } },
+      auto: (track, at) => trackLangAuto(n, track, at),
+      lock: (track, lang, from) => { if (noteById(n.id) === n) { lockTrackLang(n, track, lang, from); save(); } },
     });
     if (live && media.ctx) media.live = live;
   }
@@ -491,7 +492,7 @@ export function recTogglePause() {
   const n = noteById(rec.noteId);
   // Tạm dừng: ẩn cảnh báo micro im lặng, tiếp tục thì đếm lại từ 0
   media.micSilence = micSilenceStart(); rec.micWarn = ''; if (media.otherSilence) otherSilencePause(media.otherSilence);
-  if (media.live) { if (rec.paused) media.live.session.pause(); else media.live.session.resume(); }
+  if (media.live) { if (rec.paused) { media.live.sound?.end(); media.live.session.pause(); } else media.live.session.resume(); }
   if (rec.paused) { speechStop(); clearTimeout(rec.lineTimer); }
   else { media.lastVoice = Date.now(); if (n && /^browser/.test(n.tsource)) { if (!rec.micGone) speechStart(n, n.tsource === 'browser-local'); } else if (!n || n.tsource !== 'whisper-pending') scheduleLine(); }
   toast(rec.paused ? t('recording.paused') : t('recording.resumed'), 'info', 1800); render();
