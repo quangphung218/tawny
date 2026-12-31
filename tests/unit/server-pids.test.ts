@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -25,11 +25,14 @@ const start = async (f: string, a: string[]) => { const p = spawn(f, a, { stdio:
 const fresh = () => { dir = path.join(tmp, String(k++)); mkdirSync(dir); };
 const dead = (p: ChildProcess) => vi.waitFor(() => expect(alive(p)).toBe(false), { timeout: 3000 });
 
+/** Có nơi cấm chạy ps (ps là setuid, sandbox của macOS chặn): các ca so tiến trình thật bỏ qua ở đó. Trên GitHub Actions thì luôn chạy, không có ps là đỏ */
+const hasPs = !!process.env.GITHUB_ACTIONS || (() => { try { execFileSync('/bin/ps', ['-p', String(process.pid)], { stdio: 'ignore' }); return true; } catch { return false; } })();
+
 describe.runIf(process.platform !== 'win32')('server của lần chạy trước', () => {
   afterEach(() => { for (const p of all.splice(0)) p.kill('SIGKILL'); });
   afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 
-  it('app bị tắt đột ngột: lần mở sau dừng mọi server đã ghi lại, không đụng server người dùng tự chạy cùng binary', async () => {
+  it.runIf(hasPs)('app bị tắt đột ngột: lần mở sau dừng mọi server đã ghi lại, không đụng server người dùng tự chạy cùng binary', async () => {
     fresh(); const a = await boot(); const f = bin(); const llama = bin('llama-server');
     const mine: ChildProcess[] = [];
     for (const [b, port] of [[f, 17821], [f, 50001], [llama, 50002]] as const) { const t0 = Date.now(); const p = await start(b, args(port)); a.trackServer(p, b, args(port), t0); mine.push(p); }
@@ -45,7 +48,7 @@ describe.runIf(process.platform !== 'win32')('server của lần chạy trước
     a.trackServer(p, f, args(1)); a.trackServer(q, f, args(2)); await vi.waitFor(() => expect(list()).toHaveLength(2));
     p.kill('SIGKILL'); await vi.waitFor(() => expect(list().map(x => x.pid)).toEqual([q.pid]));
   });
-  it.each([
+  it.runIf(hasPs).each([
     ['pid đã cấp lại: bắt đầu vào lúc khác', { started: Date.now() - 3600_000 }],
     ['pid đã cấp lại: chương trình khác', { bin: '/Applications/Tawny.app/Contents/Resources/whisper/bin/whisper-server' }],
     ['pid đã cấp lại: cổng khác', { args: '-m /models/ggml-small.bin --host 127.0.0.1 --port 178' }],
@@ -59,6 +62,16 @@ describe.runIf(process.platform !== 'win32')('server của lần chạy trước
   });
   it.each([['không có file', null], ['file hỏng', '[{"pid":'], ['không phải danh sách', '{"pid":1}'], ['dòng thiếu trường', '[null,{"pid":1,"started":0,"bin":"x","args":"y"},{"pid":99999999}]'], ['không còn tiến trình', '[{"pid":99999999,"started":1,"bin":"/x","args":"-m y"}]']])('%s: app mở bình thường', async (_n, text) => {
     fresh(); if (text) writeFileSync(FILE(), text); await expect((await boot()).stopLeftServers()).resolves.toBeUndefined();
+  });
+  it('không được phép chạy ps (EPERM): app mở bình thường, không dừng gì, giữ danh sách cho lần mở sau', async () => {
+    fresh(); const f = bin(); const started = Date.now(); const p = await start(f, args(17821)); const old = { pid: p.pid, started, bin: f, args: args(17821).slice(0, 6).join(' ') };
+    writeFileSync(FILE(), JSON.stringify([old]));
+    vi.doMock('node:child_process', async real => ({ ...(await real<typeof import('node:child_process')>()), execFile: () => { throw Object.assign(new Error('spawn EPERM'), { code: 'EPERM' }); } }));
+    try {
+      const a = await boot(); await expect(a.stopLeftServers()).resolves.toBeUndefined(); expect(alive(p)).toBe(true); expect(list()).toEqual([old]);
+      // Server mới của lần này được ghi thêm, dòng cũ vẫn còn
+      const q = await start(f, args(2)); a.trackServer(q, f, args(2)); await vi.waitFor(() => expect(list().map(x => x.pid)).toEqual([p.pid, q.pid]));
+    } finally { vi.doUnmock('node:child_process'); }
   });
   /* Các ca trên chạy script (#!) nên ps hiện chương trình khác và không so được đường dẫn. App thật chạy binary: ba điều kiện đều phải khớp. */
   it('binary thật: khớp đường dẫn (có dấu cách, chữ có dấu), tham số và giờ bắt đầu thì là của mình; lệch một thứ thì không', async () => {

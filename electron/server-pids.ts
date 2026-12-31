@@ -64,12 +64,15 @@ export function sameServer(e: ServerEntry, p: Proc | undefined, wrapper = false)
 function look(pids: number[]): Promise<Proc[] | null> {
   return new Promise(resolve => {
     // LC_ALL: ps ở locale C đổi chữ có dấu trong đường dẫn thành mã
-    execFile('/bin/ps', ['-ww', '-o', 'pid=,etime=,command=', '-p', pids.join(',')], { env: childEnv({ LC_ALL: 'en_US.UTF-8' }), timeout: PS_LIMIT_MS, maxBuffer: 4 * 1024 * 1024 }, (err, out) => {
-      // Mã 1 và không có dòng nào: không pid nào còn chạy
-      if (err && !(err.code === 1 && !out.trim())) { resolve(null); return; }
-      const now = Date.now();
-      resolve(out.split('\n').flatMap(l => { const m = /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(l); return m ? [{ pid: Number(m[1]), started: now - etimeSeconds(m[2]) * 1000, command: m[3] }] : []; }));
-    });
+    // Không được phép chạy ps (EPERM, ví dụ trong sandbox) thì execFile ném lỗi ngay, không gọi callback
+    try {
+      execFile('/bin/ps', ['-ww', '-o', 'pid=,etime=,command=', '-p', pids.join(',')], { env: childEnv({ LC_ALL: 'en_US.UTF-8' }), timeout: PS_LIMIT_MS, maxBuffer: 4 * 1024 * 1024 }, (err, out) => {
+        // Mã 1 và không có dòng nào: không pid nào còn chạy
+        if (err && !(err.code === 1 && !out.trim())) { resolve(null); return; }
+        const now = Date.now();
+        resolve(out.split('\n').flatMap(l => { const m = /^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(l); return m ? [{ pid: Number(m[1]), started: now - etimeSeconds(m[2]) * 1000, command: m[3] }] : []; }));
+      });
+    } catch { resolve(null); }
   });
 }
 async function isScript(bin: string): Promise<boolean> {
