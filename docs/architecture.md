@@ -92,6 +92,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Audio recordings | IndexedDB database `tawny-audio` | `src/data/audio-db.ts` |
 | Recording in progress (crash safety, #303) | IndexedDB database `tawny-audio`: `pending-0`, `pending-1`… (5 seconds of audio each) and `pending-meta` (note, format, channels, seconds). Each part and `pending-meta` are written in one transaction. Data from 0.3.4 has no `pending-meta` | `src/recording/capture.ts`, `src/recording/recovery.ts` |
 | Encrypted API keys, Slack webhooks, Notion token | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |
+| Local servers that the app started (#400): pid, start time, path, arguments. At launch, main stops the servers of a run that ended suddenly | `<userData>/servers.json` | `electron/server-pids.ts` |
 | whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
 | Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log` | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts` |
 | Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |
