@@ -24,6 +24,8 @@ import { systemTrack, whisperTranscribe } from '../../src/transcript/whisper';
 type Parts = [number, number][];
 const words = (p: string, from: number, to: number) => Array.from({ length: Math.round((to - from) / SLOT) }, (_, i) => wordAt(p, Math.round(from / SLOT) + i));
 let n: any; let sent: { lang: string; seconds: number }[]; let speaks: (who: string, at: number) => 'vi' | 'en'; let bare = false;
+/** Câu mà whisper nghe không rõ khi hỏi riêng: xác suất thật của một câu Việt 2,8 giây */
+let faint: (at: number) => boolean = () => false;
 /** Chữ của mỗi track mà file có, và mẫu đã giải mã (có thể thiếu các khoảng gone) */
 function recording(seconds: number, me: Parts, them: Parts, gone: Parts = []) {
   const a = voice(seconds, me, 1), b = voice(seconds, them, 2); const voices = [{ ref: a, prefix: 'v' }, { ref: b, prefix: 'e' }]; const mic = hiss(a);
@@ -36,14 +38,14 @@ function recording(seconds: number, me: Parts, them: Parts, gone: Parts = []) {
     for (const src of full) for (let s = -RATE; s <= src.length && start < 0 && p >= 0; s++) { let i = 0; while (i < 60 && Math.abs((src[s + p + i] ?? 9) - pcm[p + i]) < 5e-5) i++; if (i === 60) start = s / RATE; }
     const got = p < 0 ? [] : hears(pcm, start, voices); const tongue = (g: { text: string; start: number }) => speaks(g.text.trim()[0], start + g.start); const langs = new Set(got.map(tongue)); const real = langs.has('vi') || !langs.size ? 'vi' : 'en';
     // Xác suất đo với whisper small: âm thanh lẫn hai thứ tiếng nghiêng hẳn về tiếng Việt
-    const probs = langs.size > 1 ? { vi: 0.955, en: 0.041 } : { vi: real === 'vi' ? 0.99 : 0.001, en: real === 'en' ? 0.99 : 0.001 }; const said = (g: { text: string; start: number }) => ((lang === 'auto' ? real : lang) === tongue(g) ? g.text : ' sai');
+    const probs = got.length && got.every(g => faint(start + g.start)) ? { vi: 0.07, en: 0.21 } : langs.size > 1 ? { vi: 0.955, en: 0.041 } : { vi: real === 'vi' ? 0.99 : 0.001, en: real === 'en' ? 0.99 : 0.001 }; const said = (g: { text: string; start: number }) => ((lang === 'auto' ? real : lang) === tongue(g) ? g.text : ' sai');
     // Segment tám chữ một, không kể im lặng; mốc token liền nhau
     const segments: any[] = []; for (let i = 0; i < got.length; i += 8) { const g = got.slice(i, i + 8); segments.push({ start: g[0].start, end: g[g.length - 1].end, text: g.map(said).join(''), ...(bare ? {} : { words: g.map((x, k) => ({ word: said(x), start: (i + k) * 0.4, end: (i + k + 1) * 0.4 })) }) }); }
     return new Response(JSON.stringify({ language: lang === 'auto' ? real : lang, language_probabilities: probs, segments }), { status: 200 });
   }));
   n = blankNote('Họp'); n.tsource = 'whisper-pending'; n.audio = { id: 'a-1', mime: 'audio/webm', size: 10, duration: seconds, createdAt: Date.now(), channels: 'mic+system' }; h.db.set('a-1', new Blob([webm(times(seconds, gone))])); state.notes.unshift(n);
 }
-beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; state.settings.languageFollowsUi = false; state.settings.language = 'vi'; h.db.clear(); sent = []; ui.tEdit = null; bare = false; speaks = () => 'vi'; aiCfg().stt.provider = 'local-stt'; if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (x: string) => x }); });
+beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; state.settings.languageFollowsUi = false; state.settings.language = 'vi'; h.db.clear(); sent = []; ui.tEdit = null; bare = false; faint = () => false; speaks = () => 'vi'; aiCfg().stt.provider = 'local-stt'; if (!globalThis.CSS?.escape) vi.stubGlobal('CSS', { escape: (x: string) => x }); });
 afterEach(() => { vi.unstubAllGlobals(); });
 const run = (opts = {}) => whisperTranscribe(n.id, { confirmed: true, bg: true, ...opts });
 const text = (who: string) => n.transcript.filter((l: TranscriptLine) => l[0] === who).flatMap((l: TranscriptLine) => l[1].split(' '));
@@ -110,6 +112,34 @@ describe('#393: người khác đổi tiếng giữa cuộc họp', { timeout: 6
     it(`chỗ đổi ${name}, chưa biết gì: đúng từng chữ`, async () => {
       speaks = (_w, at) => (at < turn === (first === 'en') ? 'en' : 'vi'); recording(90, [], parts); await run();
       expect(text(OTHER_SPEAKER)).toEqual(parts.flatMap(([a, b]) => words('e', a, b))); expect(n.trackLang.them).toHaveLength(2); expect(Math.abs(n.trackLang.them[1].from - turn)).toBeLessThan(1);
+    });
+  /** Câu 3 giây, nghỉ 1 giây; mỗi câu một thứ tiếng. Chép cả file khi chưa biết tiếng nào, trả các chữ bị mất hay sai */
+  const talk = async (count: number, lang: (at: number) => 'vi' | 'en') => {
+    const parts = Array.from({ length: count }, (_, i): [number, number] => [1 + i * 4, 4 + i * 4]); state.notes = []; sent = []; speaks = (_w, t) => lang(t); recording(2 + count * 4, [], parts); await run();
+    const got = new Set(text(OTHER_SPEAKER)); return parts.flatMap(([a, b]) => words('e', a, b)).filter(w => !got.has(w));
+  };
+  const spans = () => JSON.stringify(n.trackLang?.them.map((s: any) => [s.from, s.lang]));
+  for (const len of [2, 3]) it(`Anh, ${len} câu Việt, rồi lại Anh: phần giữa ở đâu cũng giữ đúng tiếng của nó`, { timeout: 180_000 }, async () => {
+    const bad: string[] = []; for (const at of [6, 7, 8, 11, 12]) { const from = 0.5 + at * 4, to = from + len * 4; const x = await talk(24, t => (t >= from && t < to ? 'vi' : 'en')); if (x.length) bad.push(`từ ${from}: sai ${x.length}, ${spans()}`); }
+    expect(bad).toEqual([]);
+  });
+  for (const [a, b] of [['en', 'vi'], ['vi', 'en']] as const) it(`${a} rồi ${b}: chỗ đổi ở câu nào cũng đúng, kể cả sát đầu và sát cuối`, { timeout: 180_000 }, async () => {
+    const bad: string[] = []; for (const at of [2, 6, 7, 8, 13, 14, 15, 17, 18]) { const x = await talk(20, t => (t < 0.5 + at * 4 ? a : b)); if (x.length) bad.push(`ở ${0.5 + at * 4}: sai ${x.length}, ${spans()}`); }
+    expect(bad).toEqual([]);
+  });
+  /* Phần ngắn ở đầu hay cuối bản ghi, khi tiếng đó còn xuất hiện ở chỗ khác gần đó: v, e là câu Việt, Anh; '?' là câu Anh nằm trọn trong một đoạn 30 giây nên app không thấy (giới hạn đã biết) */
+  const grid = (list: string, from = 4) => list.split('').map((l, i): [number, number, string] => [from + i * 4, from + i * 4 + 3, l]);
+  for (const [name, list, seconds] of [
+    ['cuối bản ghi, câu trước nằm vắt qua hai đoạn', grid('vvvvvvveeeeeee'), 59.5], ['cuối bản ghi, đoạn trước cũng có một câu tiếng Anh', grid('vvvvv?vvvee'), 49],
+    ['cuối bản ghi, sau một câu tiếng Việt', grid('eeeeeeeeeeevee'), 59.5], ['đầu bản ghi, đoạn sau cũng có tiếng Anh', [[1, 9, 'e'], ...grid('vvvvv??vvvvv', 12)], 60], ['đầu bản ghi, rồi một câu tiếng Việt', [[1, 9, 'e'], ...grid('veeeeeeeeeeee', 12)], 65],
+  ] as [string, [number, number, string][], number][]) it(`tiếng Anh ở ${name}: mọi câu khác đúng tiếng`, async () => {
+    const at = (t: number) => list.find(([a, b]) => t >= a - 0.2 && t < b + 0.2)?.[2]; speaks = (_w, t) => (at(t) === 'v' ? 'vi' : 'en'); recording(seconds, [], list.map(([a, b]): [number, number] => [a, b])); await run();
+    const got = new Set(text(OTHER_SPEAKER)); expect([list.filter(([a, b, l]) => l !== '?' && words('e', a, b).some(w => !got.has(w))), spans()]).toEqual([[], spans()]);
+  });
+  for (const [name, from, to, unclear, turn] of [['câu cuối của tiếng cũ', 'vi', 'en', 40, 44], ['câu thứ hai của tiếng mới', 'vi', 'en', 48, 44], ['câu cuối của tiếng cũ, Anh rồi Việt', 'en', 'vi', 40, 44], ['câu thứ hai của tiếng mới, Anh rồi Việt', 'en', 'vi', 48, 44], ['câu ngay sau phần mở đầu ngắn', 'en', 'vi', 8, 8]] as [string, 'vi' | 'en', 'vi' | 'en', number, number][])
+    it(`${name} nghe không rõ khi hỏi riêng: không câu nào bị chép sai tiếng`, async () => {
+      const parts: Parts = Array.from({ length: 22 }, (_, i) => [1 + i * 4, 4 + i * 4]); speaks = (_w, at) => (at < turn + 0.5 ? from : to); faint = at => at >= unclear && at < unclear + 4; recording(90, [], parts); await run();
+      expect(text(OTHER_SPEAKER)).toEqual(parts.flatMap(([a, b]) => words('e', a, b)));
     });
   it('chỉ một thứ tiếng: không gửi thêm request nào', async () => { speaks = () => 'vi'; recording(60, [], [[1, 8], [9, 17], [18, 27], [31, 40], [41, 57]]); await run(); expect(sent).toHaveLength(2); expect(n.trackLang.them).toEqual([{ from: 0, lang: 'vi', auto: true }]); });
   it('người dùng chọn ngôn ngữ từ giây 40: chép lại không ghi đè', async () => { recording(60, [], THEM); setTrackLang(n, 'them', 'en', 40); await run(); expect(n.trackLang.them.filter((x: any) => x.auto && x.from >= 40)).toEqual([]); expect(trackLang(n, 'them', 45)).toBe('en'); });

@@ -5,11 +5,12 @@ import { lockTrackLang, setTrackLang, trackLang, trackLangAuto, trackLangCuts, u
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { finishLive, LiveLangs } from '../../src/recording/live-tap';
+import { switchAt } from '../../src/transcript/lang-cut';
 import { SEG_RATE, type Segment, type Track } from '../../src/transcript/segmenter';
 
 /* #393: người khác đổi tiếng giữa cuộc họp. Chữ trực tiếp đúng thứ tiếng của từng câu, và lượt chép lại sau khi dừng không đổi phần đang đúng thành câu sai. */
 type L = 'vi' | 'en' | 'ja';
-const P: Record<string, Record<string, number>> = { vi: { vi: 0.95, en: 0.01 }, en: { en: 0.95, vi: 0.01 }, ja: { ja: 0.9, en: 0.04, vi: 0.005 }, heavy: { vi: 0.45, en: 0.2 }, unsure: { vi: 0.4, en: 0.35 } };
+const P: Record<string, Record<string, number>> = { vi: { vi: 0.95, en: 0.01 }, en: { en: 0.95, vi: 0.01 }, ja: { ja: 0.9, en: 0.04, vi: 0.005 }, heavy: { vi: 0.45, en: 0.2 }, unsure: { vi: 0.4, en: 0.35 }, faint: { vi: 0.07, en: 0.2 } };
 let n: any; let sent: string[];
 const app = (language: string, follows = true) => { state.settings.language = language; state.settings.languageFollowsUi = follows; n = blankNote('Họp'); n.recLang = language; n.audio = { channels: 'mic+system' }; sent = []; };
 const live = () => new LiveLangs({ lang: (t, at) => trackLang(n, t!, at), auto: (t, at) => trackLangAuto(n, t, at), lock: (t, l, from) => lockTrackLang(n, t, l, from) });
@@ -40,8 +41,8 @@ describe('đổi tiếng giữa cuộc họp', () => {
 
 describe('đoạn gửi kèm câu trước có một bộ xác suất chung', () => {
   /** Tiếng của từng khoảng nói; server nghe đoạn lẫn là tiếng Việt, như whisper small (0,955 và 0,041) */
-  const sound = (parts: [sec: number, lang: 'vi' | 'en'][]) => { const out: Float32Array[] = []; for (const [sec, lang] of parts) { out.push(Float32Array.from({ length: sec * SEG_RATE }, (_, i) => (lang === 'vi' ? 0.2 : -0.2) * (i % 2 ? 1 : 0.5)), new Float32Array(0.5 * SEG_RATE)); } const all = new Float32Array(out.reduce((k, x) => k + x.length, 0)); let o = 0; for (const x of out) { all.set(x, o); o += x.length; } return all; };
-  const server = async (l: LiveLangs, s: Segment, down = () => false) => { const text = (await l.ask(s, async (lang, pcm) => { if (down()) throw new Error('down'); const a = pcm || s.pcm; const vi = a.some(x => x > 0.05), en = a.some(x => x < -0.05); const p = vi && en ? { vi: 0.955, en: 0.041 } : vi ? P.vi : P.en; sent.push(lang); return { language: lang, language_probabilities: p, segments: [{ start: 0, end: 1, text: lang }] }; })).segments[0].text; return text as string; };
+  const sound = (parts: [sec: number, lang: 'vi' | 'en' | 'faint'][]) => { const out: Float32Array[] = []; for (const [sec, lang] of parts) { out.push(Float32Array.from({ length: sec * SEG_RATE }, (_, i) => ({ vi: 0.2, en: -0.2, faint: 0.04 })[lang] * (i % 2 ? 1 : 0.5)), new Float32Array(0.5 * SEG_RATE)); } const all = new Float32Array(out.reduce((k, x) => k + x.length, 0)); let o = 0; for (const x of out) { all.set(x, o); o += x.length; } return all; };
+  const server = async (l: LiveLangs, s: Segment, down = () => false) => { const text = (await l.ask(s, async (lang, pcm) => { if (down()) throw new Error('down'); const a = pcm || s.pcm; const vi = a.some(x => x > 0.05), en = a.some(x => x < -0.05); const p = vi && en ? { vi: 0.955, en: 0.041 } : vi ? P.vi : en ? P.en : P.faint; sent.push(lang); return { language: lang, language_probabilities: p, segments: [{ start: 0, end: 1, text: lang }] }; })).segments[0].text; return text as string; };
   const run = async (down = () => false) => {
     app('vi'); const l = live(); let at = 0; const put = async (parts: [number, 'vi' | 'en'][], own: number) => { const pcm = sound(parts); const overlap = pcm.length / SEG_RATE - own; await server(l, { track: 'them', start: at - overlap, pcm, ...(overlap ? { overlap, joined: true } : {}) }, down); at += own; };
     for (let i = 0; i < 8; i++) await put([[4, 'vi']], 4.5);
@@ -49,7 +50,23 @@ describe('đoạn gửi kèm câu trước có một bộ xác suất chung', ()
     await put([[4, 'vi'], [3, 'en']], 3.5); await put([[4, 'vi'], [3, 'en'], [3, 'en']], 3.5); await put([[3, 'en'], [3, 'en'], [3, 'en']], 3.5); await put([[4, 'en']], 4.5); return l;
   };
   it('dừng ghi: chỗ đổi lùi về đúng câu đầu của tiếng mới, và cả file được chép lại', async () => { const l = await run(); expect(trackLang(n, 'them', 37)).toBe('vi'); expect(await stop(l)).toMatchObject({ redo: true }); expect(Math.abs(trackLangCuts(n, 'them')[0] - 36)).toBeLessThan(0.2); expect([trackLang(n, 'them', 35), trackLang(n, 'them', 37), trackLang(n, 'them')]).toEqual(['vi', 'en', 'en']); });
+  it('câu cuối của tiếng cũ nghe không rõ (whisper thật: vi 0,07, en 0,2): chỗ đổi không dời, không chép lại', async () => {
+    app('vi'); const l = live(); let at = 0; const put = async (parts: [number, 'vi' | 'en' | 'faint'][], own: number) => { const pcm = sound(parts); const overlap = pcm.length / SEG_RATE - own; await server(l, { track: 'them', start: at - overlap, pcm, ...(overlap ? { overlap, joined: true } : {}) }); at += own; };
+    for (let i = 0; i < 8; i++) await put([[4, 'vi']], 4.5);
+    // Câu ở giây 36 gửi kèm câu trước nên nghe ra tiếng Việt; hỏi riêng câu đó thì không rõ
+    await put([[4, 'vi'], [3, 'faint']], 3.5); const asked = sent.length; for (let i = 0; i < 3; i++) await put([[4, 'en']], 4.5); const before = sent.length; expect(trackLangCuts(n, 'them')).toEqual([39.5]);
+    expect((await stop(l)).redo).toBeUndefined(); expect(trackLangCuts(n, 'them')).toEqual([39.5]); expect(sent.length).toBeGreaterThan(before); expect(asked).toBeLessThan(before);
+  });
   it('server không trả lời lúc dò: giữ chỗ đổi đã biết, dừng ghi vẫn xong', async () => { let down = false; const l = await run(() => down); down = true; expect((await stop(l)).ok).toBe(true); expect(trackLangCuts(n, 'them')).toEqual([43]); });
+});
+
+it('switchAt: đúng như xét lần lượt từng mẩu, với mọi dãy có một chỗ đổi và mẩu không rõ ở bất cứ đâu', async () => {
+  for (let count = 0; count <= 7; count++) for (let turn = 0; turn <= count; turn++) for (let mask = 0; mask < 2 ** count; mask++) {
+    const list = Array.from({ length: count }, (_, i) => (mask >> i & 1 ? (i % 2 ? 'faint' : 'unsure') : i < turn ? 'vi' : 'en')); const probe = async (i: number) => ({ language_probabilities: P[list[i]!] });
+    const first = list.indexOf('en'); const end = first < 0 ? count : first; const start = list.lastIndexOf('vi') + 1;
+    expect([list, await switchAt(count, probe, 'vi', 'en'), await switchAt(count, probe, 'vi', 'en', 'to')]).toEqual([list, end, start]);
+  }
+  let asked = 0; expect(await switchAt(8, async i => { asked++; return { language_probabilities: i < 5 ? P.vi : P.en }; }, 'vi', 'en')).toBe(5); expect(asked).toBeLessThanOrEqual(4);
 });
 
 describe('không đổi khi không chắc (#363)', () => {

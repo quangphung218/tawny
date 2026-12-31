@@ -283,7 +283,7 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
 
   1. Sau khi khoá ngôn ngữ, app vẫn đọc xác suất trong mỗi phản hồi. Việc này không tốn thêm request.
   2. App nghe rõ thứ tiếng khác (xác suất từ 0,75) đủ 3 giây liền thì mở phần mới từ câu đầu của dãy đó.
-  3. Một request có thể chứa hai thứ tiếng nhưng chỉ có một bộ xác suất. Khi đó `src/transcript/lang-cut.ts` chia âm thanh ở các khoảng nghỉ. App hỏi whisper từng mẩu theo cách chia đôi để tìm chỗ đổi.
+  3. Một request có thể chứa hai thứ tiếng nhưng chỉ có một bộ xác suất. Khi đó `src/transcript/lang-cut.ts` chia âm thanh ở các khoảng nghỉ. App hỏi whisper từng mẩu theo cách chia đôi để tìm chỗ đổi. Mẩu nghe không rõ (xác suất dưới 0,75) không dời chỗ đổi.
   4. Lúc ghi, app chỉ hỏi như vậy sau khi dừng, để không làm chậm chữ. Nếu chỗ đổi nằm sớm hơn, app chép lại cả file.
   5. `note.trackLang` giữ một mục cho mỗi phần. Ngôn ngữ người dùng đã chọn không bị ghi đè.
 - Lượt chép cả file gửi riêng từng track, nên lượt của người kia là im lặng. VAD bỏ im lặng đó, và một segment của whisper có thể chứa lời của hai lượt (#389). `src/transcript/turns.ts` chia segment như vậy:

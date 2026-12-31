@@ -1,5 +1,6 @@
 import { HOP, SEG_RATE } from './segmenter';
 import { hopLevels, speech } from './turns';
+import { CLEAR } from './lang-timeline';
 import { WHISPER_LANGS, type WhisperLang } from './whisper-lang';
 
 /* =====================================================================
@@ -38,9 +39,16 @@ export function langPieces(pcm: ArrayLike<number>, scale = 1): Piece[] {
 export function mixedLangs(data: any): boolean {
   const p = data?.language_probabilities || {}; return WHISPER_LANGS.map(l => Number(p[l]) || 0).sort((a, b) => b - a)[1]! >= MIXED;
 }
-/** Mẩu đầu tiên nói tiếng `to`, biết trước đó là tiếng `from`; bằng số mẩu khi không mẩu nào. probe: phản hồi của whisper cho mẩu thứ i */
-export async function switchAt(count: number, probe: (i: number) => Promise<any>, from: WhisperLang, to: WhisperLang): Promise<number> {
-  let lo = 0, hi = count;
-  while (lo < hi) { const mid = (lo + hi) >> 1; const p = (await probe(mid))?.language_probabilities || {}; if ((Number(p[to]) || 0) > (Number(p[from]) || 0)) hi = mid; else lo = mid + 1; }
-  return lo;
+/** Phản hồi này nghe rõ là tiếng lang. Mẩu không rõ hay có xác suất thấp ở cả hai tiếng (câu Việt 2,8 giây: vi 0,07, en 0,21), nên so hai số với nhau thì sai */
+export const clearly = (data: any, lang: WhisperLang) => (Number(data?.language_probabilities?.[lang]) || 0) >= CLEAR;
+/** Chỗ đổi từ tiếng `from` sang tiếng `to`: số thứ tự mẩu đầu tiên của phần mới; bằng số mẩu khi không mẩu nào rõ là tiếng `to`. Các mẩu phải có tối đa một chỗ đổi.
+    Mẩu nghe không rõ không quyết định gì: xét mẩu rõ gần nhất sau nó. Mẩu không rõ nằm ngay chỗ đổi thì thuộc phần `unsure`. probe: phản hồi của whisper cho mẩu thứ i */
+export async function switchAt(count: number, probe: (i: number) => Promise<any>, from: WhisperLang, to: WhisperLang, unsure: 'from' | 'to' = 'from'): Promise<number> {
+  let lo = 0, hi = count, first = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1; let k = mid; let old = false;
+    for (; k < hi; k++) { const data = await probe(k); if (clearly(data, to)) { first = k; break; } if (clearly(data, from)) { old = true; break; } }
+    if (old) lo = k + 1; else hi = mid;
+  }
+  return unsure === 'from' ? first : lo;
 }

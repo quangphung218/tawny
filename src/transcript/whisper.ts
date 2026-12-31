@@ -40,8 +40,8 @@ import { canDiarize, diarizeNote, shouldDiarize } from './diarize';
 import { liveTailBusy, mergeTurns, needsRedo } from './live';
 import { editedCount, editingLine, saveOpenEdit } from './edit';
 import { t } from '../i18n';
-import { langPieces, mixedLangs, type Piece, switchAt } from './lang-cut';
-import { CLEAR, LangTimeline } from './lang-timeline';
+import { clearly, langPieces, mixedLangs, type Piece, switchAt } from './lang-cut';
+import { LangTimeline } from './lang-timeline';
 import { hopLevels, splitTurns, type Turns, turnsOf } from './turns';
 import { type Gap, webmGaps } from './webm-gaps';
 import { DETECT_SECONDS, inferenceFields, langCode, lockedLang, pickLang, planLang, firstSpeech, heardLang, MIN_DETECT_S, type WhisperLang } from './whisper-lang';
@@ -301,15 +301,20 @@ async function findSwitches(src: Pcm, heardIn: { c: Chunk; part: { data: any } }
   const voiced = (p: Piece[]) => p.reduce((s, x) => s + x.voiced, 0);
   for (let i = 1; i < line.parts.length; i++) {
     const a = line.parts[i - 1].lang, b = line.parts[i]; const k = chunks.findIndex(c => c.from / RATE === b.from); if (k < 1) continue;
-    const p = [...await piecesOf(chunks[k - 1]), ...await piecesOf(chunks[k])]; const x = await switchAt(p.length, q => ask(p[q], a), a, b.lang);
-    if (x < p.length) line.move(i, p[x].from);
+    // Tiếng a có thể nằm ở cả hai phía của phần này (A, B, rồi lại A): bỏ các mẩu của phần trước nữa, và chỉ tìm tới mẩu đầu tiên rõ là tiếng mới trong đoạn đó
+    // Chia mẩu trên cả hai đoạn một lần: chỗ nối có thể nằm giữa câu, chia riêng thì nửa câu ngắn bị ghép vào câu tiếng khác
+    const since = line.parts[i - 1].from; const p = (await piecesOf({ from: chunks[k - 1].from, to: chunks[k].to })).filter(q => q.from >= since);
+    const heard = new Map<number, Promise<any>>(); const probe = (q: number) => heard.get(q) || heard.set(q, ask(p[q], a)).get(q)!;
+    let sure = p.findIndex(q => q.to > b.from); if (sure < 0) continue; while (sure < p.length && !clearly(await probe(sure), b.lang)) sure++;
+    if (sure < p.length) line.move(i, p[await switchAt(sure, probe, a, b.lang)].from);
   }
-  // Mẩu ở mép nói rõ một thứ tiếng khác, và phần đó đủ MIN_DETECT_S giây: một phần riêng
+  // Mẩu ở mép nói rõ một thứ tiếng khác, và phần đó đủ MIN_DETECT_S giây: một phần riêng. Đọc thêm đoạn bên cạnh để câu nằm ở chỗ nối hai đoạn còn nguyên
   const edge = async ({ c, part }: { c: Chunk; part: { data: any } }, tail: boolean) => {
     if (!mixedLangs(part.data)) return;
-    const p = await piecesOf(c); if (p.length < 2) return; const known = (tail ? line.parts.at(-1)! : line.parts[0]).lang;
-    const data = await ask(tail ? p.at(-1)! : p[0], known); const heard = heardLang(data); if (!heard || heard === known || !(Number(data.language_probabilities[heard]) >= CLEAR)) return;
-    const x = tail ? await switchAt(p.length, q => ask(p[q], known), known, heard) : await switchAt(p.length, q => ask(p[q], known), heard, known);
+    const all = await piecesOf(tail ? { from: (chunks.at(-2) || c).from, to: c.to } : { from: c.from, to: (chunks[1] || c).to });
+    const p = all.filter(x => (tail ? x.to > c.from / RATE && x.from >= line.parts.at(-1)!.from : x.from < c.to / RATE && x.from < (line.parts[1]?.from ?? Infinity))); if (p.length < 2) return; const known = (tail ? line.parts.at(-1)! : line.parts[0]).lang;
+    const data = await ask(tail ? p.at(-1)! : p[0], known); const heard = heardLang(data); if (!heard || heard === known || !clearly(data, heard)) return;
+    const x = tail ? await switchAt(p.length, q => ask(p[q], known), known, heard) : await switchAt(p.length, q => ask(p[q], known), heard, known, 'to');
     if (x > 0 && x < p.length && voiced(tail ? p.slice(x) : p.slice(0, x)) >= MIN_DETECT_S) line.split(p[x].from, heard, tail);
   };
   await edge(heardIn[0], false); await edge(heardIn.at(-1)!, true);

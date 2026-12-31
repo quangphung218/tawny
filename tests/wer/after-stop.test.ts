@@ -39,11 +39,17 @@ const TALK: Turn[] = [['me', 'vi', 'Chào anh, hôm nay mình bàn ba việc, m�
 const EN = ['Good morning everyone, let us get started.', 'Last week the team finished the login page.', 'The customer wants to see a demo on Friday.', 'Our server costs went up a lot this month.', 'We need to understand the reason before we buy more machines.', 'I agree, but we will not move the release date.'].map(t => ['them', 'en', t] as Turn);
 const VI = ['Tuần trước nhóm đã xong phần đăng nhập.', 'Khách hàng muốn xem bản thử vào thứ sáu.', 'Phần thanh toán còn hai lỗi chưa sửa.', 'Chi phí máy chủ tháng này tăng khá nhiều.', 'Chúng ta cần tìm hiểu nguyên nhân trước khi mua thêm.', 'Mình đồng ý, nhưng không lùi ngày phát hành.'].map(t => ['them', 'vi', t] as Turn);
 const ME: Turn[] = [['me', 'vi', 'Mời mọi người bắt đầu phần báo cáo.'], ['me', 'vi', 'Cảm ơn, mình nghe phần tiếp theo nhé.']];
+const MORE_VI = ['Hôm nay có tám người tham gia cuộc họp.', 'Bộ phận kinh doanh đã gửi báo cáo tháng mười.', 'Chúng ta sẽ xem lại kế hoạch vào tuần sau.', 'Phần mềm mới chạy ổn định hơn bản cũ.'].map(t => ['them', 'vi', t] as Turn);
+const MORE_EN = ['The new office will open at the beginning of June.', 'Please write down every question that you want to discuss.', 'Two people from the design team are on holiday this week.', 'The test results look much better than last month.', 'We still have to choose a supplier for the new screens.', 'Let me share the numbers from the last three weeks.'].map(t => ['them', 'en', t] as Turn);
 /** quiet: khoảng nghỉ giữa hai câu, giây (âm: nói chồng). file: bỏ ngôn ngữ nhận lúc ghi, như khi lời thoại trực tiếp lỗi */
 const CASES: { name: string; turns: Turn[]; quiet: number; file?: boolean }[] = [
   { name: '14 lượt, nghỉ 0,9 giây', turns: TALK, quiet: 0.9 }, { name: '14 lượt, nói chồng 1,2 giây', turns: TALK, quiet: -1.2 },
   { name: 'Anh rồi Việt, nghỉ 0,9 giây', turns: [ME[0]!, ...EN, ME[1]!, ...VI], quiet: 0.9 }, { name: 'Việt rồi Anh, nghỉ 0,9 giây', turns: [ME[0]!, ...VI, ME[1]!, ...EN], quiet: 0.9 },
   { name: 'Anh rồi Việt liền nhau, nghỉ 0,5 giây', turns: [ME[0]!, ...EN, ...VI], quiet: 0.5 }, { name: 'Việt rồi Anh liền nhau, nghỉ 0,5 giây', turns: [ME[0]!, ...VI, ...EN], quiet: 0.5 },
+  // Câu Việt ngay trước chỗ đổi: hỏi riêng thì whisper small không rõ tiếng gì (vi 0,07, en 0,21)
+  { name: 'Câu cuối trước chỗ đổi nghe không rõ, Việt rồi Anh, nghỉ 0,5 giây', turns: [ME[0]!, ...VI.filter((_, i) => i !== 3), ...MORE_VI.slice(0, 3), VI[3]!, ...EN], quiet: 0.5 },
+  // Phần tiếng Việt nằm ở nửa sau của đoạn 30 giây thứ hai, tiếng Anh ở cả hai phía
+  { name: 'chỉ chép cả file, Anh rồi Việt rồi Anh', turns: [ME[0]!, ...EN, ...MORE_EN, ...EN.slice(0, 2), ...MORE_VI.slice(0, 3), ...EN, ...MORE_EN], quiet: 0.5, file: true },
   { name: 'chỉ tiếng Anh', turns: [ME[0]!, ...EN], quiet: 0.9 }, { name: 'chỉ chép cả file, Anh rồi Việt', turns: [ME[0]!, ...EN.slice(0, 4), ...VI], quiet: 0.7, file: true },
 ];
 const DIR = path.join(tmpdir(), 'tawny-say'); mkdirSync(DIR, { recursive: true });
