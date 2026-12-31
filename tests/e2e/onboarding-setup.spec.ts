@@ -87,7 +87,7 @@ test('chưa có AI, không có Ollama: bấm Tóm tắt thì hộp Chưa có AI,
   await expect(modal.locator('[data-action="sum-after-pick"]')).toHaveAttribute('aria-disabled', 'true');
   await modal.getByRole('button', { name: 'Make a quick summary' }).click();
 
-  await expect(page.locator('.enh-local')).toContainText('Quick summary, no AI used.');
+  await expect(page.locator('.enh-noai')).toContainText('No AI wrote these minutes');
   await expect(page.locator('.enhanced')).toContainText('Nhóm thống nhất dồn ngân sách quý 4 sang kênh đối tác.');
   await page.goto('/#/tasks');
   await expect(page.locator('#view')).toContainText('Lan sẽ gửi báo giá đối tác trước thứ sáu.');

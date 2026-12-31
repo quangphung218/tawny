@@ -45,6 +45,7 @@ import './styles/trash.css';
 import './styles/voice.css';
 import './styles/screen-recording-live.css';
 import './styles/screen-strip.css'; // #351: dải cuộc họp, tờ biên bản và lời thoại của ghi chú đã xong
+import './styles/screen-decision.css'; // #394: câu gốc của quyết định, màn khi chưa có AI
 
 import { isDesktop } from './config/platform';
 import { state } from './core/state';

@@ -49,6 +49,38 @@ export function meeting(over: Record<string, any> = {}): Record<string, any> {
   };
 }
 
+/* ---------- Câu gốc của quyết định (#394): cuộc họp 6 phút 45, ba người, mỗi quyết định có câu thật trong lời thoại ----------
+   Tên người và nội dung là dữ liệu giả của ảnh trong issue. Câu ở 02:54 bắt đầu ở giây 174,7: dòng trước đó là của người khác. */
+export const BOOKING: Line[] = [
+  ['me', 'Chào mọi người, hôm nay mình xem ba phần: màn đặt bàn, ngày ra mắt và quảng cáo.', 2, 9], ['spk3', 'Em chia sẻ màn hình nhé.', 11, 14],
+  ['spk3', 'Phương án một là lịch cả tháng, phương án hai chỉ có 7 ngày tới.', 24, 33], ['spk2', 'I like option two, it is simpler for the shop owners.', 35, 41],
+  ['me', 'Khách lớn tuổi hay gọi điện, nên cần thêm số của cửa hàng.', 45, 52], ['spk3', 'Vâng, em thêm được.', 54, 57],
+  ['me', 'Mình chốt phương án hai nhé, lịch 7 ngày tới, thêm dòng gọi điện cho cửa hàng.', 67.2, 74.5], ['spk2', 'Great.', 76, 77],
+  ['spk2', 'The payment bug took two days, some customers were charged twice.', 88, 96], ['me', 'Lỗi đó phải thử lại với mạng chậm trước khi ra mắt.', 99, 106],
+  ['spk3', 'Tết năm nay rơi vào giữa tháng, cửa hàng nào cũng bận.', 129, 137], ['spk2', 'So we should not launch before the holiday.', 160, 171.5],
+  ['me', 'Vậy mình chốt ra mắt ngày 20-14 tháng 2, không ra mắt trước Tết nữa.', 174.7, 182.4], ['spk3', 'Vâng ạ.', 184, 185],
+  ['spk3', 'Quảng cáo thì em có bốn ý tưởng.', 240, 246], ['me', 'Vậy lần này mình thử nhỏ trước, chạy hai mẫu quảng cáo trong một tuần, mỗi mẫu 5 triệu.', 298, 306.5],
+  ['spk2', '10 million for the test, and we keep the rest until we see the result.', 309, 316], ['me', 'Mình chốt chạy thử hai mẫu quảng cáo, tổng cộng 10 triệu, phần còn lại giữ lại.', 331, 339.5],
+  ['spk3', 'Em gửi hai mẫu vào thứ Tư.', 342, 346], ['me', 'Cảm ơn mọi người.', 398, 401],
+];
+export const BOOKED = ['Màn đặt bàn dùng phương án hai: lịch 7 ngày tới, thêm dòng gọi điện', 'Ra mắt ngày 24/02, sau Tết một tuần', 'Chạy thử hai mẫu quảng cáo, tổng cộng 10 triệu đồng'];
+export function booking(over: Record<string, any> = {}): Record<string, any> {
+  return {
+    id: ID, title: 'Họp dự án app Đặt Bàn', date: '2026-12-30', start: '09:17', end: '09:24', calendar: false, attendees: ['me', 'spk2', 'spk3'], folder: '', tags: [], template: 'general', raw: '', duration: 7,
+    tsource: 'whisper-local', whisper: { lang: 'vi', model: 'base' }, transcript: BOOKING.map(l => [...l]), audio: { id: 'a-booking', duration: 405, size: 3_200_000, mime: 'audio/wav', at: 1 }, speakers: { spk2: 'Daniel Reed', spk3: 'Sarah Lin' }, marks: [],
+    enhanced: {
+      summary: 'Cả nhóm chọn màn đặt bàn 7 ngày, dời ngày ra mắt qua Tết và chạy thử quảng cáo ở mức nhỏ.', points: [], decisions: [...BOOKED],
+      actions: [{ text: 'Hoàn thành thiết kế màn đặt bàn', owner: 'spk3', due: '2027-01-06', done: false }, { text: 'Chuẩn bị hai mẫu quảng cáo', owner: 'spk3', due: '2027-01-10', done: false }, { text: 'Sửa lỗi trừ tiền hai lần, thử 300 lần khi mạng chậm', owner: 'spk2', due: '2027-01-08', done: false }, { text: 'Viết thư cho các chủ cửa hàng', owner: 'me', due: '2026-12-31', done: false }, { text: 'Hỏi chị Hương về hợp đồng', owner: 'me', due: '2026-12-31', done: false }],
+      questions: ['Có cần tổng đài cho khách lớn tuổi không?'], times: { decisions: [67, 174, 331], points: [], actions: [null, null, null, null, null], questions: [null] }, by: { provider: 'ollama', model: 'qwen3:8b', at: 1 },
+    },
+    ...over,
+  };
+}
+/** Cùng cuộc họp, tóm tắt nhanh khi chưa chọn AI (ai/local-summary.ts): các câu chép nguyên */
+export const quickBooking = (over: Record<string, any> = {}) => booking({ enhanced: {
+  summary: BOOKING[0]![1], points: [], decisions: [BOOKING[6]![1], BOOKING[12]![1], BOOKING[17]![1]], actions: [{ text: BOOKING[18]![1], owner: 'spk3', done: false }], questions: [],
+  times: { decisions: [67.2, 174.7, 331], points: [], actions: [342], questions: [] }, by: { provider: 'local', model: '', at: 1 } }, ...over });
+
 export interface OpenOptions { lang?: 'vi' | 'en'; theme?: 'light' | 'dark'; motion?: 'reduce' | 'no-preference'; hash?: string; settings?: Record<string, any>;
   /** Kho IndexedDB có file ghi âm thật (im lặng) dài bằng audio.duration; false: ghi chú trỏ tới file không còn */ sound?: boolean; notes?: Record<string, any>[]; folders?: any[] }
 

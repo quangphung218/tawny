@@ -232,11 +232,12 @@ test.describe('lưới 28 px trong Bản tóm tắt', () => {
 });
 
 test.describe('dòng báo trong Bản tóm tắt (.enh-local)', () => {
+  // Dòng báo ở đây là "lời thoại đã sửa" (#394 đổi dòng "chưa dùng AI" thành cả màn riêng).
   // #217 review: padding trên dưới 0 làm chữ và nút sát viền 1 px. Giữ khoảng ≥ 6 px và chiều cao bội số 28 px (lưới không lệch)
   for (const [w, h] of [[1280, 820], [360, 640]] as const) for (const p of ['dotted', 'ruled'] as const) {
     test(`${w}×${h} ${p}: con đầu cách viền ≥ 6 px, khung cao bội số 28 px`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
-      await open(page, '#/note/' + NOTE, paperPrep(p) + `const n = s.notes.find(n => n.id === ${JSON.stringify(NOTE)}); n.enhanced.by = { provider: 'local' };`);
+      await open(page, '#/note/' + NOTE, paperPrep(p) + `const n = s.notes.find(n => n.id === ${JSON.stringify(NOTE)}); n.vActive = 'v1'; n.versions = [{ id: 'v1', at: 1, provider: 'ollama', model: 'q', seconds: 1, edited: false, data: null }]; n.tStale = { v: 'v1', lines: 9 };`);
       await page.locator('[data-value="enhanced"]:visible').click();
       const box = page.locator('.enhanced > .enh-local').first();
       await expect(box).toBeVisible();
