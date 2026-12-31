@@ -40,7 +40,11 @@ import { canDiarize, diarizeNote, shouldDiarize } from './diarize';
 import { liveTailBusy, mergeTurns, needsRedo } from './live';
 import { editedCount, editingLine, saveOpenEdit } from './edit';
 import { t } from '../i18n';
-import { DETECT_SECONDS, inferenceFields, langCode, LangVote, lockedLang, pickLang, planLang, firstSpeech, type WhisperLang } from './whisper-lang';
+import { clearly, langPieces, mixedLangs, type Piece, switchAt } from './lang-cut';
+import { LangTimeline } from './lang-timeline';
+import { hopLevels, splitTurns, type Turns, turnsOf } from './turns';
+import { type Gap, webmGaps } from './webm-gaps';
+import { DETECT_SECONDS, inferenceFields, langCode, lockedLang, pickLang, planLang, firstSpeech, heardLang, MIN_DETECT_S, type WhisperLang } from './whisper-lang';
 
 /* ---------- whisper.cpp chạy trên máy: tạo lời thoại thật từ file ghi âm ---------- */
 export const WHISPER_CMD = './build/bin/whisper-server -m models/ggml-large-v3-turbo.bin --host 127.0.0.1 --port 17821';
@@ -53,15 +57,21 @@ export function usesWhisper() { return aiCfg().stt.provider === 'local-stt'; }
    thì quay về đường cũ: giải mã ở tần số mặc định rồi lấy mẫu lại bằng OfflineAudioContext.
    onLead: nhận WAV DETECT_SECONDS giây bắt đầu ở chỗ có tiếng đầu tiên, để dò ngôn ngữ (#63). */
 export async function toWav16k(blob, onLead?: (wav: Blob) => void) { return monoWav(await decode16k(blob), onLead); }
-async function decode16k(blob: Blob): Promise<AudioBuffer> {
+/** Bản đã giải mã. gaps: chỗ mất âm thanh lúc ghi (webm-gaps.ts, #404), mono16k chèn im lặng ở đó để mẫu thứ i đúng là giây i / RATE của file */
+interface Decoded { audio: AudioBuffer; gaps: Gap[] }
+async function decode16k(blob: Blob): Promise<Decoded> {
   const AC = window.AudioContext || (window as any).webkitAudioContext;
   let ctx; try { ctx = new AC({ sampleRate: RATE }); } catch (e) { ctx = new AC(); }
-  try { return await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { ctx.close().catch(() => {}); }
+  try {
+    // Đọc mốc trước: decodeAudioData lấy luôn bộ nhớ của file
+    const file = await blob.arrayBuffer(); const gaps = webmGaps(file);
+    return { audio: await ctx.decodeAudioData(file), gaps };
+  } finally { ctx.close().catch(() => {}); }
 }
 const RATE = 16000;
 type Samples = { n: number; at: (i: number) => number };
 const leadWav = ({ n, at }: Samples) => { const s0 = firstSpeech(n, at, RATE); return wavBlob(Math.min(n - s0, DETECT_SECONDS * RATE), RATE, i => at(s0 + i)); };
-async function monoWav(audio: AudioBuffer, onLead?: (wav: Blob) => void) {
+async function monoWav(audio: Decoded, onLead?: (wav: Blob) => void) {
   const m = await mono16k(audio);
   if (onLead) onLead(leadWav(m));
   return wavBlob(m.n, RATE, m.at);
@@ -70,22 +80,35 @@ async function monoWav(audio: AudioBuffer, onLead?: (wav: Blob) => void) {
 const sysTrack = (s: Samples) => ({ wav: wavBytes(s.n, RATE, s.at), seconds: s.n / RATE });
 /** Giải mã file 'mic+system' chỉ để lấy kênh máy */
 export async function systemTrack(blob: Blob) {
-  const audio = await decode16k(blob); if (audio.numberOfChannels < 2) throw new Error('mono');
-  return sysTrack(await mono16k(audio, 1));
+  const got = await decode16k(blob); if (got.audio.numberOfChannels < 2) throw new Error('mono');
+  return sysTrack(await mono16k(got, 1));
 }
 /** Hai track của file 'mic+system' (#287), đã tắt tiếng phần kênh kia lọt vào (transcript/bleed.ts) */
-async function trackWavs(audio: AudioBuffer, onSystem?: (s: { wav: Uint8Array; seconds: number }) => void): Promise<{ track: Track; wav: Blob; echo: Bleed }[]> {
+async function trackWavs(audio: Decoded, onSystem?: (s: { wav: Uint8Array; seconds: number }) => void): Promise<{ track: Track; wav: Blob; echo: Bleed; turns: Turns }[]> {
   const raw: Record<Track, Samples> = { me: await mono16k(audio, 0), them: await mono16k(audio, 1) };
   if (onSystem) onSystem(sysTrack(raw.them));
   const mutes = await trackMutes(raw.me.at, raw.them.at, raw.me.n);
-  return (['them', 'me'] as const).map(track => {
-    const s: Samples = { n: raw[track].n, at: i => (mutes[track][Math.floor(i / HOP)] ? 0 : raw[track].at(i)) };
-    return { track, wav: wavBlob(s.n, RATE, s.at), echo: mutes.echo };
-  });
+  const heard = (track: Track): Samples => ({ n: raw[track].n, at: i => (mutes[track][Math.floor(i / HOP)] ? 0 : raw[track].at(i)) });
+  const me = heard('me'), them = heard('them'); const turns = turnsOf({ me: hopLevels(me.n, me.at), them: hopLevels(them.n, them.at) });
+  return ([['them', them], ['me', me]] as const).map(([track, s]) => ({ track, wav: wavBlob(s.n, RATE, s.at), echo: mutes.echo, turns: turns[track] }));
 }
 /* Mẫu 16 kHz mono từ bản đã giải mã: channel thì lấy riêng kênh đó, không thì trộn đều các kênh. Đã ở 16 kHz thì đọc thẳng,
    không chép thêm mảng; khác thì lấy mẫu lại bằng OfflineAudioContext. */
-async function mono16k(audio, channel?: number): Promise<Samples> {
+async function mono16k({ audio, gaps }: Decoded, channel?: number): Promise<Samples> { return withGaps(await samples16k(audio, channel), gaps); }
+/** Chèn im lặng vào các chỗ mất âm thanh. Không chép mẫu: file dài vài giờ */
+function withGaps(s: Samples, gaps: Gap[]): Samples {
+  if (!gaps.length) return s;
+  // Đoạn có mẫu thứ k: bắt đầu ở mẫu `to` của bản đã chèn, lấy từ mẫu `from` của bản đã giải mã
+  const parts = [{ to: 0, from: 0 }]; let added = 0;
+  for (const g of gaps) { const from = Math.min(s.n, Math.round(g.at * RATE)); added += Math.round(g.len * RATE); parts.push({ to: from + added, from }); }
+  let k = 0;
+  return { n: s.n + added, at: i => {
+    // Nơi gọi đọc gần như theo thứ tự, nên đoạn vừa dùng hầu như luôn đúng
+    while (k && i < parts[k].to) k--; while (k + 1 < parts.length && i >= parts[k + 1].to) k++;
+    const x = parts[k].from + i - parts[k].to; return x < (parts[k + 1]?.from ?? s.n) ? s.at(x) : 0;
+  } };
+}
+async function samples16k(audio, channel?: number): Promise<Samples> {
   const rate = RATE;
   const chans = []; if (channel == null) for (let c = 0; c < audio.numberOfChannels; c++) chans.push(audio.getChannelData(c)); else chans.push(audio.getChannelData(channel));
   if (audio.sampleRate === rate) return { n: audio.length, at: i => { let s = 0; for (const ch of chans) s += ch[i]; return s / chans.length; } };
@@ -266,9 +289,45 @@ export function partText(done: number, total: number, msLeft: number | null) {
   const min = Math.round(msLeft / 60000);
   return min < 1 ? t('transcript.whisper.partLeftShort', { part, total }) : t('transcript.whisper.partLeft', { part, total, min });
 }
+/** Tìm đúng giây track đổi tiếng (#393). line chỉ biết chỗ đổi theo đầu đoạn, mà đoạn dài tới 30 giây. Trước mỗi chỗ đổi: hỏi từng mẩu của đoạn ngay
+    trước và đoạn đó. Đầu và cuối track không có đoạn bên cạnh để so, nên hỏi thêm mẩu đầu và mẩu cuối khi xác suất cho thấy có hai thứ tiếng. Trả các giây phải cắt. */
+async function findSwitches(src: Pcm, heardIn: { c: Chunk; part: { data: any } }[], line: LangTimeline, send: (c: Chunk, lang: WhisperLang) => Promise<any>, readError: (e: unknown) => never): Promise<number[]> {
+  const chunks = heardIn.map(x => x.c);
+  const piecesOf = async (c: Chunk): Promise<Piece[]> => {
+    const b = await src.read(c.from, c.to).catch(readError); const at = c.from / RATE;
+    return langPieces(new Int16Array(b.buffer, b.byteOffset, b.byteLength >> 1), 1 / 32768).map(p => ({ ...p, from: p.from + at, to: p.to + at }));
+  };
+  const ask = (p: Piece, lang: WhisperLang) => send({ from: Math.round(p.from * RATE), to: Math.round(p.to * RATE) }, lang);
+  const voiced = (p: Piece[]) => p.reduce((s, x) => s + x.voiced, 0);
+  for (let i = 1; i < line.parts.length; i++) {
+    const a = line.parts[i - 1].lang, b = line.parts[i]; const k = chunks.findIndex(c => c.from / RATE === b.from); if (k < 1) continue;
+    // Tiếng a có thể nằm ở cả hai phía của phần này (A, B, rồi lại A): bỏ các mẩu của phần trước nữa, và chỉ tìm tới mẩu đầu tiên rõ là tiếng mới trong đoạn đó
+    // Chia mẩu trên các đoạn liền nhau một lần, kể cả đoạn kế tiếp: chỗ nối có thể nằm giữa câu, chia riêng thì nửa câu ngắn bị ghép vào câu tiếng khác
+    const since = line.parts[i - 1].from; const p = (await piecesOf({ from: chunks[k - 1].from, to: (chunks[k + 1] || chunks[k]).to })).filter(q => q.from >= since && q.from < chunks[k].to / RATE);
+    const heard = new Map<number, Promise<any>>(); const probe = (q: number) => heard.get(q) || heard.set(q, ask(p[q], a)).get(q)!;
+    let sure = p.findIndex(q => q.to > b.from); if (sure < 0) continue; while (sure < p.length && !clearly(await probe(sure), b.lang)) sure++;
+    if (sure < p.length) line.move(i, p[await switchAt(sure, probe, a, b.lang)].from);
+  }
+  // Mẩu ở mép nói rõ một thứ tiếng khác, và phần đó đủ MIN_DETECT_S giây: một phần riêng. Đọc thêm đoạn bên cạnh để câu nằm ở chỗ nối hai đoạn còn nguyên
+  const edge = async ({ c, part }: { c: Chunk; part: { data: any } }, tail: boolean) => {
+    const known = (tail ? line.parts.at(-1)! : line.parts[0]).lang; const whole = heardLang(part.data);
+    // Cả đoạn ở mép rõ là tiếng khác thì cũng phải tìm: một đoạn chưa đủ để line đổi tiếng, và chỗ đổi có thể nằm trong đoạn bên cạnh
+    const mixed = mixedLangs(part.data); if (!mixed && (!whole || whole === known || !clearly(part.data, whole))) return;
+    const all = await piecesOf(tail ? { from: (chunks.at(-2) || c).from, to: c.to } : { from: c.from, to: (chunks[1] || c).to });
+    // Đoạn ở mép chỉ có một mẩu mà nghe không rõ: hỏi riêng mẩu đó cũng không rõ hơn
+    if (mixed && all.filter(x => (tail ? x.to > c.from / RATE : x.from < c.to / RATE)).length < 2) return;
+    // Xếp từ phía trong ra mép: switchAt xét từ mép vào và dừng ở câu đầu tiên của tiếng đã biết
+    const p = tail ? all.filter(x => x.from >= line.parts.at(-1)!.from) : all.filter(x => x.from < (line.parts[1]?.from ?? Infinity)).reverse(); if (p.length < 2) return;
+    const data = await ask(p.at(-1)!, known); const heard = heardLang(data); if (!heard || heard === known || !clearly(data, heard)) return;
+    const x = await switchAt(p.length, async q => (q === p.length - 1 ? data : ask(p[q], known)), known, heard);
+    if (x > 0 && x < p.length && voiced(p.slice(x)) >= MIN_DETECT_S) line.split(p[tail ? x : x - 1].from, heard, tail);
+  };
+  await edge(heardIn[0], false); await edge(heardIn.at(-1)!, true);
+  return line.parts.map(p => p.from).filter(x => x > 0);
+}
 let jobSeq = 0;
 /** Một lượt nghe: cả file, hoặc một track của bản ghi hai kênh (#287). lead: đoạn để dò ngôn ngữ, chỉ có ở file một kênh */
-interface Source { track?: Track; pcm: Pcm; lead: Blob | null; echo?: Bleed }
+interface Source { track?: Track; pcm: Pcm; lead: Blob | null; echo?: Bleed; turns?: Turns }
 const wavPcm = (wav: Blob) => blobPcm(wav, { offset: 44, bytes: wav.size - 44 });
 /** Nguồn PCM của file ghi âm (#224). File 'mic+system': giải mã cả file trong renderer rồi tách hai track. Còn lại: WAV 16 kHz mono đọc thẳng; bản desktop có tawny-helper thì giải mã theo luồng ở tiến trình con;
     helper không dùng được (bản web, helper cũ, webm/ogg) thì toWav16k. */
@@ -292,7 +351,7 @@ async function openPcm(n, blob: Blob, signal: AbortSignal, cb: { sys?: (s: { wav
   const max = importMaxBytes({ type: n.audio.mime, name: n.audio.name || '' }, false);
   if (n.audio.imported && blob.size > max) throw new TooBigError(max);
   const audio = await decode16k(blob);
-  if (n.audio.channels === 'mic+system' && audio.numberOfChannels >= 2) return (await trackWavs(audio, cb.sys)).map(({ wav, ...x }) => ({ ...x, pcm: wavPcm(wav), lead: null }));
+  if (n.audio.channels === 'mic+system' && audio.audio.numberOfChannels >= 2) return (await trackWavs(audio, cb.sys)).map(({ wav, ...x }) => ({ ...x, pcm: wavPcm(wav), lead: null }));
   let leadBlob: Blob | null = null;
   const wav = await monoWav(audio, cb.lead ? b => { leadBlob = b; } : undefined);
   return [{ pcm: wavPcm(wav), lead: leadBlob }];
@@ -410,8 +469,8 @@ async function runWhisper(n, opts: Record<string, any>) {
     let lang: WhisperLang | 'auto' = plan === 'detect' ? 'auto' : plan;
     // Ghi chú hai kênh tạo trước khi có trackLang: ngôn ngữ đã khoá nằm ở n.whisper, dùng cho cả hai track
     const oldLock = !opts.detect && !n.trackLang && noteLang(n) === 'auto' ? lockedLang(n.whisper) : '';
-    /** Lượt chép của từng nguồn. lang: ngôn ngữ đã khoá hay nghe được ở track này; parts: kết quả theo thứ tự các đoạn không giữ lại trong plans */
-    const jobs: { src: Source; old: ReturnType<typeof old>; plans: KeptChunk[]; todo: KeptChunk[]; lang: WhisperLang | 'auto'; parts: { at: number; data: any }[] }[] = [];
+    /** Lượt chép của từng nguồn. lang: ngôn ngữ đã khoá ở track này; heard: ngôn ngữ nghe được, theo thời gian (#393); parts: kết quả theo thứ tự các đoạn không giữ lại trong plans */
+    const jobs: { src: Source; old: ReturnType<typeof old>; plans: KeptChunk[]; todo: KeptChunk[]; lang: WhisperLang | 'auto'; heard?: LangTimeline; parts: { at: number; data: any }[] }[] = [];
     wjob.inflight++;
     try {
       // Bản desktop chia file thành đoạn ≤ 30 giây (#61): giữa hai đoạn, đoạn của lời thoại trực tiếp được gửi trước (whisper-gate.ts).
@@ -458,7 +517,7 @@ async function runWhisper(n, opts: Record<string, any>) {
         // Biến riêng: không đổi lang, để lượt dò lỗi không khoá ngôn ngữ cho ghi chú (n.whisper.auto)
         let heard: WhisperLang | 'auto' = track ? j.lang : lang;
         // Cuộc họp có ngôn ngữ mà track này vẫn phải dò: "Người khác" với cài đặt mặc định (#363)
-        const vote = new LangVote(langCode(noteLang(n))); const guessed: { c: KeptChunk; part: { at: number; data: any }; lang: string }[] = [];
+        const line = new LangTimeline(langCode(noteLang(n))); const guessed: { c: KeptChunk; part: { at: number; data: any }; lang: string }[] = [];
         const spokenS = (d: any) => d.segments.reduce((s: number, x: any) => s + Math.max(0.1, (x.end - x.start) || 0), 0);
         const send = async (c: KeptChunk, chunkLang: WhisperLang | 'auto') => {
           // File ghi âm bị xoá hay thay giữa chừng: dừng ngay, không chép tiếp file cũ
@@ -474,15 +533,23 @@ async function runWhisper(n, opts: Record<string, any>) {
         };
         for (const c of j.todo) {
           const set = track ? langOf(track, c) : 'auto'; const chunkLang = set === 'auto' ? heard : set;
-          // Track chưa biết ngôn ngữ: nghe tới khi đủ 30 giây có lời, như LiveLangs.ask
-          const got = track && chunkLang === 'auto' ? await vote.hear(l => send(c, l), spokenS, c.to - c.from > CHUNK_S * RATE) : { data: await send(c, chunkLang), lang: null };
+          // Track chưa biết ngôn ngữ: nghe ở từng đoạn, như LiveLangs.ask
+          const got = track && chunkLang === 'auto' ? await line.hear(l => send(c, l), c.from / RATE, spokenS, c.to - c.from > CHUNK_S * RATE) : { data: await send(c, chunkLang), lang: null };
           const part = { at: c.from / RATE, data: got.data }; j.parts.push(part); sent++;
-          if (got.lang !== null) { guessed.push({ c, part, lang: got.lang }); if (vote.done) heard = vote.pick; }
+          if (got.lang !== null) guessed.push({ c, part, lang: got.lang });
           else if (chunkLang === 'auto' && !track) heard = langCode(part.data?.language) || 'auto';
           tick();
         }
-        // Đoạn server đã chép bằng ngôn ngữ khác ngôn ngữ nghe được ở cả track: chép lại đoạn đó
-        if (guessed.length) { j.lang = vote.pick; for (const g of guessed) if (g.lang !== j.lang) g.part.data = await send(g.c, j.lang); }
+        // Đoạn server đã chép bằng ngôn ngữ khác ngôn ngữ của phần chứa nó: chép lại đoạn đó
+        if (guessed.length) {
+          line.settle(); const cuts = isDesktop() ? await findSwitches(src, guessed, line, send, readError) : []; j.heard = line;
+          for (const g of guessed) {
+            const subs = cutChunks([g.c], cuts); const want = (c: Chunk) => line.at(langSecond(c));
+            if (subs.length === 1) { if (g.lang !== want(g.c)) g.part.data = await send(g.c, want(g.c)); continue; }
+            const parts: { at: number; data: any }[] = []; for (const c of subs) parts.push({ at: (c.from - g.c.from) / RATE, data: await send(c, want(c)) });
+            g.part.data = mergeChunks(parts);
+          }
+        }
         // Không nghe được lời nào để nhận: ngôn ngữ cuộc họp (cuộc họp để Tự nhận diện thì vẫn chưa biết)
         else if (track && j.lang === 'auto') j.lang = langCode(noteLang(n)) || 'auto';
       }
@@ -504,7 +571,7 @@ async function runWhisper(n, opts: Record<string, any>) {
       const runs: { at: number; data: any }[][] = []; let seam = -1; let next = 0; const who = speakerOf(j.src.track);
       j.plans.forEach((c, i) => { if (c.live) return; if (!i || j.plans[i - 1].live) { if (i && j.plans[i - 1].to > c.from) seam = runs.length; runs.push([]); } if (j.todo.includes(c)) runs[runs.length - 1].push(j.parts[next++]); });
       // Dãy bắt đầu trước until (seam): bỏ chữ đã có ở cuối lời thoại trực tiếp
-      return runs.flatMap((x, i) => { const l = whisperLines(join(x), who); return i === seam ? dropOverlap(l, liveLines(j.plans, linesNow(j.src.track)).at(-1)?.[1] || '', j.old.until).lines : l; });
+      return runs.flatMap((x, i) => { const l = whisperLines(splitTurns(join(x), j.src.turns), who); return i === seam ? dropOverlap(l, liveLines(j.plans, linesNow(j.src.track)).at(-1)?.[1] || '', j.old.until).lines : l; });
     };
     const byTime = (a: TranscriptLine, b: TranscriptLine) => (a[2] ?? 0) - (b[2] ?? 0);
     const heardLines = jobs.map(linesOf); 
@@ -532,7 +599,7 @@ async function runWhisper(n, opts: Record<string, any>) {
     // lang: mã vi/en, ưu tiên ngôn ngữ server báo như trước (ai/prompts.ts meetingLang đọc để chọn ngôn ngữ tóm tắt). Cài đặt Tự nhận diện: auto: true khoá ngôn ngữ cho ghi chú (dò ra, hoặc người dùng
     // chọn lại bằng nút Chép lại bằng …), lần chạy sau dùng lại, không dò lại
     if (opts.detect) delete n.trackLang;
-    if (two) for (const j of jobs) { const tr = j.src.track!; if (langCode(opts.lang)) setTrackLang(n, tr, langCode(opts.lang) as WhisperLang); else if (j.lang !== 'auto' && trackLang(n, tr, 0) === 'auto') lockTrackLang(n, tr, j.lang); else dropAutoLang(n, tr); }
+    if (two) for (const j of jobs) { const tr = j.src.track!; if (langCode(opts.lang)) setTrackLang(n, tr, langCode(opts.lang) as WhisperLang); else if ((j.heard || j.lang !== 'auto') && trackLang(n, tr, 0) === 'auto') for (const p of j.heard?.parts || [{ from: 0, lang: j.lang as WhisperLang }]) lockTrackLang(n, tr, p.lang, p.from); else dropAutoLang(n, tr); }
     // Hai track: ngôn ngữ server báo ở lời của "Bạn"; đoạn không có lời thì ngôn ngữ báo về không đúng
     const main = two ? langCode(jobs.find(j => j.src.track === 'me')?.parts.filter(spoke).at(-1)?.data?.language) || langCode(mainLang(n)) : '';
     n.whisper = { at: Date.now(), model: data.model || '', seconds: Math.round((Date.now() - t0) / 1000), lang: main || langCode(data.language) || (lang === 'auto' ? data.language || 'auto' : lang), ...(two ? (trackLangAuto(n, 'me') ? { auto: true } : {}) : state.settings.language === 'auto' && lang !== 'auto' ? { auto: true } : {}), ...(langCode(opts.lang) ? { chosen: true } : {}) };
