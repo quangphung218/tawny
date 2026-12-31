@@ -6,7 +6,7 @@ import { makeNotes } from '../../src/data/sample';
 import { fresh } from '../../src/data/store';
 import { render } from '../../src/router';
 import { meetingStatus } from '../../src/data/query';
-import { outcome } from '../../src/screens/home';
+import { finished, outcome } from '../../src/screens/home';
 import { setLocale } from '../../src/i18n';
 
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
@@ -215,5 +215,23 @@ describe('Trang chủ, Việc còn mở', () => {
   it('tối đa 5 việc, còn lại là link tới màn Việc cần làm', () => {
     state.notes = [own('n-t', { date: '2026-09-20', enhanced: sum({ actions: Array.from({ length: 7 }, (_, i) => act('v' + i)) }) })] as any; open('#/home');
     expect(document.querySelectorAll('.home-side input')).toHaveLength(5); expect($('.home-side .action-more')!.textContent).toBe('+ 2 more tasks'); expect($('.home-side .action-more')!.getAttribute('href')).toBe('#/tasks');
+  });
+});
+
+/* #392: cuộc họp mẫu có sẵn lời thoại và biên bản nên từng nằm ở "Vừa họp xong" trước giờ họp */
+describe('"Vừa họp xong" và cuộc họp mẫu chưa tới giờ (#392)', () => {
+  const sample = () => makeNotes().find(n => n.calendar && n.start === '10:30' && n.date === todayISO() && n.transcript.length)!;
+  const ids = () => finished().map(n => n.id);
+  it('09:34 chưa có, 10:40 đang họp chưa có, qua giờ kết thúc thì có', () => {
+    const n = sample(); expect(n).toBeTruthy(); state.notes = [n]; const at = (h: string) => { vi.setSystemTime(new Date(`${todayISO()}T${h}:00`)); return ids(); };
+    expect(at('09:34')).toEqual([]); open('#/home'); expect($('.home-results')!.textContent).not.toContain(n.title);
+    expect(at('10:40')).toEqual([]); expect(at('13:45')).toEqual([n.id]);
+  });
+  it('người dùng ghi hay nhập file vào cuộc họp mẫu trước giờ: có', () => {
+    vi.setSystemTime(new Date(`${todayISO()}T09:34:00`)); const n: any = sample(); state.notes = [n];
+    n.audio = { id: 'a', duration: 5 }; expect(ids()).toEqual([n.id]); delete n.audio; n.tsource = 'file'; expect(ids()).toEqual([n.id]);
+  });
+  it('cuộc họp thật ghi xong trước giờ: vẫn có', () => {
+    vi.setSystemTime(new Date(`${todayISO()}T09:34:00`)); state.notes = [cal('n-early', { start: '10:30', end: '11:00', transcript: [['me', 'Chào', 0]] })]; expect(ids()).toEqual(['n-early']);
   });
 });
