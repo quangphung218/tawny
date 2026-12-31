@@ -22,7 +22,8 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import { closeModal } from '../../src/overlays/modal';
-import { whisperTranscribe } from '../../src/transcript/whisper';
+import { proc } from '../../src/processing';
+import { whisperRunning, whisperTranscribe } from '../../src/transcript/whisper';
 import { media, recStart, recStop } from '../../src/recording/capture';
 import { listMics } from '../../src/recording/devices';
 import { deleteNote } from '../../src/events/trash';
@@ -39,7 +40,9 @@ beforeEach(async () => {
   installMedia({ default: 0.05 }); await listMics(); n = blankNote('Họp'); state.notes.unshift(n);
 });
 // Không gọi vi.unstubAllGlobals: nó gỡ cả localStorage giả của helpers/env, mọi lần lưu sau đó hỏng
-afterEach(async () => { if (rec.active) recStop('user', { silentReview: true }); await media.stopping; closeModal(true); });
+afterEach(async () => { if (rec.active) recStop('user', { silentReview: true }); await media.stopping; closeModal(true);
+  // Lượt chép nền của ghi chú này không được giữ thanh xử lý sang test sau: hàng chờ sẽ đợi 3 giây
+  await new Promise(r => setTimeout(r, 20)); await wait(() => !proc.noteId && !whisperRunning(n.id)); });
 
 const RATE = 16000; const LEN = 50 * RATE; let undecode = () => {};
 /** Giữ bước giải mã lại tới khi gọi go() */

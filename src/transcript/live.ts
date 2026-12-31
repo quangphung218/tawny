@@ -100,6 +100,15 @@ export class LiveSession {
     for (const l of this.lanes) this.queue.push(...(l.track === 'them' ? l.seg.push(sys || new Float32Array(mic.length)) : l.seg.push(mic, sys)));
     this.pump();
   }
+  /** `seconds` giây âm thanh đã mất trước khối sắp tới (recording/lost-sound.ts): cả hai track nhận chừng ấy im lặng, nên mốc vẫn đúng với file ghi */
+  skip(seconds: number) {
+    if (this.paused || this.closing || !this.ok) return;
+    const n = Math.round(seconds * SEG_RATE); for (const l of this.lanes) this.queue.push(...l.seg.skip(n, l.track === 'me'));
+    this.pump();
+  }
+  /** Có track đang nói (đoạn đang mở) */
+  get speaking() { return this.lanes.some(l => l.seg.isOpen); }
+  get isPaused() { return this.paused; }
   /** Tạm dừng: đóng đoạn đang mở để chép ngay, ngừng nhận mẫu. Mốc sau khi tiếp tục nối tiếp mốc trước (file ghi cũng thế). */
   pause() { if (this.paused) return; this.paused = true; this.flush(); this.pump(); }
   private flush() { for (const l of this.lanes) { const s = l.seg.flush(); if (s) this.queue.push(s); } }

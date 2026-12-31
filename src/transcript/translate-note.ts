@@ -161,7 +161,7 @@ function setTr(l: TranscriptLine, s: string, tr: string, n: Note) {
 /** Bản dịch của dòng. '' khi model không dịch được; null khi chưa có câu trả lời (bị huỷ, server không chạy hay quá lâu) */
 async function translateLine(n: Note, line: TranscriptLine): Promise<string | null> {
   const words = keepWords(n); const i = n.transcript.indexOf(line); const before = n.transcript.slice(Math.max(0, i - BEFORE), i).map(l => l[1]);
-  const track = usedTrackLang(n, trackOf(line) || 'them') || langCode(n.whisper?.lang); const to = targetOf(line[1], namesIn(line[1], words), track);
+  const track = usedTrackLang(n, trackOf(line) || 'them', line[2] ?? 0) || langCode(n.whisper?.lang); const to = targetOf(line[1], namesIn(line[1], words), track);
   const out: string[] = [];
   for (const part of pieces(line[1])) {
     if (!/\p{L}/u.test(part)) { out.push(part); continue; }

@@ -200,6 +200,7 @@ Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 | `tests/e2e/electron/whisper-dev.spec.ts` | macOS, đã chạy `npm run whisper:dev`, có giọng tiếng Việt "Linh" cho lệnh `say` |
 | `tests/wer/wer.test.ts` (`npm run test:wer`) | Đã chạy `npm run whisper:dev` và có `ggml-large-v3-turbo-q5_0.bin` (thêm `ggml-large-v3-q5_0.bin` nếu muốn so) trong `resources/whisper-dev/models` hoặc `WER_MODELS_DIR` |
 | `tests/wer/live-latency.test.ts` (`npm run test:live-latency`) | macOS, đã chạy `npm run whisper:dev`, có giọng "Linh" và "Samantha" cho lệnh `say` |
+| `tests/wer/after-stop.test.ts` | Như `live-latency.test.ts` |
 | `tests/wer/translate-latency.test.ts` (`npm run test:translate-latency`) | macOS, đã chạy `npm run whisper:dev` và `bash scripts/fetch-llama.sh`, `TRANSLATE_MODEL` trỏ tới file model dịch |
 | `tests/wer/translate-note.test.ts` (`npm run test:translate-note`) | Như trên, thêm giọng "Linh" và "Kyoko" cho lệnh `say` |
 
@@ -228,6 +229,14 @@ npx playwright test tests/e2e/electron/whisper-dev.spec.ts
 - `LIVE_GATE=1`: test đỏ khi vượt mục tiêu.
 
 Kết quả: [reports/live-latency-2026-12-29.md](reports/live-latency-2026-12-29.md). Số đo lần đầu của #330: [reports/live-latency-2026-12-23.md](reports/live-latency-2026-12-23.md).
+
+So lời thoại trực tiếp với lời thoại sau khi dừng (#389, #393):
+
+```bash
+STOP_ONLY="Anh rồi Việt" npx vitest run --config tests/wer/vitest.config.ts tests/wer/after-stop.test.ts
+```
+
+Lệnh in phần trăm chữ đúng của hai bên và số dòng kéo qua một lượt của người kia.
 
 Tạo lại fixture: `say -v Linh -o tests/wer/fixtures/<tên>.wav --file-format=WAVE --data-format=LEI16@16000 "$(cat tests/wer/fixtures/<tên>.txt)"`.
 

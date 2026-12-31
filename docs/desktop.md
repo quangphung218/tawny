@@ -280,6 +280,24 @@ Bản desktop với whisper.cpp chép lời trong lúc ghi (#61). Cách cũ ché
   - Bản web gửi cả file trong một request, nên app gửi `auto`.
   - Khi hai bên nói hai thứ tiếng, `dropEcho` không gỡ được câu lặp của "Bạn" vì chữ không trùng. Nếu nghi có câu lặp như vậy, app chép lại cả file sau khi dừng.
   - Nếu lời thoại trực tiếp lỗi giữa chừng, app không khoá ngôn ngữ. Lượt chép cả file tự nhận lại.
+- Người nói có thể đổi tiếng giữa cuộc họp (#393). `LangTimeline` (`src/transcript/lang-timeline.ts`) giữ ngôn ngữ của track theo từng phần, cho cả lúc ghi và lượt chép cả file:
+
+  1. Sau khi khoá ngôn ngữ, app vẫn đọc xác suất trong mỗi phản hồi. Việc này không tốn thêm request.
+  2. App nghe rõ thứ tiếng khác (xác suất từ 0,75) đủ 3 giây liền thì mở phần mới từ câu đầu của dãy đó.
+  3. Một request có thể chứa hai thứ tiếng nhưng chỉ có một bộ xác suất. Khi đó `src/transcript/lang-cut.ts` chia âm thanh ở các khoảng nghỉ. App hỏi whisper từng mẩu, lùi từ phía tiếng mới, và dừng ở mẩu đầu tiên rõ là tiếng cũ. Mẩu nghe không rõ (xác suất dưới 0,75) không dời chỗ đổi.
+  4. Lúc ghi, app chỉ hỏi như vậy sau khi dừng, để không làm chậm chữ. Nếu chỗ đổi nằm sớm hơn, app chép lại cả file.
+  5. `note.trackLang` giữ một mục cho mỗi phần. Ngôn ngữ người dùng đã chọn không bị ghi đè.
+- Lượt chép cả file gửi riêng từng track, nên lượt của người kia là im lặng. VAD bỏ im lặng đó, và một segment của whisper có thể chứa lời của hai lượt (#389). `src/transcript/turns.ts` chia segment như vậy:
+
+  1. Mốc của token (`words`) là mốc trong âm thanh đã bỏ im lặng, nên không cho biết khoảng nghỉ. App đo tiếng nói của hai track để tìm các khoảng track này im mà người kia nói.
+  2. App chia token theo tỉ lệ tiếng nói trước và sau khoảng đó, ưu tiên chỗ có dấu câu.
+  3. Khoảng im phải dài từ 0,5 giây. Khoảng im 0,3–0,5 giây chỉ được chia ở chỗ có dấu câu.
+- Khi máy bận, Chromium có thể bỏ vài khối âm thanh (#404). Mốc trong file webm vẫn đúng, nhưng `decodeAudioData` nối liền các mẫu còn lại. App bù im lặng cho cả hai track:
+
+  - File: `src/transcript/webm-gaps.ts` đọc mốc của từng gói Opus. `decode16k` (`whisper.ts`) chèn im lặng, nên Tách người nói và mẫu giọng cũng đúng mốc.
+  - Lúc ghi: worklet gửi kèm hiệu số giữa đồng hồ và số mẫu đã nhận. `src/recording/lost-sound.ts` phân biệt khối tới trễ với khối bị mất, rồi gọi `LiveSession.skip`.
+  - Một chỗ mất dài hơn 10 phút không được chèn (`MAX_GAP_S`), vì đó là lúc máy ngủ.
+  - File nhập giải mã bằng `tawny-helper` không đi qua bước này.
 - Sau khi cắt ở chỗ không có khoảng nghỉ, `whisper-lines.ts` bỏ chữ cuối của đoạn trước (`dropClipped`), vì chữ đó có thể bị cụt. Hàm `dropOverlap` bỏ chữ lặp ở đầu đoạn sau. Nếu đoạn sau không lặp lại chữ nào của đoạn trước, app đưa chữ đã bỏ trở lại.
 - Một request tốn thời gian gần như nhau dù đoạn ngắn hay dài. Vì vậy `LiveSession` ghép các đoạn liền nhau đang chờ thành một request, tối đa 25 giây.
 - Lúc bắt đầu ghi, app nạp sẵn whisper-server. Khi dừng ghi, app lưu file và xoá bản ghi dở như cũ. Sau đó app chép đoạn cuối ("Đang chép đoạn cuối…", tối đa 60 giây) trước khi tóm tắt hay mở Xem lại. Trong lúc đó, Tạo lại lời thoại bị chặn.

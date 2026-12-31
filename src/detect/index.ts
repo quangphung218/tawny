@@ -219,14 +219,17 @@ function joinedMeeting(run: Run, j: Joined): Note | null {
   return calNotes().filter(x => x.id !== run.id && !calDone(x) && meetingNow(x) && (same || fitsApp(x, j.app)) && began(x))
     .sort((x, y) => Number(!fitsApp(x, j.app)) - Number(!fitsApp(y, j.app)) || Math.abs(minutesPastStart(x)) - Math.abs(minutesPastStart(y)))[0] || null;
 }
+/** Có cuộc họp trong lịch khớp với app này, bắt đầu sau lúc ghi hơn EARLY_MIN phút, đang diễn ra hay sắp tới giờ */
+const laterMeeting = (run: Run, app: string) => calNotes().some(x => x.id !== run.id && !calDone(x) && meetingNow(x) && fitsApp(x, app) && Math.floor(Date.now() / 60_000) - minutesPastStart(x) - run.at / 60_000 > EARLY_MIN);
 /** Danh sách app giữ micro vừa đổi trong lúc ghi */
 function noteMicApps(prev: Set<string>, started: string[]) {
   const run = runNow(); const n = noteById(run.id); const j = (app: string): Joined => ({ app, at: Date.now(), up: performance.now(), t: rec.seconds });
   const fresh = heldApps(n, started); const first = !run.own.size;
   for (const a of fresh) {
     if (run.own.has(a)) { if (!run.gap) run.back = j(a); continue; }
-    // Ghi trước rồi mới vào họp: app đầu tiên là của bản ghi, trừ khi A đã hết giờ và app này khớp với cuộc họp sau
-    if (first && !(n?.calendar && minutesPastEnd(n) >= 0 && joinedMeeting(run, j(a)))) run.own.add(a); else run.others.set(a, j(a));
+    // Ghi trước rồi mới vào họp: app đầu tiên là của bản ghi, trừ khi A đã hết giờ và app này khớp với cuộc họp sau, hay A là ghi chú tạo tay
+    // (họp trực tiếp) đã ghi từ lâu trước giờ cuộc họp trong lịch
+    if (first && !(n?.calendar ? minutesPastEnd(n) >= 0 && joinedMeeting(run, j(a)) : laterMeeting(run, a))) run.own.add(a); else run.others.set(a, j(a));
   }
   run.gap = false;
   for (const a of run.others.keys()) if (!meet.apps.has(a)) run.others.delete(a);

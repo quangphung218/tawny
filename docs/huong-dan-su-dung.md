@@ -280,7 +280,7 @@ Màn đang ghi có các phần sau:
 
 - Chấm đỏ và đồng hồ cho biết app đang ghi.
 - **Dừng ghi** là nút đỏ ở đầu phải thanh ghi âm.
-- Khi ghi cả hai bên, app tự nhận ngôn ngữ của người khác trong 30 giây có lời đầu tiên của họ. Giọng bạn theo ngôn ngữ cuộc họp. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app dùng ngôn ngữ đó cho cả hai bên.
+- Khi ghi cả hai bên, app tự nhận ngôn ngữ của người khác. Nếu họ đổi sang thứ tiếng khác giữa cuộc họp, mỗi phần giữ ngôn ngữ của nó. Giọng bạn theo ngôn ngữ cuộc họp. Nếu bạn đã tự chọn ngôn ngữ cuộc họp, app dùng ngôn ngữ đó cho cả hai bên.
 - Để đổi ngôn ngữ trong lúc ghi, bấm **+** rồi mở **Ngôn ngữ của bạn** hoặc **Ngôn ngữ của người khác**. Chọn **Tiếng Việt**, **Tiếng Anh** hoặc **Tiếng Nhật**. Thay đổi có tác dụng từ câu đang nói. Hai mục này chỉ có khi app ghi cả hai bên.
 - Để dịch lời người khác, bấm **Dịch**. Xem [Dịch trực tiếp](#dịch-trực-tiếp).
 - Nếu bên kia không có tiếng trong 1 phút, app nhắc một lần. Khi đó, kiểm tra loa hoặc app họp.
@@ -620,8 +620,9 @@ Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp
 - Để chạy whisper.cpp lại trên file ghi âm, bấm ⋯ › **Tạo lại lời thoại**.
 - Dưới dòng này là ngôn ngữ whisper.cpp đã dùng. Nếu bạn và người khác nói hai thứ tiếng, dòng này ghi cả hai.
 - Nếu bạn chưa tự chọn ngôn ngữ cuộc họp, app chỉ tự nhận ngôn ngữ của người khác. Khi họ nói quá ít hoặc nói một thứ tiếng khác, app dùng ngôn ngữ cuộc họp.
-- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh hoặc tiếng Nhật rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho cả cuộc họp, cả khi tạo lại lời thoại. Nếu app nhận sai ngôn ngữ, bấm ⋯ rồi chọn mục **Chép lại bằng** thứ tiếng đúng.
+- Nếu chọn **Ngôn ngữ cuộc họp: Tự nhận diện**, app nghe 30 giây đầu có tiếng một lần. App chọn tiếng Việt, trừ khi tiếng Anh hoặc tiếng Nhật rõ ràng hơn hẳn. Nếu app ghi cả hai bên, app chọn riêng ngôn ngữ của bạn và của người khác. App giữ ngôn ngữ đó cho tới khi người nói đổi sang thứ tiếng khác. Khi bạn tạo lại lời thoại, app dùng lại các ngôn ngữ đã nhận. Nếu app nhận sai ngôn ngữ, bấm ⋯ rồi chọn mục **Chép lại bằng** thứ tiếng đúng.
 - Khi app ghi cả hai bên, các nút này dùng một ngôn ngữ cho cả hai bên. Để quay lại, bấm **Tự nhận lại ngôn ngữ**.
+- Khi app ghi cả hai bên, một dòng kết thúc khi người đó ngừng và người kia nói. Nếu máy bận và mất vài giây âm thanh, app để im lặng ở chỗ đó. Vì vậy mốc giờ của các câu sau vẫn đúng.
 - App bỏ các câu whisper tự sinh ra khi chỉ nghe tiếng ồn hay im lặng. Ví dụ: câu kết video YouTube ("Hãy đăng ký kênh", "Thanks for watching"), nhãn âm thanh như "[Music]", dòng chỉ có dấu câu.
 - **Tốc độ phát**: chọn 1×, 1,25×, 1,5× hoặc 2×.
 - **Tải file ghi âm**: lưu file về máy.

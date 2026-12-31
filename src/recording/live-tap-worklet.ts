@@ -6,6 +6,11 @@
 export const LIVE_TAP_WORKLET = 'tawny-live-tap';
 export const LIVE_RATE = 16000;
 export interface LiveTapOptions { stereoIsSys: boolean }
+/** Một khối gửi về main thread. late: giờ hệ thống lúc nhận khung trừ thời lượng các mẫu đã nhận trước nó (mili giây, mức nhỏ nhất trong khối). Hiệu số này chỉ
+    tăng hẳn khi có mẫu bị mất. currentTime của AudioContext không dùng được: nó cũng chỉ đếm khung đã chạy (#404). */
+export interface LiveBlock { mic: Float32Array; sys: Float32Array | null; late?: number }
+/** Khung tới trễ thêm từ chừng này mili giây thì có thể vừa mất mẫu */
+const JUMP_MS = 40;
 
 /** Hạ mẫu bằng trung bình các mẫu nguồn rơi vào mỗi mẫu đích (lọc thông thấp đơn giản, đủ cho nhận dạng giọng nói) */
 export class Downsampler {
@@ -28,6 +33,8 @@ if (typeof scope.registerProcessor === 'function' && typeof scope.AudioWorkletPr
   class LiveTapProcessor extends scope.AudioWorkletProcessor {
     private dsMic: Downsampler; private dsSys: Downsampler; private stereo: boolean; private done = false;
     private mic: Float32Array[] = []; private sys: Float32Array[] = []; private size = 0;
+    /** Số mẫu nguồn đã nhận; độ trễ của khung trước và mức nhỏ nhất trong khối đang gom (LiveBlock.late) */
+    private got = 0; private last = Infinity; private late = Infinity;
     constructor(opts: { processorOptions: LiveTapOptions }) {
       super();
       const ratio = scope.sampleRate / LIVE_RATE;
@@ -38,6 +45,10 @@ if (typeof scope.registerProcessor === 'function' && typeof scope.AudioWorkletPr
     process(inputs: Float32Array[][]) {
       const chans = inputs[0] || [];
       if (chans.length) {
+        const late = Date.now() - this.got / scope.sampleRate * 1000; this.got += chans[0].length;
+        // Vừa có một khoảng trống: đóng khối cũ trước, để chỗ mất nằm đúng giữa hai khối
+        if (late - this.last >= JUMP_MS && this.size) this.flush();
+        this.last = late; this.late = Math.min(this.late, late);
         let mic: Float32Array; let sys: Float32Array | null = null;
         if (this.stereo && chans.length >= 2) { mic = chans[0]; sys = chans[1]; }
         else if (chans.length === 1) mic = chans[0];
@@ -54,8 +65,8 @@ if (typeof scope.registerProcessor === 'function' && typeof scope.AudioWorkletPr
       // Hai kênh hạ mẫu riêng có thể lệch một mẫu: cắt về cùng độ dài
       const n = sys ? Math.min(mic.length, sys.length) : mic.length;
       const m = mic.slice(0, n); const s = sys ? sys.slice(0, n) : null;
-      (this as any).port.postMessage({ mic: m, sys: s }, s ? [m.buffer, s.buffer] : [m.buffer]);
-      this.mic = []; this.sys = []; this.size = 0;
+      (this as any).port.postMessage({ mic: m, sys: s, late: this.late } satisfies LiveBlock, s ? [m.buffer, s.buffer] : [m.buffer]);
+      this.mic = []; this.sys = []; this.size = 0; this.late = Infinity;
     }
   }
   scope.registerProcessor(LIVE_TAP_WORKLET, LiveTapProcessor);
