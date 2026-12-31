@@ -4,6 +4,7 @@ import { recCfg } from '../config/recording';
 import { detailsHtml } from '../core/details';
 import { $, esc, icon, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
+import { isTyping } from '../core/morph';
 import { setEditorPane } from '../core/pane';
 import { rec, state } from '../core/state';
 import { toast } from '../core/toast';
@@ -355,8 +356,8 @@ async function runWhisper(n, opts: Record<string, any>) {
   }, 1000);
   // Kết thúc: thanh xử lý (nếu job giữ), hộp (chỉ hộp của job này), đồng hồ
   const finish = () => { done = true; clearInterval(timer); if (bg) endBar(); else if (box()) closeModal(true); else endBar(); };
-  // opts.quiet (#157, ghi chú từ thư mục nhập tự động): không bao giờ mở hộp. opts.auto (hàng chờ tự chạy, #358): lỗi báo bằng thông báo. Chạy nền mà người dùng đang mở hộp khác: không thay hộp đó (mất chữ đang gõ), chỉ báo lỗi bằng thông báo
-  const fail = (title, html) => { if (redo && !stale()) { keepLive(); return; } failed.add(`${n.id}:${audioId}`); finish(); notifyDone(n, 'transcriptFail'); if (opts.quiet || opts.auto || (bg && $('#modal-root')?.firstElementChild)) { toast(`${title} · ${esc(n.title)}`, 'error', 8000); return; } openModal({ title, body: html, foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : opts.detect ? ' data-detect="1"' : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
+  // opts.quiet (#157, ghi chú từ thư mục nhập tự động): không bao giờ mở hộp. opts.auto (hàng chờ tự chạy, #358): lỗi báo bằng thông báo. Chạy nền mà người dùng đang mở hộp khác hay đang gõ: không mở hộp (mất chữ đang gõ), chỉ báo lỗi bằng thông báo
+  const fail = (title, html) => { if (redo && !stale()) { keepLive(); return; } failed.add(`${n.id}:${audioId}`); finish(); notifyDone(n, 'transcriptFail'); if (opts.quiet || opts.auto || (bg && ($('#modal-root')?.firstElementChild || isTyping(document.activeElement || document.body)))) { toast(`${title} · ${esc(n.title)}`, 'error', 8000); return; } openModal({ title, body: html, foot: `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="whisper-run" data-note="${esc(n.id)}"${opts.lang ? ` data-lang="${esc(opts.lang)}"` : opts.detect ? ' data-detect="1"' : ''}>${icon('refresh', 'icon icon-sm')}${t('common.retry')}</button>` }); };
   // Chép lại không thành (lỗi, huỷ, không ra dòng nào): lời thoại trực tiếp là bản cuối, làm tiếp các bước sau của nó.
   // Không xoá file ghi âm dù đã chọn Chỉ giữ lời thoại: file là cách duy nhất để chép lại bằng model đang chọn
   let post: Record<string, any> | null = null;

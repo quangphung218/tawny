@@ -98,3 +98,8 @@ describe('shortTitle (#176): cắt ở ranh giới từ, khoảng 40 ký tự, t
     expect(shortTitle('🎙️'.repeat(30))).toBe(Array.from('🎙️'.repeat(30)).slice(0, 40).join('') + '…');
   });
 });
+
+it('đang hỏi kết thúc mà cuộc họp khác đã bắt đầu (#398): có mục Dừng và ghi, cả khi đang tạm dừng', () => {
+  const items = (next: string | undefined, paused = false) => trayModel({ active: true, paused, seconds: 1, title: 'A', companion: { ask: 'end', hidden: false, last: '', ...(next ? { next } : {}) } }).items;
+  expect(items('Họp B').find(i => i.action === 'switch')?.label).toContain('Họp B'); expect(items('Họp B', true).some(i => i.action === 'switch')).toBe(true); expect(items(undefined).some(i => i.action === 'switch')).toBe(false);
+});

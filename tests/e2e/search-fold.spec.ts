@@ -75,3 +75,53 @@ test('⌘K: mở ghi chú khớp trong lời thoại thì focus dòng khớp', a
   await item.click();
   await expect(page.locator('#transcript-list .t-line:focus mark')).toHaveText('chạy thử trên máy');
 });
+
+/* #395: kết quả nằm ở phần nào thì mở đúng tab đó, chữ khớp trong tầm nhìn. Ghi chú dài để chữ khớp nằm ngoài màn hình đầu tiên. */
+const LONG = (word: string) => Array.from({ length: 120 }, (_, i) => (i === 95 ? `Ứng viên nói: ${word}` : `Dòng ghi chú thứ ${i}, câu hỏi về kinh nghiệm`)).join('\n');
+async function openLong(page: Page, hash: string) {
+  await openApp(page, '#/home');
+  await page.evaluate(([k, raw]) => {
+    const s = JSON.parse(localStorage.getItem(k)!); const lines = (w: string) => Array.from({ length: 60 }, (_, i) => (i === 50 ? `Đã nhắc tới ${w}` : `Ý chi tiết thứ ${i} của buổi phỏng vấn, ghi lại để đọc sau`));
+    s.notes.unshift({ ...s.notes[0], id: 'n-long', title: 'Phỏng vấn dài', raw, tags: [], attendees: ['me'], transcript: [['me', 'Chào bạn, khoảng 28 triệu nhé', 0]], enhanced: { summary: 'Ứng viên phù hợp', points: lines('trợ cấp ăn trưa'), decisions: [], questions: [], actions: [] } });
+    localStorage.setItem(k, JSON.stringify(s));
+  }, [STORE_KEY, LONG('mức lương 28 triệu')] as const);
+  await page.goto('/' + hash); await page.reload(); await page.locator('#view .screen').first().waitFor();
+}
+/** Vị trí trên màn hình của 8 chữ trước con trỏ trong ô ghi chú ("28 triệu"): đo bằng một khối có cùng chữ và kiểu chữ */
+const selectionBox = (page: Page) => page.locator('#notes-area').evaluate((el: HTMLTextAreaElement) => {
+  const cs = getComputedStyle(el); const box = document.createElement('div'); const r = el.getBoundingClientRect();
+  for (const p of ['font', 'letterSpacing', 'lineHeight', 'padding', 'border', 'boxSizing'] as const) box.style[p] = cs[p];
+  Object.assign(box.style, { position: 'fixed', left: '0', top: '0', width: `${el.offsetWidth}px`, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', visibility: 'hidden' });
+  const mark = document.createElement('span'); mark.textContent = el.value.slice(el.selectionEnd - 8, el.selectionEnd); box.append(el.value.slice(0, el.selectionEnd - 8), mark); document.body.append(box);
+  const y = mark.getBoundingClientRect().top - box.getBoundingClientRect().top; box.remove();
+  const top = r.top - el.scrollTop + y; const x = r.left + 40; const hit = document.elementFromPoint(x, top + 8);
+  return { text: mark.textContent, top, seen: hit === el, height: innerHeight };
+});
+const viaPalette = async (page: Page, q: string) => { await page.keyboard.press('ControlOrMeta+k'); await page.locator('#palette-input').fill(q); await page.locator('.palette-item', { hasText: 'Phỏng vấn dài' }).first().click(); };
+const viaNotes = async (page: Page, q: string) => { await page.goto('/#/notes'); await page.locator('#notes-search').fill(q); const row = page.locator('#view .note-row.has-hit', { hasText: 'Phỏng vấn dài' }); await row.click(); };
+
+for (const [size, width] of [['rộng', 1280], ['hẹp', 420]] as const) for (const [from, open] of [['⌘K', viaPalette], ['màn Ghi chú', viaNotes]] as const) {
+  test(`${from}, cửa sổ ${size}: khớp ở Ghi chú của tôi mở tab đó, chữ khớp trong tầm nhìn; gõ tiếp không mất chữ`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 }); await openLong(page, '#/home'); await open(page, '28 triệu');
+    const area = page.locator('#notes-area'); await expect(area).toBeVisible(); await expect(area).toBeFocused();
+    const at = await selectionBox(page); expect(at.text).toBe('28 triệu'); expect(at.seen, JSON.stringify(at)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('mine.png') });
+    await page.keyboard.type('!'); expect(await area.inputValue()).toContain('Ứng viên nói: mức lương 28 triệu!');
+  });
+  test(`${from}, cửa sổ ${size}: khớp ở biên bản mở tab đó, mục khớp trong tầm nhìn và được tô`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 }); await openLong(page, '#/home'); await open(page, 'tro cap an trua');
+    const item = page.locator('.enhanced [data-enh="points"]', { hasText: 'trợ cấp ăn trưa' }); await expect(item).toBeInViewport();
+    expect(await page.evaluate(() => [...(CSS.highlights.get('found') || [])].map(r => String(r)))).toContain('trợ cấp ăn trưa');
+    await page.screenshot({ path: test.info().outputPath('minutes.png') });
+    await page.goto('/#/home'); await expect.poll(() => page.evaluate(() => CSS.highlights.has('found'))).toBe(false);
+  });
+}
+
+/* #401: bấm hàng cuối khi đang đứng ở ô tìm của màn Ghi chú, có lọc nhãn */
+test('⌘K: "Tất cả N kết quả" mở màn Ghi chú với cùng từ khoá và đủ số kết quả', async ({ page }) => {
+  await openApp(page, '#/notes'); await page.locator('#notes-search').fill('xyz'); await expect(page.locator('#view .note-row')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k'); await page.locator('#palette-input').fill('nh');
+  const all = page.locator('.palette-item', { hasText: /Tất cả \d+ kết quả/ }); await expect(all).toBeVisible(); const n = Number(/\d+/.exec((await all.textContent())!)![0]); expect(n).toBeGreaterThan(6);
+  await page.screenshot({ path: test.info().outputPath('palette.png') });
+  await all.click(); await expect(page.locator('#notes-search')).toHaveValue('nh'); await expect(page.locator('#view .note-row')).toHaveCount(n);
+});

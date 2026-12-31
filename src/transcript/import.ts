@@ -52,12 +52,14 @@ export function tooBigText(file: FileLike, streaming = canStream()) {
 export function importFile(file, opts: { target?: string | null; batch?: boolean } = {}): Promise<string | null> {
   return file && isTranscriptFile(file) ? importTranscriptFile(file, opts) : importAudio(file, opts);
 }
+/** File bị cụt; 'unread' khi không đọc được file (không có quyền, file đã bị xoá, ổ đã ngắt) */
+const cutOff = (file: File): Promise<boolean | 'unread'> => mp4Cut(file).catch(() => 'unread' as const);
 /** Tiếng của video: WAV 16 kHz mono (1 giờ khoảng 115 MB thay vì 0,3–1 GB video). null khi video không có tiếng đọc được.
     Bản desktop: tawny-helper giải mã theo luồng ở tiến trình con, WAV ghép dần từng mẩu (#224); lượt chép sau đọc thẳng WAV này,
     không giải mã lại. Helper không dùng được (bản web, helper cũ, file AVFoundation không đọc): giải mã cả file trong renderer như
     trước, chỉ khi file trong giới hạn của đường đó (1 GB). 'too-big': quá giới hạn đó; 'failed': helper bị dừng từ ngoài (app thoát). */
 async function videoAudio(file: File): Promise<{ blob: Blob; seconds: number } | null | 'too-big' | 'failed' | 'corrupt' | 'crash'> {
-  if (await mp4Cut(file)) return 'corrupt';
+  const cut = await cutOff(file); if (cut) return cut === 'unread' ? 'failed' : 'corrupt';
   let bad: 'corrupt' | 'crash' | null = null;
   try {
     const r = await helperPcm(file, new AbortController().signal, undefined, extOf(file.name, file.type));
@@ -90,7 +92,7 @@ function probeSeconds(file: Blob): Promise<number | null | 'late'> {
     corrupt: rỗng, bị cụt hay sai nội dung. crash: helper không chạy xong, hay báo error (có thể do không ghi được file ra); failed: helper bị dừng hay không chép được file sang (đĩa đầy):
     không biết file có hỏng không. Máy chậm mà không có helper để hỏi: nhập như cũ, chưa biết độ dài. */
 async function audioSeconds(file: File, slow?: () => void): Promise<{ seconds: number } | { fail: 'corrupt' | 'no-audio' | 'crash' | 'failed' }> {
-  if (!file.size || await mp4Cut(file)) return { fail: 'corrupt' };
+  const cut = !file.size || await cutOff(file); if (cut) return { fail: cut === 'unread' ? 'failed' : 'corrupt' };
   const seconds = await probeSeconds(file); if (typeof seconds === 'number') return { seconds };
   if (seconds === 'late' && !canStream()) return { seconds: 0 };
   slow?.();

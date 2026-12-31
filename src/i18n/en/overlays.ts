@@ -2,6 +2,7 @@
 export default {
   confirm: 'Confirm',
   'palette.groupNotes': 'Notes',
+  'palette.all': 'All {count} results',
   'palette.groupTasks': 'Tasks',
   'palette.groupAsk': 'Ask',
   'palette.ask': 'Ask Tawny: {q}',

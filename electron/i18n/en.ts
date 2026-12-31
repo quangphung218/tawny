@@ -10,6 +10,7 @@ export const en = {
   'tray.stop': 'Stop recording',
   'tray.mark': 'Mark this moment',
   'tray.keep': 'Keep recording',
+  'tray.switch': 'Stop and record “{title}”',
   'tray.show': 'Show the transcript window',
   'tray.hide': 'Hide the transcript window',
   'tray.rec': 'Record this meeting',

@@ -31,7 +31,7 @@ export type SharePart = string | { asset: string };
 export const AUDIO = 'audio';
 export const imageKey = (id: string) => `image:${id}`;
 
-/* Tìm: từ khoá có dấu thì so đúng dấu, không dấu thì so theo chữ đã bỏ dấu, như ô tìm trong app (core/fold.ts).
+/* Tìm: từ khoá có dấu thì so đúng dấu, không dấu thì so theo chữ đã bỏ dấu; vị trí dấu thanh và dấu nháy như ô tìm trong app (core/fold.ts: matchText, spellings).
    Trình duyệt không phát được file ghi âm (Safari và webm/opus): hiện câu báo, khoá các mốc giờ, phần còn lại vẫn dùng được. */
 const SCRIPT = String.raw`(()=>{
 const $=i=>document.getElementById(i),audio=$('audio'),find=$('find');
@@ -42,15 +42,16 @@ if(audio.error)fail();
 document.addEventListener('click',e=>{const b=e.target.closest('button.ts');if(!b)return;audio.currentTime=+b.dataset.t;audio.play().catch(x=>{if(x.name==='NotSupportedError')fail()})});
 }
 if(find){
-const q=$('q'),hits=$('hits'),low=s=>s.normalize('NFC').toLowerCase(),fold=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/\u0111/g,'d');
-const rows=[...document.querySelectorAll('#lines>li')].map(el=>({el,low:low(el.textContent),fold:fold(el.textContent)}));
-const run=()=>{const v=q.value.trim(),exact=/[\p{M}\u0111\u0110]/u.test(v.normalize('NFD')),k=exact?'low':'fold',w=exact?low(v):fold(v);let n=0;for(const r of rows){const ok=r[k].includes(w);r.el.hidden=!ok;if(ok)n++}hits.textContent=v?n+' / '+rows.length:''};
+const q=$('q'),hits=$('hits'),same=s=>s.replace(/[\u2018\u2019\u02bc]/g,"'").toLowerCase().normalize('NFD'),fold=s=>same(s).replace(/\p{M}/gu,'').replace(/\u0111/g,'d'),
+rx=v=>new RegExp(same(v).replace(/[.*+?^$(){}|[\]\\]/g,'\\$&').replace(/([ou])([\u0300\u0301\u0303\u0309\u0323]?)([aey])([\u0300\u0301\u0303\u0309\u0323]?)(?![\u0302\u0306])/g,(m,a,x,b,y)=>!x===!y||(a==='u')!==(b==='y')?m:'(?:'+a+b+(x||y)+'|'+a+(x||y)+b+')')+'(?!\\p{M})','u');
+const rows=[...document.querySelectorAll('#lines>li')].map(el=>({el,low:same(el.textContent),fold:fold(el.textContent)}));
+const run=()=>{const v=q.value.trim(),exact=/[\p{M}\u0111\u0110]/u.test(v.normalize('NFD')),w=exact?rx(v):fold(v);let n=0;for(const r of rows){const ok=exact?w.test(r.low):r.fold.includes(w);r.el.hidden=!ok;if(ok)n++}hits.textContent=v?n+' / '+rows.length:''};
 q.addEventListener('input',run);find.hidden=false;
 }
 })()`;
 /* Hash của SCRIPT ở trên và STYLE (page-style.ts, gồm cả font): sửa một ký tự thì trình duyệt chặn script hay style. tests/unit/share-page.test.ts tính lại và in giá trị mới. */
 const STYLE_HASH = 'sha256-l0JaYhI0o8PhZf7dXeCnYXmCTzvpMkp2TK/FbqL6FX0=';
-const SCRIPT_HASH = 'sha256-yW21UbenPyt6RuLKFMIYhaSf/Bscuw+XZBMox6TBin4=';
+const SCRIPT_HASH = 'sha256-V60vO+v5T+PsZk7pMPKbbaQ/djMD8Da6t+eG0JOTRUI=';
 const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE_HASH}'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'`;
 // PDF không có script
 const CSP_PDF = CSP.replace(`script-src '${SCRIPT_HASH}'; `, '');

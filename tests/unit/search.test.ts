@@ -8,6 +8,8 @@ import { fresh } from '../../src/data/store';
 import { pal, paletteItems, paletteListHtml } from '../../src/overlays/palette';
 import { renderNotes } from '../../src/screens/notes';
 import { barMatches, openFindBar } from '../../src/transcript/edit';
+import { fmtDate } from '../../src/core/format';
+import { render } from '../../src/router';
 
 function notesHtml(q: string) { ui.searchQuery = q; const box = document.createElement('div'); box.innerHTML = renderNotes(); return box; }
 const titles = (box: HTMLElement) => [...box.querySelectorAll('.list')].map(l => l.textContent ?? '').join('\n');
@@ -55,7 +57,8 @@ describe('Bảng lệnh ⌘K', () => {
 
   it('giữ số kết quả tối đa', () => {
     expect(paletteItems('').filter(i => i.group === 'Notes').length).toBeLessThanOrEqual(4);
-    expect(paletteItems('a').filter(i => i.group === 'Notes').length).toBeLessThanOrEqual(6);
+    const notes = paletteItems('a').filter(i => i.group === 'Notes');
+    expect(notes.filter(i => !/^All \d+ results$/.test(i.title)).length).toBeLessThanOrEqual(6);
   });
 
   it('từ khoá không có thì không ra ghi chú, việc hay lệnh nào: chỉ còn hàng Hỏi Tawny (#188) và câu Không có kết quả', () => {
@@ -175,4 +178,89 @@ describe('#235 tìm nhiều từ (màn Ghi chú, ⌘K)', () => {
     expect(transcriptHit(state.notes[0], sq)).toBe(1);
     expect(noteHit(state.notes[0], sq)).toMatchObject({ field: 'transcript', line: 1, start: 0, end: 5 });
   });
+});
+
+/* #401: xếp theo mục khớp trước khi cắt 6 hàng, mỗi hàng có ngày, hàng cuối mở màn Ghi chú */
+describe('#401 thứ tự và hàng "Tất cả N kết quả" ở ⌘K', () => {
+  const day = (i: number) => `2026-${String(12 - Math.floor(i / 28)).padStart(2, '0')}-${String(28 - (i % 28)).padStart(2, '0')}`;
+  const mk = (id: string, i: number, over: Record<string, unknown>): any => ({ ...blankNote('Họp tuần'), id, date: day(i), start: '09:00', ...over });
+  const GUIDE = 'Tài liệu hướng dẫn phải viết lại';
+  /** Mới nhất trước: 10 ghi chú nhắc "hướng dẫn", rồi tới các ghi chú cũ hơn khớp ở mục quan trọng hơn */
+  const library = () => [
+    ...Array.from({ length: 5 }, (_, i) => mk(`line-${i}`, i, { transcript: [['me', GUIDE, 3]] })),
+    ...Array.from({ length: 5 }, (_, i) => mk(`raw-${i}`, 5 + i, { raw: GUIDE })),
+    mk('who', 30, { title: 'Phỏng vấn', attendees: ['me', 'Lê Hương'], raw: GUIDE }),
+    mk('title-new', 40, { title: '1:1 với Hương' }), mk('title-old', 60, { title: '1:1 với Hương' }),
+  ];
+  const rows = (q: string) => paletteItems(q).filter(i => i.group === 'Notes');
+  beforeEach(() => { state.notes = library(); history.replaceState(null, '', '#/home'); render(); });
+
+  it('"huong": tiêu đề, người, ghi chú, rồi lời thoại; trong nhóm thì mới nhất trước', () => {
+    const got = rows('huong'); expect(got.slice(0, 3).map(i => i.title)).toEqual(['1:1 với Hương', '1:1 với Hương', 'Phỏng vấn']);
+    expect(got[0].sub).toContain(fmtDate(day(40))); expect(got[1].sub).toContain(fmtDate(day(60)));
+    expect(got[2].sub).toContain('Attendee · Lê Hương');
+    for (const i of got.slice(3, 6)) expect(i.sub).toContain('Notes · ');
+    expect(paletteItems('huong')[0].title).toBe('1:1 với Hương');
+  });
+  it('mỗi hàng ghi chú có ngày, kể cả hàng có đoạn trích', () => {
+    for (const i of rows('huong').slice(0, 6)) expect(i.sub).toMatch(/^\w+day, \w+ \d+ · 09:00 · /);
+    const dates = rows('huong').slice(3, 6).map(i => i.sub.split(' · ')[0]); expect(new Set(dates).size).toBe(3);
+  });
+  it.each(['home', 'notes'])('hơn 6 kết quả, đang ở màn %s: hàng cuối của Ghi chú mở màn Ghi chú với cùng từ khoá và cùng số kết quả', from => {
+    history.replaceState(null, '', '#/' + from); Object.assign(ui, { searchQuery: 'xyz', notesFilter: 'raw', notesFolder: 'f-1', notesTag: 'x' }); render();
+    const last = rows('huong').at(-1)!; expect(rows('huong')).toHaveLength(7); expect(last.title).toBe('All 13 results');
+    last.run(); render();
+    expect(location.hash).toBe('#/notes'); expect((document.querySelector('#notes-search') as HTMLInputElement).value).toBe('huong');
+    expect(document.querySelectorAll('#view .note-row')).toHaveLength(13);
+  });
+  it('từ 6 kết quả trở xuống, hay chưa gõ gì: không có hàng đó', () => {
+    state.notes = library().slice(5, 11); expect(rows('huong')).toHaveLength(6); expect(rows('').some(i => /results/.test(i.title))).toBe(false);
+  });
+  it('nhiều từ: tiêu đề có đủ mọi từ đứng trước tiêu đề chỉ có một từ', () => {
+    state.notes = [mk('half', 0, { title: 'Họp Hương', raw: 'ngân sách' }), mk('full', 9, { title: 'Ngân sách của Hương' })];
+    expect(rows('huong ngan sach').map(i => i.title)).toEqual(['Ngân sách của Hương', 'Họp Hương']);
+  });
+  it('300 ghi chú có lời thoại dài: mỗi phím dưới 100 ms', () => {
+    state.notes = Array.from({ length: 300 }, (_, k) => mk(`n-${k}`, k % 300, { title: k % 12 ? `Họp nhóm ${k}` : '1:1 với Hương', raw: `${GUIDE} ${k}`, transcript: Array.from({ length: 200 }, (_, j) => [['me', 'Lê Hương'][j % 2], `Bên khách hàng muốn đồng bộ lịch họp với nhóm thiết kế ${k}-${j}`, j * 4]) }));
+    const ms: number[] = []; const words = ['huong', 'hướng dẫn', 'dong bo lich', 'zzqx'];
+    for (const w of words) for (let i = 1; i <= w.length; i++) { const t0 = performance.now(); paletteItems(w.slice(0, i)); ms.push(performance.now() - t0); }
+    const sorted = [...ms].sort((a, b) => a - b); console.log(`#401 ⌘K 300 ghi chú × 200 dòng: phím đầu ${ms[0].toFixed(1)} ms, median ${sorted[sorted.length >> 1].toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms`);
+    // Phím đầu sau khi mở app dựng chữ đã gấp của cả kho một lần; các phím sau dùng lại
+    expect(sorted.at(-2)!).toBeLessThan(100);
+  });
+});
+
+/* #395: mở kết quả thì tab và khung là nơi có chữ khớp */
+describe('#395 mở kết quả ở đúng tab', () => {
+  const sum = (summary: string) => ({ summary, points: [], decisions: ['Chốt lịch ra mắt'], questions: [], actions: [] });
+  const add = (over: Record<string, unknown>) => { state.notes.unshift({ ...blankNote('Phỏng vấn'), id: 'n-tab', enhanced: sum('Ứng viên phù hợp'), transcript: [['me', 'Chào bạn', 0], ['me', 'Hẹn gặp lại', 5]], ...over } as any); };
+  const tab = () => document.querySelector('#view [role="tab"][aria-selected="true"]')?.getAttribute('data-value');
+  const area = () => document.querySelector('#notes-area') as HTMLTextAreaElement;
+  /** Như người dùng: xem một ghi chú khác trước, rồi mở kết quả từ ⌘K hay từ màn Ghi chú */
+  const openFrom = { '⌘K': (q: string) => { paletteItems(q).find(i => i.group === 'Notes')!.run(); render(); }, 'màn Ghi chú': (q: string) => { location.hash = notesHtml(q).querySelector('a.note-row')!.getAttribute('href')!; render(); } };
+  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); Element.prototype.scrollTo = vi.fn() as any; state.notes = []; ui.noteTab = 'mine'; ui.tabNote = ''; ui.editorPane = 'side'; });
+
+  for (const [from, open] of Object.entries(openFrom)) {
+    it(`${from}: khớp ở Ghi chú của tôi mở tab đó, con trỏ ngay sau chữ khớp, kể cả khi lời thoại cũng có`, () => {
+      add({ raw: 'Hẹn ngày 28\nMức lương mong muốn 28 triệu', transcript: [['me', 'Khoảng 28 triệu nhé', 0]] }); open('28 triệu');
+      expect(tab()).toBe('mine'); expect(ui.editorPane).toBe('notes');
+      expect(document.activeElement).toBe(area()); expect([area().selectionStart, area().selectionEnd]).toEqual([area().value.length, area().value.length]);
+    });
+    it(`${from}: khớp ở biên bản mở Biên bản, dù lần trước đang xem Ghi chú của tôi`, () => { add({ raw: 'Khác' }); open('ra mat'); expect(tab()).toBe('enhanced'); expect(ui.editorPane).toBe('notes'); });
+    it(`${from}: khớp ở lời thoại như cũ: khung lời thoại, dòng khớp có focus`, () => {
+      add({ raw: 'Khác' }); open('hen gap'); expect(tab()).toBe('enhanced'); expect(ui.editorPane).toBe('side'); expect(document.activeElement?.closest('.t-line')?.textContent).toContain('Hẹn gặp lại');
+    });
+  }
+  it('ghi chú dạng NFD: con trỏ vẫn đúng chỗ', () => {
+    add({ raw: 'Hỏi thêm: Mức lương 20'.normalize('NFD') }); openFrom['⌘K']('muc luong'); expect(area().value.slice(0, area().selectionStart).normalize('NFC')).toBe('Hỏi thêm: Mức lương');
+  });
+  it('còn giữ Enter từ ⌘K: phím lặp không vào ghi chú, phím gõ mới thì có', () => {
+    add({ raw: 'Mức lương' }); openFrom['⌘K']('muc luong'); const press = (repeat: boolean) => { const e = new KeyboardEvent('keydown', { key: 'Enter', repeat, bubbles: true, cancelable: true }); area().dispatchEvent(e); return e.defaultPrevented; };
+    expect(press(true)).toBe(true); expect(press(true)).toBe(true); expect(press(false)).toBe(false); expect(press(true)).toBe(false);
+  });
+  it('đang xem bản tóm tắt cũ: mở kết quả ở biên bản thì về bản đang dùng', () => {
+    add({ raw: 'Khác', vActive: 'v2', versions: [{ id: 'v1', at: 1, data: sum('Bản cũ') }, { id: 'v2', at: 2, data: null }] }); ui.viewVer = { 'n-tab': 'v1' }; openFrom['⌘K']('ra mat');
+    expect(document.querySelector('.enhanced')!.textContent).toContain('Chốt lịch ra mắt'); expect(document.querySelector('.enhanced.is-old')).toBeNull();
+  });
+  it('khớp ở tiêu đề và ở lời thoại: vẫn tới dòng lời thoại như cũ', () => { add({ raw: 'phỏng vấn', transcript: [['me', 'Buổi phỏng vấn', 0]] }); openFrom['⌘K']('phong van'); expect(tab()).toBe('enhanced'); expect(document.activeElement?.closest('.t-line')).not.toBeNull(); });
 });

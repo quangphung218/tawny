@@ -16,7 +16,7 @@ import { nowHM, todayISO } from '../core/clock';
 import { fmtBytes, fmtDate, fmtTimer, pad } from '../core/format';
 import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
-import { highlight } from '../data/search';
+import { highlight, rangesIn, type SearchQuery } from '../data/search';
 import { folders } from '../data/folders';
 import { attendeesOf } from '../data/attendees';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
@@ -191,6 +191,27 @@ function sendExtraHtml(n) {
   const raw = n.raw.trim().replace(MEDIA_RE, (_m, cap) => `[${cap || t('media.caption.default')}]`); const media = previewHtml(n);
   return raw || media ? `<div class="send-extra">${raw ? `<section data-part="notes"><h3>${t('exporter.myNotes')}</h3><div class="send-notes">${esc(raw)}</div></section>` : ''}${media}</div>` : '';
 }
+type Found = { sq: SearchQuery; tab: string };
+/** Chữ của biên bản có từ khoá: từng mục sửa được, kèm các đoạn khớp */
+const foundInMinutes = (sq: SearchQuery) => $$('.enhanced [data-enh]').map((el: HTMLElement) => ({ el, ...rangesIn(el.textContent || '', sq) })).filter(x => x.ranges.length);
+/** Mở từ kết quả tìm (#395): đưa chữ khớp vào tầm nhìn. Ghi chú của tôi là ô nhập: đặt con trỏ ngay sau chữ khớp, trình duyệt cuộn tới con
+    trỏ khi ô nhận focus. Không chọn chữ khớp: phím kế tiếp sẽ thay mất chữ đó. */
+export function revealFound({ sq, tab }: Found) {
+  if (tab === 'mine') {
+    const area = $('#notes-area') as HTMLTextAreaElement | null; const at = area && rangesIn(area.value, sq).best; if (!at) return;
+    area.setSelectionRange(at[1], at[1]); area.focus();
+    // Còn giữ Enter từ ⌘K: các phím lặp không được thêm dòng vào ghi chú
+    const held = (e: KeyboardEvent) => { if (e.repeat) e.preventDefault(); else area.removeEventListener('keydown', held); }; area.addEventListener('keydown', held); return;
+  }
+  const hits = foundInMinutes(sq); (hits.find(x => x.all) || hits[0])?.el.scrollIntoView({ block: 'center' });
+}
+/** Tô chữ khớp trong biên bản. Các mục này sửa được tại chỗ nên không chèn thẻ <mark>: chỉ đăng ký vùng tô, chữ trên trang giữ nguyên (states.css) */
+export function markFound() {
+  if (typeof Highlight !== 'function' || !CSS.highlights) return;
+  const f = ui.tFind as Found | null; CSS.highlights.delete('found'); if (f?.tab !== 'enhanced') return;
+  const ranges = foundInMinutes(f.sq).flatMap(({ el, ranges }) => { const text = el.firstChild; return el.childNodes.length === 1 && text instanceof Text ? ranges.map(([a, b]) => { const r = new Range(); r.setStart(text, a); r.setEnd(text, b); return r; }) : []; });
+  if (ranges.length) CSS.highlights.set('found', new Highlight(...ranges));
+}
 /** Số phút của cuộc họp cho dòng meta: file ghi âm nếu có, không thì thời lượng đã lưu. 0 thì không ghi. */
 export function noteMinutes(n) { return Math.round(n.audio ? n.audio.duration / 60 : n.duration || 0); }
 /** Ghi chú đã có nội dung thật: lời thoại, hay ghi chú tay ngoài khung mục của mẫu (ghi chú mới có sẵn tên mục và "- "). */
@@ -336,7 +357,7 @@ export function transcriptPaneHtml(n) {
   const chat = `<button class="btn btn-icon btn-sm btn-ghost" data-action="toggle-chat" data-note="${esc(n.id)}" aria-pressed="false" aria-keyshortcuts="C" aria-label="${t('editor.askMeeting')}" title="${t('editor.askMeeting')} (C)">${icon('chat', 'icon icon-sm')}</button>`;
   const head = `<div class="pane-head"><h2>${t('editor.t.heading')}</h2>${n.transcript.length ? `<button class="btn btn-icon btn-sm btn-ghost" data-action="t-find-open" data-note="${esc(n.id)}" aria-label="${t('transcript.find.open')}" aria-keyshortcuts="${IS_MAC ? 'Meta+F' : 'Control+F'}" aria-expanded="${ui.tBar && ui.tBar.id === n.id ? 'true' : 'false'}" aria-controls="t-find">${icon('search', 'icon icon-sm')}</button><button class="btn btn-icon btn-sm btn-ghost" data-action="copy-transcript" data-note="${esc(n.id)}" aria-label="${t('editor.t.copy')}">${icon('copy', 'icon icon-sm')}</button>` : ''}${chat}${tMenuButton(n)}</div>`;
   // Ghi chú cuộc họp (#351): trình phát là dải ở trên, dấu là ngôi sao trên dải; nguồn lời thoại nằm sau câu cuối, tạo lại lời thoại và đổi ngôn ngữ nằm trong ⋯
-  if (isMeeting(n)) return `${head}${findBarHtml(n)}${goneHtml(n)}${resumeHtml(n, !!wait)}${onlyYouHtml(n)}${langWaitHtml(n)}${trBarHtml(n)}<div class="pane-body" id="transcript-body">${body}${tSourceHtml(n)}</div>`;
+  if (isMeeting(n)) return `${head}${findBarHtml(n)}${goneHtml(n)}${resumeHtml(n, !!wait)}${onlyYouHtml(n)}${nextMarksHtml(n)}${langWaitHtml(n)}${trBarHtml(n)}<div class="pane-body" id="transcript-body">${body}${tSourceHtml(n)}</div>`;
   return `${head}${findBarHtml(n)}${audioStripHtml(n)}${onlyYouHtml(n)}${langWaitHtml(n)}${tSourceHtml(n)}${marksHtml(n)}${trBarHtml(n)}<div class="pane-body" id="transcript-body">${body}</div>`;
 }
 /** File ghi âm không còn trên máy: nói rõ, giữ nút Xoá ghi âm (#189) */
@@ -535,11 +556,12 @@ export function templatePicker(noteId) {
   openModal({ title: t('editor.tpl.title'), body: `<p class="small muted">${n.raw.trim() ? t('editor.tpl.append') : t('editor.tpl.insert')}</p><div class="od-stack" style="--od-gap:8px">${state.templates.map(t => `<button class="card card-soft card-link option-card" data-action="tpl-insert" data-note="${esc(n.id)}" data-id="${esc(t.id)}"><strong>${esc(t.name)}</strong><span>${t.sections.join(' · ')}</span></button>`).join('')}</div>` });
 }
 
+const markTimeHtml = (n, x) => (n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(x.t)}" aria-label="${t('editor.marks.play', { label: esc(x.label), time: fmtTimer(x.t) })}">${icon('play', 'icon icon-xs')}${fmtTimer(x.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(x.t)}</span>`);
 export function marksHtml(n) {
   const m = n.marks || [];
   // Đang ghi: dấu đánh dấu nằm ngay trên ô ghi chú, mỗi dấu một dòng "Đánh dấu lúc 00:03" (#187)
-  if (rec.active && rec.noteId === n.id) return `<div class="marks marks-inline" id="marks-row" role="group" aria-label="${t('editor.marks.label')}" ${m.length ? '' : 'hidden'}>${m.map(x => `<span class="mark-line small muted">${icon('star', 'icon icon-xs')}${t('editor.marks.at')} <span class="t-seek is-static">${fmtTimer(x.t)}</span></span>`).join('')}</div>`;
-  return `<div class="marks" id="marks-row" ${m.length ? '' : 'hidden'}><span class="small muted od-nowrap">${icon('star', 'icon icon-xs')}${t('editor.marks.label')}</span>${m.map(x => n.audio ? `<button class="t-seek" data-action="seek" data-t="${esc(x.t)}" aria-label="${t('editor.marks.play', { label: esc(x.label), time: fmtTimer(x.t) })}">${icon('play', 'icon icon-xs')}${fmtTimer(x.t)}</button>` : `<span class="t-seek is-static">${fmtTimer(x.t)}</span>`).join('')}</div>`;
+  if (rec.active && rec.noteId === n.id) return `<div class="marks marks-inline" id="marks-row" role="group" aria-label="${t('editor.marks.label')}" ${m.length ? '' : 'hidden'}>${m.map(x => `<span class="mark-line small muted">${icon('star', 'icon icon-xs')}${x.next ? esc(x.label) : t('editor.marks.at')} <span class="t-seek is-static">${fmtTimer(x.t)}</span></span>`).join('')}</div>`;
+  return `<div class="marks" id="marks-row" ${m.length ? '' : 'hidden'}><span class="small muted od-nowrap">${icon('star', 'icon icon-xs')}${t('editor.marks.label')}</span>${m.map(x => markTimeHtml(n, x) + (x.next ? `<span class="small muted">${esc(x.label)}</span>` : '')).join('')}</div>`;
 }
 
 /* ---------- Lời thoại: dòng, nguồn, xuất file ---------- */
@@ -581,6 +603,10 @@ function tSourceInfo(n) {
   return { icon: src[0], label: src[1], where: src[2], cls: src[3], live };
 }
 /** Bản ghi thiếu giọng người khác vì chưa có quyền hay máy không thu được (#284) */
+/** Ghi chú cuộc họp: dấu là ngôi sao không chữ trên dải, nên cuộc họp khác bắt đầu giữa chừng có một dòng riêng (#398) */
+function nextMarksHtml(n) {
+  return (n.marks || []).filter(x => x.next).map(x => `<div class="t-only-you" data-next-mark>${icon('info', 'icon icon-sm')}<span>${esc(x.label)}</span>${markTimeHtml(n, x)}</div>`).join('');
+}
 function onlyYouHtml(n) { return n.audio && n.audio.micOnly ? `<div class="t-only-you" data-audio-only-you>${icon('info', 'icon icon-sm')}<span>${t('recording.other.noteLine')}</span></div>` : ''; }
 function tSourceHtml(n) {
   const s = tSourceInfo(n); if (!s) return '';

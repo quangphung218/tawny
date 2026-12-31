@@ -1,3 +1,4 @@
+import { hasTerm, matchText, spellings } from '../core/fold';
 import { state } from '../core/state';
 import { normalizeTag } from './tag-name';
 import type { Note } from './types';
@@ -49,7 +50,7 @@ export function allTags(): TagCount[] {
 
 /** Gợi ý khi gõ: nhãn đã dùng có chứa q (đã chuẩn hoá), bắt đầu bằng q xếp trước, bỏ nhãn trong exclude. q rỗng là mọi nhãn. */
 export function matchTags(q: string, exclude: string[] = [], limit = 8): string[] {
-  const k = normalizeTag(q); const skip = new Set(exclude);
-  const hits = allTags().map(t => t.name).filter(t => !skip.has(t) && t.includes(k));
-  return [...hits.filter(t => t.startsWith(k)), ...hits.filter(t => !t.startsWith(k))].slice(0, limit);
+  const k = matchText(normalizeTag(q), false); const starts = (t: string) => spellings(k).some(x => matchText(t, false).startsWith(x)); const skip = new Set(exclude);
+  const hits = allTags().map(t => t.name).filter(t => !skip.has(t) && hasTerm(matchText(t, false), k));
+  return [...hits.filter(starts), ...hits.filter(t => !starts(t))].slice(0, limit);
 }

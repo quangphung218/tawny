@@ -1,7 +1,7 @@
 import { freezeTime, mem, mountApp } from './helpers/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askKeywords, rankNotes } from '../../src/ai/ask';
-import { foldVi } from '../../src/core/fold';
+import { matchText } from '../../src/core/fold';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { noteSearchText, sortedNotes, whoName } from '../../src/data/query';
 import { makeNotes } from '../../src/data/sample';
@@ -17,7 +17,7 @@ import { lineTime } from '../../src/transcript/times';
 
 /* ---------- Cài cũ (src/data/query.ts, src/data/search.ts trước #152), theo nghĩa nhiều từ của #235 ----------
    Ghi chú khớp khi có đủ mọi từ; chỗ khớp ở mục, dòng đầu tiên có một từ bất kỳ; đoạn khớp là đoạn đầu tiên sau khi gộp các
-   chỗ khớp chồng nhau hay chỉ cách khoảng trắng. Mỗi từ tìm bằng findAll (không cache) với từ đó làm needle. */
+   chỗ khớp chồng nhau hay chỉ cách khoảng trắng. Người dự đứng ngay sau tiêu đề (#401); part: mục khớp không có đủ mọi từ. Mỗi từ tìm bằng findAll (không cache) với từ đó làm needle. */
 function refRanges(text: string, q: SearchQuery): Array<[number, number]> {
   const src = String(text).normalize('NFC');
   if (q.terms.length === 1) return findAll(src, { ...q, needle: q.terms[0] });
@@ -25,6 +25,11 @@ function refRanges(text: string, q: SearchQuery): Array<[number, number]> {
   const out: Array<[number, number]> = [];
   for (const r of all) { const last = out[out.length - 1]; if (last && (r[0] <= last[1] || !src.slice(last[1], r[0]).trim())) last[1] = Math.max(last[1], r[1]); else out.push([r[0], r[1]]); }
   return out;
+}
+/** Đoạn được chọn (#395): đoạn có đủ mọi từ, rồi đoạn trong dòng có đủ mọi từ, rồi đoạn đầu tiên */
+function refBest(text: string, q: SearchQuery): [number, number] {
+  const src = String(text).normalize('NFC'); const all = refRanges(src, q); const lineAt = (i: number) => src.slice(0, i).split('\n').length - 1; const lines = src.split('\n');
+  return all.find(([a, b]) => refHas(src.slice(a, b), q, true)) || all.find(([a]) => refHas(lines[lineAt(a)]!, q, true)) || all[0];
 }
 function oldSearchText(n: any): string {
   const e = n.enhanced || {};
@@ -35,7 +40,7 @@ const oldFolds = new WeakMap<object, { src: string; nfc: string; folded: string 
 function oldMatches(n: any, q: SearchQuery | null) {
   if (!q) return true;
   const src = oldSearchText(n); let c = oldFolds.get(n);
-  if (!c || c.src !== src) { const nfc = src.normalize('NFC'); c = { src, nfc, folded: foldVi(nfc) }; oldFolds.set(n, c); }
+  if (!c || c.src !== src) { c = { src, nfc: matchText(src, false), folded: matchText(src, true) }; oldFolds.set(n, c); }
   const hay = q.folded ? c.folded : c.nfc; return q.terms.every(t => hay.includes(t));
 }
 /** Chữ có đủ mọi từ (all) hay một từ bất kỳ của q */
@@ -51,19 +56,19 @@ function oldHit(n: any, q: SearchQuery | null): Hit | null {
   if (!q || (q.terms.length > 1 && !oldMatches(n, q))) return null;
   const e = n.enhanced || {};
   const fields: Array<[Hit['field'], string]> = [
-    ['title', n.title], ['notes', n.raw],
+    ['title', n.title], ...(n.attendees || []).map((id: string) => ['people', whoName(n, id)] as [Hit['field'], string]), ['notes', n.raw],
     ...[e.summary, ...(e.points || []), ...(e.decisions || []), ...(e.actions || []).map((a: any) => a.text), ...(e.questions || [])].map(s => ['summary', s] as [Hit['field'], string]),
     ...(n.tags || []).map((s: string) => ['tags', s] as [Hit['field'], string]),
-    ...(n.attendees || []).map((id: string) => ['people', whoName(n, id)] as [Hit['field'], string]),
   ];
   for (const all of q.terms.length > 1 ? [true, false] : [false]) {
+    const part = q.terms.length > 1 && !all ? { part: true as const } : {};
     for (const [field, text] of fields) {
       if (!text || !refHas(text, q, all)) continue;
-      const at = refRanges(text, q)[0];
-      return { field, text: String(text).normalize('NFC'), start: at[0], end: at[1] };
+      const at = refBest(text, q);
+      return { field, text: String(text).normalize('NFC'), start: at[0], end: at[1], ...part };
     }
     const line = refLine(n, q, all);
-    if (line >= 0) { const text = String(n.transcript[line][1]).normalize('NFC'); const at = refRanges(text, q)[0]; return { field: 'transcript', text, start: at[0], end: at[1], line, t: lineTime(n.transcript[line], line) }; }
+    if (line >= 0) { const text = String(n.transcript[line][1]).normalize('NFC'); const at = refBest(text, q); return { field: 'transcript', text, start: at[0], end: at[1], line, t: lineTime(n.transcript[line], line), ...part }; }
   }
   return null;
 }

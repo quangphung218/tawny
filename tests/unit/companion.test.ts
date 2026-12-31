@@ -11,7 +11,8 @@ import * as saveMod from '../../src/data/save';
 import { fresh } from '../../src/data/store';
 import { det, meet, onMicApps } from '../../src/detect';
 import { comp, companionDone, FRONT_MS, setFront, syncCompanion, trayCompanion } from '../../src/detect/companion';
-import { notifyDone } from '../../src/desktop/notify';
+import { trayAction } from '../../src/desktop/menubar';
+import { initNotify, notifyDone } from '../../src/desktop/notify';
 import { closeModal } from '../../src/overlays/modal';
 import type { PopupAction, PopupLine, PopupLive, PopupView } from '../../src/platform/bridge';
 import { proc } from '../../src/processing';
@@ -85,7 +86,7 @@ describe('dữ liệu gửi sang cửa sổ', () => {
   it('chỉ câu đã chép xong, có chỗ cho người nói và bản dịch; không đổi thì không gửi lại', async () => {
     setFront('hidden'); const n = await startRec(); await tick(300); const c = lines.length;
     n.transcript.push(['s1', 'Chào cả nhà', 1.4, 3]); await tick(300);
-    expect(lines).toHaveLength(c + 1); expect(lines.at(-1)).toEqual([{ id: 0, text: 'Chào cả nhà', t: 1, voice: '', who: '', tr: '' }]);
+    expect(lines).toHaveLength(c + 1); expect(lines.at(-1)).toEqual([{ id: 0, text: 'Chào cả nhà', t: 1, voice: '', who: '', tr: '', note: n.id }]);
   });
   it('câu của bản ghi hai kênh kèm màu và tên của người nói (#328); đổi tên thì gửi lại; dòng không rõ kênh thì để trống', async () => {
     setFront('hidden'); const n = await startRec(); rec.other = 'on'; const them: any = [OTHER_SPEAKER, 'Hello.', 1, 2]; const me: any = ['me', 'Chào.', 3, 4]; noteVoice(them, 'them'); noteVoice(me, 'me');
@@ -200,5 +201,22 @@ describe('sau khi dừng ghi (check 9, 10)', () => {
   });
   it('hỏi bằng thông báo macOS: kết quả đang hiện không bị mất, nút của nó vẫn chạy', async () => {
     const n = await stopped(); notifyDone(n, 'transcript'); hide.mockClear(); detectCfg().popup = false; onMicApps(['Zoom']); await tick(600); expect(hide).not.toHaveBeenCalled(); expect(after()?.state).toBe('transcript'); act('later'); expect(view).toBeNull();
+  });
+});
+
+describe('Mở biên bản khi cửa sổ chính đang ở đúng ghi chú đó (#390)', () => {
+  const tab = () => document.querySelector('#view [role="tab"][aria-selected="true"]')?.getAttribute('data-value');
+  /** Gõ ghi chú trong lúc ghi, con trỏ còn trong ô, rồi sang app khác và dừng ở cửa sổ nổi. Biên bản xong ở nền nên tab giữ nguyên */
+  async function typed(pane = 'notes') {
+    const n = await startRec(); location.hash = '#/note/' + n.id; render(); n.raw = 'ý của tôi'; n.transcript.push(['s1', 'một câu', 0, 2]); setFront('hidden'); await tick(300); act('stop'); await tick(300);
+    ui.noteTab = 'mine'; ui.tabNote = n.id; ui.editorPane = pane; n.enhanced = { summary: 'Chốt phương án hai.', points: [], decisions: [], actions: [], questions: [], generated: true } as any; notifyDone(n, 'summary'); render();
+    document.querySelector<HTMLTextAreaElement>('#notes-area')?.focus(); expect(tab()).toBe('mine'); expect(after()?.state).toBe('notes'); return n;
+  }
+  it('cửa sổ nổi: tab Biên bản được chọn, chữ đã gõ còn nguyên', async () => { const n = await typed(); act('open'); expect(tab()).toBe('enhanced'); expect(n.raw).toBe('ý của tôi'); expect(document.querySelector('#view')!.textContent).toContain('Chốt phương án hai.'); });
+  it('cửa sổ hẹp đang ở khung Lời thoại: về khung Biên bản', async () => { await typed('side'); act('open'); expect([ui.editorPane, tab()]).toEqual(['notes', 'enhanced']); });
+  it('menu biểu tượng, sau khi bấm Để sau', async () => { await typed(); act('later'); trayAction('open'); expect(tab()).toBe('enhanced'); });
+  it('thông báo macOS tóm tắt xong: cũng mở tab Biên bản', async () => {
+    let open: (id: string) => void = () => {}; (window as any).tawny.notify = { show: vi.fn(async () => true), onOpen: (cb: typeof open) => { open = cb; } }; initNotify();
+    const n = await typed(); act('later'); notifyDone(n, 'summary'); await tick(300); expect(tab()).toBe('mine'); open(n.id); expect(tab()).toBe('enhanced');
   });
 });

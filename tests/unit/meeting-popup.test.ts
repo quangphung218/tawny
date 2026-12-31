@@ -42,6 +42,9 @@ describe('parsePopupView', () => {
     expect(parsePopupView({ kind: 'bar', title: 'Họp', live: 1, other: 'on', quiet: 1, remind: true, end: 'Zoom' }))
       .toEqual({ kind: 'bar', title: 'Họp', live: false, other: 'on', quiet: false, remind: true, end: 'Zoom', warn: '', theme: 'light' });
     expect(['zero', 'quiet', 'x', 1].map(warn => (parsePopupView({ kind: 'bar', warn }) as any).warn)).toEqual(['zero', 'quiet', '', '']);
+    // Tên cuộc họp vừa bắt đầu (#398) và id ghi chú của khung và của từng câu (#399) phải qua được tiến trình chính
+    expect(parsePopupView({ kind: 'bar', end: 'Zoom', next: ' Họp B ', note: 'a' })).toMatchObject({ next: 'Họp B', note: 'a' }); expect(parsePopupView({ kind: 'bar', next: 1, note: 2 })).not.toHaveProperty('next'); expect(isPopupAction('switch')).toBe(true);
+    expect(parsePopupLines([{ id: 1, text: 'x', note: 'a' }])[0]).toMatchObject({ note: 'a' });
     expect(parsePopupView({ kind: 'bar', warn: 'lost', other: 'them' })).toMatchObject({ warn: 'lost', other: 'them' }); expect(isPopupAction('warn-close')).toBe(true);
   });
 

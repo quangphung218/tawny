@@ -123,6 +123,7 @@ export default {
   'quickTitle': 'Recording {time} {date}',
   'segments': '{count, plural, one {# segment} other {# segments}}',
   'markN': 'Mark {n}',
+  'markNext': '“{title}” may start here',
   'marked': 'Marked at {time}.',
   'sampleScript.1': 'Let’s get started. We need to settle a few main items today.',
   'sampleScript.2': 'I read through the docs yesterday. A few points need clarifying.',

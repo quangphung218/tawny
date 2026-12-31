@@ -141,6 +141,8 @@ const STATES: { name: string; view: object; live?: object; lines?: string[]; by?
   { name: 'panel', view: bar(), live: live(), lines: [LONG, 'Đồng ý.', LONG, 'Vậy thứ Năm mình gặp lại.', LONG, LONG, 'Mình chốt phương án hai nhé.'], by: ['them', 'me', 'them', 'me', '', 'them', 'me'], then: '[data-grip]' },
   { name: 'end', view: bar({ end: 'Zoom' }), live: live() },
   { name: 'end-disk-fail', view: bar({ end: 'Zoom', disk: 'fail' }), live: live() },
+  { name: 'end-next', view: bar({ end: 'Zoom', next: 'Họp khách hàng B' }), live: live() },
+  { name: 'end-next-long', view: bar({ end: 'Zoom', next: TITLE }), live: live() },
   { name: 'busy', view: after('busy') },
   { name: 'notes', view: after('notes', { step: 2, line: LONG }) },
   { name: 'transcript', view: after('transcript') },

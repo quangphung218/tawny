@@ -119,6 +119,9 @@ body.popup-body { overflow: hidden; transition: none; user-select: none; -webkit
 .is-unsaved .s-sub { -webkit-line-clamp: 4; }
 .s-actions { display: flex; align-items: center; gap: var(--s1); }
 .s-always { margin-left: auto; }
+/* Tên cuộc họp dài: cắt bằng "…", tên đủ ở dòng trên */
+.s-switch { width: 100%; min-width: 0; }
+.s-switch span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Còn bao lâu thì thẻ tự ẩn (AUTO_HIDE_MS của electron/meeting-popup.ts): hàng chấm bị che dần, 24 nấc */
 .s-count { position: relative; height: 4px; overflow: hidden; background: radial-gradient(circle, var(--ink-3) 1.6px, transparent 2px) 0 0 / 8px 4px; }
 .s-count i { position: absolute; inset: 0; background: var(--sheet); transform: translateX(100%); animation: s-count 10s steps(24) forwards; }

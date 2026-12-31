@@ -1,10 +1,10 @@
-import { state, ui } from '../core/state';
+import { state } from '../core/state';
 import { noteById } from '../data/query';
 import { saved, saving } from '../data/save';
 import { noteUnsaved, onUnsaved } from '../data/unsaved';
 import { companionDone } from '../detect/companion';
 import { bridge } from '../platform/bridge';
-import { go } from '../router';
+import { openNote } from '../router';
 import { t } from '../i18n';
 
 /* Thông báo hệ thống khi xử lý nền (tạo lời thoại, tóm tắt) xong hay lỗi (#76). Tiến trình chính (electron/notify.ts) chỉ hiện khi
@@ -38,8 +38,8 @@ const lastKind: Record<string, DoneKind> = {};
 export function initNotify() {
   bridge()?.notify?.onOpen(id => {
     if (!noteById(id)) return;
-    if (lastKind[id] === 'summary') ui.noteTab = 'enhanced';
+    const tab = lastKind[id] === 'summary' ? 'enhanced' : undefined;
     delete lastKind[id];
-    go('note/' + id);
+    openNote(id, tab);
   });
 }

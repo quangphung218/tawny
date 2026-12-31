@@ -11,10 +11,10 @@ import { enterReading, stageBefore, syncStage } from '../recording/live-stage';
 import { renderAI } from '../screens/ai';
 import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
-import { createNote, fillAudio, focusTLine, renderEditor } from '../screens/editor';
+import { createNote, fillAudio, focusTLine, markFound, renderEditor, revealFound } from '../screens/editor';
 import { drawStrip, isMeeting } from '../screens/note-strip';
 import { afterDraw } from '../screens/strip-motion';
-import { searchQuery, transcriptHit } from '../data/search';
+import { noteHit, searchQuery, transcriptHit } from '../data/search';
 import { fillMedia, fillMediaUsage } from '../media/view';
 import { renderHome } from '../screens/home';
 import { drawDay } from '../screens/home-day';
@@ -35,6 +35,12 @@ import { ensureLine, measureWindow, scrollToLine } from '../transcript/window';
 /* ---------- ROUTER ---------- */
 export function route() { const h = location.hash.replace(/^#\/?/, '') || 'home'; const [name, ...rest] = h.split('#')[0].split('/'); return { name, arg: rest.join('/') }; }
 export function go(path: string) { location.hash = '#/' + path; }
+/** Người dùng bấm mở ghi chú từ ngoài cửa sổ chính (cửa sổ nổi, thông báo macOS). Đang ở đúng ghi chú đó thì địa chỉ không đổi, không có
+    hashchange nào, nên tự vẽ lại để tab được chọn hiện ra (#390) */
+export function openNote(id: string, tab?: 'enhanced') {
+  if (tab) { ui.noteTab = tab; ui.editorPane = 'notes'; ui.tabNote = id; }
+  const was = location.hash; go('note/' + id); if (location.hash === was) render();
+}
 /** Trang Cài đặt chính (không phải trang con #/settings/ai): chỗ vẽ lại khi trạng thái nền đổi (updater, tự phát hiện, quyền)
     chỉ vẽ ở trang này, để không đè ô đang gõ trên form nhà cung cấp (#189) */
 export function settingsHome() { const r = route(); return r.name === 'settings' && !r.arg; }
@@ -95,15 +101,21 @@ export function docTitle(r: { name: string; arg: string }) {
   const screen = n ? (n.title || t('editor.titlePlaceholder')) : ai ? t('common.aiModels') : r.name === 'person' ? personTitle(r.arg) : t(names[r.name] || names.home);
   return `${screen} · ${APP_NAME}`;
 }
-/* Từ khoá tìm khi mở ghi chú từ kết quả tìm (#74, #/note/<id>?q=…): ui.tFind = { id, sq, line }. Lời thoại tô đậm mọi chỗ
-   khớp (screens/editor.ts tLine) tới khi rời ghi chú đó; line là dòng khớp đầu tiên (-1 nếu chỉ khớp tiêu đề, ghi chú…). */
+/* Từ khoá tìm khi mở ghi chú từ kết quả tìm (#74, #/note/<id>?q=…): ui.tFind = { id, sq, line, tab }. Lời thoại tô đậm mọi chỗ
+   khớp (screens/editor.ts tLine) tới khi rời ghi chú đó; line là dòng khớp đầu tiên (-1 nếu chỉ khớp tiêu đề, ghi chú…).
+   tab: kết quả nằm ở Ghi chú của tôi hay ở biên bản thì mở đúng tab đó (#395), kể cả khi lời thoại cũng có từ này. */
 function syncFind(r) {
   if (r.name !== 'note') { ui.tFind = null; return; }
   const [id, qs] = r.arg.split('?'); const m = qs && /(?:^|&)q=([^&]*)/.exec(qs);
   if (!m) { if (ui.tFind && ui.tFind.id !== id) ui.tFind = null; return; }
   let q = ''; try { q = decodeURIComponent(m[1]); } catch { q = ''; }
-  const sq = searchQuery(q); const n = noteById(id); const line = n && sq ? transcriptHit(n, sq) : -1;
-  ui.tFind = sq ? { id, sq, line } : null;
+  const sq = searchQuery(q); const n = noteById(id); const field = n && sq ? noteHit(n, sq)?.field : undefined;
+  const tab = field === 'notes' ? 'mine' : field === 'summary' ? 'enhanced' : ''; const line = n && sq && !tab ? transcriptHit(n, sq) : -1;
+  ui.tFind = sq ? { id, sq, line, tab } : null;
+  // tabNote: màn ghi chú không tự chọn lại tab khi mở (renderMeeting)
+  if (tab) { ui.noteTab = tab; ui.tabNote = id; ui.editorPane = 'notes'; }
+  // Tìm chỉ xét biên bản đang dùng; lần trước có thể đang xem bản cũ
+  if (tab === 'enhanced') ui.viewVer = { ...(ui.viewVer || {}), [id]: null };
   // Khung bên phải phải là lời thoại (không phải hỏi đáp); khổ hẹp một cột thì hiện khung lời thoại
   if (line >= 0) { ui.chatOpen = false; ui.editorPane = 'side'; }
 }
@@ -135,7 +147,7 @@ function pinPanes(top = false) {
 /* Chạy sau mỗi lần vẽ, kể cả khi chỉ so khác DOM: mọi bước ở đây không làm lại việc đã xong trên node còn giữ.
    entered: vừa đổi màn. moved: địa chỉ vừa đổi (kể cả neo #/settings#mục). */
 export function afterRender(r, { entered = true, moved = true } = {}) {
-  mountMascots($('#view'));
+  mountMascots($('#view')); markFound();
   if (r.name === 'note') {
     const [id, qs] = r.arg.split('?');
     if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; rec.opening = true; setTimeout(() => { rec.opening = false; recStart(id, { fromCard }); }, 250); return; }
@@ -153,6 +165,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
       const f = ui.tFind; if (f && f.id === id && f.line >= 0) enterReading(0);
       const line = n && f && f.id === id && f.line >= 0 ? ensureLine(n, f.line).line : null;
       if (line) { scrollToLine(line); focusTLine(line, false); line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); }
+      if (f && f.id === id && f.tab) revealFound(f);
     }
     fillAudio();
     void fillMedia();
