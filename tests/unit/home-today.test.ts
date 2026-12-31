@@ -227,6 +227,14 @@ describe('"Vừa họp xong" và cuộc họp mẫu chưa tới giờ (#392)', (
     expect(at('09:34')).toEqual([]); open('#/home'); expect($('.home-results')!.textContent).not.toContain(n.title);
     expect(at('10:40')).toEqual([]); expect(at('13:45')).toEqual([n.id]);
   });
+  it('08:30: cuộc họp mẫu 09:00 đã có biên bản sẵn cũng chưa có', () => {
+    vi.setSystemTime(new Date(`${todayISO()}T08:30:00`)); state.notes = makeNotes(); const todays = state.notes.filter(n => n.calendar && n.date === todayISO());
+    expect(todays.some(n => n.start === '09:00' && n.enhanced)).toBe(true); expect(ids().filter(id => todays.some(n => n.id === id))).toEqual([]);
+  });
+  it('Trang chủ đang mở: tới giờ kết thúc thì cuộc họp mẫu tự vào danh sách', () => {
+    const n = sample(); vi.setSystemTime(new Date(new Date(`${todayISO()}T${n.end}:00`).getTime() - 30_000)); state.notes = [n]; open('#/home');
+    const list = () => $('.home-results')!.textContent; expect(list()).not.toContain(n.title); vi.advanceTimersByTime(61_000); expect(list()).toContain(n.title);
+  });
   it('người dùng ghi hay nhập file vào cuộc họp mẫu trước giờ: có', () => {
     vi.setSystemTime(new Date(`${todayISO()}T09:34:00`)); const n: any = sample(); state.notes = [n];
     n.audio = { id: 'a', duration: 5 }; expect(ids()).toEqual([n.id]); delete n.audio; n.tsource = 'file'; expect(ids()).toEqual([n.id]);

@@ -19,7 +19,7 @@ async function welcome(page: Page, width: number, height: number) {
   await page.goto('/#/home'); await finishWelcome(page, 'Alex Morgan'); await expect(toast(page)).toContainText('Welcome, Alex Morgan');
 }
 
-for (const [width, height] of [[1280, 788], [1024, 640], [390, 780]] as const) {
+for (const [width, height] of [[1280, 788], [1024, 640], [390, 780], [360, 560]] as const) {
   test(`${width}×${height}: "Welcome" không che nút nào của hộp Check before recording`, async ({ page }) => {
     await welcome(page, width, height);
     await page.locator('#view [data-action="new-rec"]').first().click(); await expect(page.locator('.modal [data-action="pc-start"]')).toBeVisible();
@@ -37,7 +37,12 @@ test('đang ghi, hộp mở trước rồi mới có thông báo: vẫn không c
   await page.locator('#view').click({ position: { x: 5, y: 5 } }); await page.keyboard.press('?'); await expect(page.locator('.modal')).toBeVisible();
   // Chỗ gọi toast() nằm trong app; dựng cùng khung như core/toast.ts để đo vị trí
   await page.evaluate(() => { document.querySelector('#toast-root')!.innerHTML = '<div class="toast toast-info" role="status"><span>Long message that needs the full width of the toast to be read</span></div>'; });
-  const box = (await toast(page).boundingBox())!; expect(box.y).toBeLessThan(60); expect(await covered(page)).toEqual([]);
+  const placed = async () => { const box = (await toast(page).boundingBox())!; expect(box.y).toBeLessThan(60); expect(box.height).toBeLessThan(140); expect(await covered(page)).toEqual([]); };
+  await placed();
+  // Luật đặt đáy mạnh nhất: đang đọc lại lời thoại và có thẻ báo họp (screen-recording-live.css)
+  await page.evaluate(() => { document.body.classList.add('has-detect'); document.body.style.setProperty('--detect-clear', '180px'); document.querySelector('.rl')?.classList.add('is-reading'); });
+  expect(await page.locator('html.is-rec-live .rl.is-reading').count()).toBe(1); await placed();
+  await page.locator('.modal [data-action="close-modal"]').first().click({ trial: true });
 });
 
 test('09:34: cuộc họp mẫu 10:30 không nằm ở "Vừa họp xong"', async ({ page }) => {
