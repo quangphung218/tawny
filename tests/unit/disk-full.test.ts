@@ -115,6 +115,10 @@ describe('đang ghi mà đĩa đầy', () => {
 });
 
 describe('dừng ghi mà đĩa đầy', () => {
+  it('bản desktop không tự tải file về: hộp Save của macOS làm cửa sổ nổi ẩn báo lỗi', async () => {
+    const click = vi.mocked(HTMLAnchorElement.prototype.click); await start(); await tick(3000); full = true; await stop(); await tick(3000);
+    expect(unsaved.files.size).toBe(1); expect(click).not.toHaveBeenCalled(); expect(popup()).toContain('This meeting is not saved yet');
+  });
   it('cửa sổ nổi báo chưa lưu được, không báo biên bản đã sẵn sàng; có chỗ thì tự lưu cả ghi chú lẫn âm thanh trong 30 giây', async () => {
     const n = await start(); await tick(8000); full = true; await tick(8000); n.transcript.push(['me', 'một câu', 0, 2]); n.tsource = 'browser';
     recStop('user', { silentReview: true }); await tick(50);
@@ -257,7 +261,7 @@ describe('ghi lại cùng cuộc họp trong lịch khi bản trước chưa lư
   });
 });
 it.each(['en', 'vi'] as const)('%s: câu báo dừng ghi không hứa đã lưu, vì file cuối chưa ghi xong lúc hiện', lang => {
-  setLocale(lang); try { for (const k of ['recorderError', 'maxReached', 'micLost.body', 'micLost.bothBody'] as const) expect(t(`recording.${k}`, { hours: 2, time: '00:06' })).not.toMatch(/saved|lưu/i); } finally { setLocale('en'); }
+  setLocale(lang); try { for (const k of ['recorderError', 'maxReached', 'micLost.body', 'micLost.bothBody', 'sleepStop'] as const) expect(t(`recording.${k}`, { hours: 2, time: '00:06' })).not.toMatch(/saved|lưu/i); } finally { setLocale('en'); }
 });
 it('tải file về bị lỗi: báo người dùng', async () => {
   let fail: (name: string) => void = () => {}; (window as any).tawny.onDownloadFailed = (cb: typeof fail) => { fail = cb; };

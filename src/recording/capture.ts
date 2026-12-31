@@ -624,7 +624,9 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
           // Cùng lần lưu với n.audio (finish): app tắt lúc nào sau đó thì lần mở sau cũng chép tiếp (#358)
           if (n.tsource === 'whisper-pending') n.whisperQueue = queueEntry();
           if (!privCfg().persistAsked) askPersist(true); }
-        catch (e) { fileLost = true; holdStopped(n.id, { blob, audio, title: n.title, slot }); toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
+        catch (e) { fileLost = true; holdStopped(n.id, { blob, audio, title: n.title, slot }); toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000);
+          // Bản desktop giữ file và tự lưu lại (held.ts). Tải về mở hộp Save của macOS trên cửa sổ chính, làm cửa sổ nổi ẩn báo "chưa lưu được"
+          if (!isDesktop()) downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       // Mẩu nào chưa lưu được cũng nằm trong file cuối: từ đây chỉ còn trạng thái của file đó
       setPartsUnsaved(false);
