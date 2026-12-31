@@ -9,7 +9,8 @@ import { blankNote, noteById, uid } from '../data/query';
 import { noteWritten } from '../data/notes-store';
 import { saveResult, saved } from '../data/save';
 import { trashed } from '../data/trash';
-import { confirmModal } from '../overlays/modal';
+import { overlayState } from '../overlays/focus';
+import { confirmModal, onModalClosed } from '../overlays/modal';
 import { genericScript } from '../recording/live';
 import { go, render, route } from '../router';
 import { announceFirstRun, firstRunStep } from '../screens/first-run';
@@ -53,8 +54,8 @@ export function importFile(file, opts: { target?: string | null; batch?: boolean
     Bản desktop: tawny-helper giải mã theo luồng ở tiến trình con, WAV ghép dần từng mẩu (#224); lượt chép sau đọc thẳng WAV này,
     không giải mã lại. Helper không dùng được (bản web, helper cũ, file AVFoundation không đọc): giải mã cả file trong renderer như
     trước, chỉ khi file trong giới hạn của đường đó (1 GB). 'too-big': quá giới hạn đó; 'failed': helper bị dừng từ ngoài (app thoát). */
-async function videoAudio(file: File): Promise<{ blob: Blob; seconds: number } | null | 'too-big' | 'failed' | 'corrupt'> {
-  let bad = false;
+async function videoAudio(file: File): Promise<{ blob: Blob; seconds: number } | null | 'too-big' | 'failed' | 'corrupt' | 'crash'> {
+  let bad: 'corrupt' | 'crash' | null = null;
   try {
     const r = await helperPcm(file, new AbortController().signal, undefined, extOf(file.name, file.type));
     if (!('kind' in r)) {
@@ -63,35 +64,40 @@ async function videoAudio(file: File): Promise<{ blob: Blob; seconds: number } |
     if (r.kind === 'no-audio') return null;
     if (r.kind === 'cancel') return 'failed';
     // Có helper mà AVFoundation không đọc được: trình duyệt cũng không đọc được nữa thì là file hỏng, không phải video không có tiếng
-    bad = canStream();
+    if (canStream()) bad = r.kind === 'crash' ? 'crash' : 'corrupt';
   } catch (e) { /* helper lỗi: giải mã trong renderer */ }
   if (file.size > importMaxBytes(file, false)) return 'too-big';
   try {
     const wav = await toWav16k(file);
     const seconds = Math.max(0, (wav.size - 44) / 2 / 16000);
     return seconds > 0 ? { blob: wav, seconds } : null;
-  } catch (e) { return bad || !file.size ? 'corrupt' : null; }
+  } catch (e) { return file.size ? bad : 'corrupt'; }
 }
-/** Độ dài (giây) trình duyệt đọc được từ phần đầu file; 0 khi file không ghi độ dài; null khi không mở được file */
-function probeSeconds(file: Blob): Promise<number | null> {
+/** Độ dài (giây) trình duyệt đọc được từ phần đầu file; 0 khi file không ghi độ dài; null khi không mở được file; 'late' khi quá 30 giây */
+function probeSeconds(file: Blob): Promise<number | null | 'late'> {
   return new Promise(res => {
     const a = new Audio(); const url = URL.createObjectURL(file);
-    const end = (v: number | null) => { clearTimeout(timer); URL.revokeObjectURL(url); res(v); };
-    const timer = setTimeout(() => end(null), 30_000);
+    const end = (v: number | null | 'late') => { clearTimeout(timer); URL.revokeObjectURL(url); res(v); };
+    const timer = setTimeout(() => end('late'), 30_000);
     a.preload = 'metadata'; a.onloadedmetadata = () => end(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => end(null); a.src = url;
   });
 }
 /** Độ dài của file âm thanh, hoặc vì sao không nhập được (#403). Chromium không mở được mà AVFoundation đọc được (m4a Lossless của Ghi âm trên
     iPhone): hỏi tawny-helper. slow: gọi trước khi hỏi, vì helper giải mã cả file.
-    corrupt: rỗng, bị cụt hay sai nội dung. failed: helper bị dừng hay không chép được file sang (đĩa đầy), không biết file có hỏng không. */
-async function audioSeconds(file: File, slow?: () => void): Promise<{ seconds: number } | { fail: 'corrupt' | 'no-audio' | 'failed' }> {
+    corrupt: rỗng, bị cụt hay sai nội dung. crash: helper không chạy xong; failed: helper bị dừng hay không chép được file sang (đĩa đầy):
+    không biết file có hỏng không. Máy chậm mà không có helper để hỏi: nhập như cũ, chưa biết độ dài. */
+async function audioSeconds(file: File, slow?: () => void): Promise<{ seconds: number } | { fail: 'corrupt' | 'no-audio' | 'crash' | 'failed' }> {
   if (!file.size) return { fail: 'corrupt' };
-  const seconds = await probeSeconds(file); if (seconds !== null) return { seconds };
+  const seconds = await probeSeconds(file); if (typeof seconds === 'number') return { seconds };
+  if (seconds === 'late' && !canStream()) return { seconds: 0 };
   slow?.();
   const r = await helperPcm(file, new AbortController().signal, undefined, extOf(file.name, file.type)).catch(() => ({ kind: 'cancel' as const }));
-  if ('kind' in r) return { fail: r.kind === 'cancel' ? 'failed' : r.kind === 'no-audio' ? 'no-audio' : 'corrupt' };
+  if ('kind' in r) return { fail: r.kind === 'cancel' ? 'failed' : r.kind === 'no-audio' || r.kind === 'crash' ? r.kind : 'corrupt' };
   r.close(); return r.samples ? { seconds: r.samples / 16000 } : { fail: 'no-audio' };
 }
+/** Chờ người dùng đóng hộp đang mở: mở hộp Thay file hay sang màn khác lúc này làm mất chữ đang gõ trong hộp đó */
+const closed: Array<() => void> = []; onModalClosed(() => closed.splice(0).forEach(f => f()));
+async function modalFree() { while (overlayState().modal) await new Promise<void>(res => closed.push(res)); }
 /** Nhập một file ghi âm. target: ghi chú để gắn vào (mặc định: ghi chú của lần chọn file gần nhất, null là ghi chú mới).
     batch: nhập nhiều file liền nhau (kéo thả, src/recording/drop.ts): không mở màn ghi chú, không tự chạy whisper, người gọi chạy lần lượt.
     Trả id ghi chú khi đã nhập xong; null khi file bị từ chối, lỗi, hoặc đang chờ hộp xác nhận ghi đè. */
@@ -100,27 +106,29 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
   if (!isMediaFile(file)) { toast(t('transcript.import.notAudio'), 'error', 4500); return null; }
   if (file.size > importMaxBytes(file, canStream())) { toast(tooBigText(file), 'error', 4500); return null; }
   const target = 'target' in opts ? opts.target : importTarget; // đọc trước khi chờ: lần chọn file sau đổi importTarget
+  let n: any = target ? noteById(target) : null;
+  // Ghi chú đích vào thùng rác trong lúc chờ (#316): không ghi gì vào đó
+  const gone = () => !!n && noteById(n.id) !== n;
   const video = isVideoFile(file); let duration = 0;
   const unreadable = () => { toast(opts.batch ? t('transcript.import.unreadableName', { file: esc(file.name) }) : t('transcript.import.unreadable'), 'error', 8000); return null; };
   // Đọc file lâu thì có thông báo ở lại tới lúc đọc xong, không tự tắt sau 3 giây (#223)
   const reading = () => toast(t('transcript.import.videoReading', { file: esc(file.name) }), 'info', 24 * 3600 * 1000);
   if (!video) {
     // Kiểm file trước khi tạo ghi chú hay hỏi Ghi đè (#403): file hỏng không để lại ghi chú trống, không đụng bản ghi đang có
-    let done = () => {};
-    const a = await audioSeconds(file, () => { done = reading(); }).finally(() => done());
+    let done: null | (() => void) = null;
+    const a = await audioSeconds(file, () => { done = reading(); }).finally(() => done?.());
     if ('fail' in a) {
       if (a.fail === 'corrupt') return unreadable();
       toast(t(a.fail === 'no-audio' ? 'transcript.import.noAudioTrack' : 'transcript.import.decodeFail', { file: esc(file.name) }), 'error', 6000); return null;
     }
     duration = Math.round(a.seconds);
+    if (done) await modalFree();
+    if (gone()) return null;
   }
-  let n: any = target ? noteById(target) : null;
   // Ghi chú đang ghi: nhập file sẽ xoá mốc và thay file đang ghi dở (nút Tải file lên ẩn khi đang ghi; file chọn trước lúc bắt đầu ghi cũng chặn ở đây)
   if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
   // Thay bản ghi đã có: lời thoại cũ không còn trong kho, viết lại Local Storage (#136)
   const replacing = !!(n && (n.audio || n.transcript.length));
-  // Ghi chú đích vào thùng rác trong lúc chờ (#316): không ghi gì vào đó
-  const gone = () => !!n && noteById(n.id) !== n;
   const run = async (): Promise<string | null> => {
     // Video: tách tiếng trước khi tạo ghi chú, để video không có tiếng không để lại ghi chú trống
     let blob: Blob = file; let mime = file.type || 'audio/mpeg';
@@ -129,7 +137,7 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
       const a = await videoAudio(file).finally(reading());
       if (a === 'corrupt') return unreadable();
       if (a === 'too-big') { toast(tooBigText(file, false), 'error', 6000); return null; }
-      if (a === 'failed') { toast(t('transcript.import.decodeFail', { file: esc(file.name) }), 'error', 6000); return null; }
+      if (a === 'failed' || a === 'crash') { toast(t('transcript.import.decodeFail', { file: esc(file.name) }), 'error', 6000); return null; }
       if (!a) { toast(t('transcript.import.noAudioTrack', { file: esc(file.name) }), 'error', 6000); return null; }
       blob = a.blob; mime = 'audio/wav'; duration = Math.round(a.seconds);
     }
@@ -178,13 +186,13 @@ export async function importInboxAudio(f: InboxFile, load: () => Promise<File>, 
     const a = await videoAudio(file);
     if (a === 'too-big') return { fail: 'too-big' };
     if (a === 'failed') return { retry: true };
-    if (a === 'corrupt') return { fail: 'corrupt' };
+    if (a === 'corrupt' || a === 'crash') return { fail: 'corrupt' };
     if (!a) return { fail: 'no-audio' };
     blob = a.blob; mime = 'audio/wav'; seconds = a.seconds;
   } else {
     const a = await audioSeconds(file);
     // failed: ném lỗi (đĩa đầy khi chép file sang helper) hay bị huỷ, thử lại sau
-    if ('fail' in a) { if (a.fail === 'failed') return { retry: true }; return { fail: a.fail }; }
+    if ('fail' in a) { if (a.fail === 'failed') return { retry: true }; return { fail: a.fail === 'crash' ? 'corrupt' : a.fail }; }
     seconds = a.seconds;
   }
   if (!alive()) return { retry: true };

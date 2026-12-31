@@ -6,14 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const db = vi.hoisted(() => new Map<string, Blob>());
 vi.mock('../../src/data/audio-db', () => ({ AudioDB: { put: async (id: string, b: Blob) => { db.set(id, b); }, get: async (id: string) => db.get(id), del: async (id: string) => { db.delete(id); } } }));
 
-import { replaceState, state } from '../../src/core/state';
+import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
+import { closeModal, openModal } from '../../src/overlays/modal';
 import { openedToFiles } from '../../src/recording/drop';
 import { importAudio, pickAudioFile } from '../../src/transcript/import';
 
 const CUT = 'Tawny can’t read this file. It is empty or not complete. Copy it from your phone again.';
-type Decode = 'ok' | 'silent' | 'unsupported' | 'error' | 'no-audio' | 'cancel' | 'throw' | 'none';
+type Decode = 'ok' | 'silent' | 'unsupported' | 'error' | 'no-audio' | 'cancel' | 'crash' | 'throw' | 'none';
 let ended = 0; let begun = 0; let ran: () => Promise<void>;
 function setup(chromium: number | null, helper: Decode) {
   vi.stubGlobal('Audio', class { duration = chromium; onloadedmetadata: any; onerror: any; set src(_: string) { queueMicrotask(() => (chromium === null ? this.onerror() : this.onloadedmetadata())); } });
@@ -49,6 +50,9 @@ describe('file hỏng', () => {
     setup(null, 'unsupported'); expect(await importAudio(file('hop.mp4', 'video/mp4'), { target: null })).toBeNull();
     expect(toasts()).toEqual([CUT]); expect(state.notes).toEqual([]);
   });
+  it.each<[Decode, string]>([['crash', 'Could not read the sound from hop.mp4.'], ['none', '“hop.mp4” has no audio track']])('video, helper %s: không nói file hỏng', async (kind, text) => {
+    setup(null, kind); expect(await importAudio(file('hop.mp4', 'video/mp4'), { target: null })).toBeNull(); expect(toasts()).toHaveLength(1); expect(toasts()[0]).toContain(text); expect(state.notes).toEqual([]);
+  });
   it('mở từ Finder: file âm thanh 0 byte báo cùng lý do', () => {
     expect(openedToFiles([{ name: 'a.m4a', size: 0 } as any])).toEqual([]);
     expect(toasts()).toEqual(['Tawny can’t read “a.m4a”. It is empty or not complete. Copy it from your phone again.']);
@@ -67,8 +71,29 @@ describe('không phải file hỏng', () => {
     go(); await p; expect(toasts()).toEqual([]);
   });
   it('Chromium mở được: không gọi helper', async () => { setup(30, 'ok'); await importAudio(file(), { target: null, batch: true }); expect(begun).toBe(0); expect((state.notes[0] as any).audio.duration).toBe(30); });
-  it.each<[Decode, string]>([['cancel', 'Could not read the sound from New Recording 12.m4a.'], ['throw', 'Could not read the sound from New Recording 12.m4a.'], ['no-audio', '“New Recording 12.m4a” has no audio track'], ['silent', '“New Recording 12.m4a” has no audio track']])('helper trả %s: không nói file hỏng, không tạo ghi chú', async (kind, text) => {
+  it.each<[Decode, string]>([['crash', 'Could not read the sound from New Recording 12.m4a.'], ['cancel', 'Could not read the sound from New Recording 12.m4a.'], ['throw', 'Could not read the sound from New Recording 12.m4a.'], ['no-audio', '“New Recording 12.m4a” has no audio track'], ['silent', '“New Recording 12.m4a” has no audio track']])('helper trả %s: không nói file hỏng, không tạo ghi chú', async (kind, text) => {
     setup(null, kind); expect(await importAudio(file(), { target: null })).toBeNull(); expect(toasts()).toHaveLength(1); expect(toasts()[0]).toContain(text); expect(state.notes).toEqual([]);
+  });
+  it('quá 30 giây Chromium chưa trả lời: bản web không có helper thì nhập như cũ, có helper thì hỏi helper', async () => {
+    for (const helper of ['none', 'unsupported'] as const) {
+      setup(1, helper); vi.stubGlobal('Audio', class { set src(_: string) {} }); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const p = importAudio(file(), { target: null, batch: true }); await vi.advanceTimersByTimeAsync(30_000); const id = await p; vi.useRealTimers();
+      expect(!!id).toBe(helper === 'none'); expect(state.notes).toHaveLength(1); // lượt hai không thêm ghi chú
+    }
+  });
+  it('đang gõ ở hộp khác lúc helper đọc xong: hộp giữ nguyên, đóng hộp rồi mới hỏi Thay file', async () => {
+    let go!: () => void; const wait = new Promise<void>(r => { go = r; }); ran = () => wait; setup(null, 'ok'); const n = own();
+    const p = importAudio(file(), { target: n.id }); await vi.waitFor(() => expect(begun).toBe(1));
+    openModal({ title: 'New template', body: '<input id="x">' }); (document.querySelector('#x') as HTMLInputElement).value = 'Họp khách'; go(); await new Promise(r => setTimeout(r, 20));
+    expect(modalTitle()).toBe('New template'); expect((document.querySelector('#x') as HTMLInputElement).value).toBe('Họp khách');
+    closeModal(); await p; expect(modalTitle()).toBe('Replace with the uploaded file?');
+  });
+  it.each(['vào thùng rác', 'đang được ghi'])('ghi chú đích %s lúc helper đang đọc: không đụng, không tạo ghi chú khác', async how => {
+    let go!: () => void; const wait = new Promise<void>(r => { go = r; }); ran = () => wait; setup(null, 'ok'); const n = own(); const was = JSON.stringify(n);
+    const p = importAudio(file(), { target: n.id }); await vi.waitFor(() => expect(begun).toBe(1));
+    if (how === 'vào thùng rác') state.notes = []; else Object.assign(rec, { active: true, noteId: n.id });
+    go(); expect(await p).toBeNull(); Object.assign(rec, { active: false, noteId: null });
+    expect(JSON.stringify(n)).toBe(was); expect(state.notes).toHaveLength(how === 'vào thùng rác' ? 0 : 1); expect(modalTitle()).toBeNull(); expect(db.size).toBe(1);
   });
   it('chọn file cho ghi chú khác trong lúc đang đọc: file vào đúng ghi chú đã chọn', async () => {
     let go!: () => void; const wait = new Promise<void>(r => { go = r; }); ran = () => wait; setup(null, 'ok');

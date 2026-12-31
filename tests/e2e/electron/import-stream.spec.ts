@@ -23,6 +23,9 @@ const tempFiles = () => { try { return readdirSync(path.join(run.userData, 'tmp'
 const notes = () => page.evaluate(() => (window as any).tawny.notes.load().notes as any[]);
 const mode = (m: string) => writeFileSync(MODE, m);
 
+/** m4a mà Chromium mở được (#403 kiểm file trước khi tạo ghi chú), thêm hộp free cho đủ cỡ. Helper giả không đọc nội dung */
+function m4a(mb: number) { const free = Buffer.alloc(mb * 1024 * 1024); free.writeUInt32BE(free.length); free.write('free', 4, 'latin1'); return Buffer.concat([readFileSync(path.join(import.meta.dirname, 'fixtures', 'tone-2s.mp4')), free]); }
+
 test.beforeAll(async () => {
   test.setTimeout(180_000);
   const bin = path.join(tmp, 'whisper-server');
@@ -56,7 +59,7 @@ async function pick(name: string, mimeType: string, buffer: Buffer) {
 test('nhập m4a dài: giải mã ở helper, hộp hiện Part i of N; Esc ẩn hộp, job chạy nền tới xong; không còn file tạm', async () => {
   test.setTimeout(60_000);
   expect(await page.evaluate(() => (window as any).tawny.decode.available)).toBe(true);
-  await pick('hop-dai.m4a', 'audio/mp4', Buffer.alloc(3 * 1024 * 1024, 7));
+  await pick('hop-dai.m4a', 'audio/mp4', m4a(3));
   await expect(page.locator('#w-progress-text')).toHaveText(/^Part [12] of 4/, { timeout: 20_000 });
   expect(pids().length).toBe(1);
   // Esc: ẩn hộp, không huỷ (#223)
@@ -74,12 +77,12 @@ test('nhập m4a dài: giải mã ở helper, hộp hiện Part i of N; Esc ẩn
 
 test('hai job nền (review #223): job thứ hai báo đang chờ, nút Huỷ ở panel huỷ đúng job đó, job giữ thanh chạy tiếp tới xong', async () => {
   test.setTimeout(90_000);
-  await pick('hop-a.m4a', 'audio/mp4', Buffer.alloc(3 * 1024 * 1024, 7));
+  await pick('hop-a.m4a', 'audio/mp4', m4a(3));
   await expect(page.locator('#w-progress-text')).toHaveText(/^Part [12] of 4/, { timeout: 20_000 });
   await page.keyboard.press('Escape');
   const bar = page.locator('#recbar-root .recbar.is-proc');
   await expect(bar).toContainText('hop-a');
-  await pick('hop-b.m4a', 'audio/mp4', Buffer.alloc(3 * 1024 * 1024, 7));
+  await pick('hop-b.m4a', 'audio/mp4', m4a(3));
   await expect(page.locator('#w-progress-text')).toHaveText(/^Part [12] of 4/, { timeout: 20_000 });
   await page.keyboard.press('Escape');
   await expect(page.locator('#toast-root')).toContainText('The transcript of "hop-b" is being created in the background.');
@@ -110,10 +113,28 @@ test('video: tách tiếng ở helper một lần, lượt chép đọc thẳng 
   expect(tempFiles()).toEqual([]);
 });
 
+// #403: Chromium không mở được các byte này, chỉ helper trả lời được
+test('m4a Lossless (chỉ helper đọc được): nhập, đúng độ dài, có lời thoại', async () => {
+  test.setTimeout(60_000);
+  await pick('lossless.m4a', 'audio/mp4', Buffer.alloc(1024 * 1024, 7));
+  await expect.poll(async () => (await notes()).find(n => n.title === 'lossless')?.tsource, { timeout: 30_000 }).toBe('whisper-local');
+  expect((await notes()).find(n => n.title === 'lossless').audio).toMatchObject({ mime: 'audio/mp4', duration: 95 });
+  if (await page.locator('#modal-root .modal').count()) await page.keyboard.press('Escape');
+  await expect.poll(() => tempFiles(), { timeout: 5_000 }).toEqual([]);
+});
+for (const [how, text] of [['unsupported', 'Tawny can’t read this file.'], ['crash', 'Could not read the sound from la.m4a.']] as const) {
+  test(`helper ${how}: không tạo ghi chú, "${text}"`, async () => {
+    const before = (await notes()).length; mode(how); await page.evaluate(() => { document.querySelector('#toast-root')!.innerHTML = ''; });
+    await pick('la.m4a', 'audio/mp4', Buffer.alloc(1024 * 1024, 7));
+    await expect(page.locator('#toast-root .toast-error')).toContainText(text, { timeout: 15_000 });
+    expect((await notes()).length).toBe(before); expect(tempFiles()).toEqual([]); mode('');
+  });
+}
+
 test('nút Huỷ lúc đang giải mã: helper dừng, báo đã huỷ, không còn file tạm', async () => {
   mode('slow');
   const before = pids().length;
-  await pick('huy.m4a', 'audio/mp4', Buffer.alloc(1024 * 1024, 1));
+  await pick('huy.m4a', 'audio/mp4', m4a(1));
   await expect.poll(() => pids().length, { timeout: 15_000 }).toBe(before + 1);
   const pid = pids()[before];
   await expect.poll(() => tempFiles().some(f => f.endsWith('.wav'))).toBe(true);
@@ -127,7 +148,7 @@ test('nút Huỷ lúc đang giải mã: helper dừng, báo đã huỷ, không c
 test('thoát app giữa lúc giải mã: helper dừng, không còn file tạm (#216 cùng lớp)', async () => {
   mode('slow');
   const before = pids().length;
-  await pick('thoat.m4a', 'audio/mp4', Buffer.alloc(1024 * 1024, 2));
+  await pick('thoat.m4a', 'audio/mp4', m4a(1));
   await expect.poll(() => pids().length, { timeout: 15_000 }).toBe(before + 1);
   const pid = pids()[before];
   await expect.poll(() => tempFiles().some(f => f.endsWith('.wav'))).toBe(true);

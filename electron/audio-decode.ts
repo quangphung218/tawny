@@ -26,7 +26,9 @@ export const READ_MAX_SAMPLES = 16000 * 120;
 export const WRITE_MAX_BYTES = 16 * 1024 * 1024;
 const HEADER = 44;
 
-export type DecodeKind = 'unsupported' | 'no-audio' | 'error' | 'cancel';
+/** unsupported, error: helper nói không đọc được file (error: hỏng giữa chừng). crash: helper không chạy được hay thoát mà không có kết quả
+    (đĩa đầy khi ghi file ra), không nói gì về file. */
+export type DecodeKind = 'unsupported' | 'no-audio' | 'error' | 'crash' | 'cancel';
 export type DecodeResult = { ok: true; samples: number; channels: number } | { ok: false; kind: DecodeKind };
 
 interface Job {
@@ -67,13 +69,13 @@ export function killDecodeNow() { for (const key of [...jobs.keys()]) dropJob(ke
 /** Renderer của webContents này nạp lại hay crash: bỏ job của nó */
 export function dropDecodeOf(senderId: number) { for (const key of [...jobs.keys()]) if (key.startsWith(`${senderId}:`)) dropJob(key); }
 
-/** Đọc dòng kết quả cuối của helper (stdout). Không có JSON hợp lệ thì unsupported (helper cũ không có lệnh decode thoát 64). */
+/** Đọc dòng kết quả cuối của helper (stdout). Không có kết quả hợp lệ (cả helper cũ không có lệnh decode) thì crash. */
 export function parseDecodeOut(stdout: string, code: number | null): DecodeResult {
   const line = stdout.trim().split('\n').filter(Boolean).pop() || '';
   let r: any = null; try { r = JSON.parse(line); } catch { /* không phải JSON */ }
   if (r && r.ok === true && Number.isInteger(r.samples) && r.samples >= 0 && code === 0) return { ok: true, samples: r.samples, channels: Number(r.channels) || 1 };
   if (r && r.ok === false) return { ok: false, kind: r.kind === 'no-audio' || r.kind === 'error' ? r.kind : 'unsupported' };
-  return { ok: false, kind: 'unsupported' };
+  return { ok: false, kind: 'crash' };
 }
 
 /** Đuôi của file nguồn: AVFoundation (AVURLAsset) chọn bộ đọc theo đuôi file, file .src không đọc được. Chỉ nhận chữ và số. */
@@ -117,7 +119,7 @@ export function runJob(key: string, onProgress: (seconds: number, duration: numb
       if (settled) return;
       let child: ChildProcess;
       // stdin để mở: tiến trình chính chết thì pipe đóng, helper tự thoát
-      try { child = spawn(helper, ['decode', job.src, job.out], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); } catch { finish({ ok: false, kind: 'unsupported' }); return; }
+      try { child = spawn(helper, ['decode', job.src, job.out], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }); } catch { finish({ ok: false, kind: 'crash' }); return; }
       job.child = child;
       let out = ''; let errBuf = '';
       child.stdout?.on('data', d => { out += d; });
@@ -126,10 +128,10 @@ export function runJob(key: string, onProgress: (seconds: number, duration: numb
         for (const l of parts) { try { const m = JSON.parse(l); if (m?.event === 'progress') onProgress(Number(m.seconds) || 0, Number(m.duration) || 0); } catch { /* dòng không phải JSON */ } }
       });
       child.stdin?.on('error', () => { /* helper đã thoát */ });
-      child.on('error', () => finish({ ok: false, kind: 'unsupported' }));
+      child.on('error', () => finish({ ok: false, kind: 'crash' }));
       child.on('close', code => { job.child = null; finish(parseDecodeOut(out, code)); });
     };
-    go().catch(() => finish({ ok: false, kind: 'error' }));
+    go().catch(() => finish({ ok: false, kind: 'crash' }));
   });
 }
 

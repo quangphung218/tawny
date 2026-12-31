@@ -284,7 +284,7 @@ async function openPcm(n, blob: Blob, signal: AbortSignal, cb: { sys?: (s: { wav
       if (r.kind === 'no-audio') throw new Error('no-audio');
       // Helper bị dừng từ ngoài (app thoát): báo lỗi đọc, không giải mã lại cả file trong renderer
       if (r.kind === 'cancel') throw new Error('cancel');
-      // unsupported / error: giải mã trong renderer như trước, trong giới hạn cỡ của đường này (dưới đây)
+      // unsupported / error / crash: giải mã trong renderer như trước, trong giới hạn cỡ của đường này (dưới đây)
     }
   }
   if (signal.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
