@@ -253,7 +253,7 @@ To control the recording:
 - To mark a moment, click the star or press M. The mark shows above your notes, for example "Marked at 00:03".
 - To take a screenshot or record the screen, click **+**.
 - To find or copy words in the transcript, click **+**. Then select **Find and replace in transcript** or **Copy transcript**.
-- When Tawny records both sides, it detects the language of the other people from their first 30 seconds of speech. Your voice uses the meeting language. If you selected a meeting language yourself, Tawny uses it for both sides.
+- When Tawny records both sides, it detects the language of the other people. If they change to a different language during the meeting, each part keeps its own language. Your voice uses the meeting language. If you selected a meeting language yourself, Tawny uses it for both sides.
 - To change a language during the recording, click **+** and open **Your language** or **Others' language**. Select **Vietnamese**, **English**, or **Japanese**. The change applies from the current sentence. This works when Tawny records both sides.
 - To translate the other people, click **Translate**. See [Live translation](#live-translation).
 - **Ask**, **Send minutes** (or **Export**), **Template** and **Summarize** are hidden during a recording. They come back when you stop.
@@ -558,13 +558,14 @@ Open a note. The **Transcript** panel is on the right. In a narrow window, click
 
 - Each segment shows the speaker and a timestamp. To play from a point, click its timestamp. Use the arrow keys to move between segments. Press Enter to play.
 - The line above the transcript tells how Tawny made it. After whisper.cpp transcribes a recording, the line says "Transcribed".
+- If Tawny recorded both sides, a line ends when that person stops and the other person speaks. If the Mac is busy and some seconds of sound are lost, Tawny puts silence there. Thus the times of the later lines stay correct.
 - The panel has a copy button for the full transcript. The ⋯ menu has **Transcribe again**, **Playback speed** and **Download recording**.
 - Under this line, the panel shows the language that whisper.cpp used. If you and the other people speak different languages, it shows both.
   - If you did not select a meeting language, Tawny detects only the language of the other people. If it hears too little speech, or a different language, it uses the meeting language.
   - With **Meeting language: Detect automatically**, Tawny listens to the first 30 seconds of speech one time.
   - Tawny selects Vietnamese, unless English or Japanese is clearly more probable.
   - If Tawny recorded both sides, it selects one language for you and one for the other people.
-  - Tawny keeps that language for the full meeting, also when you transcribe it again.
+  - Tawny keeps that language until the speaker changes to a different one. When you transcribe again, Tawny uses the same languages.
   - If the language is wrong, open ⋯ and click **Transcribe again in** the correct language. If Tawny recorded both sides, these items use one language for both sides. To go back, click **Detect the language again**.
 - Tawny removes lines that whisper often writes by mistake on silence or noise. These include YouTube outros ("Thanks for watching", "subscribe to the channel"), sound labels such as "[Music]", and lines with only punctuation.
 - To rename speakers, open the **⋯** menu of the note and choose **Name speakers**. **Delete transcript** is in the same menu.
