@@ -97,7 +97,7 @@ function faststart(b: Buffer) {
 const fast = faststart(whole);
 test('moov ở đầu, file đủ: vẫn nhập được', async () => {
   await pick('fast-ok.m4a', 'audio/mp4', fast); await expect.poll(async () => (await notes()).find(n => n.title === 'fast-ok')?.audio?.duration, { timeout: 20_000 }).toBe(2);
-  await expect(page.locator('#modal-root .modal')).toHaveCount(1, { timeout: 5000 }).catch(() => {}); if (await page.locator('#modal-root .modal').count()) await page.keyboard.press('Escape');
+  await whisperSettled((await notes()).find(n => n.title === 'fast-ok').id);
 });
 for (const [name, bytes] of [['cut.m4a', whole.subarray(0, whole.length / 4)], ['cut-fast.m4a', fast.subarray(0, Math.floor(fast.length * 0.7))], ['cut-fast.mp4', fast.subarray(0, Math.floor(fast.length * 0.7))], ['empty.m4a', Buffer.alloc(0)], ['random.m4a', Buffer.from(Array.from({ length: 4096 }, (_, i) => (i * 73 + 41) % 256))]] as const) {
   test(`${name}: một câu nói rõ file hỏng, không tạo ghi chú, không mở hộp lỗi`, async () => {
