@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Transform } from 'node:stream';
 import { app } from 'electron';
 import { devEnv } from './launch-guard.js';
+import { trackServer } from './server-pids.js';
 import { choosePort, HOST } from './whisper-port.js';
 import { IDLE_MS, onDemand } from './whisper-demand.js';
 
@@ -141,7 +142,7 @@ function run(bin: string, model: string, port: number, requestPath: string, vad:
   const args = serverArgs(model, port, requestPath, vad);
   log?.write(`\n${stamp()} ${bin} ${logArgs(args).join(' ')}\n`);
   const proc = spawn(bin, args, { cwd: path.dirname(bin), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  child = proc;
+  child = proc; trackServer(proc, bin, args);
   pipeWhisperLog(proc, requestPath);
   proc.on('error', err => log?.write(`${stamp()} could not start whisper-server: ${err.message}\n`));
   proc.on('exit', (code, signal) => {

@@ -27,6 +27,7 @@ import { killSystemAudioNow, setupSystemAudio } from './system-audio.js';
 import { killTranslateNow, quitTranslate, setupTranslate, stopTranslate, translateRec, translateRunning } from './translate.js';
 import { setupWhisperModels, translateModelFile, wipeModelChoice } from './whisper-download.js';
 import { killLiveWhisperNow, liveWhisperRunning, stopLiveWhisper, useLiveWhisper } from './whisper-live.js';
+import { stopLeftServers } from './server-pids.js';
 import { killWhisperNow, prepareWhisper, stopWhisper, useWhisper, warmWhisper, whisperEndpoint, whisperLogFile, whisperRunning } from './whisper.js';
 import { destroyPopup, forgetPopupPlace, hidePopup, isPopupAction, isPopupSender, popupCardShown, popupDrag, popupHold, popupHover, popupLines, popupLive, popupResize, refreshPopup, setupMeetingPopup, showPopup, warmPopup, type PopupAction } from './meeting-popup.js';
 import { clearNotifyBadge, closeMeetingNotice, setupNotify, showMeetingNotice } from './notify.js';
@@ -584,7 +585,8 @@ function setupWhisper() {
     Promise.all([stopWhisper(), stopLiveWhisper(), quitTranslate()]).finally(() => { stopped = true; setImmediate(() => app.quit()); });
   });
   process.on('exit', () => { killWhisperNow(); killLiveWhisperNow(); killTranslateNow(); });
-  return prepareWhisper().catch(() => '');
+  // Server còn chạy từ lần app bị tắt đột ngột (#400): dừng trước khi chọn cổng
+  return stopLeftServers().then(prepareWhisper).catch(() => '');
 }
 
 // Instance thứ hai: đang thoát, không mở cửa sổ, tray hay phím tắt

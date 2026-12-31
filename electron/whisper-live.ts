@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { onDemand } from './whisper-demand.js';
+import { trackServer } from './server-pids.js';
 import { portFree } from './whisper-port.js';
 import { devEnv } from './launch-guard.js';
 import { logWhisper, newRequestPath, pipeWhisperLog, serverArgs, stopProc, waitReady, warmUp, whisperBinary } from './whisper.js';
@@ -32,7 +33,7 @@ const demand = onDemand({
     const args = serverArgs(cur.model, cur.port, cur.requestPath, own.vad);
     logWhisper(`live model: ${path.basename(cur.model)}`);
     const proc = spawn(own.bin, args, { cwd: path.dirname(own.bin), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    child = proc;
+    child = proc; trackServer(proc, own.bin, args);
     pipeWhisperLog(proc, cur.requestPath);
     proc.on('error', err => logWhisper(`could not start whisper-server for the live model: ${err.message}`));
     proc.on('exit', (code, signal) => {
