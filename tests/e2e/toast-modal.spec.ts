@@ -71,3 +71,18 @@ test('09:34: cuộc họp mẫu 10:30 không nằm ở "Vừa họp xong"', asyn
   await welcome(page, 1280, 788); const day = page.locator('#day-list'); await expect(day).toContainText('10:30');
   await expect(page.locator('.home-results .result-at', { hasText: '10:30' })).toHaveCount(0);
 });
+
+/* CI macOS của #409: cửa sổ thấp, thân hộp cuộn. Nhấn vào mục cuối thì thông báo tính lại chỗ và nhảy vào dưới con trỏ trước khi nhả chuột, cú bấm bị mất */
+for (const height of [600, 640]) test(`1024×${height}, thân hộp cuộn: bấm mục nào trong hộp cũng nhận, thông báo không đổi chỗ giữa cú bấm`, async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height }); await page.emulateMedia({ reducedMotion: 'reduce' }); await openApp(page, { clock: 'flow', settings: BASE_SETTINGS } as any);
+  await page.evaluate(() => { location.hash = '#/templates'; }); await page.locator('#view [data-action="tpl-new"]').first().click(); await expect(page.locator('.modal')).toBeVisible();
+  await page.evaluate(text => {
+    document.querySelector('.modal .modal-body')!.innerHTML = [1, 2, 3, 4, 5, 6].map(i => `<button type="button" class="option-card" data-pick="${i}" style="display:block;width:100%;height:70px;margin-top:8px">${i}</button>`).join('');
+    document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => b.classList.toggle('is-selected')));
+    document.querySelector('#toast-root')!.innerHTML = `<div class="toast toast-success" role="status" data-undo="1"><span>${text}</span></div>`;
+  }, TWO);
+  for (const i of [6, 1, 5, 2, 6]) {
+    const pick = page.locator(`[data-pick="${i}"]`); const was = await pick.evaluate(b => b.classList.contains('is-selected')); await pick.click(); // cuộn tới mục đó rồi bấm
+    expect([i, await pick.evaluate(b => b.classList.contains('is-selected'))]).toEqual([i, !was]);
+  }
+});
