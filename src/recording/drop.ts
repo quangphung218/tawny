@@ -5,7 +5,7 @@ import { noteById } from '../data/query';
 import { overlayState } from '../overlays/focus';
 import { bridge, type OpenedFile } from '../platform/bridge';
 import { go, route } from '../router';
-import { importFile, importMaxBytes, isImportFile, tooBigText } from '../transcript/import';
+import { importFile, importMaxBytes, isImportFile, isMediaFile, tooBigText } from '../transcript/import';
 import { usesWhisper, whisperRunning, whisperTranscribe } from '../transcript/whisper';
 import { enhance } from '../ai/summary';
 import { t } from '../i18n';
@@ -77,6 +77,7 @@ export function openedToFiles(list: OpenedFile[]): File[] {
     // Không có byte: file lạ (đi đường báo lỗi chung bằng File rỗng), quá lớn, hay không đọc được (kể cả file 0 byte)
     if (!isImportFile({ name: f.name })) out.push(new File([], f.name));
     // Finder: electron/open-files.ts đọc cả file vào bộ nhớ nên giữ giới hạn không theo luồng (#224)
+    else if (!f.size && isMediaFile({ name: f.name })) toast(t('transcript.import.unreadableName', { file: esc(f.name) }), 'error', 8000);
     else toast(f.size > importMaxBytes({ name: f.name }) ? tooBigText({ name: f.name }, false) : t('transcript.drop.unreadable', { file: esc(f.name) }), 'error', 4500);
   }
   return out;

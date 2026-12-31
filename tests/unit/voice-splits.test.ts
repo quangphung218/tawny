@@ -71,8 +71,9 @@ async function record(n: any) { await recStart(n.id); press('[data-action="confi
 async function overwrite(n: any) { await record(n); await live(n); n.audio = audio('a-2'); await liveDone(n, Promise.resolve({ ok: true, lines: 3 })); await settle(); }
 async function recover(n: any) { await record(n); await live(n); Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: n.title, mime: 'audio/webm', seconds: 60, channels: 'mic+system' }, keys: [] }); await recoverSave(); await settle(); n.tsource = 'whisper-local'; }
 async function importOver(n: any) {
+  vi.stubGlobal('Audio', class { duration = 30; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } }); // file đọc được (#403)
   const job = importAudio(new File(['x'], 'hop.wav', { type: 'audio/wav' }), { target: n.id, batch: true }); // batch: không tự chạy whisper
-  await vi.advanceTimersByTimeAsync(30_010); await job; press('[data-action="confirm-ok"]'); for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(0);
+  await vi.advanceTimersByTimeAsync(10); await job; press('[data-action="confirm-ok"]'); for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(0);
   // File nhập không ghi riêng kênh máy nên app không tách; gắn cờ hai kênh để kiểm cả đường tách
   expect(n.audio.imported).toBe(true); n.audio.channels = 'mic+system'; forgetSplit(n); n.transcript = LINES([5, 30]); n.tsource = 'whisper-local'; n.speakers = { spk2: 'Other side', ...n.speakers };
 }
