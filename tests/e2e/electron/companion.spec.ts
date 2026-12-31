@@ -135,8 +135,12 @@ const STATES: { name: string; view: object; live?: object; lines?: string[]; by?
   { name: 'mic-gone', view: bar({ warn: 'lost', other: 'them' }), live: live(), lines: [LONG] },
   { name: 'mic-gone-others-silent', view: bar({ warn: 'lost', other: 'them', quiet: true }), live: live({ who: '' }), lines: ['Mình chốt phương án hai nhé.'] },
   { name: 'mic-gone-closed', view: bar({ other: 'them' }), live: live(), lines: ['Mình chốt phương án hai nhé.'] },
+  { name: 'disk-low', view: bar({ disk: 'low' }), live: live(), lines: [LONG] },
+  { name: 'disk-fail', view: bar({ disk: 'fail' }), live: live(), lines: [LONG] },
+  { name: 'disk-fail-mic-gone', view: bar({ disk: 'fail', warn: 'lost', other: 'them', quiet: true }), live: live({ who: '' }), lines: ['Mình chốt phương án hai nhé.'] },
   { name: 'panel', view: bar(), live: live(), lines: [LONG, 'Đồng ý.', LONG, 'Vậy thứ Năm mình gặp lại.', LONG, LONG, 'Mình chốt phương án hai nhé.'], by: ['them', 'me', 'them', 'me', '', 'them', 'me'], then: '[data-grip]' },
   { name: 'end', view: bar({ end: 'Zoom' }), live: live() },
+  { name: 'end-disk-fail', view: bar({ end: 'Zoom', disk: 'fail' }), live: live() },
   { name: 'busy', view: after('busy') },
   { name: 'notes', view: after('notes', { step: 2, line: LONG }) },
   { name: 'transcript', view: after('transcript') },
@@ -145,6 +149,8 @@ const STATES: { name: string; view: object; live?: object; lines?: string[]; by?
   ...['stop-error', 'stop-max', 'stop-silence', 'stop-calendar', 'stop-sleep'].map(name => ({ name, view: after(name, { kept: 'audio', step: 0 }) })),
   { name: 'saved', view: after('saved', { kept: 'audio', step: 0 }) },
   { name: 'failed', view: after('failed', { kept: 'all' }) },
+  { name: 'unsaved', view: after('unsaved') },
+  { name: 'unsaved-why', view: { ...after('unsaved'), why: 'lost-both' } },
 ];
 for (const lang of ['en', 'vi'] as const) test(`${lang}: mọi trạng thái, sáng và tối: nút và chữ nằm trong tờ giấy, thẻ không quá 75% màn hình (check 11)`, async () => {
   test.setTimeout(180_000);
@@ -163,6 +169,7 @@ for (const lang of ['en', 'vi'] as const) test(`${lang}: mọi trạng thái, s�
       bad.push(...(await misfits(p)).map(x => `${s.name}${hover ? ' (rê chuột)' : ''}: ${x}`));
       if (dir && (!hover || s.name === 'line-short')) await p.screenshot({ path: path.join(dir, `${s.name}${hover ? '-hover' : ''}-${lang}-${theme}.png`), clip: await p.locator('.sheet').evaluate(e => { const b = e.getBoundingClientRect(); return { x: Math.max(0, b.x - 10), y: Math.max(0, b.y - 32), width: b.width + 20, height: b.height + 44 }; }), omitBackground: true });
     }
+    if (s.name.startsWith('unsaved') && await p.locator('.s-sub').evaluate(e => e.scrollHeight > e.clientHeight)) bad.push(`${s.name}: chữ bị cắt`);
     const b = await sheet(p); if (!s.then && b.y + b.height > b.area.y + b.area.height * 0.75) bad.push(`${s.name}: quá 75% màn hình`);
     if (s.lines && !s.then) { const n = await p.locator('[data-say]').evaluate(e => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))); if (n > 5) bad.push(`${s.name}: ${n} dòng`); }
   }

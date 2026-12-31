@@ -9,6 +9,7 @@ import { autoShotButtonHtml } from '../media/auto-shot';
 import { clipActive, clipLabel, previewHtml } from '../media/view';
 import { MAX_TURNS, notesWidth, stage, stageVoice, wordsLater } from '../recording/live-stage';
 import { translateButtonHtml, translating } from '../recording/live-translate';
+import { diskWarnHtml } from '../recording/disk-warn';
 import { micWarnHtml } from '../recording/mic-warn';
 import { onlyYouLiveHtml, otherWarnHtml } from '../recording/sources';
 import { mascot } from '../shell/widgets';
@@ -58,7 +59,7 @@ export function renderRecLive(n: Note) {
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
         <textarea class="title-input" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea></div>
       <div class="segmented rl-tabs" role="group" aria-label="${t('editor.pane.label')}">${tab('side', t('editor.pane.transcript'))}${tab('notes', t('editor.tab.mine'))}</div>
-      <div class="rl-warn">${micWarnHtml('pane')}${rec.mode === 'real' ? onlyYouLiveHtml() : ''}${otherWarnHtml('pane')}</div><div class="editor-grid" data-pane="${esc(ui.editorPane)}">
+      <div class="rl-warn">${diskWarnHtml('pane')}${micWarnHtml('pane')}${rec.mode === 'real' ? onlyYouLiveHtml() : ''}${otherWarnHtml('pane')}</div><div class="editor-grid" data-pane="${esc(ui.editorPane)}">
         <div class="pane pane-notes rl-notes" role="group" aria-labelledby="rl-notes-h"><h2 id="rl-notes-h">${t('editor.tab.mine')}</h2>
           <div class="pane-body">${marksHtml(n)}<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}</div></div>
         <div class="rl-talk" id="side-pane">

@@ -344,18 +344,17 @@ describe('recStop: sau khi dừng ghi theo settings.autoEnhance (mục 4.1 bư�
 describe('recStop: không lưu được file ghi âm', () => {
   afterEach(() => { delete (window as any).tawny; });
 
-  it('desktop: câu báo lỗi đầy đủ, nói tải file về máy', async () => {
+  it('desktop: giữ file và tự thử lại, không tải file về (#405)', async () => {
     (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true };
     const put = vi.spyOn(AudioDB, 'putDurable').mockRejectedValue(new Error('quota'));
-    // jsdom không điều hướng được: chỉ ghi nhận việc tải file
     const dl = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const n = newNote(); await startReal(n);
     await vi.advanceTimersByTimeAsync(3000);
     recStop('user', { silentReview: true }); await vi.advanceTimersByTimeAsync(10);
     expect(put).toHaveBeenCalled();
-    expect(dl).toHaveBeenCalled();
+    expect(dl).not.toHaveBeenCalled();
     dl.mockRestore();
-    expect(toasts()).toContain('Couldn’t save the recording in Tawny. Downloading the file to your computer so it isn’t lost.');
+    expect(toasts()).toContain('Couldn’t save the recording yet. Tawny keeps it and tries again. Don’t quit Tawny.');
     expect(n.audio).toBeFalsy();
     put.mockRestore();
   });

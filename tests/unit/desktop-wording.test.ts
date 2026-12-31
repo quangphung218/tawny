@@ -56,7 +56,7 @@ const DESK: Record<Locale, {
     deleteAudio: 'The recording file of “Họp nhóm” will be deleted. The transcript and notes stay. This can’t be undone.',
     clearAll: 'All recording files will be deleted. Transcripts and notes stay. This can’t be undone.',
     audioMissing: 'Recording not found.',
-    recoverFail: 'Couldn’t save it back to Tawny. The file was downloaded to your computer.',
+    recoverFail: 'Couldn’t save it back to Tawny. Downloading the file to your computer. Tawny keeps the recording and asks again next time.',
     importFail: 'Couldn’t save the file in Tawny. Storage may be full.',
     micSystem: 'Microphone and system audio',
     micSystemSub: 'Also captures Zoom, Meet, Teams…',
@@ -80,7 +80,7 @@ const DESK: Record<Locale, {
     deleteAudio: 'File ghi âm của “Họp nhóm” sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
     clearAll: 'Toàn bộ file ghi âm sẽ bị xoá. Lời thoại và ghi chú vẫn giữ nguyên. Không thể hoàn tác.',
     audioMissing: 'Không tìm thấy file ghi âm.',
-    recoverFail: 'Không lưu lại được vào Tawny. Mình đã tải file về máy.',
+    recoverFail: 'Không lưu lại được vào Tawny. Mình đang tải file về máy. Bản ghi vẫn còn trong Tawny, lần sau mình hỏi lại.',
     importFail: 'Không lưu được file vào Tawny, có thể bộ nhớ đã đầy.',
     micSystem: 'Micro và âm thanh máy',
     micSystemSub: 'Thu thêm tiếng từ Zoom, Meet, Teams…',
@@ -195,7 +195,7 @@ describe('bản web giữ nguyên chữ lưu trữ cũ', () => {
     expect(deleteAudioText('Họp nhóm')).toBe('The recording file of “Họp nhóm” will be deleted from the browser. The transcript and notes stay. This can’t be undone.');
     expect(clearAudioAllText()).toBe('All recording files in the browser will be deleted. Transcripts and notes stay. This can’t be undone.');
     expect(audioMissingText()).toBe('Recording not found in this browser (site data may have been cleared).');
-    expect(recoverFailText()).toBe('Couldn’t save it back to the browser. The file was downloaded to your computer.');
+    expect(recoverFailText()).toBe('Couldn’t save it back to the browser. Downloading the file to your computer. Tawny keeps the recording and asks again next time.');
     expect(importFailText()).toBe('Couldn’t save the file in the browser. Storage may be full.');
   });
 });

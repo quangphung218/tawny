@@ -33,7 +33,7 @@ async function startRec(extra: Record<string, any> = {}) {
 const has = (s: string) => toasts().some(t => t.includes(s));
 const SILENT = (m: number) => `Stopped automatically after ${m} minutes of silence.`;
 const CAL = 'Stopped automatically: the meeting’s calendar end time has passed and it’s quiet.';
-const SLEEP = 'Stopped and saved because the computer went to sleep.';
+const SLEEP = 'Stopped because the computer went to sleep.';
 
 beforeEach(async () => {
   freezeTime(); mem.clear(); db.clear(); mountApp();

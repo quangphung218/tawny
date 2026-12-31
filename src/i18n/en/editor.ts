@@ -60,6 +60,7 @@ export default {
   'strip.failed': 'The minutes are not ready',
   'strip.retry': 'Try again',
   'strip.quick': 'Quick summary',
+  'unsaved': 'This note is not saved yet. Free up disk space. Tawny tries again every 10 seconds. Do not quit until this message goes away.',
   'strip.noAudio': 'No audio file',
   'strip.noDue': 'no due date',
   'strip.label': 'Meeting strip, {duration}',

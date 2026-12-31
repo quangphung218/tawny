@@ -321,7 +321,7 @@ describe('Tự xoá file ghi âm quá hạn', () => {
     recCfg().keepDays = 7;
     const old = Date.now() - 30 * 864e5;
     const waiting = recorded('Chờ', old); waiting.whisperQueue = { at: old };
-    const done = recorded('Xong', old); done.tsource = 'whisper-local';
+    const done = recorded('Xong', old); done.tsource = 'whisper-local'; done.transcript = [['me', 'Xong rồi.', 0, 1]];
     purgeOldAudio();
     expect(waiting.audio).toBeTruthy();
     expect(done.audio).toBeUndefined();

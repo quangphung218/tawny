@@ -365,7 +365,7 @@ describe('mọi chỗ đổi file ghi âm hay thay lời thoại đi qua replace
   it('các chỗ gọi', () => {
     expect(found(/\breplaceContent\(n, \{ \w+/g)).toEqual([
       'events/click.ts: replaceContent(n, { lines', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { lines',
-      'recording/recovery.ts: replaceContent(n, { audio', 'transcript/import.ts: replaceContent(n, { audio', 'transcript/import.ts: replaceContent(n, { audio', 'transcript/whisper.ts: replaceContent(n, { lines',
+      'recording/held.ts: replaceContent(n, { audio', 'recording/recovery.ts: replaceContent(n, { audio', 'transcript/import.ts: replaceContent(n, { audio', 'transcript/import.ts: replaceContent(n, { audio', 'transcript/whisper.ts: replaceContent(n, { lines',
     ]);
   });
 });

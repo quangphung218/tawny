@@ -26,7 +26,7 @@ const trashDelRetry = new Set<string>();
 /** Lô kế tiếp phải ghi index dù không có gì đổi: sau Xoá toàn bộ (thư mục notes/ đã bị xoá), hay khi có lô hỏng chưa gửi lại.
     Chỉ takeBatch tắt cờ này, vì lô đó mang đủ phần còn thiếu. */
 let force = false;
-const inflight = new Set<Promise<boolean>>();
+const inflight = new Map<Promise<boolean>, NotesBatch>();
 
 /** Ghi chú của lần chạy này nằm trong file (đã chuyển xong hay đọc từ file lúc mở) */
 export function notesOnFiles() { return on; }
@@ -123,20 +123,25 @@ export function sendBatch(b: NotesBatch, sync: boolean, onDone?: (ok: boolean) =
     return ok;
   }
   const p: Promise<boolean> = nb.write(b).then(ok => ok === true, () => false).then(ok => { if (!ok) undo(b); onDone?.(ok); return ok; });
-  inflight.add(p); void p.finally(() => inflight.delete(p));
+  inflight.set(p, b); void p.finally(() => inflight.delete(p));
   return true;
 }
 
 /** Chờ các lô đã gửi ghi xong rồi trả ghi chú này đã nằm trên đĩa chưa (#157). Lần ghi cập nhật hỏng cũng là chưa: undo() bỏ bản nhớ
     của ghi chú, dù bản cũ hơn còn trên đĩa. Chỗ gọi kiểm save() trả true trước. */
 export async function noteWritten(id: string): Promise<boolean> {
-  while (inflight.size) await Promise.all([...inflight]);
+  while (inflight.size) await Promise.all(inflight.keys());
   return !on || sent.has(id);
 }
 
 /** Chờ mọi lô đã gửi ghi xong. Trả true khi không còn lô hỏng nào chờ gửi lại. Đọc không đổi trạng thái, nên mọi chỗ cùng chờ nhận cùng
     kết quả; chỉ lần lưu sau ghi được mới về true. */
 export async function notesWritten(): Promise<boolean> {
-  while (inflight.size) await Promise.all([...inflight]);
+  while (inflight.size) await Promise.all(inflight.keys());
   return !force;
 }
+/** Còn lô đã gửi mà chưa biết ghi được hay không */
+export const notesWriting = () => inflight.size > 0;
+/** Trước lần ghi đồng bộ lúc đóng trang (#405): kết quả của các lô đang chờ sẽ tới sau khi trang đã đóng, nên coi như chưa ghi. Lô đồng bộ
+    mang đủ nội dung của chúng, và kết quả của nó là câu trả lời. */
+export function recallBatches() { for (const b of inflight.values()) undo(b); }

@@ -2,7 +2,8 @@ import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { bridge } from '../platform/bridge';
 import { DRAFT_KEY, slimState, STORE_KEY, storeIssue } from './store';
-import { notesOnFiles, notesWritten, sendBatch, takeBatch } from './notes-store';
+import { notesOnFiles, notesWriting, notesWritten, recallBatches, sendBatch, takeBatch } from './notes-store';
+import { anyUnsaved, onRetry, setNotesUnsaved, unsaved as pending } from './unsaved';
 import { t } from '../i18n';
 
 // Báo một lần cho tới khi lưu lại được: lưu gộp khi gõ vẫn chạy nhiều lần liên tiếp, báo mỗi lần sẽ phủ kín màn bằng thông báo.
@@ -51,13 +52,25 @@ export function save(opts: { sync?: boolean } = {}): boolean { return write(!!op
 /** narrow: lần lưu gộp do saveSoon hẹn (timer, rời ô, ẩn cửa sổ), chỉ so các ghi chú có ô đang chờ. Mọi lần lưu khác so cả kho (#160). */
 function write(sync: boolean, narrow: boolean): boolean {
   cancelScheduled();
+  if (sync) recallBatches();
   // Dữ liệu hỏng chưa sao lưu được: không ghi đè bản cũ cho tới khi người dùng Đặt lại hay Xoá toàn bộ dữ liệu
   const ok = storeIssue.kind !== 'blocked' && (notesOnFiles() ? saveFiles(sync, narrow) : saveLocal());
   unsaved = !ok;
+  mark(ok, sync);
   // Lần lưu gộp sau phải so cả kho: thay đổi vừa lưu hỏng có thể nằm ở ghi chú khác ghi chú đang gõ
   if (ok) { fireSaved(); void runWaiting(); } else dirtyIds = null;
   return ok;
 }
+/** Trạng thái chung "chưa lưu được" (data/unsaved.ts, #405) theo kết quả ghi thật. Lô gửi không đồng bộ thì chờ biết kết quả rồi mới hết báo.
+    Kho đang bị chặn (storeIssue) thì mọi lần lưu đều hỏng và đã có thông báo riêng: chỉ báo khi có kết quả cuộc họp (saveResult). */
+function mark(ok: boolean, sync: boolean) {
+  if (!ok) { if (!pending.notes && storeIssue.kind !== 'blocked') setNotesUnsaved(true); return; }
+  if (!pending.notes) return;
+  if (sync) setNotesUnsaved(false); else void saved().then(done => { if (done) setNotesUnsaved(false); });
+}
+onRetry(async () => { if (pending.notes) { save(); await saved(); } });
+/** Còn lô đang ghi mà chưa biết kết quả: chưa được nói là đã lưu */
+export const saving = () => notesOnFiles() && notesWriting();
 function saveLocal(): boolean {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); warned = false; dirty = false; dirtyIds = new Set(); dropDraft(); } catch (e) {
     // Ghi không được thì giữ cờ dirty: lần flush sau (rời ô, ẩn cửa sổ, đóng trang) thử lại
@@ -88,6 +101,7 @@ function saveFiles(sync: boolean, narrow: boolean): boolean {
     if (done) { dropSentDrafts(list); warned = false; return; }
     // Ghi xuống đĩa hỏng: ghi chú trong lô chờ lần lưu sau (notes-store undo); lần flush sau thử lại
     dirty = true; dirtyIds = null; warnFull('data.save.diskFail');
+    setNotesUnsaved([...batch.put.map(p => p.id), ...batch.del, ...(batch.trash?.put || []).map(p => p.id)]);
   });
   return ok;
 }
@@ -113,6 +127,7 @@ async function runWaiting() {
 export function saveResult(): boolean {
   const before = warned;
   if (save()) return true;
+  setNotesUnsaved(true);
   // save() vừa báo lần đầu thì không báo trùng
   if (before) toast(t('data.save.full'), 'error', 8000);
   return false;
@@ -160,7 +175,11 @@ export function installSaveFlush() {
   window.addEventListener('blur', () => flushSave());
   // Đóng trang: kho file ghi lô đồng bộ, không thì cửa sổ đóng trước khi lô tới đĩa (#160)
   window.addEventListener('pagehide', () => flushSave(true));
-  window.addEventListener('beforeunload', () => flushSave(true));
+  // Còn thay đổi chưa tới đĩa (#405): thử lần cuối, vẫn không được thì hỏi trước khi đóng (bản desktop: hộp của electron/main.ts)
+  window.addEventListener('beforeunload', e => {
+    if ((dirty || pending.notes || saving()) && write(true, false)) bridge()?.flushStorage?.();
+    if (anyUnsaved()) { e.preventDefault(); e.returnValue = ''; }
+  });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 }
 
