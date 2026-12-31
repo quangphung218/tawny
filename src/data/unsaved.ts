@@ -1,4 +1,4 @@
-import type { NoteAudio } from './types';
+import type { Note, NoteAudio } from './types';
 
 /* =====================================================================
    CHƯA LƯU ĐƯỢC (#405). Một trạng thái cho cả ghi chú và âm thanh. Mọi nơi báo kết quả đều đọc ở đây: màn đang ghi, thanh nổi, ghi chú,
@@ -21,6 +21,8 @@ export const busySlots = () => [...[...unsaved.files.values()].map(f => f.slot),
 export const anyUnsaved = () => !!unsaved.notes || unsaved.parts || unsaved.files.size > 0;
 /** Ghi chú này, hay file ghi âm của nó, chưa ở trên đĩa */
 export const noteUnsaved = (id: string) => unsaved.notes === true || (!!unsaved.notes && unsaved.notes.has(id)) || unsaved.files.has(id);
+/** Ghi chú đã có bản ghi: file trên đĩa, lời thoại, hay file còn chờ lưu trong bộ nhớ. Ghi mới vào ghi chú này phải hỏi trước */
+export const hasRecording = (n: Pick<Note, 'id' | 'audio' | 'transcript'>) => !!n.audio || !!n.transcript.length || unsaved.files.has(n.id);
 /** Cảnh báo cho bản ghi đang chạy */
 export const diskWarn = (): '' | 'low' | 'fail' => (anyUnsaved() ? 'fail' : unsaved.low ? 'low' : '');
 

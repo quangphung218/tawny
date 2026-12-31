@@ -15,7 +15,9 @@ import { blankNote } from '../../src/data/query';
 import { installSaveFlush, save } from '../../src/data/save';
 import { fresh } from '../../src/data/store';
 import { anyUnsaved, dropHeld, noteUnsaved, RETRY_MS, setLowSpace, setNotesUnsaved, setPartsUnsaved, unsaved } from '../../src/data/unsaved';
-import { det } from '../../src/detect';
+import { det, detectCheck, meet, ongoingCalNote, onMicApps, popupAction } from '../../src/detect';
+import { setMeetChoice } from '../../src/config/detect';
+import { setLocale, t } from '../../src/i18n';
 import { comp, setFront } from '../../src/detect/companion';
 import { notifyDone } from '../../src/desktop/notify';
 import { onClick, wipeAll } from '../../src/events/click';
@@ -63,7 +65,7 @@ beforeEach(async () => {
   Object.assign(media, { stream: null, display: null, sys: null, recorder: null, chunks: [], ctx: null, analyser: null, stopping: null, live: null });
   if (comp.timer) clearInterval(comp.timer); if (comp.blur) clearTimeout(comp.blur);
   Object.assign(comp, { front: true, hidden: '', disk: '', stopped: '', on: false, app: { id: '', name: '' }, after: null, last: null, view: '', timer: null, blur: null });
-  Object.assign(det, { card: null, next: null, endTimer: null, popup: false, notice: false, hold: false, forced: false, end: '' });
+  Object.assign(det, { card: null, next: null, endTimer: null, popup: false, notice: false, hold: false, forced: false, end: '', seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map() }); Object.assign(meet, { status: 'watching', apps: new Set(), left: new Map() });
   installMedia({ default: 0.05 }); await listMics();
   for (const k of ['put', 'putDurable', 'putAll'] as const) { const real = (AudioDB as any)[k]; vi.spyOn(AudioDB as any, k).mockImplementation(async (...a: any[]) => { if (full) throw enospc(); return real(...a); }); }
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -215,6 +217,48 @@ describe('ghi tiếp, xoá, thoát khi còn file trong bộ nhớ', () => {
   });
 });
 
+describe('ghi lại cùng cuộc họp trong lịch khi bản trước chưa lưu được', () => {
+  /** A: cuộc họp trong lịch đang diễn ra, chưa có dòng lời thoại nào, dừng lúc đĩa đầy */
+  async function meetingHeld() {
+    state.settings.calendars.macos = true; const n = await start(); Object.assign(n, { calendar: true, date: '2026-10-02', start: '13:40', end: '14:30' });
+    await tick(6000); full = true; recStop('user', { silentReview: true }); detectCheck(); await tick(50); detectCheck(); await tick(600); expect(unsaved.files.has(n.id)).toBe(true); return n;
+  }
+  const owners = (id: string) => state.notes.filter(x => x.audio?.id === id).length;
+  /** Mọi file ghi âm trong kho đều có ghi chú trỏ tới */
+  const files = () => [...h.db.keys()].filter(k => !k.startsWith('pending'));
+  const record = async (n: any) => { det.card = { kind: 'cal', noteId: n.id }; popupAction('rec'); await tick(3000); };
+  it('sau khi dừng: cửa sổ nổi báo chưa lưu được, không hỏi ghi lại chính cuộc họp đó', async () => { await meetingHeld(); expect(det.card).toBeNull(); expect(ongoingCalNote()).toBeNull(); expect(popup()).toContain('This meeting is not saved yet'); });
+  it('bấm Ghi lại trên thẻ của cuộc họp đó: hỏi Ghi đè, chưa ghi; bản đầu vẫn được lưu', async () => {
+    const n = await meetingHeld(); const a = unsaved.files.get(n.id)!.audio.id; await record(n); expect(modalTitle()).toBe('Replace the old recording?'); expect(rec.active).toBe(false);
+    closeModal(true); full = false; await tick(RETRY_MS * 2); expect(n.audio?.id).toBe(a); expect(h.db.has(a)).toBe(true);
+  });
+  it('đĩa có chỗ đúng lúc bắt đầu ghi: bản đầu vừa lưu xong thì hỏi Ghi đè, không thay', async () => {
+    const n = await meetingHeld(); const a = unsaved.files.get(n.id)!.audio.id; full = false; void recStart(n.id, { confirmed: true }); await tick(3000);
+    expect(n.audio?.id).toBe(a); expect(modalTitle()).toBe('Replace the old recording?'); expect(rec.active).toBe(false);
+    document.querySelector<HTMLElement>('#modal-root [data-action="confirm-ok"]')!.click(); await tick(3000); expect(rec).toMatchObject({ active: true, noteId: n.id }); expect(modalTitle()).toBeNull();
+  });
+  it('đường nào đó vẫn ghi vào cùng ghi chú: có chỗ thì bản đầu vào ghi chú riêng, cả hai file đều có ghi chú', async () => {
+    const n = await meetingHeld(); const a = unsaved.files.get(n.id)!.audio.id; await startCapture(n, (await getMic()) as unknown as FakeStream); await tick(1000); full = false; await tick(RETRY_MS * 2);
+    expect(rec.noteId).toBe(n.id); expect(owners(a)).toBe(1); expect(n.audio).toBeFalsy(); await stop(); expect(n.audio!.id).not.toBe(a); expect(files()).toHaveLength(2); expect(files().every(k => owners(k) === 1)).toBe(true);
+  });
+  it('bản đầu được lưu đúng lúc file của bản sau còn đang ghi: không bị thay', async () => {
+    const n = await meetingHeld(); const a = unsaved.files.get(n.id)!.audio.id; await startCapture(n, (await getMic()) as unknown as FakeStream); await tick(1000); free = 1e6; full = false; await tick(RETRY_MS);
+    const real = AudioDB.putDurable; let go = () => {}; (AudioDB as any).putDurable = async (id: string, b: Blob) => { if (id !== a) await new Promise<void>(r => { go = r; }); return real.call(AudioDB, id, b); };
+    recStop('user', { silentReview: true }); await tick(50); free = 100e9; await tick(RETRY_MS * 2); expect(h.db.has(a)).toBe(true); go(); await tick(100); AudioDB.putDurable = real;
+    expect(files()).toHaveLength(2); expect(files().every(k => owners(k) === 1)).toBe(true);
+  });
+  it('bản sau cũng không lưu được: giữ cả hai file, có chỗ thì lưu cả hai', async () => {
+    const n = await meetingHeld(); const a = unsaved.files.get(n.id)!.audio.id; await startCapture(n, (await getMic()) as unknown as FakeStream); await tick(6000); await stop();
+    expect([...unsaved.files.values()].map(f => f.audio.id)).toContain(a); expect(unsaved.files.size).toBe(2); full = false; await tick(RETRY_MS * 2); expect(unsaved.files.size).toBe(0); expect(files()).toHaveLength(2); expect(files().every(k => owners(k) === 1)).toBe(true);
+  });
+  it('Luôn ghi, app họp nhả rồi lấy lại micro: không ghi đè bản đầu', async () => {
+    setMeetChoice('Zoom', 'always'); const n = await meetingHeld(); const a = unsaved.files.get(n.id)!.audio.id; onMicApps(['Zoom']); await tick(3000); onMicApps([]); await tick(1000); onMicApps(['Zoom']); await tick(3000);
+    expect(modalTitle()).toBeNull(); expect(rec.active).toBe(true); expect(rec.noteId).not.toBe(n.id); full = false; await tick(RETRY_MS * 2); expect(n.audio?.id).toBe(a); expect(owners(a)).toBe(1);
+  });
+});
+it.each(['en', 'vi'] as const)('%s: câu báo dừng ghi không hứa đã lưu, vì file cuối chưa ghi xong lúc hiện', lang => {
+  setLocale(lang); try { for (const k of ['recorderError', 'maxReached', 'micLost.body', 'micLost.bothBody'] as const) expect(t(`recording.${k}`, { hours: 2, time: '00:06' })).not.toMatch(/saved|lưu/i); } finally { setLocale('en'); }
+});
 it('tải file về bị lỗi: báo người dùng', async () => {
   let fail: (name: string) => void = () => {}; (window as any).tawny.onDownloadFailed = (cb: typeof fail) => { fail = cb; };
   const { initDownloads } = await import('../../src/recording/disk-warn'); initDownloads(); fail('<b>hop.webm');

@@ -12,7 +12,7 @@ import { addFromLast } from '../data/last-time';
 import { allNotes } from '../data/trash';
 import { lockTrackLang, mainLang, noteLang, setTrackLang, stampLang, trackLang } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult, whenSaved } from '../data/save';
-import { busySlots, holdFile, setLowSpace, setPartsUnsaved, unsaved } from '../data/unsaved';
+import { busySlots, hasRecording, setLowSpace, setPartsUnsaved, unsaved } from '../data/unsaved';
 import { downloadBlob, slug } from '../core/files';
 import { noteById, recPastCalendarEnd, uid } from '../data/query';
 import { focusWith, syncInert, usingKeyboard } from '../overlays/focus';
@@ -54,7 +54,7 @@ import { precheckModal } from './precheck';
 import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-silence';
 import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
-import { discardHeld, saveHeld } from './held';
+import { discardHeld, holdStopped, saveHeld } from './held';
 import { t } from '../i18n';
 import { dropTranslation } from '../transcript/translated';
 import { scrubStorage } from '../data/compact';
@@ -67,8 +67,8 @@ export const media: Record<string, any> = { stream: null, recorder: null, chunks
 
 function askReplace(n, then) {
   // File ghi âm chưa lưu được còn trong bộ nhớ cũng là bản ghi của ghi chú này (#405)
+  if (!hasRecording(n)) { then(); return; }
   const audio = n.audio || unsaved.files.get(n.id)?.audio;
-  if (!audio && !n.transcript.length) { then(); return; }
   confirmModal({ title: audio ? t('recording.replace.overwriteTitle') : t('recording.replace.newTitle'), text: (audio ? t('recording.replace.overwriteText', { title: esc(n.title), duration: fmtTimer(audio.duration) }) : t('recording.replace.newText', { count: n.transcript.length })) + (editedCount(n) ? ' ' + t('transcript.edit.lostOnRecord', { count: editedCount(n) }) : ''), okLabel: t('recording.replace.ok'), onOk() { discardHeld(n.id); const dropOld = replaceContent(n, { audio: null, lines: [] }); n.tsource = null; n.duration = 0; save(); dropOld(); void scrubStorage(); then(); } });
 }
 
@@ -120,6 +120,8 @@ async function prepareRec(n, opts) {
   // Còn bản ghi dang dở chưa xử lý (đóng hộp khôi phục bằng Esc): hỏi lại, ghi mới sẽ đè các mẩu pending-*
   // File của bản ghi trước còn trong bộ nhớ (#405): thử lưu ngay. Vẫn chưa được thì ghi tiếp, mẩu của nó ở chỗ riêng (slotPrefix)
   await saveHeld();
+  // Bản ghi trước của chính ghi chú này vừa lưu xong trong lúc chờ: người dùng chưa trả lời hộp Ghi đè cho nó. Đồng ý Ghi đè thì bản cũ đã bị bỏ
+  if (n.audio || unsaved.files.has(n.id)) { askReplace(n, () => recStart(noteId, { ...opts, confirmed: true })); return; }
   if (await checkRecovery(true)) return;
   const st = await micPermState();
   if (st === 'denied') { micProblemModal('denied', noteId); return; }
@@ -600,7 +602,7 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
     const recorder = media.recorder;
     // Lần ghi mới chờ lần dừng này lưu xong (stopSettled)
     let settle!: () => void;
-    const stopping = media.stopping = new Promise<void>(r => { settle = r; });
+    const stopping = media.stopping = new Promise<void>(r => { settle = r; }); media.savingId = opts.discard ? '' : n?.id || '';
     const saveStopped = async () => {
       const blob = new Blob(media.chunks, { type: media.mime });
       stopStream(media.stream); stopStream(media.display); stopSysAudio(media.sys);
@@ -622,14 +624,14 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
           // Cùng lần lưu với n.audio (finish): app tắt lúc nào sau đó thì lần mở sau cũng chép tiếp (#358)
           if (n.tsource === 'whisper-pending') n.whisperQueue = queueEntry();
           if (!privCfg().persistAsked) askPersist(true); }
-        catch (e) { fileLost = true; holdFile(n.id, { blob, audio, title: n.title, slot }); toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
+        catch (e) { fileLost = true; holdStopped(n.id, { blob, audio, title: n.title, slot }); toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000); downloadBlob(`${slug(n.title)}-${n.date}.${audioExt(blob.type)}`, blob); }
       }
       // Mẩu nào chưa lưu được cũng nằm trong file cuối: từ đây chỉ còn trạng thái của file đó
       setPartsUnsaved(false);
       if (gone()) { discardHeld(n!.id); whenSaved(() => dropGoneAudio(n)); }
       await finish();
     };
-    const done = () => saveStopped().finally(() => { if (media.stopping === stopping) media.stopping = null; settle(); });
+    const done = () => saveStopped().finally(() => { if (media.stopping === stopping) { media.stopping = null; media.savingId = ''; } settle(); });
     // Recorder đã tự dừng (micro bị rút, lỗi encoder) thì không còn sự kiện stop: lưu ngay các chunk đã có
     if (recorder.state === 'inactive') { recorder.onstop = null; done(); }
     else { recorder.onstop = done; recorder.stop(); }

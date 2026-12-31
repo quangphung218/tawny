@@ -1295,6 +1295,9 @@ npm run voices:measure      # lần đầu tải 347 MB, sau đó khoảng 1 ph�
 4. App thử lưu lại mỗi 10 giây (`RETRY_MS`). `saveHeld()` chỉ ghi file khi ổ đĩa đủ chỗ cho file và 20 MB cho ghi chú.
 5. Khi lưu được, app gắn file vào ghi chú rồi chép lời như bình thường.
 
+- **Ghi lại cùng ghi chú**: `hasRecording()` tính cả file còn trong bộ nhớ. Thẻ hỏi ghi và Luôn ghi coi cuộc họp đó là đã ghi. Các đường ghi khác hỏi Ghi đè trước.
+- **Chặn ở nơi lưu**: `saveHeld()` không gắn file vào ghi chú đang ghi hay đang lưu bản mới. `holdStopped()` không thay file đang giữ. Cả hai chuyển bản cũ sang ghi chú riêng.
+- **Dòng báo trong ghi chú**: `#note-unsaved` nằm trên `.editor-grid`, nên cửa sổ hẹp thấy dòng này ở mọi tab.
 - **Tự dừng**: nếu app tự dừng ghi và chưa lưu được, cửa sổ nổi nói cả hai (`why` trong nội dung `after`).
 - **Cập nhật**: nút Khởi động lại để cập nhật không chạy khi còn thứ chưa lưu.
 - **Renderer crash**: phần chỉ có trong bộ nhớ bị mất. Hộp khôi phục đọc các mẩu còn trên đĩa.

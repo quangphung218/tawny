@@ -103,8 +103,8 @@ export function renderEditor(arg) {
         <button type="button" data-action="editor-pane" data-value="notes" aria-pressed="${ui.editorPane === 'notes'}">${icon('edit', 'icon icon-sm')}${t('editor.pane.notes')}</button>
         <button type="button" data-action="editor-pane" data-value="side" aria-pressed="${ui.editorPane === 'side'}">${icon(ui.chatOpen ? 'chat' : 'mic', 'icon icon-sm')}${ui.chatOpen ? t('editor.pane.chat') : t('editor.pane.transcript')}${n.transcript.length && !ui.chatOpen ? `<span class="chip-count">${n.transcript.length}</span>` : ''}</button>
       </div></div>
-      <div class="editor-grid" data-pane="${esc(ui.editorPane)}">
-        <div class="pane pane-notes">${noteUnsavedHtml(n)}
+      ${noteUnsavedHtml(n)}<div class="editor-grid" data-pane="${esc(ui.editorPane)}">
+        <div class="pane pane-notes">
           <div class="pane-head pane-head-tabs"><div class="tabs" role="tablist">
             <button class="tab" role="tab" aria-selected="${tab === 'mine'}" tabindex="${tab === 'mine' ? 0 : -1}" data-action="note-tab" data-value="mine">${icon('edit', 'icon icon-sm')}${t('editor.tab.mine')}</button>
             <button class="tab" role="tab" aria-selected="${tab === 'enhanced'}" tabindex="${tab === 'enhanced' ? 0 : -1}" data-action="note-tab" data-value="enhanced" ${n.enhanced ? '' : 'aria-disabled="true"'}>${icon('sparkles', 'icon icon-sm')}${t('editor.tab.summary')} ${n.enhanced ? '<span class="tab-dot" aria-hidden="true"></span>' : ''}</button>
@@ -139,8 +139,8 @@ function renderMeeting(n) {
         <textarea class="title-input" data-part="head" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
         ${metaRowHtml(n)}
         <div class="note-crumb">${restToolsHtml(n, canEnhance, otherRec)}</div></div>
-      ${stripHtml(n)}<div class="pane-switch"><div class="tabs" role="group" aria-label="${t('editor.pane.label')}">${one('enhanced', t('editor.tab.minutes'), !n.enhanced)}${one('side', ui.chatOpen ? t('editor.pane.chat') : t('editor.pane.transcript'))}${one('mine', t('editor.tab.mine'))}${n.doc ? one('doc', t('docs.tab')) : ''}</div></div><div class="editor-grid" data-pane="${esc(ui.editorPane)}" style="${esc(gridTop)}">
-        <div class="pane pane-notes">${noteUnsavedHtml(n)}
+      ${stripHtml(n)}${noteUnsavedHtml(n)}<div class="pane-switch"><div class="tabs" role="group" aria-label="${t('editor.pane.label')}">${one('enhanced', t('editor.tab.minutes'), !n.enhanced)}${one('side', ui.chatOpen ? t('editor.pane.chat') : t('editor.pane.transcript'))}${one('mine', t('editor.tab.mine'))}${n.doc ? one('doc', t('docs.tab')) : ''}</div></div><div class="editor-grid" data-pane="${esc(ui.editorPane)}" style="${esc(gridTop)}">
+        <div class="pane pane-notes">
           <div class="pane-head pane-head-tabs"><div class="tabs" role="tablist">${tabBtn('enhanced', t('editor.tab.minutes'), n.enhanced ? '' : 'aria-disabled="true"')}${tabBtn('mine', t('editor.tab.mine'))}${n.doc ? tabBtn('doc', t('docs.tab')) : ''}</div></div>
           ${tab === 'mine' ? '' : `<h2 class="sr-only" id="note-pane-h">${h2}</h2>`}<div class="pane-body" ${tab === 'mine' ? '' : 'role="region" aria-labelledby="note-pane-h"'}>${tab === 'enhanced' ? keptAreaHtml(n) + enhancedHtml(n) + sendExtraHtml(n) : tab === 'doc' ? docHtml(n) : `${sumStateHtml(n)}<label class="sr-only" for="notes-area">${t('editor.notesArea.label')}</label><textarea class="notes-area" data-part="notes" id="notes-area" data-bind="raw" data-note="${esc(n.id)}" placeholder="${t('editor.notesArea.placeholder')}">${esc(n.raw)}</textarea>${previewHtml(n)}`}</div>
         </div>

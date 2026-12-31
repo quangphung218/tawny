@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { blankNote, isLongEvent, minutesOf, minutesPastEnd, minutesPastStart, noteById } from '../data/query';
 import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
+import { hasRecording } from '../data/unsaved';
 import type { Note } from '../data/types';
 import { focusBack } from '../overlays/focus';
 import { proc } from '../processing';
@@ -77,8 +78,10 @@ function calMeetingsFor(source: string): Note[] {
     .sort((a, b) => Number(!a.meetApp) - Number(!b.meetApp) || Math.abs(minutesPastStart(a)) - Math.abs(minutesPastStart(b)));
 }
 export function calMeetingFor(source: string): Note | null { return calMeetingsFor(source)[0] || null; }
+/** Đã có bản ghi, kể cả bản vừa dừng đang được lưu (#405) */
+const recorded = (n: Note) => hasRecording(n) || media.savingId === n.id;
 /** Cuộc họp đã xong: đã có bản ghi, hoặc đã Bỏ qua */
-const calDone = (n: Note) => !!n.audio || !!n.transcript.length || detectDismissed().ids.includes(n.id);
+const calDone = (n: Note) => recorded(n) || detectDismissed().ids.includes(n.id);
 /** Tên hiện cho người dùng. Trình duyệt chỉ mang tên app họp khi link trong lịch cho biết. */
 const appLabel = (source: string, n?: Note | null) => (n?.meetApp && BROWSERS.has(source) ? n.meetApp : source);
 
@@ -215,7 +218,7 @@ function calNotes(): Note[] {
 }
 /** Cuộc họp trong lịch đang diễn ra (từ 10 phút trước giờ bắt đầu tới 10 phút sau giờ kết thúc), chưa ghi; gần giờ bắt đầu nhất. Bỏ qua sự kiện dài từ 24 giờ. */
 export function ongoingCalNote() {
-  return calNotes().filter(x => !x.audio && !x.transcript.length && meetingNow(x, 10))
+  return calNotes().filter(x => !recorded(x) && meetingNow(x, 10))
     .sort((a, b) => Math.abs(minutesPastStart(a)) - Math.abs(minutesPastStart(b)))[0] || null;
 }
 
@@ -262,7 +265,7 @@ export function detectCheck() {
   // Vào họp sớm hơn 10 phút: app đang giữ micro đã được hỏi rồi thì không hỏi lại theo lịch
   const asked = (x: Note) => [...meet.apps].some(a => det.loose.has(a) && fitsApp(x, a));
   // Bản web nhắc như prototype: chỉ cuộc họp của hôm nay
-  const next = calNotes().filter(x => (floating() || x.date === todayISO()) && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !x.audio && !x.transcript.length && !byApp(x) && !asked(x))
+  const next = calNotes().filter(x => (floating() || x.date === todayISO()) && !det.seen.has(x.id) && !detectDismissed().ids.includes(x.id) && !recorded(x) && !byApp(x) && !asked(x))
     .map(x => ({ x, left: -minutesPastStart(x) })).filter(o => due(o.left)).sort((a, b) => a.left - b.left)[0];
   if (!next) return;
   // Luôn ghi với cuộc họp trong lịch cũng hỏi ở đây: tới giờ mà chưa có app họp nào bật micro thì chưa chắc người dùng đã vào họp
@@ -428,7 +431,7 @@ async function recordFromCard(c) {
   let opened = false;
   const openMain = () => { if (opened) return; opened = true; hidePopup(); bridge()?.popup?.openMain(); };
   const boxes = setInterval(() => { if ($('#modal-root')?.firstElementChild) openMain(); }, 150);
-  try { await recStart(id, { quick: true, confirmed: !(n.audio || n.transcript.length) }); } finally { clearInterval(boxes); det.hold = false; }
+  try { await recStart(id, { quick: true, confirmed: !hasRecording(n) }); } finally { clearInterval(boxes); det.hold = false; }
   if (!rec.active) openMain();
   renderDetect();
 }

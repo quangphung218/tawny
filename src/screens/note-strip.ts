@@ -213,7 +213,7 @@ function put(box: HTMLElement, html: string) {
 /** style của .editor-grid: chỗ bắt đầu của hai cột. HTML của màn mang sẵn giá trị này, để vẽ lại không làm hai cột đổi chiều cao rồi đổi về */
 export let gridTop = '';
 /** Chiều cao khung lời thoại: từ dưới dải tới đáy cửa sổ (screen-strip.css) */
-function placeGrid() {
+export function placeGrid() {
   const grid = $('.is-meet > .editor-grid') as HTMLElement | null; const top = grid ? Math.round(grid.getBoundingClientRect().top + scrollPos()) : 0;
   if (grid) { gridTop = `--mt-top: ${top}px;`; if (grid.getAttribute('style') !== gridTop) grid.setAttribute('style', gridTop); }
 }

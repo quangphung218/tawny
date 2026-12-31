@@ -364,5 +364,7 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 .voice-list strong { overflow-wrap: anywhere; }
 .voice-note { padding-bottom: var(--s2); }
 /* #405 Chưa lưu được xuống đĩa: dấu hiệu trên đầu ghi chú, ở mọi tab */
-.note-unsaved { border-radius: var(--r-ctl); margin-bottom: var(--s2); }
+.note-unsaved { border-radius: var(--r-ctl); }
+.is-meet > .note-unsaved { margin: 16px var(--mt-end) 0 var(--mt-pad); }
+@media (max-width: 767px) { .is-meet > .note-unsaved { margin: 14px 18px 0 12px; } }
 .note-unsaved[hidden] { display: none; }

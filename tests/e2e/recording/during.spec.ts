@@ -41,8 +41,8 @@ test('GA-20 rút micro khi chỉ ghi micro: dừng ghi, hộp "Microphone discon
 
   const modal = page.locator('#modal-root .modal');
   await expect(modal.locator('#modal-title')).toHaveText('Microphone disconnected');
-  await expect(modal).toContainText('recording stopped and what was recorded was saved');
-  await expect(modal).toContainText(new RegExp(`\\((${shown}|00:0\\d)\\)`));
+  await expect(modal).toContainText('so recording stopped after');
+  await expect(modal).toContainText(new RegExp(`after (${shown}|00:0\\d)\\.`));
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
 
   await expect.poll(async () => (await noteOf(page, id)).audio, { timeout: 10_000 }).toBeTruthy();
