@@ -476,7 +476,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 | Trạng thái | Icon và chữ cạnh icon | Menu |
 | --- | --- | --- |
 | Không ghi | Cú, không có chữ | Không ghi · Bắt đầu ghi · Mở Tawny · Thoát Tawny. Đang hỏi ghi: thêm Ghi lại, Bỏ qua, Luôn ghi. Có kết quả: thêm Mở biên bản hoặc Mở ghi chú, Thử lại |
-| Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Tạm dừng · Đánh dấu khoảnh khắc · Dừng ghi · Ẩn (hoặc Hiện) cửa sổ lời thoại · Mở Tawny · Thoát Tawny. Đang hỏi kết thúc: thêm Ghi tiếp |
+| Đang ghi | Cú có chấm tròn, đồng hồ `mm:ss` | Đang ghi: <tiêu đề> · Tạm dừng · Đánh dấu khoảnh khắc · Dừng ghi · Ẩn (hoặc Hiện) cửa sổ lời thoại · Mở Tawny · Thoát Tawny. Đang hỏi kết thúc: thêm Ghi tiếp, và Dừng và ghi khi cuộc họp khác đã bắt đầu |
 | Tạm dừng | Như đang ghi, đồng hồ thêm `⏸` | Tạm dừng: <tiêu đề> · Dừng ghi · … |
 
 - **Cập nhật trạng thái**: renderer (`src/desktop/menubar.ts`) đọc trạng thái ghi mỗi giây và gửi khi trạng thái đổi. Vì vậy menubar trễ tối đa 1 giây.
@@ -667,12 +667,19 @@ Nếu `settings.detect.popup` là `false`, app hỏi bằng thông báo macOS (`
 
 ### Khi app họp nhả micro
 
-Khi đang ghi mà không còn app họp nào giữ micro, app chờ 3 giây (`END_ASK_MS`). Sau đó cửa sổ nổi hỏi "Cuộc họp đã kết thúc?". App không tự dừng. Câu hỏi hiện cả với bản ghi bắt đầu từ chỗ khác, và cả khi thẻ nổi tắt. App đặt Không ghi thì không tính.
+Khi app của bản ghi tắt micro, app chờ 3 giây (`END_ASK_MS`), kể cả khi app gọi khác còn giữ micro. Sau đó cửa sổ nổi hỏi "Cuộc họp đã kết thúc?". App không tự dừng. Câu hỏi hiện cả với bản ghi bắt đầu từ chỗ khác, và cả khi thẻ nổi tắt. App đặt Không ghi thì không tính.
 
 Khi đang hỏi mà app họp bật lại micro, có hai trường hợp:
 
 - Cùng cuộc họp (trong `REJOIN_MS` và lịch không cho ra ghi chú khác): câu hỏi mất.
 - Cuộc họp khác: câu hỏi ở lại. Khi bản ghi dừng và app vẫn giữ micro, app hỏi hoặc tự ghi cuộc họp mới (`startNextMeeting`).
+
+Đang ghi A mà cuộc họp B trong lịch bắt đầu, app hỏi kèm tên B (#398). `joinedMeeting` quyết định theo hai dấu hiệu:
+
+- App khác của B bật micro: hỏi khi app của A đã tắt micro 3 giây. Nếu cả hai app cùng giữ micro thì hỏi sau 6 giây (`BOTH_MS`).
+- App của A tắt rồi bật lại micro: chỉ hỏi khi B đã tới giờ. A phải đã hết giờ, hoặc B bắt đầu sau lúc ghi A. Nếu app bật lại trước giờ B thì A phải hết giờ không muộn hơn giờ B bắt đầu.
+
+Nút **Dừng và ghi** (`switch`) dừng A, chờ lưu xong, rồi ghi B. Khi hỏi, app đặt một dấu có `next` vào `Note.marks` của A. **Ghi tiếp** xoá dấu đó và tắt câu hỏi về cuộc họp khác tới hết bản ghi. Bảng đầy đủ: `tests/unit/meeting-switch.test.ts`.
 
 ### Tự dừng ghi
 
@@ -692,9 +699,9 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:rec-state` | cửa sổ chính → chính | `{ active, paused, seconds, title }` | `window.tawny.tray.state` |
 | `tawny:window-front` | chính → cửa sổ chính | `'front'`, `'blur'`, `'hidden'` | `window.tawny.window.onFront` |
 | `tawny:tray-action` | chính → cửa sổ chính | mục đã bấm trong menu: `'start'`, `'stop'`, `'pause'`, `'resume'` và các nút của cửa sổ nổi | `window.tawny.tray.onAction` |
-| `tawny:popup-show` | cửa sổ chính → chính | `{ kind: 'card', app, title, always }`, `{ kind: 'bar', title, live, other, quiet, remind, end, warn }` hoặc `{ kind: 'after', state, title, line, kept, step }`, kèm `theme` | `window.tawny.popup.show` |
+| `tawny:popup-show` | cửa sổ chính → chính | `{ kind: 'card', app, title, always }`, `{ kind: 'bar', title, live, other, quiet, remind, end, next, note, warn }` hoặc `{ kind: 'after', state, title, line, kept, step }`, kèm `theme` | `window.tawny.popup.show` |
 | `tawny:popup-live` | cửa sổ chính → chính → popup | `{ seconds, paused, mic, sys, who, writing }`, đo 10 lần mỗi giây, chỉ gửi khi đổi | `window.tawny.popup.live`, `window.tawnyPopup.onLive` |
-| `tawny:popup-lines` | cửa sổ chính → chính → popup | 200 câu cuối `{ id, text, t, voice, who, tr, wait }`, chỉ gửi khi đổi | `window.tawny.popup.lines`, `window.tawnyPopup.onLines` |
+| `tawny:popup-lines` | cửa sổ chính → chính → popup | 200 câu cuối `{ id, text, t, voice, who, tr, wait, note }`, chỉ gửi khi đổi. Popup bỏ câu có `note` khác bản ghi đang hiện (#399) | `window.tawny.popup.lines`, `window.tawnyPopup.onLines` |
 | `tawny:popup-notice`, `tawny:popup-main` | cửa sổ chính → chính | chữ của thông báo macOS; hiện cửa sổ chính | `window.tawny.popup.notify`, `openMain` |
 | `tawny:popup-hide` | cửa sổ chính → chính | | `window.tawny.popup.hide` |
 | `tawny:popup-show`, `tawny:popup-place`, `tawny:popup-leave` | chính → popup | nội dung cần vẽ; góc và chiều cao tấm cao; sắp ẩn (chạy hiệu ứng mờ ra) | `window.tawnyPopup.onShow`, `onPlace`, `onLeave` |

@@ -6,6 +6,7 @@ import { rec, recOpening, state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { blankNote, noteById } from '../data/query';
 import { save } from '../data/save';
+import type { Note } from '../data/types';
 import { go, route } from '../router';
 import { currentPath, markDraft } from './draft';
 import { fillAudio, marksHtml, transcriptPaneHtml } from '../screens/editor';
@@ -98,6 +99,20 @@ function showMark(row: HTMLElement, i: number) {
 export function pushMark(n, at: number, shown = at) {
   n.marks = n.marks || [];
   if (shown !== at || !n.marks.some(m => m.t === at)) { n.marks.push({ t: at, label: t('recording.markN', { n: n.marks.length + 1 }) }); n.marks.sort((a, b) => a.t - b.t); save(); }
-  const row = $('#marks-row'); if (row) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); showMark(row, n.marks.findIndex(m => m.t === at)); }
+  drawMarks(n, at);
   toast(t('recording.marked', { time: fmtTimer(shown) }), 'success', 1500);
+}
+/** Mốc giờ tự đặt có thể tới lúc người dùng đang xem ghi chú khác */
+function drawMarks(n, at = -1) {
+  const row = $('#marks-row'); if (row && route().name === 'note' && route().arg.split('?')[0] === n.id) { const t = document.createElement('template'); t.innerHTML = marksHtml(n); const next = t.content.firstElementChild as HTMLElement; row.hidden = next.hidden; morph(row, next.innerHTML); showMark(row, n.marks.findIndex(m => m.t === at)); }
+}
+/** Mốc giờ một cuộc họp khác bắt đầu trong lúc đang ghi ghi chú này (#398). Mỗi cuộc họp một mốc */
+export function markNext(n: Note, at: number, b: Note) {
+  n.marks = n.marks || []; if (n.marks.some(m => m.next === b.id)) return;
+  n.marks.push({ t: at, label: t('recording.markNext', { title: b.title }), next: b.id }); n.marks.sort((x, y) => x.t - y.t); save(); drawMarks(n, at);
+}
+/** Người dùng chọn Ghi tiếp: phần sau mốc vẫn thuộc ghi chú này. */
+export function dropNextMarks(n: Note) {
+  if (!n.marks?.some(m => m.next)) return;
+  n.marks = n.marks.filter(m => !m.next); save(); drawMarks(n);
 }

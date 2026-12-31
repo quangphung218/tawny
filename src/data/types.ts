@@ -79,7 +79,8 @@ export interface Note {
   audio?: NoteAudio;
   enhanced: Enhanced | null;
   versions?: any[]; vActive?: number;
-  marks?: { t: number; label?: string }[];
+  /** next: id cuộc họp khác bắt đầu lúc này (#398) */
+  marks?: { t: number; label?: string; next?: string }[];
   speakers?: Record<string, string>;
   /** Tên app điền mà người dùng chưa xác nhận (#154, transcript/voices.ts): còn là gợi ý khi vẫn trùng tên ở speakers */
   guessed?: Record<string, string>;

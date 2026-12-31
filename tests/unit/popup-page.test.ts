@@ -56,6 +56,47 @@ describe('thẻ hỏi ghi', () => {
   });
 });
 
+describe('câu của ghi chú khác (#399)', () => {
+  const of = (note: string, ...t: string[]) => t.map((x, i): PopupLine => ({ ...line(i, x), note }));
+  /** Ghi A có một câu, dừng, thẻ hỏi ghi B hiện */
+  const askB = () => { const t = setup(); t.show({ ...BAR, note: 'a' }); t.live({ seconds: 25 }); t.sendRaw(of('a', 'Câu cuối của A.')); expect(t.say()).toBe('Câu cuối của A.'); t.show(DONE); t.show(ASK); return t; };
+  for (const remind of [true, false]) {
+    it(`câu cuối của A tới sau thẻ B: bản ghi B hiện "Listening…" (nhắc báo mọi người: ${remind})`, () => {
+      const t = askB(); t.sendRaw(of('a', 'Câu cuối của A.', 'Câu tới muộn.')); vi.advanceTimersByTime(STAY_MS * 2);
+      t.show({ ...BAR, title: 'Họp B', note: 'b', remind }); expect(t.say()).toBe('Listening…'); t.live({ seconds: 0 }); expect(t.say()).toBe('Listening…');
+      t.sendRaw([]); expect(t.say()).toBe('Listening…'); t.sendRaw(of('b', 'Câu đầu của B.')); expect(t.say()).toBe('Câu đầu của B.');
+    });
+    it(`câu của A tới khi B đã ghi, cả khi B đã có câu (nhắc báo mọi người: ${remind})`, () => {
+      const t = askB(); t.show({ ...BAR, title: 'Họp B', note: 'b', remind }); t.live({ seconds: 3 }); t.sendRaw(of('a', 'Câu tới muộn.')); vi.advanceTimersByTime(STAY_MS * 2); expect(t.say()).toBe('Listening…');
+      t.sendRaw([...of('a', 'Câu tới muộn.'), ...of('b', 'Câu đầu của B.')]); expect(t.say()).toBe('Câu đầu của B.');
+    });
+    it(`B ghi ngay sau A, không qua thẻ, câu của A còn chờ đủ ${STAY_MS} ms (nhắc báo mọi người: ${remind})`, () => {
+      const t = setup(); t.show({ ...BAR, note: 'a', remind }); t.live({ seconds: 25 }); t.sendRaw(of('a', 'Một.')); t.sendRaw(of('a', 'Một.', 'Hai.'));
+      t.show({ ...BAR, title: 'Họp B', note: 'b', remind }); t.live({ seconds: 0 }); vi.advanceTimersByTime(STAY_MS * 2); expect(t.say()).toBe('Listening…');
+    });
+  }
+  it('khung của B giống hệt khung của A (cùng dòng nhắc, cùng tên): câu của A mất ngay, không chờ tin sau', () => {
+    const t = setup(); t.show({ ...BAR, note: 'a', remind: true }); t.sendRaw(of('a', 'Một.')); expect(t.say()).toBe('Một.'); t.show({ ...BAR, note: 'b', remind: true }); expect(t.say()).toBe('Listening…');
+  });
+  it('đúng thứ tự của tiến trình chính: sau mỗi lần hiện là các câu đang giữ, cả của A', () => {
+    const old = of('a', 'Câu cuối của A.'); const t = setup(); const send = (v: unknown) => { t.show(v); t.sendRaw(old); };
+    send({ ...BAR, note: 'a', remind: true }); expect(t.say()).toBe('Câu cuối của A.'); send(ASK); send({ ...BAR, note: 'b', remind: true }); expect(t.say()).toBe('Listening…'); t.sendRaw([]); expect(t.say()).toBe('Listening…');
+    // Dừng và ghi B: không có thẻ ở giữa
+    const u = setup(); const go = (v: unknown) => { u.show(v); u.sendRaw(old); }; go({ ...BAR, note: 'a', remind: true }); go(DONE); go({ ...BAR, note: 'b', remind: true }); expect(u.say()).toBe('Listening…');
+  });
+  it('cửa sổ ẩn rồi hiện lại cho B; tấm cao không giữ dòng của A', () => {
+    const t = setup(); t.show({ ...BAR, note: 'a' }); t.q('[data-grip]')!.click(); t.sendRaw(of('a', 'Một.', 'Hai.')); expect(t.root.querySelectorAll('.s-line').length).toBeGreaterThan(0);
+    t.leave(); vi.advanceTimersByTime(100); t.show({ ...BAR, title: 'Họp B', note: 'b' }); expect(t.say()).toBe('Listening…'); expect(t.root.querySelectorAll('.s-line')).toHaveLength(0);
+  });
+});
+
+describe('hỏi kết thúc khi cuộc họp khác đã bắt đầu (#398)', () => {
+  it('nêu tên B, nút chính là Dừng và ghi B; escape tên', () => {
+    const t = setup(); t.show({ ...BAR, end: 'Zoom', next: 'Họp <b>B</b>' }); expect(t.q('.s-sub')!.textContent).toBe('“Họp <b>B</b>” started.'); expect(labels(t.root)).toEqual(['Stop and record “Họp <b>B</b>”', 'Stop recording', 'Keep recording']);
+    expect(t.root.querySelectorAll('.btn-primary')).toHaveLength(1); expect(t.root.querySelector('b')).toBeNull(); t.btn('switch').click(); expect(t.acts()).toEqual(['switch']);
+  });
+});
+
 describe('đang ghi', () => {
   it('thẻ: đồng hồ, đánh dấu, dừng, ẩn; trước câu đầu có tên cuộc họp và "Listening…"', () => {
     const t = setup(); t.show(BAR); t.live({ seconds: 75 });

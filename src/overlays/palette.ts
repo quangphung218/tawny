@@ -15,7 +15,7 @@ import { type Hit, noteFolds, searchNotes, searchQuery, snippetParts } from '../
 import type { Note } from '../data/types';
 import { recStop } from '../recording/capture';
 import { recNow } from '../recording/live';
-import { go, render, route } from '../router';
+import { go, openNote, render, route } from '../router';
 import { looksLikeQuestion, queueAsk } from '../screens/ask';
 import { shortcutsModal } from '../screens/settings';
 import { mascot, mountMascots } from '../shell/widgets';
@@ -57,7 +57,7 @@ export function paletteItems(q: string) {
         run: () => go('note/' + n.id + (sq ? '?q=' + encodeURIComponent(sq.text) : '')) }; });
   const all = sq && hits.length > notes.length ? [{ group: t('overlays.palette.groupNotes'), icon: 'search', title: t('overlays.palette.all', { count: hits.length }), sub: '', run: () => allResults(q.trim()) }] : [];
   const tasks = openActions().filter(x => has(x.action.text + ' ' + x.note.title)).slice(0, ql ? 5 : 3)
-    .map(x => ({ group: t('overlays.palette.groupTasks'), icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => { ui.noteTab = 'enhanced'; go('note/' + x.note.id); } }));
+    .map(x => ({ group: t('overlays.palette.groupTasks'), icon: 'tasks', title: x.action.text, sub: x.note.title, run: () => openNote(x.note.id, 'enhanced') }));
   // Người (#313) đứng sau ghi chú: Enter vẫn mở ghi chú khớp đầu tiên
   const people = (sq ? allPeople() : []).filter(p => has(p.names.join(' '))).slice(0, 4)
     .map(p => ({ group: t('person.group'), icon: 'user', title: p.name, sub: t('person.count', { count: p.meetings }), run: () => go(personPath(p.key)) }));

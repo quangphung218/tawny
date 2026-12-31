@@ -85,10 +85,10 @@ export type PowerEvent = 'suspend' | 'resume';
 /** Trạng thái ghi gửi icon menubar (electron/tray.ts); title là tiêu đề ghi chú đang ghi. */
 export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string; companion?: TrayCompanion }
 /** Phần menu của cửa sổ nổi (#328). ask: đang hỏi ghi ('always': có nút Luôn ghi) hay hỏi kết thúc; hidden: đã ẩn cho cuộc họp này;
-    last: kết quả gần nhất mở lại được */
-export interface TrayCompanion { ask: '' | 'card' | 'always' | 'end'; hidden: boolean; last: '' | 'notes' | 'transcript' | 'failed' }
+    last: kết quả gần nhất mở lại được; next: tên cuộc họp cho Dừng và ghi */
+export interface TrayCompanion { ask: '' | 'card' | 'always' | 'end'; hidden: boolean; last: '' | 'notes' | 'transcript' | 'failed'; next?: string }
 /** Mục đã bấm trên icon menubar. pause/resume là trạng thái muốn có, không phải lệnh đảo; show/hide: cửa sổ lời thoại; open/retry: kết quả gần nhất */
-export type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
+export type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'switch' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
 /** Cửa sổ chính có focus, mất focus, hay ẩn/thu nhỏ */
 export type WindowFront = 'front' | 'blur' | 'hidden';
 
@@ -107,11 +107,12 @@ export type ShortcutResult = { ok: true; accelerator: string | null } | { ok: fa
     bar: đang ghi. live: có chép lời trực tiếp; other, quiet: kênh Người khác (recording/sources.ts); remind: nhắc báo mọi người; end: app họp vừa tắt micro, hỏi kết thúc;
     warn: micro im lặng tuyệt đối ('zero'), gần như im lặng ('quiet'), hay đã bị ngắt mà vẫn ghi người khác ('lost', #361; đóng rồi thì other là 'them').
     disk: ổ đĩa sắp đầy, hay chưa lưu được xuống đĩa (#405).
+    next: tên cuộc họp khác đã bắt đầu, kèm câu hỏi kết thúc (#398). note: id ghi chú đang ghi, trang chỉ hiện câu của ghi chú này (#399).
     after: đã dừng ghi. unsaved: ghi chú hay file ghi âm chưa ở trên đĩa, why là lý do nếu app tự dừng ghi. line: một dòng của bản tóm tắt; step: số bước đã xong (lời thoại, biên bản); kept: phần chắc chắn đã lưu trên đĩa.
     StopState: bản ghi tự dừng, người dùng không bấm. lost-mic, lost-both: mất micro, hay mất cả micro lẫn âm thanh của người khác. */
 export type PopupView =
   | { kind: 'card'; app: string; title: string; always: boolean; theme: 'light' | 'dark' }
-  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; warn: '' | BarWarn; tr?: boolean; disk?: 'low' | 'fail'; theme: 'light' | 'dark' }
+  | { kind: 'bar'; title: string; live: boolean; other: string; quiet: boolean; remind: boolean; end: string; next?: string; note?: string; warn: '' | BarWarn; tr?: boolean; disk?: 'low' | 'fail'; theme: 'light' | 'dark' }
   | { kind: 'after'; state: AfterState; title: string; line: string; kept: '' | 'audio' | 'all'; step: number; why?: StopState; theme: 'light' | 'dark' };
 export type BarWarn = 'zero' | 'quiet' | 'lost';
 export type StopState = 'lost-mic' | 'lost-both' | 'stop-error' | 'stop-max' | 'stop-silence' | 'stop-calendar' | 'stop-sleep';
@@ -120,12 +121,12 @@ export type AfterState = 'busy' | 'notes' | 'transcript' | 'saved' | 'failed' | 
 export interface PopupLive { seconds: number; paused: boolean; mic: number; sys: number; who: Who; writing: boolean }
 export type Who = '' | 'me' | 'them' | 'both';
 /** Một câu đã chép. voice, who: màu và tên của người nói, '' khi chưa biết ai nói. tr (bản dịch) để trống: chờ mảnh 6 của #328 */
-export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string; wait?: boolean }
+export interface PopupLine { id: number; text: string; t: number; voice: '' | 'me' | 'them'; who: string; tr: string; wait?: boolean; note?: string }
 /** Chữ của thông báo macOS thay cho thẻ nổi */
 export interface PopupNotice { title: string; body: string; record: string; dismiss: string }
-/** always: đặt Luôn ghi cho app rồi ghi luôn; keep: Ghi tiếp; hide: ẩn cho cuộc họp này; open, later, retry: nút của kết quả;
+/** always: đặt Luôn ghi cho app rồi ghi luôn; switch: dừng rồi ghi cuộc họp vừa bắt đầu; keep: Ghi tiếp; hide: ẩn cho cuộc họp này; open, later, retry: nút của kết quả;
     timeout: thẻ hay kết quả tự ẩn, thông báo bị đóng; fallback: thông báo macOS không hiện được */
-export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
+export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'switch' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 
 /** Kết quả tawny-helper ocr (electron/ocr.ts). unsupported: không có helper đọc được chữ; error: không đọc được ảnh này. */
 export type OcrResult = { ok: true; text: string } | { ok: false; kind: 'unsupported' | 'error' };

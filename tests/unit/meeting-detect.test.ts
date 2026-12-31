@@ -24,7 +24,7 @@ let push: (ev: MeetingWatchEvent) => void = () => {};
 
 beforeAll(() => { chmodSync(FAKE, 0o755); });
 beforeEach(() => {
-  freezeTime(); mem.clear(); mountApp();
+  freezeTime(true); mem.clear(); mountApp();
   replaceState(fresh()); state.settings.onboarded = true;
   state.settings.firstRun = { dismissed: false, done: {} };
   Object.assign(rec, { active: false, noteId: null, fromCard: false });

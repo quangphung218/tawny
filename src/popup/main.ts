@@ -101,7 +101,10 @@ function warnHtml(c: Bar, first: boolean) {
   return first && c.title ? `<p class="s-note"><span>${esc(c.title)}</span></p>` : '';
 }
 function liveHtml(c: Bar, size: Size, first: boolean) {
-  if (c.end) return box('is-end', t('popup.end.title'), t(c.disk === 'fail' ? 'popup.live.diskFail' : 'popup.end.sub'), '', btn('stop', t('popup.stop'), 'btn-danger', 'stop') + btn('keep', t('popup.end.keep')));
+  if (c.end) {
+    const sub = c.disk === 'fail' ? t('popup.live.diskFail') : c.next ? t('popup.end.nextSub', { title: esc(c.next) }) : t('popup.end.sub'); const go = c.next ? t('popup.end.switch', { title: c.next }) : '';
+    return box('is-end', t('popup.end.title'), sub, go ? `<button type="button" class="btn btn-sm btn-primary s-switch" data-act="switch" title="${esc(go)}">${icon('mic', 'icon icon-sm')}<span>${esc(go)}</span></button>` : '', btn('stop', t('popup.stop'), go ? 'btn-ghost' : 'btn-danger', 'stop') + btn('keep', t('popup.end.keep')));
+  }
   if (size === 'pill') return sheet('is-pill', `aria-label="${esc(c.title)}"`, `<button type="button" class="s-open" data-size="card" aria-label="${t('popup.expand')}">${time()}<span class="s-paused">${t('shell.rec.paused')}</span><span class="s-dots" aria-hidden="true"></span></button><span class="s-hover">${mark()}${stop()}</span>`);
   const tall = size === 'panel';
   return sheet((tall ? 'is-panel' : 'is-card') + (c.tr ? ' is-tr' : ''), `aria-label="${esc(c.title)}"`, `
@@ -128,6 +131,10 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
   let chosen = false;
   /** Câu đang hiện ở vùng lớn */
   const hold = new Hold<PopupLine>();
+  /** Ghi chú đang ghi: chỉ hiện câu của ghi chú này (#399) */
+  let note: string | undefined;
+  /** Bỏ câu đang hiện. Khung có thể không đổi (dòng nhắc báo mọi người thay dòng tên cuộc họp), nên draw() không vẽ lại câu */
+  function forget() { hold.take(null); draw(); say(false); list(); }
   let over = false; let active = 0; let html = '';
   const wave = new Wave();
   const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -252,22 +259,24 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     if (raw.kind !== was?.kind || enter) {
       // Cỡ người dùng chọn giữ qua các lần ẩn hiện trong cùng một bản ghi
       if (raw.kind !== 'bar') { size = 'card'; chosen = false; }
-      if (raw.kind === 'card') { hold.take(null); lines = []; live = null; }
+      if (raw.kind === 'card') { hold.take(null); lines = []; live = null; note = undefined; }
       if (enter && size === 'pill' && !chosen) size = 'card';
       active = Date.now(); arm(limit());
     } else if (raw.kind === 'after' && was.kind === 'after' && raw.state !== was.state) { size = 'card'; active = Date.now(); arm(limit()); }
-    draw(enter);
+    const other = raw.kind === 'bar' && raw.note !== note; if (other) { note = raw.note; hold.take(null); lines = []; }
+    draw(enter); if (other) { say(false); list(); }
   });
   api.onLive?.(raw => {
     const v = raw as PopupLive; const restart = !!live && v.seconds < live.seconds; live = v;
     // Bản ghi mới: bỏ câu và cỡ của bản ghi trước
-    if (restart) { hold.take(null); size = 'card'; chosen = false; draw(); }
+    if (restart) { size = 'card'; chosen = false; forget(); }
     if (v.mic || v.sys) touch();
     paint(); wave.beat($('[data-wave]'), v, still());
   });
   api.onLines?.(raw => {
-    lines = Array.isArray(raw) ? raw as PopupLine[] : [];
-    if (!lines.length && hold.shown) { hold.take(null); draw(); return; }
+    // Câu của bản ghi trước có thể tới muộn, sau thẻ hỏi ghi hay sau khi bản ghi mới đã chạy
+    lines = Array.isArray(raw) && view?.kind !== 'card' ? (raw as PopupLine[]).filter(l => l.note === note) : [];
+    if (!lines.length && hold.shown) { forget(); return; }
     newest();
   });
   api.onPlace?.(raw => {

@@ -9,9 +9,9 @@ import { APP_NAME, t, type MainKey } from './i18n.js';
 /** Trạng thái ghi renderer gửi qua tawny:rec-state; khớp TrayRecState ở src/platform/bridge.ts */
 export interface TrayRecState { active: boolean; paused: boolean; seconds: number; title: string; companion?: TrayCompanion }
 /** Cửa sổ nổi (#328) không nhận bàn phím, nên mọi nút của nó có trong menu này */
-export interface TrayCompanion { ask: '' | 'card' | 'always' | 'end'; hidden: boolean; last: '' | 'notes' | 'transcript' | 'failed' }
+export interface TrayCompanion { ask: '' | 'card' | 'always' | 'end'; hidden: boolean; last: '' | 'notes' | 'transcript' | 'failed'; next?: string }
 /** pause/resume là ý định, không phải lệnh đảo: menu dựng theo trạng thái báo mỗi giây có thể đã cũ (#176) */
-export type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
+export type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'switch' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
 export interface TrayItem { label?: string; enabled?: boolean; separator?: true; action?: TrayAction | 'main' | 'quit' }
 export interface TrayModel { icon: 'trayTemplate.png' | 'trayRecTemplate.png'; title: string; tooltip: string; items: TrayItem[] }
 
@@ -45,6 +45,7 @@ export function trayModel(s: TrayRecState): TrayModel {
     s.paused ? item('menu.recResume', 'resume') : item('menu.recPause', 'pause'),
     ...(c ? [item('tray.mark', 'mark')] : []),
     item('tray.stop', 'stop'),
+    ...(c?.ask === 'end' && c.next ? [{ label: t('tray.switch', { title: shortTitle(c.next) }), action: 'switch' as const }] : []),
     // Đang tạm dừng thì mục Ghi tiếp ở trên đã có cùng nhãn
     ...(c?.ask === 'end' && !s.paused ? [item('tray.keep', 'keep')] : []),
     ...(c ? [c.hidden ? item('tray.show', 'show') : item('tray.hide', 'hide')] : []),
@@ -113,7 +114,7 @@ export const trayRecording = () => current.active;
 export const trayPaused = () => current.active && current.paused;
 
 const oneOf = <T extends string>(v: unknown, all: readonly T[]): T | '' => (all.includes(v as T) ? v as T : '');
-const parseCompanion = (c: Record<string, unknown>): TrayCompanion => ({ ask: oneOf(c.ask, ['card', 'always', 'end']), hidden: c.hidden === true, last: oneOf(c.last, ['notes', 'transcript', 'failed']) });
+const parseCompanion = (c: Record<string, unknown>): TrayCompanion => ({ ask: oneOf(c.ask, ['card', 'always', 'end']), hidden: c.hidden === true, last: oneOf(c.last, ['notes', 'transcript', 'failed']), ...(typeof c.next === 'string' && c.next.trim() ? { next: c.next.slice(0, 120) } : {}) });
 
 /** Renderer báo trạng thái ghi; dữ liệu sai kiểu thì coi như không ghi */
 export function setTrayState(raw: unknown) {

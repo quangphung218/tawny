@@ -49,11 +49,11 @@ let frontListener: ((s: WindowFront) => void) | null = null;
 let lastFront: WindowFront | null = null;
 ipcRenderer.on('tawny:window-front', (_e, s: WindowFront) => { lastFront = s; frontListener?.(s); });
 // Icon menubar: tiến trình chính gửi mục người dùng bấm trong menu
-type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
+type TrayAction = 'start' | 'stop' | 'pause' | 'resume' | 'mark' | 'show' | 'hide' | 'switch' | 'keep' | 'rec' | 'dismiss' | 'always' | 'open' | 'retry';
 let trayListener: ((a: TrayAction) => void) | null = null;
 ipcRenderer.on('tawny:tray-action', (_e, a: TrayAction) => { trayListener?.(a); });
 // Popup họp nổi: tiến trình chính gửi nút người dùng bấm trên popup hoặc trên thông báo macOS
-type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
+type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'switch' | 'keep' | 'mark' | 'hide' | 'warn-close' | 'open' | 'later' | 'retry' | 'timeout' | 'fallback';
 let popupListener: ((a: PopupAction) => void) | null = null;
 ipcRenderer.on('tawny:popup-action', (_e, a: PopupAction) => { popupListener?.(a); });
 // Phím chụp màn hình khi đang ghi (#58): tiến trình chính gửi PNG đã chụp hoặc lỗi (electron/shortcut.ts captureShot)

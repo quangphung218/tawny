@@ -10,6 +10,7 @@ export const vi: Record<keyof typeof en, string> = {
   'tray.stop': 'Dừng ghi',
   'tray.mark': 'Đánh dấu khoảnh khắc',
   'tray.keep': 'Ghi tiếp',
+  'tray.switch': 'Dừng và ghi “{title}”',
   'tray.show': 'Hiện cửa sổ lời thoại',
   'tray.hide': 'Ẩn cửa sổ lời thoại',
   'tray.rec': 'Ghi lại cuộc họp này',

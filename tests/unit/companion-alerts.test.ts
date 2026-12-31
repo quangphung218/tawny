@@ -66,13 +66,14 @@ const WARN: Record<BarWarn, () => void> = {
   zero: () => { rec.micWarn = 'zero'; }, quiet: () => { rec.micWarn = 'quiet'; }, lost: () => micLost(),
 };
 /** Mỗi trường của `bar` báo một chuyện cho người dùng: các cách đổi trường đó */
-const ALERTS: Record<Exclude<keyof Bar, 'kind' | 'theme' | 'title' | 'live' | 'tr'>, Record<string, () => void>> = {
+const ALERTS: Record<Exclude<keyof Bar, 'kind' | 'theme' | 'title' | 'live' | 'tr' | 'note'>, Record<string, () => void>> = {
   warn: WARN,
   quiet: { 'người khác im lặng': () => { rec.otherWarn = true; } },
   other: { 'người khác đã dừng': () => { rec.other = 'ended'; }, 'không thu được người khác': () => { rec.other = 'off'; }, 'chờ quyền thu người khác': () => { rec.other = 'wait'; } },
   remind: { 'nhắc báo mọi người': () => { recCfg().consentAsk = true; comp.app = { id: rec.noteId!, name: 'Zoom' }; } },
   disk: { 'ổ đĩa sắp đầy': () => setLowSpace(true), 'mẩu âm thanh chưa lưu được': () => setPartsUnsaved(true), 'ghi chú chưa lưu được': () => setNotesUnsaved(true) },
   end: { 'app họp đã tắt micro': () => { det.end = 'Zoom'; } },
+  next: { 'cuộc họp khác đã bắt đầu (#398)': () => { const b = blankNote('Họp B'); state.notes.push(b); meet.apps = new Set(['Zoom']); det.end = 'Zoom'; det.next = { from: rec.noteId, apps: new Set(['Zoom']), b: b.id, app: 'Zoom' }; } },
 };
 describe('mỗi cảnh báo trong lúc ghi làm cửa sổ nổi khác bản ghi bình thường', () => {
   for (const [field, rows] of Object.entries(ALERTS)) for (const [k, set] of Object.entries(rows)) it(`${field}: ${k}`, async () => {

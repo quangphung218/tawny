@@ -22,7 +22,7 @@ import { bridge, type MeetingWatchEvent, type MeetingWatchStatus, type PopupActi
 import { listMics, micLabel, perm, realMics, refreshMicSelects } from '../recording/devices';
 import { pre } from '../recording/precheck';
 import { media, micBack, recStart, recStop, stopSettled } from '../recording/capture';
-import { addMark } from '../recording/live';
+import { addMark, dropNextMarks, markNext } from '../recording/live';
 import { currentPath, markDraft } from '../recording/draft';
 import { comp, companionAction, initCompanion, syncCompanion } from './companion';
 
@@ -92,21 +92,23 @@ export function onMicApps(apps: string[]) {
   const started = apps.filter(a => !prev.has(a));
   const back = new Set(started.filter(a => Date.now() - (meet.left.get(a) ?? -Infinity) < REJOIN_MS));
   for (const a of prev) if (!apps.includes(a)) meet.left.set(a, Date.now());
+  if (rec.active) runNow();
   meet.apps = new Set(apps);
   for (const a of started) if (!back.has(a)) det.loose.delete(a);
   if (!detectCfg().on || !state.settings.onboarded || det.hold) return;
-  if (rec.active) { noteNextMeeting(started, back); meetingEndCheck(prev, apps); return; }
+  if (rec.active) { noteMicApps(prev, started); noteNextMeeting(started, back); meetingEndCheck(); return; }
   for (const a of started) if (meetingStarted(a, back.has(a))) return;
 }
 /** Một app họp vừa bật micro. back: app quay lại trong REJOIN_MS, vẫn là cuộc họp gần giờ nhất, đã xong thì thôi. Không phải back thì là
     cuộc gọi mới: bỏ qua cuộc họp đã xong, lấy cuộc họp chưa ghi hoặc coi là cuộc gọi ngoài lịch (khung lịch dài có thể có nhiều cuộc gọi).
-    from: ghi chú vừa dừng ghi, có thể chưa kịp có audio. Trả true khi đã hỏi hoặc bắt đầu ghi. */
-function meetingStarted(source: string, back: boolean, from = ''): boolean {
+    from: ghi chú vừa dừng ghi, có thể chưa kịp có audio. known: cuộc họp mà câu hỏi kết thúc đã nêu tên, link của nó có thể là app khác.
+    Trả true khi đã hỏi hoặc bắt đầu ghi. */
+function meetingStarted(source: string, back: boolean, from = '', known: Note | null = null): boolean {
   const all = calMeetingsFor(source);
   // Vừa Bỏ qua thẻ theo lịch rồi mới vào họp: đây là cuộc họp đó, chỉ tính cho lần vào đầu tiên
-  const skipped = all[0] && det.skip.get(all[0].id);
+  const skipped = known || !all[0] ? undefined : det.skip.get(all[0].id);
   if (skipped !== undefined) { det.skip.delete(all[0].id); if (Date.now() - skipped < CAL_LATE_MIN * 60_000) return false; }
-  const n = (back ? all[0] : all.find(x => x.id !== from && !calDone(x))) || null; const app = appLabel(source, n);
+  const n = known || (back ? all[0] : all.find(x => x.id !== from && !calDone(x))) || null; const app = appLabel(source, n);
   let choice = appChoice(source, app);
   if (choice === 'never') return false;
   // Luôn ghi cuộc họp trong lịch: chỉ khi app họp đã bật micro, và biết chắc đó là app họp
@@ -115,7 +117,7 @@ function meetingStarted(source: string, back: boolean, from = ''): boolean {
   if (n) {
     // Mỗi cuộc họp một thẻ: đã ghi, đã Bỏ qua, hoặc đã hỏi. Luôn ghi thì vẫn ghi dù thẻ theo lịch đã hiện, một lần
     if (calDone(n)) return false;
-    if (choice === 'always' ? det.auto.has(n.id) : det.seen.has(n.id) && !calUnanswered(n.id)) return false;
+    if (choice === 'always' ? det.auto.has(n.id) : !known && det.seen.has(n.id) && !calUnanswered(n.id)) return false;
     det.calAt.delete(n.id);
   } else det.loose.add(source);
   const card = { kind: 'app', app, noteId: n?.id };
@@ -154,7 +156,8 @@ function noteNextMeeting(started: string[], back: Set<string>) {
     // Đã chọn Ghi tiếp và vẫn trong khung giờ của chính cuộc họp đó: không hỏi lại
     if (kept && n?.id === rec.noteId) continue;
     if (kept && !det.end) askEnd(appLabel(a, own));
-    det.next = det.next || { from: rec.noteId, apps: new Set(), busy: false }; det.next.apps.add(a);
+    addNext(a);
+    if (n && n.id !== rec.noteId && !calDone(n) && !det.run?.quiet) askNext(n, { app: a, at: Date.now(), up: performance.now(), t: rec.seconds }, appLabel(a, own));
   }
 }
 /** Bản ghi cũ đã dừng và lưu xong: app vẫn giữ micro thì hỏi hoặc tự ghi cuộc họp mới */
@@ -163,29 +166,119 @@ async function startNextMeeting() {
   x.busy = true; await stopSettled();
   if (det.next !== x) return;
   det.next = null;
-  if (rec.active || recOpening() || !detectCfg().on) return;
+  if (rec.active || recOpening()) return;
+  // Đã bấm "Dừng và ghi B": ghi luôn, không hỏi lại
+  const b = x.b ? noteById(x.b) || null : null; if (x.go && b) { det.seen.add(b.id); void recordFromCard({ kind: 'app', app: appLabel(x.app, b), noteId: b.id }); return; }
+  if (!detectCfg().on) return;
+  if (b && !calDone(b) && meet.apps.has(x.app) && meetingStarted(x.app, false, x.from, b)) return;
   for (const a of x.apps) if (meet.apps.has(a) && meetingStarted(a, false, x.from)) return;
 }
 
 /** Số mili giây chờ sau khi app họp nhả micro rồi mới hỏi, để bỏ qua lần nhả micro chớp nhoáng */
 export const END_ASK_MS = 3000;
-/* Đang ghi: app họp đã dùng micro (lúc bắt đầu ghi hay trong lúc ghi) vừa nhả micro và không còn app họp nào giữ micro thì hẹn hỏi
-   "Cuộc họp đã kết thúc?" ở cửa sổ nổi. Không tự dừng (#288). App họp lấy lại micro thì huỷ hẹn và bỏ câu hỏi,
-   trừ khi đó là cuộc họp khác (noteNextMeeting): câu hỏi ở lại tới khi người dùng trả lời.
-   App đã chọn Không ghi thì không tính. */
-function meetingEndCheck(prev: Set<string>, apps: string[]) {
-  const n = noteById(rec.noteId);
-  const tracked = (a: string) => appChoice(a, appLabel(a, n)) !== 'never';
-  if (apps.some(tracked)) { if (!det.next) cancelEndAsk(); return; }
-  const ended = [...prev].find(a => !apps.includes(a) && tracked(a));
-  if (ended && !det.endTimer) det.endTimer = setTimeout(() => askEnd(appLabel(ended, n)), END_ASK_MS);
+/** App của bản ghi vẫn giữ micro mà app khác của cuộc họp B cũng giữ chừng này thì hỏi (#398); ghé qua ngắn hơn thì thôi */
+export const BOTH_MS = 6000;
+/** Vào B sớm chừng này phút vẫn là vào B. Cùng app rời rồi vào lại là dấu hiệu yếu hơn (có thể chỉ rớt mạng) nên ngắn hơn */
+const EARLY_MIN = 10; const REJOIN_EARLY_MIN = 5;
+
+/* ---------- Đang ghi A thì cuộc họp nào đang giữ micro (#398) ----------
+   own: app của bản ghi. others: app họp khác bật micro trong lúc ghi (old: đã bật từ trước khi ghi). back: app của bản ghi vừa bật lại micro.
+   at: giờ hệ thống, để so với lịch. up và free đo bằng performance.now(): giờ hệ thống bị chỉnh thì câu hỏi vẫn hiện đúng lúc.
+   free: lúc không còn app nào của bản ghi giữ micro, null là còn; last: app rời sau cùng; asked: đã hỏi kết thúc cho lần rời này.
+   quiet: đã Ghi tiếp khi có cuộc họp khác, không hỏi về cuộc họp khác nữa tới hết bản ghi. gap: vừa mất theo dõi micro.
+   Bảng tình huống hỏi hay không: tests/unit/meeting-switch.test.ts */
+interface Joined { app: string; at: number; up: number; t: number; old?: boolean }
+interface Run { id: string; at: number; own: Set<string>; others: Map<string, Joined>; back: Joined | null; free: number | null; last: string; asked: boolean; quiet: boolean; gap: boolean }
+/** App đặt Không ghi thì không tính */
+const heldApps = (n: Note | undefined, apps: Iterable<string> = meet.apps) => [...apps].filter(a => appChoice(a, appLabel(a, n)) !== 'never');
+function runNow(): Run {
+  if (det.run?.id === rec.noteId) return det.run;
+  const n = noteById(rec.noteId); const on = heldApps(n); const at = Date.now() - rec.seconds * 1000;
+  // Ghi từ thẻ của một app, hay lịch cho biết app: chỉ app đó là của bản ghi. Không biết thì mọi app đang giữ micro
+  const name = (comp.app.id === rec.noteId && comp.app.name) || n?.meetApp;
+  // Trình duyệt mở được link Zoom nên cũng mang tên Zoom: có chính app Zoom thì lấy app đó
+  const mine = name && on.includes(name) ? [name] : on.filter(a => appLabel(a, n) === name); const own = new Set(mine.length ? mine : on);
+  return det.run = { id: rec.noteId, at, own, others: new Map(on.filter(a => !own.has(a)).map(a => [a, { app: a, at, up: 0, t: 0, old: true }])), back: null, free: own.size ? null : performance.now(), last: '', asked: false, quiet: false, gap: false };
+}
+/** Cuộc họp khác trong lịch mà lần bật micro này cho thấy người dùng đã vào */
+function joinedMeeting(run: Run, j: Joined): Note | null {
+  const a = noteById(run.id); const over = !!a?.calendar && minutesPastEnd(a) >= 0; const same = run.own.has(j.app); const ago = (Date.now() - j.at) / 60_000;
+  const began = (x: Note) => {
+    const past = minutesPastStart(x); if (ago > past + (same ? REJOIN_EARLY_MIN : EARLY_MIN)) return false;
+    // App khác của B: đủ khi B đã tới giờ, hoặc A đã hết giờ
+    if (!same) return past >= 0 || over;
+    // Cùng app rời rồi vào lại có thể chỉ là rớt mạng: B phải tới giờ. late: số phút từ lúc bắt đầu ghi A tới giờ B
+    if (past < 0) return false;
+    const late = Math.floor(Date.now() / 60_000) - past - run.at / 60_000;
+    // Ghi chú tạo tay ngay trước giờ B là bản ghi của chính B
+    if (!a?.calendar) return late > EARLY_MIN;
+    // Vào lại trước giờ B: chỉ khi A hết giờ trước hoặc đúng giờ B. Vào lại sau giờ B: A đã hết giờ, hoặc B bắt đầu sau khi ghi A (B có sẵn
+    // từ trước là hai cuộc họp trùng giờ mà người dùng đã chọn ghi A)
+    return ago > past ? minutesPastEnd(a) >= past : over || late > 0;
+  };
+  return calNotes().filter(x => x.id !== run.id && !calDone(x) && meetingNow(x) && (same || fitsApp(x, j.app)) && began(x))
+    .sort((x, y) => Number(!fitsApp(x, j.app)) - Number(!fitsApp(y, j.app)) || Math.abs(minutesPastStart(x)) - Math.abs(minutesPastStart(y)))[0] || null;
+}
+/** Danh sách app giữ micro vừa đổi trong lúc ghi */
+function noteMicApps(prev: Set<string>, started: string[]) {
+  const run = runNow(); const n = noteById(run.id); const j = (app: string): Joined => ({ app, at: Date.now(), up: performance.now(), t: rec.seconds });
+  const fresh = heldApps(n, started); const first = !run.own.size;
+  for (const a of fresh) {
+    if (run.own.has(a)) { if (!run.gap) run.back = j(a); continue; }
+    // Ghi trước rồi mới vào họp: app đầu tiên là của bản ghi, trừ khi A đã hết giờ và app này khớp với cuộc họp sau
+    if (first && !(n?.calendar && minutesPastEnd(n) >= 0 && joinedMeeting(run, j(a)))) run.own.add(a); else run.others.set(a, j(a));
+  }
+  run.gap = false;
+  for (const a of run.others.keys()) if (!meet.apps.has(a)) run.others.delete(a);
+  const gone = heldApps(n, prev).find(a => !meet.apps.has(a)); if (gone) run.last = gone;
+}
+/* Hỏi "Cuộc họp đã kết thúc?" ở cửa sổ nổi khi app của bản ghi nhả micro END_ASK_MS, kể cả khi app gọi khác còn giữ micro, và khi người
+   dùng đã vào cuộc họp khác. Không tự dừng (#288). App của bản ghi lấy lại micro thì bỏ câu hỏi, trừ khi đó là cuộc họp khác (det.next). */
+function meetingEndCheck() {
+  clearTimeout(det.endTimer); det.endTimer = null;
+  if (!rec.active || !detectCfg().on) return;
+  const run = runNow(); if (run.gap) return; const n = noteById(run.id); const held = heldApps(n); const now = performance.now(); const waits: number[] = [];
+  const mine = held.some(a => run.own.has(a)); if (mine) { run.free = null; run.asked = false; } else run.free ??= now; const free = run.free ?? now;
+  const wait = (ms: number) => { if (ms > 0) waits.push(ms); return ms <= 0; };
+  let next: { b: Note; j: Joined } | null = null;
+  if (!run.quiet) for (const j of [...run.others.values(), ...(mine && run.back ? [run.back] : [])]) {
+    const b = joinedMeeting(run, j);
+    // B chưa tới giờ: xem lại mỗi giây tới lúc đó
+    if (!b) { if (soon(run, j)) waits.push(1000); continue; }
+    if (j === run.back || (!j.old && wait(j.up + BOTH_MS - now)) || (!mine && wait(Math.max(free, j.up) + END_ASK_MS - now))) { next = { b, j }; break; }
+  }
+  if (next) askNext(next.b, next.j, run.last || held[0] || next.j.app);
+  // App của bản ghi còn giữ micro và chưa có dấu hiệu nó đang mở cuộc họp khác (det.next có app đó): người dùng vẫn ở A
+  else if (mine && ![...(det.next?.apps || [])].some(a => run.own.has(a))) { det.next = null; cancelEndAsk(); }
+  else if (!mine && run.own.size && !run.asked && !det.end && wait(free + END_ASK_MS - now)) {
+    run.asked = true;
+    // App khác vào trong lúc ghi còn giữ micro: dừng A xong thì hỏi ghi cuộc gọi đó
+    if (!run.quiet) for (const j of run.others.values()) if (!j.old) addNext(j.app);
+    askEnd(appLabel(run.last || [...run.own][0], n));
+  }
+  if (waits.length) det.endTimer = setTimeout(meetingEndCheck, Math.min(...waits));
+}
+/** Có cuộc họp khác sắp tới giờ, mà lần bật micro này đủ gần giờ đó để là lần vào sớm */
+const soon = (run: Run, j: Joined) => { const early = run.own.has(j.app) ? REJOIN_EARLY_MIN : EARLY_MIN; return calNotes().some(x => { const past = minutesPastStart(x); return x.id !== run.id && past < 0 && past >= -early && (Date.now() - j.at) / 60_000 <= past + early && !calDone(x); }); };
+function addNext(app: string) { det.next = det.next || { from: rec.noteId, apps: new Set(), busy: false }; det.next.apps.add(app); }
+/** Hỏi kèm tên cuộc họp mới, và đặt mốc giờ nó bắt đầu vào ghi chú đang ghi: không trả lời thì vẫn tìm được phần không thuộc A */
+function askNext(b: Note, j: Joined, app: string) {
+  if (det.end && det.next?.b === b.id && det.next.apps.has(j.app)) return;
+  const a = noteById(rec.noteId); addNext(j.app); det.next.b = b.id; det.next.app = j.app;
+  if (a) markNext(a, j.t, b);
+  askEnd(appLabel(app, a));
 }
 // Hỏi cả khi đang tạm dừng ghi. Không ai trả lời thì bản ghi chạy tiếp, tự dừng khi im lặng (silenceMin) vẫn áp dụng
 function askEnd(app: string) {
-  det.endTimer = null;
   if (!rec.active) return;
   det.end = app; syncCompanion();
-  announce(`${t('popup.end.title')} ${t('popup.end.sub')}`);
+  const b = nextMeeting();
+  announce(`${t('popup.end.title')} ${b ? t('popup.end.nextSub', { title: b.title }) : t('popup.end.sub')}`);
+}
+/** Cuộc họp trong lịch mà câu hỏi kết thúc đang mời ghi: chỉ khi app của nó còn giữ micro */
+export function nextMeeting(): Note | null {
+  const x = det.next; const b = rec.active && det.end && x?.b && meet.apps.has(x.app) ? noteById(x.b) : null;
+  return b && !calDone(b) ? b : null;
 }
 /** Huỷ hẹn và bỏ câu hỏi đang hiện */
 function cancelEndAsk() { clearTimeout(det.endTimer); det.endTimer = null; if (det.end) { det.end = ''; syncCompanion(); } }
@@ -198,13 +291,13 @@ export function syncMeetingWatch() {
   const api = bridge()?.meetingDetect; if (!api) return;
   const want = !!(detectCfg().on && state.settings.onboarded);
   if (want === meet.on) return;
-  meet.on = want; meet.apps = new Set(); meet.left.clear(); det.next = null;
+  meet.on = want; meet.apps = new Set(); meet.left.clear(); det.next = null; if (det.run) det.run.gap = true;
   if (!want) { meet.status = 'off'; void api.watch(false); cancelEndAsk(); return; }
   const apply = (ev: MeetingWatchEvent) => {
     if (!meet.on) return;
     const changed = ev.status !== meet.status; meet.status = ev.status;
     // Mất theo dõi giữa cuộc họp rồi có lại ngay: vẫn là cuộc họp đó
-    if (ev.status === 'watching') onMicApps(ev.apps); else { for (const a of meet.apps) meet.left.set(a, Date.now()); meet.apps = new Set(); }
+    if (ev.status === 'watching') onMicApps(ev.apps); else { if (det.run) det.run.gap = true; for (const a of meet.apps) meet.left.set(a, Date.now()); meet.apps = new Set(); }
     if (changed) render();
   };
   api.watch(true, apply).then(apply, () => apply({ status: 'error', apps: [] }));
@@ -241,9 +334,10 @@ export const DETECT_APPS = ['Zoom', 'Google Meet', 'Microsoft Teams'];
     hold: đã bấm Ghi lại, chờ bắt đầu ghi, thẻ đứng yên để đổi tại chỗ thành lời thoại (detect/companion.ts).
     forced: thông báo macOS của thẻ này không hiện được nên hỏi trên cửa sổ nổi.
     end: app họp đã nhả micro, đang hỏi "Cuộc họp đã kết thúc?". next: cuộc họp mới bắt đầu trong lúc hỏi { from, apps }.
+    next.b, next.app: cuộc họp đó trong lịch và app của nó; next.go: đã bấm "Dừng và ghi B". run: app nào thuộc bản ghi đang chạy (Run).
     kept: ghi chú đang ghi mà người dùng đã chọn Ghi tiếp khi chưa vào cuộc họp khác.
     skip: lúc Bỏ qua thẻ theo lịch khi chưa vào họp. */
-export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, kept: '', endTimer: null, popup: false, notice: false, hold: false, forced: false, end: '' };
+export const det: Record<string, any> = { card: null, seen: new Set(), auto: new Set(), loose: new Set(), calAt: new Map(), skip: new Map(), next: null, run: null, kept: '', endTimer: null, popup: false, notice: false, hold: false, forced: false, end: '' };
 /* Cuộc họp đã Bỏ qua (hoặc Esc) được lưu theo ngày, tải lại trang không nhắc lại. */
 export function detectDismissed() { const d = detectCfg(); const today = todayISO(); if (!d.dismissed || d.dismissed.date !== today) d.dismissed = { date: today, ids: [] }; return d.dismissed; }
 function nowMin() { return nowMinutes(); }
@@ -253,7 +347,9 @@ const CAL_LATE_MIN = 10;
 const CARD_MS = 10_000;
 export function detectCheck() {
   syncMeetingWatch();
-  if (rec.active || det.hold || !state.settings.onboarded) return;
+  // Đang ghi: B có thể vừa tới giờ, lịch có thể vừa đổi
+  if (rec.active) { meetingEndCheck(); return; }
+  if (det.hold || !state.settings.onboarded) return;
   if (det.next) { void startNextMeeting(); return; }
   // Thông báo macOS không cho biết khi nào nó hết hiện, nên không chờ thẻ trước đóng
   if (det.card && !(floating() && !popupOn())) return;
@@ -329,6 +425,7 @@ export function popupAction(a: PopupAction) {
     case 'keep': keepRecording(); break;
     // Không mở cửa sổ chính: cửa sổ nổi đi tiếp với kết quả
     case 'stop': if (rec.active) recStop('user'); break;
+    case 'switch': switchMeeting(); break;
     case 'mark': addMark(); break;
     // Ẩn lúc đang hỏi kết thúc: như Ghi tiếp, không thì câu hỏi còn đó
     case 'hide': if (rec.active && det.end) keepRecording(); companionAction(a); break;
@@ -336,7 +433,20 @@ export function popupAction(a: PopupAction) {
   }
 }
 
-function keepRecording() { det.kept = det.next ? '' : rec.noteId || ''; det.next = null; cancelEndAsk(); }
+function keepRecording() {
+  const run = rec.active ? runNow() : null; const held = heldApps(noteById(rec.noteId)); const other = !!run && held.some(a => !run.own.has(a));
+  det.kept = det.next || other ? '' : rec.noteId || '';
+  // Đang có cuộc họp khác mà vẫn Ghi tiếp: cả hai là một bản ghi, không hỏi lại và không cần mốc giờ
+  if (run && (det.next || other)) { run.quiet = true; held.forEach(a => { run.own.add(a); run.others.delete(a); }); const n = noteById(rec.noteId); if (n) dropNextMarks(n); }
+  if (run) run.asked = true;
+  det.next = null; cancelEndAsk();
+}
+/** "Dừng và ghi B": B được ghi ngay khi bản ghi này lưu xong (startNextMeeting). Không mở hộp Xem lại: người dùng đang ở trong B */
+function switchMeeting() {
+  if (!rec.active) return;
+  if (det.next?.b) det.next.go = true;
+  recStop('user', { silentReview: !state.settings.autoEnhance });
+}
 
 /** App của thẻ đang đặt Luôn ghi và đang giữ micro */
 function alwaysNow(c): boolean {
@@ -357,7 +467,7 @@ type DetectCardText = { kind: 'app'; app: string; short: string } | { kind: 'cal
 export function renderDetect() {
   const root = $('#detect-root'); if (!root) return;
   // Thẻ hết việc khi đã ghi hay khi ghi chú của nó không còn; đã dừng ghi thì bỏ câu hỏi kết thúc
-  if (rec.active) { det.card = null; if (det.next && det.next.from !== rec.noteId) det.next = null; } else { cancelEndAsk(); det.kept = ''; }
+  if (rec.active) { det.card = null; runNow(); if (det.next && det.next.from !== rec.noteId) det.next = null; } else { cancelEndAsk(); det.kept = ''; det.run = null; }
   if (det.card?.kind === 'cal' && !noteById(det.card.noteId)) det.card = null;
   syncCompanion();
   const c = det.card;
