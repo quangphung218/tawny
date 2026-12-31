@@ -81,20 +81,28 @@ describe('Ẩn tên: không còn họ tên nào app biết trong trang', () => {
 
 /* #397: tên viết liền trong link, email, tên tài khoản. Mỗi ca đi qua mọi phần của ghi chú và mọi nơi nhận (trang web, PDF, Slack và Notion). */
 describe('Ẩn tên: tên viết liền', () => {
-  const PEOPLE = ['Carlos Vega', 'Phạm Thuý', "Sean O'Brien", 'Sam Patel', 'Phạm Thị Lan', 'Hai', 'Lê An', 'Đỗ An', 'Jean-Pierre Dubois', 'Nguyễn Văn Nam', 'Trần Dũng', 'Ngô An'];
-  /** Chữ trong ghi chú → phần không được còn */
-  const HIDE: [text: string, gone: string][] = [
-    ['Repo: github.com/carlosvega/app', 'carlosvega'], ['Gửi carlosvega@acme.com nhé', 'carlosvega'], ['hỏi @carlosvega', 'carlosvega'], ['Carlosvega đã duyệt', 'carlosvega'], ['tài khoản CarlosVega', 'carlosvega'], ['file drive/thuypham', 'thuypham'], ['nick phamthuy nhé', 'phamthuy'],
-    ['nick phạmthuý', 'phạmthuý'], ['nick PhạmThúy', 'phạmthúy'], ['https://github.com/sampatel/app, sampatel@acme.com', 'sampatel'], ['seanobrien@acme.com', 'seanobrien'], ['trang carlosvega.com', 'carlosvega'], ['jeanpierredubois', 'jeanpierredubois'],
+  /** Người thứ i có số i + 2 */
+  const PEOPLE = ['Carlos Vega', 'Phạm Thuý', "Sean O'Brien", 'Sam Patel', 'Phạm Thị Lan', 'Hai', 'Lê An', 'Đỗ An', 'Jean-Pierre Dubois', 'Nguyễn Văn Nam', 'Trần Dũng', 'Ngô An', 'Lan Anh', 'Trần Minh', 'Minh Thu', 'Lê Ý', 'Lê Vy'];
+  /** Chữ trong ghi chú → đúng cả câu trong file gửi đi; P2 là "Người 2". So cả câu mới thấy tên bị thay hai lần, thay sai người hay còn sót họ. */
+  const HIDE: [text: string, sent: string][] = [
+    ['Repo: github.com/carlosvega/app', 'Repo: github.com/P2/app'], ['Gửi carlosvega@acme.com nhé', 'Gửi P2@acme.com nhé'], ['hỏi @carlosvega', 'hỏi @P2'], ['Carlosvega đã duyệt', 'P2 đã duyệt'], ['tài khoản CarlosVega', 'tài khoản P2'], ['file drive/thuypham', 'file drive/P3'], ['nick phamthuy nhé', 'nick P3 nhé'],
+    ['nick phạmthuý', 'nick P3'], ['nick PhạmThúy', 'nick P3'], ['https://github.com/sampatel/app, sampatel@acme.com', 'https://github.com/P5/app, P5@acme.com'], ['seanobrien@acme.com', 'P4@acme.com'], ['trang carlosvega.com', 'trang P2.com'], ['nick jeanpierredubois', 'nick P10'],
     // Có số, có chữ thêm, có dấu nối
-    ['carlosvega92@acme.com', 'carlosvega'], ['github.com/carlosvegadev', 'carlosvega'], ['x.com/the_carlosvega_1', 'carlosvega'], ['carlos_vega và carlos-vega@acme.com', 'vega'], ['thuy.pham@acme.com', 'thuy'], ['lan.pham@acme.com, lanpham@acme.com', 'lan'], ['phamthilan@acme.com', 'phamthilan'], ['nguyenvannam@acme.com', 'nguyenvannam'], ['phamlan@acme.com', 'phamlan'], ['trandungdev@acme.com', 'trandung'],
+    ['carlosvega92@acme.com', 'P2@acme.com'], ['github.com/carlosvegadev', 'github.com/P2dev'], ['x.com/the_carlosvega_1', 'x.com/the_P2'], ['carlos_vega và carlos-vega@acme.com', 'P2 và P2@acme.com'], ['thuy.pham@acme.com', 'P3@acme.com'], ['lan.pham@acme.com, lanpham@acme.com', 'P6@acme.com, P6@acme.com'], ['phamthilan@acme.com', 'P6@acme.com'], ['nguyenvannam@acme.com', 'P11@acme.com'], ['phamlan@acme.com', 'P6@acme.com'], ['trandungdev@acme.com', 'P12dev@acme.com'],
     // Link mã hoá
-    ['https://wiki.vn/Carlos%20Vega?x=1', 'vega'], ['https://wiki.vn/Ph%E1%BA%A1m%20Thu%C3%BD', '%e1%ba%a1m'], ['https://wiki.vn/?q=Carlos+Vega', 'vega'],
+    ['https://wiki.vn/Carlos%20Vega?x=1', 'https://wiki.vn/P2?x=1'], ['https://wiki.vn/Ph%E1%BA%A1m%20Thu%C3%BD', 'https://wiki.vn/P3'], ['https://wiki.vn/Thu%C3%BD%20Ph%E1%BA%A1m', 'https://wiki.vn/P3'], ['https://wiki.vn/?q=Carlos+Vega', 'https://wiki.vn/?q=P2'],
     // Tên ngắn: chỉ khi chắc là tên tài khoản
-    ['github.com/lean/app', 'lean'], ['hai@acme.com', 'hai@'], ['nhắn @hai', '@hai'],
+    ['github.com/lean/app', 'github.com/P8/app'], ['hai@acme.com', 'P7@acme.com'], ['nhắn @hai', 'nhắn @P7'],
+    // @ kèm họ tên viết rời: tên nhiều từ trước, tên một từ sau
+    ['@Thuý Phạm đã duyệt', '@P3 đã duyệt'], ['@Lan Anh xem giúp', '@P14 xem giúp'], ['@lan anh xem giúp', '@P14 xem giúp'], ['@Minh Thu gửi báo giá', '@P16 gửi báo giá'], ['@Carlos Vega đã duyệt', '@P2 đã duyệt'], ['nhờ @Thuý Phạm và @Lan Anh duyệt', 'nhờ @P3 và @P14 duyệt'], ['@Sean O’Brien, @Carlos', '@P4, @P2'], ['@Nam Đã xem, @Nam xem', '@P11 Đã xem, @P11 xem'],
+    // Tên chưa có họ, tài khoản kèm một họ
+    ['lananhpham@acme.com', 'P14@acme.com'], ['phamlananh@acme.com', 'P14@acme.com'], ['lananh.pham@acme.com', 'P14@acme.com'], ['lananh92@acme.com', 'P14@acme.com'],
   ];
-  /** Không phải tên, hay là người khác: phải giữ nguyên */
-  const KEEP = ['nguyenvanminh@acme.com, nguyenvan@acme.com', 'trandungkhanh@acme.com', 'phamthi@acme.com', 'Kế hoạch: plan, lean, bandhai', 'hai bên thống nhất', 'bé ngoan', 'đoạn này, doan nay, toàn bộ', 'https://acme.com/plan/hai-ben?ok=100%25', 'info@acme.com', 'https://acme.com/a%20b', 'carnival và patella'];
+  /** Không phải tên, hay là người khác: phải giữ nguyên. Hai tài khoản cuối là giới hạn đã ghi ở lời dặn của Ẩn tên (share.redactHint). */
+  const KEEP = ['nguyenvanminh@acme.com, nguyenvan@acme.com', 'trandungkhanh@acme.com', 'phamthi@acme.com', 'ley@acme.com', 'Lean/Agile, lean/agile, doan/nhom, Levy/thuế, nữ/nam', 'Kế hoạch: plan, lean, bandhai', 'hai bên thống nhất', 'bé ngoan', 'đoạn này, doan nay, toàn bộ', 'https://acme.com/plan/hai-ben?ok=100%25', 'info@acme.com', 'https://acme.com/a%20b', 'carnival và patella',
+    'trandungit@acme.com', 'nguyenvannamhanoi@acme.com'];
+  /** Người khác có chung một từ của tên. Không tính tiêu đề: ở đó mỗi từ của tên được thay riêng từ trước (#364). */
+  const OTHERS = ['@Nam Trần', '@Minh Hoàng ký'];
   const WHO = 'Carlos Vega';
   const PARTS: Record<string, (s: string) => Record<string, unknown>> = {
     'tiêu đề': s => ({ title: s }), 'tóm tắt': s => ({ enhanced: { ...EMPTY, summary: s } }), 'quyết định': s => ({ enhanced: { ...EMPTY, decisions: [s] } }), 'chi tiết': s => ({ enhanced: { ...EMPTY, points: [s] } }), 'câu hỏi': s => ({ enhanced: { ...EMPTY, questions: [s] } }),
@@ -103,11 +111,10 @@ describe('Ẩn tên: tên viết liền', () => {
   const EMPTY = { summary: 'x', points: [], decisions: [], questions: [], actions: [] };
   const OUT: Record<string, (n: any) => string> = { 'trang web': n => page(n, 'html', { redact: true }), PDF: n => page(n, 'pdf', { redact: true }), 'Slack, Notion': n => { const d = sendDoc(n, { ...OPT, redact: true }); return JSON.stringify({ ...d, zone: '', when: null }); } };
   const build = (part: string, s: string): any => ({ ...blankNote('Họp'), id: 'n-x', attendees: ['me', ...PEOPLE], transcript: [['me', 'xin chào', 0]], enhanced: EMPTY, ...PARTS[part](s) });
-  const plain = (s: string) => s.replace(/&#39;/g, "'").replace(/&amp;/g, '&').normalize('NFC').toLowerCase();
+  const plain = (s: string) => s.replace(/&#39;/g, "'").replace(/&amp;/g, '&').normalize('NFC').replace(/(?:Person|Người) (\d+)/g, 'P$1');
 
   for (const [to, out] of Object.entries(OUT)) for (const part of Object.keys(PARTS)) it(`${to}, ${part}`, () => {
-    for (const [s, gone] of HIDE) { const got = plain(out(build(part, s))); expect(got, s).not.toContain(gone); expect(got, s).toMatch(/person \d|người \d/); }
-    for (const s of KEEP) expect(plain(out(build(part, s))), s).toContain(s.toLowerCase());
+    for (const [s, sent] of [...HIDE, ...[...KEEP, ...(part === 'tiêu đề' ? [] : OTHERS)].map(s => [s, s])]) expect(plain(out(build(part, `mở ${s} đóng`))), s).toContain(`mở ${sent} đóng`);
   });
   it('người nói và người làm ngoài danh sách người dự; cùng số với tên đầy đủ', () => {
     const n = build('ghi chú của tôi', 'Dana Cole: github.com/danacole, coledana@acme.com. Vũ Minh Hoa: hoavu@acme.com, @vuminhhoa'); n.attendees = ['me']; n.speakers = { spk2: 'Vũ Minh Hoa' }; n.transcript.push(['spk2', 'ok', 3]);
@@ -115,6 +122,12 @@ describe('Ẩn tên: tên viết liền', () => {
     expect(page(n, 'html', { redact: true }).replace(/Người/g, 'Person')).toContain('Person 3: github.com/Person 3, Person 3@acme.com. Person 2: Person 2@acme.com, @Person 2');
   });
   it('không bật Ẩn tên: chữ giữ nguyên', () => { expect(page(build('ghi chú của tôi', 'github.com/carlosvega/app'))).toContain('github.com/carlosvega/app'); });
+  // Mốc thời gian rộng: cả bảy đoạn mất vài trăm ms; cách làm quét lại cả đoạn ở mỗi từ mất hơn 15 giây cho một đoạn
+  it('đoạn 60.000 ký tự không có khoảng trắng: thời gian tăng theo độ dài', () => {
+    const t0 = performance.now(); const long = (s: string) => plain(page(build('ghi chú của tôi', s.repeat(Math.ceil(60_000 / s.length))), 'html', { redact: true }));
+    for (const s of ['ten,12,carlosvega,ok;', 'ten,12%2C,carlosvega;', '/lan', 'carlosvega', 'phamthuyan']) expect(long(s), s).not.toMatch(/carlosvega/);
+    long(','); long('a'); expect(performance.now() - t0).toBeLessThan(8000);
+  });
   it('ghi chú rất dài: không chậm theo bình phương độ dài', () => {
     const s = 'Bên khách hàng muốn đồng bộ lịch họp github.com/carlosvega/app '.repeat(3000); const t0 = performance.now(); const got = page(build('ghi chú của tôi', s), 'html', { redact: true }); expect(performance.now() - t0).toBeLessThan(4000); expect(got).not.toContain('carlosvega');
   });
