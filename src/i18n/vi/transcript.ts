@@ -27,6 +27,7 @@ const vi: AreaShape<'transcript'> = {
   'import.tooBig': 'File lớn hơn 500 MB. Hãy cắt nhỏ rồi tải lên lại.',
   'import.tooBigVideo': 'Video lớn hơn 1 GB. Hãy xuất riêng tiếng (.m4a) từ app họp, hoặc cắt nhỏ video, rồi tải lên lại.',
   'import.decodeFail': 'Không đọc được tiếng từ {file}.',
+  'import.added': 'Đã nhập “{file}”.',
   'import.unreadable': 'Tawny không đọc được file này. File rỗng hoặc chưa đủ. Hãy chép lại từ điện thoại.',
   'import.unreadableName': 'Tawny không đọc được “{file}”. File rỗng hoặc chưa đủ. Hãy chép lại từ điện thoại.',
   'import.tooBigSize': 'File lớn hơn {size}. Hãy cắt nhỏ rồi tải lên lại.',

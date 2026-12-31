@@ -501,6 +501,8 @@ Tawny makes a new note with the name of the file and transcribes it. A note with
 
 Tawny checks the file first. If the file is empty or not complete, Tawny shows a message and makes no note. The audio and the transcript of an open note do not change. Copy the file from your phone again, then upload it.
 
+Some files take longer to read. If you type or go to another screen during this time, Tawny stays on that screen. Tawny then makes the note and the transcript in the background.
+
 While Tawny transcribes, the progress dialog shows the current part and the time left, for example "Part 37 of 141 · about 4 min left":
 
 - To hide the dialog, click **Run in background**, press Esc, or click ×. The transcript continues, and the progress shows in the bar at the bottom of the window. You can open other notes or record while you wait.

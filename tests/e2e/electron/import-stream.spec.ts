@@ -122,6 +122,22 @@ test('m4a Lossless (chỉ helper đọc được): nhập, đúng độ dài, c�
   if (await page.locator('#modal-root .modal').count()) await page.keyboard.press('Escape');
   await expect.poll(() => tempFiles(), { timeout: 5_000 }).toEqual([]);
 });
+// Vòng sửa 1 của #409: helper đọc xong lúc người dùng đang gõ ở ghi chú khác. Trước đây app sang ghi chú mới, chữ gõ tiếp mất hay rơi vào đó
+for (const [name, mime] of [['cham.m4a', 'audio/mp4'], ['cham-video.mp4', 'video/mp4']] as const) test(`${name}: đang gõ ở ghi chú khác thì không đổi màn, đủ chữ, chép lời chạy nền`, async () => {
+  test.setTimeout(60_000);
+  mode('slow'); const title = name.replace(/\..*/, ''); const first = (await notes())[0]; const at = (id: string) => notes().then(l => l.find(n => n.id === id));
+  try {
+    await pick(name, mime, Buffer.alloc(300_000, 7)); await page.evaluate(id => { location.hash = '#/note/' + id; }, first.id);
+    const mine = page.locator('#view [data-action="note-tab"][data-value="mine"]'); if (await mine.count()) await mine.first().click();
+    const box = page.locator('.pane-notes textarea, .pane-notes [contenteditable="true"]').first(); await box.click(); await page.keyboard.press('Meta+ArrowDown');
+    const url = page.url(); let typed = '';
+    // Gõ đều tay tới khi ghi chú mới đã có lời thoại, rồi thêm vài chữ
+    for (let i = 0, after = 0; i < 400 && after < 10; i++) { const c = String.fromCharCode(97 + i % 26); typed += c; await page.keyboard.type(c); await page.waitForTimeout(60); if (i % 5 === 0 && (after || (await notes()).find(n => n.title === title)?.tsource === 'whisper-local')) after += 5; }
+    const made = (await notes()).find(n => n.title === title); expect(made?.tsource).toBe('whisper-local');
+    expect(page.url()).toBe(url); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+    await expect.poll(async () => String((await at(first.id)).raw).includes(typed), { timeout: 5000 }).toBe(true); expect(made.raw || '').toBe('');
+  } finally { mode(''); }
+});
 for (const [how, text] of [['unsupported', 'Tawny can’t read this file.'], ['crash', 'Could not read the sound from la.m4a.']] as const) {
   test(`helper ${how}: không tạo ghi chú, "${text}"`, async () => {
     const before = (await notes()).length; mode(how); await page.evaluate(() => { document.querySelector('#toast-root')!.innerHTML = ''; });

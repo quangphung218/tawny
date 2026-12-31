@@ -1,5 +1,6 @@
 import { esc, icon } from '../core/dom';
 import { rec, state } from '../core/state';
+import { stay } from '../core/stay';
 import { toast } from '../core/toast';
 import { noteById } from '../data/query';
 import { overlayState } from '../overlays/focus';
@@ -54,10 +55,10 @@ export async function importFiles(files: File[], target: string | null = null) {
   if (rejected) toast(ok.length ? t('transcript.drop.skipped', { count: rejected }) : t('transcript.import.notAudio'), 'error', 4500);
   if (!ok.length) return;
   if (ok.length === 1) { await importFile(ok[0], { target }); return; }
-  const ids: string[] = [];
+  const was = stay(); const ids: string[] = [];
   for (const f of ok) { const id = await importFile(f, { target: null, batch: true }); if (id) ids.push(id); }
   if (!ids.length) return;
-  go('note/' + ids[0]);
+  if (was.here()) go('note/' + ids[0]); // người dùng đã sang chỗ khác hay đang gõ trong lúc đọc file thì ở yên
   toast(t('transcript.drop.imported', { count: ids.length }), 'success', 4500);
   // Tạo lời thoại lần lượt ở thanh xử lý; ghi chú nào lỗi thì hộp lỗi hiện, các file sau vẫn chạy.
   // Ghi chú nhập từ file lời thoại đã có lời thoại: tự tóm tắt như sau khi ghi (autoEnhance)

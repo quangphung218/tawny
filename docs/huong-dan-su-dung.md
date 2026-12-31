@@ -545,6 +545,8 @@ Trong ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **T�
 
 Tawny kiểm file trước. Nếu file rỗng hoặc chưa đủ, app báo và không tạo ghi chú. File ghi âm và lời thoại đang có giữ nguyên. Hãy chép lại file từ điện thoại rồi tải lên.
 
+Một số file cần đọc lâu hơn. Nếu lúc đó bạn đang gõ hoặc sang màn khác, Tawny giữ nguyên màn đó. Tawny tạo ghi chú và lời thoại ở chế độ nền.
+
 **Video cuộc họp** của Zoom, Teams hay Meet (`.mp4`, `.mov`) nhập giống file ghi âm. Bản desktop nhận video tới 4 GB, bản web tới 1 GB. Tawny chỉ giữ phần tiếng (file WAV, khoảng 115 MB mỗi giờ) rồi tạo lời thoại. Nếu video không có tiếng, app báo và không tạo ghi chú.
 
 **Lời thoại có sẵn**: tải lên hay thả file `.vtt` (Zoom, Teams, Meet), `.srt` hoặc `.txt`. Mỗi đoạn phụ đề thành một dòng lời thoại kèm mốc bắt đầu và kết thúc. Tên người nói lấy từ thẻ giọng của Teams (`<v Tên>`) hoặc tiền tố `Tên: câu` (Zoom, và file `.srt` do Tawny xuất). Với file `.txt`, mỗi dòng chữ là một dòng lời thoại, không có mốc. Sau đó app tự tóm tắt như sau khi ghi.
