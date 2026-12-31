@@ -31,8 +31,13 @@ describe('lời thoại trực tiếp khi mất khối âm thanh', { timeout: 60
   });
   afterEach(() => { vi.unstubAllGlobals(); });
   async function live(mic: Float32Array, sys: Float32Array | null, list: any[], before: (i: number, session: any) => void = () => {}) {
+    // Khối tới đúng lúc của nó theo cả hai đồng hồ, không phải theo tốc độ chạy test
+    let got = 0; const arrive = (b: any) => {
+      const at = 1000 + got + (b.late ?? 0) % 1e6; got += b.mic.length / RATE * 1000; const clocks = [vi.spyOn(performance, 'now').mockReturnValue(at), vi.spyOn(Date, 'now').mockReturnValue(1e6 + at)];
+      try { Node.last.port.onmessage({ data: b }); } finally { for (const c of clocks) c.mockRestore(); }
+    };
     const lines: TranscriptLine[] = []; const tap = (await startLiveTap({ audioWorklet: { addModule: async () => {} } } as any, { connect() {} } as any, !!sys, { onLine: l => { lines.push(l); }, lang: () => 'vi' }))!;
-    for (const [i, b] of list.entries()) { before(i, tap.session); Node.last.port.onmessage({ data: b }); if (i % 5 === 0) await new Promise(r => setTimeout(r, 0)); }
+    for (const [i, b] of list.entries()) { before(i, tap.session); arrive(b); if (i % 5 === 0) await new Promise(r => setTimeout(r, 0)); }
     stopLiveTap(tap); await finishLive(tap); return { starts: (who: string) => lines.filter(l => (l[0] === 'me') === (who === 'me')).map(l => l[2]!).sort((a, b) => a - b), seconds: tap.session.seconds };
   }
   const near = (got: number[], want: number[], off = 0.15) => { expect(got).toHaveLength(want.length); got.forEach((x, i) => expect(Math.abs(x - want[i])).toBeLessThan(off)); };
@@ -68,6 +73,18 @@ describe('LostSound', () => {
   };
   it('không mất gì: khối nào tới đưa vào ngay khối đó, dao động vài chục mili giây không tính', () => {
     const t = setup(); for (let i = 0; i < 50; i++) { t.push((i * 37) % 60); expect(t.log).toHaveLength(i + 1); } expect(t.log.join('')).toBe('.'.repeat(50));
+  });
+  it('giờ hệ thống của trang đứng yên hay vừa bị chỉnh, khác giờ mà worklet đọc: khối vẫn tới đều thì không bù; mất thật thì vẫn bù đúng', () => {
+    for (const page of [() => 5e11 + 2e7, (c: number) => 5e11 + c - (c > 1000 ? 3000 : 0), (c: number) => 5e11 + c + (c > 1000 && c < 1200 ? 3000 : 0)]) {
+      const log: string[] = []; let clock = 0; const s = new LostSound({ speaking: false, isPaused: false, feed: () => { log.push('.'); }, skip: x => { log.push(`skip ${Math.round(x * 1000)}`); } }, () => clock, () => page(clock));
+      const push = (i: number, lost = 0) => { clock = i * 100 + lost + 5; s.push({ mic: new Float32Array(B), sys: null, late: 5e11 + lost }); };
+      for (let i = 0; i < 40; i++) push(i); expect(log.join('')).toBe('.'.repeat(40));
+      for (let i = 40; i < 60; i++) push(i, 1000); expect(log.filter(x => x !== '.')).toEqual(['skip 1000']);
+    }
+  });
+  it('giao diện bận nên nhận khối trễ 0,5 giây suốt 1 giây, worklet vẫn nhận đủ mẫu: không bù, không giữ khối nào', () => {
+    const log: string[] = []; let clock = 0; const s = new LostSound({ speaking: false, isPaused: false, feed: () => { log.push('.'); }, skip: x => { log.push(`skip ${x}`); } }, () => clock, () => 5e11 + clock);
+    for (let i = 0; i < 40; i++) { clock = i * 100 + (i >= 20 && i < 30 ? 500 : 0); s.push({ mic: new Float32Array(B), sys: null, late: 5e11 }); expect(log).toHaveLength(i + 1); } expect(log.join('')).toBe('.'.repeat(40));
   });
   it('mất hẳn: bù trước khối đầu tiên sau chỗ mất, giữ tối đa HOLD_MS', () => {
     const t = setup(); for (let i = 0; i < 5; i++) t.push(); let waited = 0; while (!t.log.some(x => x.startsWith('skip'))) { t.push(1000); if (++waited > 20) throw new Error('không bù'); }

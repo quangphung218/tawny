@@ -25,8 +25,8 @@ interface Out {
   readonly isPaused: boolean;
 }
 export class LostSound {
-  /** Độ trễ nhỏ nhất từng thấy; phần đã bù; phần biết là đã mất mà chờ khoảng nghỉ mới bù (mili giây) */
-  private base = Infinity; private filled = 0; private owed = 0;
+  /** Độ trễ nhỏ nhất từng thấy, theo giờ của worklet và theo lúc khối tới đây; phần đã bù; phần biết là đã mất mà chờ khoảng nghỉ mới bù (mili giây) */
+  private base = Infinity; private arrived = Infinity; private filled = 0; private owed = 0;
   private got = 0; private held: { b: LiveBlock; lost: number; at: number }[] = [];
   constructor(private out: Out, private now: () => number = () => performance.now(), private date: () => number = () => Date.now()) {}
 
@@ -34,10 +34,13 @@ export class LostSound {
     const length = b.mic.length / LIVE_RATE * 1000; const before = this.got; this.got += length;
     if (b.late == null || !Number.isFinite(b.late)) { this.out.feed(b.mic, b.sys); return; }
     // Đổi giờ hệ thống sang đồng hồ không bao giờ bị chỉnh, vì người dùng hay máy chủ giờ có thể chỉnh giờ hệ thống; mốc của file ghi cũng theo đồng hồ này
-    const late = b.late - (this.date() - this.now()); this.base = Math.min(this.base, late);
+    const stamp = b.late - (this.date() - this.now()); this.base = Math.min(this.base, stamp);
+    // Mất mẫu thì khối cũng tới đây trễ đi chừng đó. Trang và worklet đọc giờ hệ thống khác nhau (vừa chỉnh giờ, trang bị đặt giờ giả) thì khối vẫn tới đều: không bù
+    const arrival = this.now() - before; this.arrived = Math.min(this.arrived, arrival);
+    const late = Math.min(stamp - this.base, arrival - this.arrived);
     // capture.ts gọi end() trước khi tạm dừng, nên lúc này không còn khối nào đang giữ
-    if (this.out.isPaused) { this.filled = late - this.base - this.owed; this.out.feed(b.mic, b.sys); return; }
-    const lost = late - this.base - this.filled - this.owed;
+    if (this.out.isPaused) { this.filled = late - this.owed; this.out.feed(b.mic, b.sys); return; }
+    const lost = late - this.filled - this.owed;
     if (!this.held.length && lost < MIN_LOST_MS) { this.give(b); return; }
     this.held.push({ b, lost, at: late + before });
     const low = Math.min(...this.held.map(h => h.lost));
