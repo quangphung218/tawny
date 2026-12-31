@@ -125,7 +125,7 @@ test.describe('đồng hồ giả chạy nhanh', () => {
 test('GA-22 đủ giới hạn mỗi lần ghi: tự dừng và lưu đúng ở mốc giới hạn', async ({ page }) => {
   await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false, recording: { maxMin: 0.05, silenceMin: 0 } } });
   const id = await recordFromHome(page);
-  await expect(toastWith(page, /^Reached the .+-hour limit set in Settings\. Recording stopped and saved\./)).toBeVisible({ timeout: 10_000 });
+  await expect(toastWith(page, /^Reached the .+-hour limit set in Settings\. Recording stopped\./)).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-action="rec-stop"]')).toHaveCount(0);
   await expect.poll(async () => (await noteOf(page, id)).audio?.duration).toBe(3);
 });

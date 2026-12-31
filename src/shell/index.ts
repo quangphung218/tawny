@@ -9,6 +9,7 @@ import { route } from '../router';
 import { folderSectionHtml } from '../screens/folders';
 import { avatar, mountMascots } from './widgets';
 import { autoShotAvailable, autoShotButtonHtml } from '../media/auto-shot';
+import { diskWarnHtml } from '../recording/disk-warn';
 import { micWarnHtml } from '../recording/mic-warn';
 import { otherWarnHtml, recbarLevelsHtml, recbarSoloHtml } from '../recording/sources';
 import { stageOn } from '../recording/live-stage';
@@ -88,9 +89,11 @@ export function renderRecbar() {
     <button class="btn btn-sm btn-danger" data-action="rec-stop" aria-label="${t('shell.recbar.stopRec')}">${icon('stop', 'icon icon-sm')}<span class="rb-label">${t('shell.recbar.stop')}</span></button>
   </div>`);
 }
-/** Trên thanh nổi chỉ một cảnh báo một lúc, trừ khi đã mất micro (#361) mà người khác cũng im lặng: lúc đó không còn ghi được gì */
+/** Trên thanh nổi chỉ một cảnh báo một lúc, trừ khi đã mất micro (#361) mà người khác cũng im lặng: lúc đó không còn ghi được gì.
+    Cảnh báo chưa lưu được (#405) luôn có mặt */
 function recWarnsHtml() {
   const mic = micWarnHtml('bar'); const other = otherWarnHtml('bar');
-  return rec.micGone && mic && other ? `<div class="rec-warns">${mic}${other}</div>` : mic || other;
+  const all = [diskWarnHtml('bar'), ...(rec.micGone ? [mic, other] : [mic || other])].filter(Boolean);
+  return all.length > 1 ? `<div class="rec-warns">${all.join('')}</div>` : all.join('');
 }
 export function renderSidebar() { const rail = noteRail(); document.documentElement.classList.toggle('is-note-rail', rail); morph($('#sidebar'), rail || stageOn() ? railHtml() : sidebarHtml()); mountMascots($('#sidebar')); if ($('#drawer-root').classList.contains('is-open')) { morph($('#drawer'), sidebarHtml()); mountMascots($('#drawer')); } mountMascots($('.topbar')); }

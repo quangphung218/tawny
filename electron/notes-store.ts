@@ -1,4 +1,4 @@
-import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 /* Kho ghi chú của bản desktop (#160). localStorage của trang chỉ chứa được ~5,2 triệu ký tự (khoảng 50–60 giờ lời thoại), nên
@@ -75,7 +75,8 @@ export function writeAtomic(file: string, text: string) {
   const tmp = file + '.tmp';
   rm(tmp);
   const fd = openSync(tmp, 'wx', 0o600);
-  try { writeSync(fd, text); fsyncSync(fd); } finally { closeSync(fd); }
+  // writeFileSync ghi tới hết: đĩa gần đầy thì writeSync ghi được một phần mà không ném lỗi, rồi rename đè lên bản tốt (#405)
+  try { writeFileSync(fd, text); fsyncSync(fd); } finally { closeSync(fd); }
   try { renameSync(tmp, file); } catch (e) {
     // Windows: rename đè file đang mở ở chỗ khác báo EPERM; xoá đích rồi đổi tên lại
     if ((e as NodeJS.ErrnoException).code !== 'EPERM') throw e;

@@ -333,9 +333,9 @@ App tự dừng ghi, lưu file và báo lý do bằng một dòng thông báo �
 | Khi | Thông báo |
 | --- | --- |
 | Quá số phút im lặng đã đặt (mặc định 15 phút) | "Mình đã tự dừng vì <số phút> phút không có tiếng." |
-| Máy chuyển sang chế độ ngủ (bản desktop) | "Mình đã dừng và lưu vì máy chuyển sang chế độ ngủ." |
+| Máy chuyển sang chế độ ngủ (bản desktop) | "Mình đã dừng ghi vì máy chuyển sang chế độ ngủ." |
 | Ghi chú gắn lịch đã quá giờ kết thúc 5 phút và 2 phút gần nhất không có tiếng | "Mình đã tự dừng vì đã quá giờ kết thúc trong lịch và không còn tiếng." |
-| Ghi đủ 3 giờ | "Đã ghi đủ 3 giờ theo giới hạn trong Cài đặt. Mình dừng và lưu file." |
+| Ghi đủ 3 giờ | "Đã ghi đủ 3 giờ theo giới hạn trong Cài đặt. Mình đã dừng ghi." |
 
 Nếu bạn đang ở app khác khi bản ghi tự dừng, cửa sổ nổi hiện lý do. Lý do ở lại tới khi bạn bấm **Mở ghi chú** hoặc **Để sau**. Nếu sau đó chép lời hoặc viết biên bản bị lỗi, cửa sổ hiện lỗi và nút **Thử lại**. Riêng khi mất micro, lý do vẫn ở lại.
 
@@ -374,6 +374,16 @@ Trong lúc ghi, Tawny lưu âm thanh mỗi 5 giây. Nếu app hay máy tắt đ�
 Bạn có thể mất tối đa khoảng 5 giây cuối trước khi app tắt.
 
 Sau khi khôi phục, app tự tạo lời thoại rồi tóm tắt.
+
+### Khi ổ đĩa đầy
+
+Khi ổ đĩa còn dưới 500 MB, màn ghi âm và cửa sổ nổi báo **Ổ đĩa sắp đầy**. Nếu Tawny không lưu được, hai chỗ này hiện cảnh báo tới khi lưu xong.
+
+1. Không thoát Tawny. App đang giữ phần chưa lưu trong bộ nhớ.
+2. Giải phóng dung lượng ổ đĩa.
+3. Chờ cảnh báo mất. Tawny tự thử lưu lại mỗi 10 giây.
+
+Nếu bạn thoát trước lúc đó, app hỏi lại. Nếu bạn vẫn đóng, phần chưa lưu sẽ mất.
 
 ### Sau khi dừng
 
@@ -990,7 +1000,7 @@ Gửi biên bản:
 - Mọi file ghi âm: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá hết**. Lời thoại và ghi chú vẫn giữ.
 - Toàn bộ dữ liệu: **Cài đặt** › **Dữ liệu và sao lưu** › **Xoá toàn bộ**. Để giữ ghi chú, bấm **Sao lưu** trước. Có thể đánh dấu **Xoá cả các bản Markdown Tawny đã ghi**. Khi đó, app xoá thêm các file này trong thư mục Markdown. Các file khác của bạn trong thư mục đó vẫn giữ.
 - Mẫu giọng: **Cài đặt** › **Quyền riêng tư** › **Nhận giọng người đã đặt tên**. Khi bạn xoá ghi chú, mẫu giọng lấy từ ghi chú đó vẫn giữ.
-- Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: vào **Cài đặt** › **Quyền riêng tư**. Chọn mức ở **Tự xoá file ghi âm**.
+- Tự xoá file ghi âm sau 7, 30 hoặc 90 ngày: vào **Cài đặt** › **Quyền riêng tư**. Chọn mức ở **Tự xoá file ghi âm**. Tawny giữ lại file chưa có lời thoại, trừ khi app đã nghe và không thấy tiếng nói.
 
 ## Cài đặt
 

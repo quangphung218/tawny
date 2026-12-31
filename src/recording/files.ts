@@ -37,8 +37,12 @@ export async function downloadAudio(n) {
 /* ---------- Tự xoá file ghi âm quá hạn ---------- */
 export function purgeOldAudio() {
   const d = recCfg().keepDays; if (!d) return;
-  const cut = Date.now() - d * 864e5; let k = 0; const drops: (() => void)[] = [];
+  const cut = Date.now() - d * 864e5; let k = 0; let texts = 0; const drops: (() => void)[] = [];
   // Ghi chú chờ chép lời (#56) hay chưa chép xong (#358): file là bản duy nhất của cuộc họp, giữ tới khi chép lời xong
-  allNotes().forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue && !unheard(n)) { drops.push(detachAudio(n)); k++; } });
-  if (k) { save(); drops.forEach(drop => drop()); toast(t('recording.files.purged', { count: k, days: d }), 'info', 5000); }
+  allNotes().forEach((n: any) => { if (n.audio && n.audio.createdAt && n.audio.createdAt < cut && !n.whisperQueue && !unheard(n)) { drops.push(detachAudio(n)); k++; if (n.transcript.length) texts++; } });
+  if (k) {
+    save(); drops.forEach(drop => drop());
+    // Bản ghi không có tiếng nói thì không có lời thoại nào để giữ (#402)
+    toast(t(texts === k ? 'recording.files.purged' : 'recording.files.purgedSome', { count: k, days: d }), 'info', 5000);
+  }
 }

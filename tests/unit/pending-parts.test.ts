@@ -7,6 +7,7 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { AudioDB } from '../../src/data/audio-db';
 import { blankNote } from '../../src/data/query';
 import { save } from '../../src/data/save';
+import { dropHeld } from '../../src/data/unsaved';
 import { fresh } from '../../src/data/store';
 import { onClick } from '../../src/events/click';
 import { clearPending, media, PENDING_KEY, PENDING_META, recStart, recStop, startCapture } from '../../src/recording/capture';
@@ -24,7 +25,7 @@ function newNote() { const n: any = blankNote('Họp dài'); state.notes.unshift
 async function startReal(n: any) { await startCapture(n, (await getMic()) as unknown as FakeStream); }
 
 beforeEach(async () => {
-  freezeTime(); mem.clear(); db.clear(); mountApp();
+  freezeTime(); mem.clear(); db.clear(); mountApp(); dropHeld();
   replaceState(fresh()); state.settings.onboarded = true;
   privCfg().persistAsked = true; recCfg().countdown = false;
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, mode: null });
@@ -354,13 +355,14 @@ describe('Khôi phục theo các mẩu có thật trên đĩa', () => {
     expect(await text(db.get(state.notes[0].audio!.id))).toBe('OLD'); expect(db.has('pending')).toBe(false);
   });
 
-  it('dừng ghi mà file cuối không lưu được: giữ các mẩu, lần ghi sau hỏi khôi phục', async () => {
+  it('dừng ghi mà file cuối không lưu được, rồi app mở lại: giữ các mẩu, lần ghi sau hỏi khôi phục', async () => {
     recCfg().precheck = false; recCfg().source = 'mic';
     const dl = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {}); URL.createObjectURL = () => 'blob:x'; URL.revokeObjectURL = () => {};
     const n = newNote(); await startReal(n); await vi.advanceTimersByTimeAsync(10_000);
     vi.spyOn(AudioDB, 'putDurable').mockRejectedValueOnce(new Error('quota'));
     recStop('user', { silentReview: true }); await tick();
     expect(dl).toHaveBeenCalled(); expect(n.audio).toBeFalsy(); expect([...db.keys()]).toEqual(['pending-0', PENDING_META, 'pending-1']);
+    dropHeld(); // app mở lại: file trong bộ nhớ không còn
     void recStart(n.id, { confirmed: true }); await vi.advanceTimersByTimeAsync(3000);
     expect(modalTitle()).toBe('Recover the unfinished recording?'); expect(rec.active).toBe(false);
   });
@@ -382,6 +384,7 @@ describe('Khôi phục theo các mẩu có thật trên đĩa', () => {
 
   it('đóng hộp khôi phục bằng Esc rồi ghi mới, localStorage trống: hỏi lại, không đè các mẩu', async () => {
     recCfg().precheck = false; recCfg().source = 'mic'; put('A'); info({}); const n = newNote();
+    dropHeld(); // app mở lại: file trong bộ nhớ không còn
     void recStart(n.id, { confirmed: true }); await vi.advanceTimersByTimeAsync(3000);
     expect(modalTitle()).toBe('Recover the unfinished recording?'); expect(rec.active).toBe(false); expect(await text(db.get('pending-0'))).toBe('A');
   });

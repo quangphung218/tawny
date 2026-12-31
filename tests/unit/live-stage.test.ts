@@ -1,4 +1,5 @@
 import { mem, mountApp, toasts } from './helpers/env';
+import { setNotesUnsaved } from '../../src/data/unsaved';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
@@ -106,6 +107,13 @@ describe('bố cục', () => {
     const same = () => [['#notes-area', notes], ['#note-title-input', title]].every(([id, was]) => { const now = path(id as string); return now.length === was!.length && now.every((e, i) => e === was![i]); });
     rec.active = true; render(); expect($('.rl')).not.toBeNull(); expect(same()).toBe(true);
     rec.active = false; render(); expect($('.rl')).toBeNull(); expect(same()).toBe(true);
+  });
+  // Dừng ghi ra ghi chú cuộc họp (đã có lời thoại): ⌘Z trên trình duyệt thật do tests/e2e/strip/stop-motion.spec.ts kiểm
+  it('dòng "chưa lưu" (#405) hiện lúc dừng ghi: ô ghi chú vẫn giữ node và chuỗi cha, dòng nằm trên hai khung', () => {
+    n.transcript = []; rec.active = false; render(); const path = () => { const out: Element[] = []; for (let e: Element | null = $('#notes-area'); e && e.id !== 'view'; e = e.parentElement) out.push(e); return out; };
+    const was = path(); const same = () => { const now = path(); return now.length === was.length && now.every((e, i) => e === was[i]); };
+    rec.active = true; render(); expect(same()).toBe(true); setNotesUnsaved(true); rec.active = false; render(); expect($('#note-unsaved')!.hidden).toBe(false); expect(same()).toBe(true);
+    expect($('#note-unsaved')!.compareDocumentPosition($('.editor-grid')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); expect($('.editor-grid')!.contains($('#note-unsaved'))).toBe(false); setNotesUnsaved(false); expect($('#note-unsaved')!.hidden).toBe(true); expect(same()).toBe(true);
   });
   it('vẽ lại giữa bản ghi: canvas giữ cỡ (mất thuộc tính width là canvas trắng), câu lớn giữ nguyên node chữ', () => {
     say('me', 'Một.', 1); const at = ['.rl-wave', '.rl-mini'].map(q => $<HTMLCanvasElement>(q)!); at.forEach(c => { c.width = 612; }); const words = $('.rl-say')!.firstElementChild!.firstChild;

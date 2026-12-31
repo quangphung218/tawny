@@ -17,6 +17,7 @@ import { privCfg } from '../../src/config/privacy';
 import { recCfg } from '../../src/config/recording';
 import { rec, replaceState, state, ui } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
+import { makeBackup, readBackup, restoreBackup } from '../../src/data/backup';
 import { fresh, load } from '../../src/data/store';
 import { save } from '../../src/data/save';
 import { models, setList } from '../../src/desktop/model-status';
@@ -255,9 +256,27 @@ describe('tự xoá file ghi âm', () => {
     ['bản cũ kẹt: whisper-pending, không cờ', {}, true],
     ['bản cũ kẹt, có một phần lời thoại', { transcript: [['me', 'a', 0, 1]] }, true],
     ['bản cũ: bản ghi khôi phục vào ghi chú mới', { tsource: undefined, audio: { id: 'a-1', mime: 'audio/webm', size: 1, duration: 30, createdAt: 1, recovered: true } }, true],
+    // #402: chỉ còn file ghi âm là bản ghi của cuộc họp
+    ['người dùng đã xoá lời thoại', { tsource: 'whisper-local', transcript: [] }, true],
+    ['đã xoá lời thoại, file cũ từng không có lời nói', { tsource: 'whisper-local', transcript: [], noSpeech: 'a-0' }, true],
+    ['nhập file ghi âm, chưa có lời thoại', { tsource: 'upload', transcript: [] }, true],
     ['đã chép xong', { tsource: 'whisper-local', transcript: [['me', 'a', 0, 1]] }, false],
     ['đã chép, không có lời nói', { noSpeech: 'a-1' }, false],
   ])('%s', (_n, o, keeps) => { kept(o); recCfg().keepDays = 1; purgeOldAudio(); expect(!!n.audio).toBe(keeps); });
+  const heard = { tsource: 'whisper-local', transcript: [['me', 'một câu', 0, 1]] };
+  const clear = () => { openNote(); const b = document.createElement('button'); b.dataset.action = 'clear-transcript'; b.dataset.note = n.id; $('#view')!.append(b); b.id = 'clr'; press('#clr'); $('[data-action="confirm-ok"]')!.click(); expect(n.transcript).toEqual([]); };
+  it('#402 xoá lời thoại: giữ file quá hạn; có lời thoại mới thì lại xoá được', () => {
+    kept(heard); recCfg().keepDays = 1; clear(); purgeOldAudio(); expect(n.audio?.id).toBe('a-1'); expect(h.db.has('a-1')).toBe(true);
+    n.transcript = [['me', 'chép lại', 0, 1]]; save(); purgeOldAudio(); expect(n.audio).toBeUndefined();
+  });
+  it('#402 khôi phục bản sao lưu, hay hoàn tác xoá ghi chú, ở trạng thái đã xoá lời thoại: vẫn giữ file', () => {
+    kept(heard); recCfg().keepDays = 1; clear(); const r = readBackup(makeBackup()) as any; state.notes = []; restoreBackup(r.data); recCfg().keepDays = 1; purgeOldAudio(); expect(state.notes.find(x => x.id === n.id)?.audio?.id).toBe('a-1');
+    n = state.notes.find(x => x.id === n.id); deleteNote(n); purgeOldAudio(); [...document.querySelectorAll<HTMLElement>('#toast-root [data-toast-undo]')].at(-1)!.click(); purgeOldAudio(); expect(state.notes.find(x => x.id === n.id)?.audio?.id).toBe('a-1');
+  });
+  it('#402 câu báo chỉ nói "Transcripts are kept" khi mọi bản ghi vừa xoá có lời thoại', () => {
+    kept(heard); recCfg().keepDays = 1; purgeOldAudio(); expect(toasts().at(-1)).toContain('Transcripts are kept.');
+    kept({ noSpeech: 'a-1', transcript: [] }); purgeOldAudio(); expect(n.audio).toBeUndefined(); expect(toasts().at(-1)).toContain('Deleted 1 recording'); expect(toasts().at(-1)).not.toContain('Transcripts');
+  });
 });
 
 describe('ghi chú có file ghi âm mà chưa có lời thoại', () => {
