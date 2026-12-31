@@ -81,7 +81,7 @@ describe('Ẩn tên: không còn họ tên nào app biết trong trang', () => {
 
 /* #397: tên viết liền trong link, email, tên tài khoản. Mỗi ca đi qua mọi phần của ghi chú và mọi nơi nhận (trang web, PDF, Slack và Notion). */
 describe('Ẩn tên: tên viết liền', () => {
-  const PEOPLE = ['Carlos Vega', 'Phạm Thuý', "Sean O'Brien", 'Sam Patel', 'Phạm Thị Lan', 'Hai', 'Lê An', 'Đỗ An', 'Jean-Pierre Dubois', 'Nguyễn Văn Nam', 'Trần Dũng'];
+  const PEOPLE = ['Carlos Vega', 'Phạm Thuý', "Sean O'Brien", 'Sam Patel', 'Phạm Thị Lan', 'Hai', 'Lê An', 'Đỗ An', 'Jean-Pierre Dubois', 'Nguyễn Văn Nam', 'Trần Dũng', 'Ngô An'];
   /** Chữ trong ghi chú → phần không được còn */
   const HIDE: [text: string, gone: string][] = [
     ['Repo: github.com/carlosvega/app', 'carlosvega'], ['Gửi carlosvega@acme.com nhé', 'carlosvega'], ['hỏi @carlosvega', 'carlosvega'], ['Carlosvega đã duyệt', 'carlosvega'], ['tài khoản CarlosVega', 'carlosvega'], ['file drive/thuypham', 'thuypham'], ['nick phamthuy nhé', 'phamthuy'],
@@ -94,7 +94,7 @@ describe('Ẩn tên: tên viết liền', () => {
     ['github.com/lean/app', 'lean'], ['hai@acme.com', 'hai@'], ['nhắn @hai', '@hai'],
   ];
   /** Không phải tên, hay là người khác: phải giữ nguyên */
-  const KEEP = ['nguyenvanminh@acme.com, nguyenvan@acme.com', 'trandungkhanh@acme.com', 'phamthi@acme.com', 'Kế hoạch: plan, lean, bandhai', 'hai bên thống nhất', 'đoạn này, doan nay, toàn bộ', 'https://acme.com/plan/hai-ben?ok=100%25', 'info@acme.com', 'https://acme.com/a%20b', 'carnival và patella'];
+  const KEEP = ['nguyenvanminh@acme.com, nguyenvan@acme.com', 'trandungkhanh@acme.com', 'phamthi@acme.com', 'Kế hoạch: plan, lean, bandhai', 'hai bên thống nhất', 'bé ngoan', 'đoạn này, doan nay, toàn bộ', 'https://acme.com/plan/hai-ben?ok=100%25', 'info@acme.com', 'https://acme.com/a%20b', 'carnival và patella'];
   const WHO = 'Carlos Vega';
   const PARTS: Record<string, (s: string) => Record<string, unknown>> = {
     'tiêu đề': s => ({ title: s }), 'tóm tắt': s => ({ enhanced: { ...EMPTY, summary: s } }), 'quyết định': s => ({ enhanced: { ...EMPTY, decisions: [s] } }), 'chi tiết': s => ({ enhanced: { ...EMPTY, points: [s] } }), 'câu hỏi': s => ({ enhanced: { ...EMPTY, questions: [s] } }),

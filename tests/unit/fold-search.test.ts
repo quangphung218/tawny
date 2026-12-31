@@ -191,7 +191,7 @@ describe('#396 vị trí dấu thanh và dấu nháy', () => {
   it('Thay tất cả: chỉ thay đúng chữ, cả hai cách viết, không đụng chữ khác', () => {
     const run = (line: string, q: string, rep: string) => { const lines: any = [['me', line, 0]]; replaceIn(lines, searchQuery(q, true)!, rep); return lines[0][1]; };
     expect(run('Hoạt động của họ', 'họ', 'khách hàng')).toBe('Hoạt động của khách hàng'); expect(run('Thuỷ và thủ kho', 'thủ', 'X')).toBe('Thuỷ và X kho');
-    expect(run('Thùy, Thuỳ, Thúy và Thuỳ', 'Thuỳ', 'Trang')).toBe('Trang, Trang, Thúy và Trang'); expect(run("O'Brien, O’Brien", 'O’Brien', 'Lan')).toBe('Lan, Lan');
+    expect(run('Thuỳ, Thùy, Thúy và Thuỳ', 'Thuỳ', 'Trang')).toBe('Trang, Trang, Thúy và Trang'); expect(run("O'Brien, O’Brien", 'O’Brien', 'Lan')).toBe('Lan, Lan');
   });
   it('rangesIn: vị trí theo đúng chuỗi đưa vào, kể cả NFD', () => {
     const s = 'Gặp Đỗ Thuỳ hôm nay'.normalize('NFD'); const { ranges, best, all } = rangesIn(s, searchQuery('Đỗ Thùy')!); expect(all).toBe(true); expect(best).toEqual(ranges[0]); expect(s.slice(...ranges[0]).normalize('NFC')).toBe('Đỗ Thuỳ');
