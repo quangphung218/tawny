@@ -45,8 +45,8 @@ test('IM-02 chọn nhầm file PDF: báo không phải file âm thanh, không t�
 test('IM-03 file .mp3 hỏng (không giải mã được): báo file hỏng và cách làm tiếp, không tạo ghi chú, không nhắc "trình duyệt" (#403)', async () => {
   q = await QaApp.open({ env: fakeWhisperEnv('ok') });
   const p = q.page;
-  const before = (await q.store()).notes.length;
+  const count = () => p.evaluate(() => (window as any).tawny.notes.load().notes.length as number); const before = await count();
   await upload(p, fileIn(q, 'ghi-am-loi.mp3', 'đây không phải âm thanh'.repeat(200)));
   await expect(p.locator('#toast-root .toast')).toHaveText('Tawny không đọc được file này. File rỗng hoặc chưa đủ. Hãy chép lại từ điện thoại.', { timeout: 20_000 });
-  await expect(p.locator('#modal-root .modal')).toHaveCount(0); expect((await q.store()).notes.length).toBe(before);
+  await expect(p.locator('#modal-root .modal')).toHaveCount(0); expect(await count()).toBe(before);
 });
