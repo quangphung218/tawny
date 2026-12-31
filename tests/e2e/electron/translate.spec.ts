@@ -35,7 +35,7 @@ test.afterEach(async () => { cut = false; slow = 0; rmSync(HOLD, { force: true }
 test.afterAll(() => { web.close(); removeTempDir(tmp); });
 
 /** App tiếng Anh, người khác nói tiếng Anh, đang ghi hai kênh */
-const envOf = (env: Record<string, string>) => ({ TAWNY_HELPER: here('fake-helper.mjs'), FAKE_SYSAUDIO_FILE: at('sysaudio'), TAWNY_WHISPER_BIN: at('whisper-server'), TAWNY_WHISPER_MODEL: at('ggml-test.bin'), FAKE_WHISPER_TRACKS: '1', FAKE_WHISPER_VARY: '1', FAKE_WHISPER_MS_PER_S: '60', FAKE_WHISPER_HEARS: 'me=en,them=en', TAWNY_WHISPER_CATALOG: at('catalog.json'), TAWNY_LLAMA_BIN: at('llama-server'), FAKE_LLAMA_LOG: LOG, FAKE_LLAMA_HOLD: HOLD, FAKE_LLAMA_DIE: DIE, ...env });
+const envOf = (env: Record<string, string>) => ({ TAWNY_HELPER: here('fake-helper.mjs'), FAKE_SYSAUDIO_FILE: at('sysaudio'), TAWNY_WHISPER_BIN: at('whisper-server'), TAWNY_WHISPER_MODEL: at('ggml-test.bin'), FAKE_WHISPER_TRACKS: '1', FAKE_WHISPER_VARY: '1', FAKE_WHISPER_MS_PER_S: '60', FAKE_WHISPER_HEARS: 'me=en,them=en', TAWNY_WHISPER_CATALOG: at('catalog.json'), TAWNY_LLAMA_BIN: at('llama-server'), FAKE_LLAMA_LOG: LOG, FAKE_LLAMA_HOLD: HOLD, FAKE_LLAMA_DIE: DIE, FAKE_SERVER_STAY: '1', ...env });
 /** Quyền micro, và nút thứ hai của hộp thoại hệ thống khi thoát lúc đang ghi */
 const allow = ({ app }: Pick<Launched, 'app'>) => app.evaluate(({ dialog, session }) => { session.defaultSession.setPermissionRequestHandler((_wc, p, cb) => cb(p === 'media')); session.defaultSession.setPermissionCheckHandler((_wc, p) => p === 'media'); dialog.showMessageBoxSync = () => 1; });
 async function record(env: Record<string, string> = {}) {

@@ -60,6 +60,16 @@ describe.runIf(process.platform !== 'win32')('server của lần chạy trước
   it.each([['không có file', null], ['file hỏng', '[{"pid":'], ['không phải danh sách', '{"pid":1}'], ['dòng thiếu trường', '[null,{"pid":1,"started":0,"bin":"x","args":"y"},{"pid":99999999}]'], ['không còn tiến trình', '[{"pid":99999999,"started":1,"bin":"/x","args":"-m y"}]']])('%s: app mở bình thường', async (_n, text) => {
     fresh(); if (text) writeFileSync(FILE(), text); await expect((await boot()).stopLeftServers()).resolves.toBeUndefined();
   });
+  /* Các ca trên chạy script (#!) nên ps hiện chương trình khác và không so được đường dẫn. App thật chạy binary: ba điều kiện đều phải khớp. */
+  it('binary thật: khớp đường dẫn (có dấu cách, chữ có dấu), tham số và giờ bắt đầu thì là của mình; lệch một thứ thì không', async () => {
+    fresh(); const { sameServer } = await boot(); const b = '/Users/an/Ứng dụng/Tawny.app/Contents/Resources/whisper/bin/whisper-server'; const e = { pid: 7, started: 1_000_000, bin: b, args: args(17821).slice(0, 6).join(' ') };
+    const cmd = (bin: string, a = args(17821)) => `${bin} ${a.join(' ')}`; const p = { pid: 7, started: 1_001_000, command: cmd(b) } as any;
+    expect(sameServer(e, p, false)).toBe(true);
+    expect(sameServer(e, { ...p, command: cmd('/opt/homebrew/bin/whisper-server') }, false)).toBe(false);
+    expect(sameServer(e, { ...p, command: cmd(b, args(8080)) }, false)).toBe(false);
+    expect(sameServer(e, { ...p, started: 1_010_000 }, false)).toBe(false);
+    expect(sameServer(e, { ...p, pid: 8 }, false)).toBe(false); expect(sameServer(e, undefined, false)).toBe(false);
+  });
   it('đọc tuổi tiến trình của ps', async () => {
     fresh(); const { etimeSeconds: s } = await boot();
     expect([s('00:07'), s('01:02:03'), s('8-01:00:00')]).toEqual([7, 3723, 8 * 86400 + 3600]); expect(s('-')).toBeNaN();
