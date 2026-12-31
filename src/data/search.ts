@@ -1,24 +1,25 @@
 import { esc } from '../core/dom';
-import { foldVi, hasDiacritics } from '../core/fold';
+import { foldVi, hasDiacritics, hasTerm, matchText, spellings, straight } from '../core/fold';
 import { noteSearchText, whoName } from './query';
 import { lineTime } from '../transcript/times';
 
 /* ---------- Tìm ghi chú (ô tìm ở Ghi chú, bảng lệnh ⌘K) — #74 ----------
    Từ khoá không dấu ("phong van") khớp cả chữ có dấu ("Phỏng vấn"); từ khoá có dấu thì khớp đúng dấu như trước.
-   Mọi chữ được đưa về NFC trước khi so (ghi chú dán từ nơi khác có thể ở dạng NFD).
+   Chữ và từ khoá được đưa về một dạng trước khi so (core/fold.ts): NFC, dấu nháy thẳng; từ khoá khớp cả hai vị trí dấu thanh, "Thuỳ" và "Thùy" (#396).
    Kết quả kèm chỗ khớp (mục nào, vị trí trong chữ gốc, dòng lời thoại) để hiện đoạn trích và mở đúng dòng. */
 
 /** needle: cả từ khoá (thanh Tìm/Thay của lời thoại tìm theo cụm này). terms: các từ cần có đủ (#235), cụm trong ngoặc kép là một từ. */
 export type SearchQuery = { text: string; folded: boolean; needle: string; terms: string[] };
 export type HitField = 'title' | 'notes' | 'summary' | 'tags' | 'people' | 'transcript' | 'screen';
-export type Hit = { field: HitField; text: string; start: number; end: number; line?: number; t?: number };
+/** part: không mục nào có đủ mọi từ, mục này chỉ có một phần của từ khoá */
+export type Hit = { field: HitField; text: string; start: number; end: number; line?: number; t?: number; part?: true };
 
 /** null khi từ khoá rỗng. Ô tìm ở Ghi chú và ⌘K (#235): ghi chú khớp khi có đủ mọi từ, thứ tự bất kỳ; "cụm từ" trong ngoặc kép
     là một từ. phrase: cả từ khoá là một cụm (thanh Tìm/Thay của lời thoại). */
 export function searchQuery(q: string, phrase = false): SearchQuery | null {
   const text = String(q || '').normalize('NFC').trim();
   if (!text) return null;
-  const folded = !hasDiacritics(text); const norm = (s: string) => folded ? foldVi(s) : s.toLowerCase();
+  const folded = !hasDiacritics(text); const norm = (s: string) => matchText(s, folded);
   const needle = norm(text);
   return { text, folded, needle, terms: phrase ? [needle] : queryTerms(text).map(norm) };
 }
@@ -36,12 +37,12 @@ export function queryTerms(text: string): string[] {
 /** Chữ đã gấp (hoặc chỉ viết thường) kèm bảng vị trí: map[j] là vị trí trong chữ gốc (NFC) của ký tự thứ j. */
 type Mapped = { src: string; out: string; map: number[] };
 function mapped(s: string, fold: boolean, withMap = true): Mapped {
-  const src = String(s || '').normalize('NFC'); let out = ''; const map: number[] = [];
+  const src = String(s || '').normalize('NFC'); const same = straight(src); let out = ''; const map: number[] = [];
   for (let i = 0; i < src.length;) {
     // ASCII (phần lớn chữ của lời thoại): viết thường là đủ, không cần tách dấu (Thay tất cả 900 dòng < 50 ms, #153)
-    const c = src.charCodeAt(i);
-    if (c < 128) { map.push(i); out += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : src[i]; i++; continue; }
-    const ch = String.fromCodePoint(src.codePointAt(i)!); const f = fold ? foldVi(ch) : ch.toLowerCase();
+    const c = same.charCodeAt(i);
+    if (c < 128) { map.push(i); out += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : same[i]; i++; continue; }
+    const ch = String.fromCodePoint(same.codePointAt(i)!); const f = fold ? foldVi(ch) : ch.toLowerCase();
     if (withMap) for (let k = 0; k < f.length; k++) map.push(i);
     out += f; i += ch.length;
   }
@@ -56,11 +57,13 @@ export function findAll(text: string, q: SearchQuery): Array<[number, number]> {
 function matchesIn(m: Mapped, needle: string): Array<[number, number]> {
   const res: Array<[number, number]> = [];
   if (!needle) return res;
-  for (let j = m.out.indexOf(needle); j >= 0; j = m.out.indexOf(needle, j + needle.length)) {
-    const end = m.map[j + needle.length] ?? m.src.length;
+  const forms = spellings(needle);
+  for (const x of forms) for (let j = m.out.indexOf(x); j >= 0; j = m.out.indexOf(x, j + x.length)) {
+    const end = m.map[j + x.length] ?? m.src.length;
     res.push([m.map[j], end > m.map[j] ? end : m.src.length]);
   }
-  return res;
+  // Nhiều cách viết: về lại thứ tự trong chữ, bỏ đoạn chồng lên đoạn trước (Thay tất cả ghi theo từng đoạn)
+  return forms.length < 2 ? res : res.sort((a, b) => a[0] - b[0]).filter((x, i, all) => !i || x[0] >= all[i - 1][1]);
 }
 /** Mọi chỗ khớp của mọi từ trong q, theo thứ tự. Đoạn chồng nhau hay chỉ cách nhau khoảng trắng gộp làm một: "phong van" trên
     "Phỏng vấn" là một đoạn như khi tìm theo cụm. */
@@ -74,15 +77,30 @@ function termRanges(m: Mapped, q: SearchQuery): Array<[number, number]> {
   }
   return out;
 }
+/** Đoạn để hiện trong kết quả và để mở tới (#395): đoạn đầu tiên có đủ mọi từ, rồi đoạn đầu tiên trong một dòng có đủ mọi từ, rồi đoạn đầu tiên.
+    "28 triệu" trong ghi chú dài là chỗ ghi "28 triệu", không phải "ngày 28" ở đầu ghi chú. */
+function bestRange(m: Mapped, q: SearchQuery, ranges: Array<[number, number]>): [number, number] | undefined {
+  if (q.terms.length < 2 || ranges.length < 2) return ranges[0];
+  const full = (a: number, b: number) => hasAll(matchText(m.src.slice(a, b), q.folded), q);
+  const line = (at: number): [number, number] => { const end = m.src.indexOf('\n', at); return [at ? m.src.lastIndexOf('\n', at - 1) + 1 : 0, end < 0 ? m.src.length : end]; };
+  const whole = ranges.find(([a, b]) => full(a, b)); if (whole) return whole;
+  let last: [number, number] = [-1, -1];
+  return ranges.find(([a]) => { const l = line(a); if (l[0] === last[0]) return false; last = l; return full(...l); }) || ranges[0];
+}
 /** Chữ đã gấp có chứa một từ bất kỳ của q / đủ mọi từ của q */
-const hasAny = (out: string, q: SearchQuery) => q.terms.some(t => out.includes(t));
-const hasAll = (out: string, q: SearchQuery) => q.terms.every(t => out.includes(t));
+const hasAny = (out: string, q: SearchQuery) => q.terms.some(t => hasTerm(out, t));
+const hasAll = (out: string, q: SearchQuery) => q.terms.every(t => hasTerm(out, t));
 
 /* Chuỗi tìm của mỗi ghi chú đã gấp sẵn. Ghi chú được sửa tại chỗ nên giữ kèm chuỗi gốc: gốc đổi thì gấp lại. */
-const folds = new WeakMap<object, { src: string; nfc: string; folded: string }>();
-export function noteFolds(n: any): { nfc: string; folded: string } {
+type NoteFolds = { readonly nfc: string; readonly folded: string };
+const folds = new WeakMap<object, NoteFolds & { src: string }>();
+export function noteFolds(n: any): NoteFolds {
   const src = noteSearchText(n); let c = folds.get(n);
-  if (!c || c.src !== src) { const nfc = src.normalize('NFC'); c = { src, nfc, folded: foldVi(nfc) }; folds.set(n, c); }
+  if (!c || c.src !== src) {
+    // Mỗi dạng chỉ dựng khi có từ khoá cần tới: phím đầu tiên sau khi mở app phải gấp cả kho (#401)
+    let nfc: string | undefined; let folded: string | undefined;
+    c = { src, get nfc() { return nfc ??= matchText(src, false); }, get folded() { return folded ??= matchText(src, true); } }; folds.set(n, c);
+  }
   return c;
 }
 const haystack = (n: any, q: SearchQuery) => { const c = noteFolds(n); return q.folded ? c.folded : c.nfc; };
@@ -93,14 +111,15 @@ export function noteMatches(n: any, q: SearchQuery | null): boolean {
   const hay = haystack(n, q); return hasAll(hay, q);
 }
 
-/** Chỗ khớp đầu tiên, theo thứ tự tiêu đề → ghi chú → tóm tắt → nhãn → người dự → lời thoại. null nếu không khớp.
+/** Chỗ khớp đầu tiên, theo thứ tự tiêu đề → người dự → ghi chú → tóm tắt → nhãn → lời thoại (cùng thứ tự với RANK). null nếu không khớp.
     Từ khoá nhiều từ (#235): mục hay dòng đầu tiên có đủ mọi từ; không mục nào đủ thì mục đầu tiên có một từ bất kỳ.
     Chỗ khớp là đoạn tô đậm đầu tiên trong mục đó. */
 export function noteHit(n: any, q: SearchQuery | null): Hit | null {
   // Ghi chú thiếu một từ thì không khớp, dù có mục chứa từ khác (chuỗi tìm đã gấp sẵn, không tốn thêm)
   if (!q || (q.terms.length > 1 && !noteMatches(n, q))) return null;
   if (q.terms.length === 1) return hitWith(n, q, hasAny);
-  return hitWith(n, q, hasAll) || hitWith(n, q, hasAny);
+  const hit = hitWith(n, q, hasAll); if (hit) return hit;
+  const part = hitWith(n, q, hasAny); return part && { ...part, part: true };
 }
 function hitWith(n: any, q: SearchQuery, has: (out: string, q: SearchQuery) => boolean): Hit | null {
   const e = n.enhanced || {}; const own = fieldCache(n);
@@ -114,13 +133,21 @@ function hitWith(n: any, q: SearchQuery, has: (out: string, q: SearchQuery) => b
     return m ? { field, text: String(text).normalize('NFC'), start: m[0], end: m[1] } : null;
   };
   const each = (field: HitField, xs: unknown[] | undefined, f?: (x: any) => unknown) => { for (const x of xs || []) { const h = at(field, f ? f(x) : x); if (h) return h; } return null; };
-  const hit = at('title', n.title) || at('notes', n.raw) || at('summary', e.summary) || each('summary', e.points) || each('summary', e.decisions)
-    || each('summary', e.actions, (a: any) => a.text) || each('summary', e.questions) || each('tags', n.tags) || each('people', n.attendees, (id: string) => whoName(n, id));
+  const hit = at('title', n.title) || each('people', n.attendees, (id: string) => whoName(n, id)) || at('notes', n.raw) || at('summary', e.summary) || each('summary', e.points) || each('summary', e.decisions)
+    || each('summary', e.actions, (a: any) => a.text) || each('summary', e.questions) || each('tags', n.tags);
   if (hit) return hit;
   const line = lineWith(n, q, has);
   if (line < 0) return screenHit(n, q, has);
   const src = String(n.transcript[line][1]); const m = firstIn(lineFolds.get(n.transcript)![line], q)!;
   return { field: 'transcript', text: src.normalize('NFC'), start: m[0], end: m[1], line, t: lineTime(n.transcript[line], line) };
+}
+
+/** Thứ tự kết quả ở ⌘K (#401): tiêu đề, người, chữ người dùng viết và biên bản, lời thoại */
+const RANK: Record<HitField, number> = { title: 0, people: 1, notes: 2, summary: 2, tags: 2, transcript: 3, screen: 3 };
+/** Ghi chú khớp q, mục khớp quan trọng trước; cùng mục thì giữ thứ tự của notes. Mục chỉ có một phần của từ khoá đứng ngay sau mục có đủ. */
+export function searchNotes<T extends object>(notes: T[], q: SearchQuery): { note: T; hit: Hit | null }[] {
+  const rank = (h: Hit | null) => (h ? RANK[h.field] + (h.part ? 0.5 : 0) : 9);
+  return notes.filter(n => noteMatches(n, q)).map(note => { const hit = noteHit(note, q); return { note, hit, rank: rank(hit) }; }).sort((a, b) => a.rank - b.rank);
 }
 
 /** Chữ trên ảnh chụp màn hình (#265), đứng sau lời thoại: chữ giao diện trong ảnh không che chỗ khớp người dùng đã nói hay viết */
@@ -145,10 +172,10 @@ function outOf(c: LineFold, fold: boolean): string {
   return c.low ?? (c.low = mapped(c.src, false, false).out);
 }
 /** Chỗ khớp đầu tiên trong chuỗi đã cache: bảng vị trí chỉ dựng cho mục thật sự khớp, rồi giữ lại cho các phím sau.
-    Nhiều từ: đoạn tô đậm đầu tiên (từ xuất hiện sớm nhất, gộp với các từ đứng liền sau). */
+    Nhiều từ: xem bestRange. */
 function firstIn(c: LineFold, q: SearchQuery): [number, number] | undefined {
   const m = q.folded ? (c.foldMap ??= mapped(c.src, true)) : (c.lowMap ??= mapped(c.src, false));
-  return termRanges(m, q)[0];
+  return bestRange(m, q, termRanges(m, q));
 }
 function lineOut(cache: LineFold[], i: number, src: string, fold: boolean): string {
   let c = cache[i];
@@ -185,6 +212,17 @@ function lineWith(n: any, q: SearchQuery, has: (out: string, q: SearchQuery) => 
     if (s && has(lineOut(cache, i, String(s), q.folded), q)) return i;
   }
   return -1;
+}
+
+/** Mọi đoạn tô đậm của q trong text; best: đoạn cần đưa vào tầm nhìn; all: text có đủ mọi từ. Vị trí theo chính text, kể cả khi text ở dạng NFD (ô nhập, chữ trên trang). */
+export function rangesIn(text: string, q: SearchQuery): { ranges: Array<[number, number]>; best?: [number, number]; all: boolean } {
+  const m = mapped(text, q.folded); const found = termRanges(m, q); const best = bestRange(m, q, found); const all = hasAll(m.out, q);
+  if (m.src === text) return { ranges: found, best, all };
+  // Vị trí NFC → vị trí trong text: đi từng ký tự kèm dấu kết hợp của nó
+  const at: number[] = []; let i = 0;
+  for (const [c] of text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) { const k = c.normalize('NFC').length; for (let j = 0; j < k; j++) at.push(i + Math.min(j, c.length - 1)); i += c.length; }
+  at.push(text.length); const back = ([a, b]: [number, number]): [number, number] => [at[a] ?? text.length, at[b] ?? text.length];
+  return { ranges: found.map(back), best: best && back(best), all };
 }
 
 /** HTML đã escape, mọi chỗ khớp của từng từ bọc trong <mark>. */

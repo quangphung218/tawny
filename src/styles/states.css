@@ -363,3 +363,6 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 .voice-list > li { padding: var(--s2) 0; min-width: 0; }
 .voice-list strong { overflow-wrap: anywhere; }
 .voice-note { padding-bottom: var(--s2); }
+
+/* Chữ khớp trong biên bản khi mở từ kết quả tìm (#395), cùng màu với chữ khớp trong lời thoại */
+::highlight(found) { background-color: var(--sun-soft); text-decoration: underline 2px var(--sun); }

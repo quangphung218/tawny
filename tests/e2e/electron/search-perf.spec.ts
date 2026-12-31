@@ -111,3 +111,26 @@ test('⌘K với 1.010 ghi chú: mỗi phím median ≤ 1/3, p90 ≤ 1/1,5 tải
   await input.fill('qua dua hau tim');
   await expect(page.locator('#palette-list')).toContainText('Quả dưa hấu tím');
 });
+
+/* #401: ⌘K xếp mọi ghi chú khớp theo mục rồi mới cắt. 300 ghi chú × 200 dòng lời thoại, gõ 300 ms sau khi mở: mỗi phím dưới 100 ms,
+   ghi chú khớp ở tiêu đề đứng đầu dù có hàng trăm ghi chú mới hơn khớp trong lời thoại; hàng cuối mở màn Ghi chú với đủ kết quả. */
+test('⌘K với 300 ghi chú: mỗi phím dưới 100 ms, tiêu đề đứng đầu, "Tất cả N kết quả" mở màn Ghi chú', async () => {
+  test.setTimeout(120_000);
+  run = await launchApp(); const { page } = run; const s = await readStore(page);
+  s.notes = Array.from({ length: 300 }, (_, k) => ({ ...JSON.parse(JSON.stringify(s.notes[0])), id: `n-${k}`, title: k === 299 ? '1:1 với Hương' : `Họp nhóm ${k}`, date: new Date(Date.UTC(2026, 9, 1) - k * 86_400_000).toISOString().slice(0, 10), start: '09:00', attendees: ['me'], tags: [], calendar: false, enhanced: null, raw: '', shots: [],
+    transcript: Array.from({ length: 200 }, (_, j) => ['me', `Tài liệu hướng dẫn phải viết lại trước khi gửi cho khách hàng (${k}-${j})`, j * 4]) }));
+  await writeStore(page, s); await page.reload(); await page.locator('#view h1').first().waitFor();
+  await page.evaluate(() => {
+    const w = window as any; w.__perKey = [];
+    window.addEventListener('input', () => { w.__t0 = performance.now(); }, true); window.addEventListener('input', () => { w.__perKey.push(performance.now() - w.__t0); });
+  });
+  await page.keyboard.press('ControlOrMeta+KeyK'); await expect(page.locator('#palette-input')).toBeFocused();
+  await page.waitForTimeout(300); // người dùng cần chừng này để chuyển tay sang chữ đầu; app gấp sẵn chữ của kho trong lúc đó (warmSearch)
+  await page.keyboard.type('huong', { delay: 80 });
+  const ms: number[] = await page.evaluate(() => (window as any).__perKey); const perf = `⌘K 300 ghi chú × 200 dòng, gõ "huong" 300 ms sau khi mở: ${ms.map(x => x.toFixed(1)).join(', ')} ms`;
+  test.info().annotations.push({ type: 'perf', description: perf }); console.log(perf);
+  expect(ms).toHaveLength(5); expect(Math.max(...ms)).toBeLessThan(100);
+  await expect(page.locator('#palette-list .palette-item').first()).toContainText('1:1 với Hương');
+  await page.locator('#palette-list .palette-item', { hasText: /(?:All 300 results|Tất cả 300 kết quả)/ }).click();
+  await expect(page).toHaveURL(/#\/notes$/); await expect(page.locator('#notes-search')).toHaveValue('huong'); await expect(page.locator('#notes-shown')).toContainText('300');
+});
