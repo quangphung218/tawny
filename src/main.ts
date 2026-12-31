@@ -22,6 +22,7 @@ import './styles/folders.css';
 import './styles/menu.css';
 // Vùng thả file ghi âm (#75), ngoài prototype.
 import './styles/drop.css';
+import './styles/toast-place.css';
 // Vòng focus, ô đang lỗi và control đang khoá, ngoài prototype. Nạp sau cùng.
 import './styles/states.css';
 // Sửa bố cục và a11y theo QA (#68, #69, #74): cấp tiêu đề, chồng avatar, tab một dòng, chân thanh bên, kết quả tìm. Nạp sau states.css.
@@ -68,6 +69,7 @@ import { hadRescue } from './data/store';
 import { installEvents } from './events';
 import './core/select';
 import './overlays/fields';
+import { initToastPlace } from './overlays/toast-place';
 import { listMics, perm } from './recording/devices';
 import { installDrop } from './recording/drop';
 import { initInbox } from './recording/inbox';
@@ -90,6 +92,7 @@ function setSpeakers() {
 setSpeakers();
 onLocaleChange(setSpeakers);
 installEvents();
+initToastPlace();
 initLocale();
 
 /* ---------- BOOT ---------- */
