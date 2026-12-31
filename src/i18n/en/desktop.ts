@@ -13,5 +13,6 @@ export default {
   'notify.summary': 'Summary ready',
   'notify.transcriptFail': 'Couldn’t create the transcript',
   'notify.summaryFail': 'Couldn’t create the summary',
+  'notify.unsaved': 'Not saved yet. Free up disk space',
   'notify.untitled': 'Untitled note',
 } satisfies Record<string, string>;

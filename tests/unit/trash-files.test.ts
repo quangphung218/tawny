@@ -22,7 +22,7 @@ const crash = vi.hoisted(() => ({ left: Infinity, calls: 0 }));
 vi.mock('node:fs', async orig => {
   const fs = await orig<typeof import('node:fs')>();
   const guard = <F extends (...a: any[]) => any>(f: F): F => ((...a: any[]) => { crash.calls++; if (crash.left-- <= 0) throw new Error('app đã dừng'); return f(...a); }) as F;
-  const over = { openSync: guard(fs.openSync), writeSync: guard(fs.writeSync), renameSync: guard(fs.renameSync), rmSync: guard(fs.rmSync), mkdirSync: guard(fs.mkdirSync), fsyncSync: () => {} };
+  const over = { openSync: guard(fs.openSync), writeSync: guard(fs.writeSync), writeFileSync: guard(fs.writeFileSync), renameSync: guard(fs.renameSync), rmSync: guard(fs.rmSync), mkdirSync: guard(fs.mkdirSync), fsyncSync: () => {} };
   return { ...fs, ...over, default: { ...fs, ...over } };
 });
 const alive = () => { crash.left = Infinity; };

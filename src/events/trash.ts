@@ -14,6 +14,7 @@ import { confirmModal } from '../overlays/modal';
 import { proc, procEnd } from '../processing';
 import { recStop } from '../recording/capture';
 import { dropGoneAudio } from '../recording/files';
+import { discardHeld } from '../recording/held';
 import { relinkNote } from '../reminders/link';
 import { askRemoveHtml, keysOf, queueRemove, removeChecked } from '../reminders/sync';
 import { go, render, route } from '../router';
@@ -74,7 +75,7 @@ function restoreNote(n: TrashedNote, index = 0): Note | null {
 }
 /** Xoá hẳn: ghi chú, rồi file ghi âm và ảnh khi ghi chú đã rời khỏi đĩa, rồi viết lại Local Storage (#136) */
 function dropForever(gone: TrashedNote[]) {
-  dropFromTrash(gone); gone.forEach(n => undoToasts.get(n)?.());
+  gone.forEach(n => discardHeld(n.id)); dropFromTrash(gone); gone.forEach(n => undoToasts.get(n)?.());
   save(); void scrubStorage();
   whenSaved(() => { gone.forEach(dropGoneAudio); void gcMedia(); });
 }

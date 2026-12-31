@@ -38,6 +38,8 @@ type PowerEvent = 'suspend' | 'resume';
 let powerListener: ((ev: PowerEvent) => void) | null = null;
 ipcRenderer.on('tawny:power', (_e, ev: PowerEvent) => { powerListener?.(ev); });
 // Cửa sổ chính hiện hay ẩn (#70): tiến trình chính gửi khi show/hide/minimize/restore và khi trang nạp xong
+let downloadListener: ((name: string) => void) | null = null;
+ipcRenderer.on('tawny:download-failed', (_e, name: string) => downloadListener?.(name));
 let shownListener: ((shown: boolean) => void) | null = null;
 let lastShown: boolean | null = null;
 ipcRenderer.on('tawny:window-shown', (_e, shown: boolean) => { lastShown = shown; shownListener?.(shown); });
@@ -201,6 +203,10 @@ contextBridge.exposeInMainWorld('tawny', {
   },
   // Ghi localStorage xuống đĩa ngay sau lần lưu gộp khi gõ (#71, QA-001): Chromium tự ghi sau một quãng trễ, tắt ngang trong quãng đó là mất chữ
   flushStorage: (): void => { ipcRenderer.send('tawny:flush-storage'); },
+  // Ổ đĩa đầy (#405, electron/disk.ts)
+  diskFree: (): Promise<number | null> => ipcRenderer.invoke('tawny:disk-free'),
+  unsaved: (on: boolean): void => { ipcRenderer.send('tawny:unsaved', on === true); },
+  onDownloadFailed(cb: (name: string) => void) { downloadListener = cb; },
   // Âm thanh của máy qua tawny-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
   ...(IS_MAC ? { sysAudio: {
     probe: () => ipcRenderer.invoke('tawny:sysaudio-probe'),

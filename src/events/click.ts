@@ -12,6 +12,7 @@ import { rec, replaceState, state, ui } from '../core/state';
 import { toggleTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { AudioDB } from '../data/audio-db';
+import { dropHeld } from '../data/unsaved';
 import { moveNote } from '../data/folders';
 import { stampLang } from '../data/meeting-lang';
 import { folderOf, noteById, sortedNotes, templateOf, uid, whoName } from '../data/query';
@@ -42,7 +43,7 @@ import { audioURLs, downloadAudio, dropAudio, dropGoneAudio } from '../recording
 import { askLater, leaveReading, lineAction } from '../recording/live-stage';
 import { addMark, recNow } from '../recording/live';
 import { pre, preStop } from '../recording/precheck';
-import { recoverSave, recovery } from '../recording/recovery';
+import { nextRecovery, recoverSave, recovery } from '../recording/recovery';
 import { micTestToggle } from '../recording/sound-test';
 import { openSysAudioAccess, refreshSysPerm, sysSheetGo, useBothSources } from '../recording/sys-perm';
 import { reviewSave, speakersModal, speakersSave } from '../recording/review';
@@ -106,7 +107,7 @@ export function wipeAll(opts: { mdFiles?: boolean } = {}): Promise<boolean> {
   const profiles = aiCfg().profiles;
   const keysGone = [...STT_PROVIDERS, ...LLM_PROVIDERS].map(p => deleteKey(profiles, p.id)).every(Boolean);
   void bridge()?.send?.reset().catch(() => {}); // Slack, Notion (#155): dừng gửi ngay, không chờ các bước dưới
-  const cleared = Promise.all([AudioDB.clear().catch(() => {}), clearMedia()]);
+  dropHeld(); const cleared = Promise.all([AudioDB.clear().catch(() => {}), clearMedia()]);
   Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; });
   localStorage.removeItem(STORE_KEY); localStorage.removeItem(PENDING_KEY); dropDraft();
   // Onboarding bắt đầu lại ở màn chào: không giữ tên hay kết quả dò AI của lần trước
@@ -265,7 +266,7 @@ export function onClick(e) {
     case 'rec-speaker-set': rec.speaker = btn.dataset.id; render(); break;
     case 'review-save': reviewSave(n, btn.dataset.then); break;
     case 'recover-save': recoverSave(); break;
-    case 'recover-drop': confirmModal({ title: t('events.recoverDrop.title'), text: t('events.recoverDrop.text'), okLabel: t('events.recoverDrop.ok'), danger: true, async onOk() { recovery.blob = null; recovery.dropped = true; const ok = await clearPending(); toast(t(ok ? 'events.recoverDrop.done' : 'events.recoverDrop.fail'), 'info'); } }); break;
+    case 'recover-drop': confirmModal({ title: t('events.recoverDrop.title'), text: t('events.recoverDrop.text'), okLabel: t('events.recoverDrop.ok'), danger: true, async onOk() { recovery.blob = null; recovery.dropped = true; const ok = await clearPending(recovery.slot); toast(t(ok ? 'events.recoverDrop.done' : 'events.recoverDrop.fail'), 'info'); if (ok) nextRecovery(); } }); break;
     case 'import-audio': closeModal(true); pickAudioFile(noteId); break;
     case 'rec-sample': closeModal(true); recStart(noteId, { sample: true, confirmed: true }); break;
     case 'rec-retry': closeModal(true); recStart(noteId, { confirmed: true }); break;
@@ -286,7 +287,7 @@ export function onClick(e) {
     case 'export-txt': download(slug(n.title) + '-' + t('events.file.transcriptSuffix') + '.txt', transcriptTxt(n), 'text/plain'); toast(t('events.export.transcriptDownloading')); break;
     case 'export-srt': download(slug(n.title) + '.srt', transcriptSrt(n), 'text/plain'); toast(t('events.export.srtDownloading')); break;
     case 'delete-audio': confirmModal({ title: t('events.deleteAudio.title'), text: deleteAudioText(n.title), okLabel: t('events.deleteAudio.ok'), danger: true, onOk() { if (noteId) void whisperCancel(noteId); dropAudio(n); save(); render(); toast(t('events.deleteAudio.done'), 'info'); } }); break;
-    case 'clear-audio-all': confirmModal({ title: t('events.clearAudioAll.title'), text: clearAudioAllText(), okLabel: t('events.clearAudioAll.ok'), danger: true, onOk() { allNotes().forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast(t('events.clearAudioAll.done'), 'info'); } }); break;
+    case 'clear-audio-all': confirmModal({ title: t('events.clearAudioAll.title'), text: clearAudioAllText(), okLabel: t('events.clearAudioAll.ok'), danger: true, onOk() { dropHeld(); allNotes().forEach(dropAudio); AudioDB.clear().catch(() => {}); save(); render(); toast(t('events.clearAudioAll.done'), 'info'); } }); break;
     case 'ai-provider': { const slot = btn.dataset.slot; const pid = btn.dataset.value;
       ui.aiDraft = { ...(ui.aiDraft || {}), [slot]: pid === provOf(slot).id ? null : pid }; render(); const f = $(`[data-action="ai-provider"][data-slot="${esc(slot)}"][data-value="${esc(pid)}"]`); if (f) f.focus(); break; }
     case 'ai-draft-cancel': ui.aiDraft = { ...(ui.aiDraft || {}), [btn.dataset.slot]: null }; render(); break;
@@ -435,7 +436,7 @@ export function onClick(e) {
     case 'tpl-default': { const id = btn.dataset.id; state.settings.defaultTemplate = id; save(); render(); const c = $(`[data-tpl-card][data-id="${CSS.escape(id)}"]`); if (c) focusTplCard(c); toast(t('events.tpl.defaultSet')); break; }
     case 'tpl-delete': { const tp = templateOf(btn.dataset.id); const i = state.templates.indexOf(tp); const wasDefault = state.settings.defaultTemplate === tp.id; const near = state.templates[i + 1] || state.templates[i - 1]; state.templates.splice(i, 1); if (wasDefault) state.settings.defaultTemplate = 'general'; const mem = dropRecurring(tp.id); if (near) ui.tplFocus = near.id; save(); render(); const nc = near && $(`[data-tpl-card][data-id="${CSS.escape(near.id)}"]`); if (nc) focusTplCard(nc); toast(t('events.tpl.deleted', { name: esc(tp.name) }), 'info', 5000, () => { state.templates.splice(i, 0, tp); if (wasDefault) state.settings.defaultTemplate = tp.id; state.settings.tplRecurring = { ...(state.settings.tplRecurring || {}), ...mem }; ui.tplFocus = tp.id; save(); render(); const rc = $(`[data-tpl-card][data-id="${CSS.escape(tp.id)}"]`); if (rc) focusTplCard(rc); toast(t('events.tpl.restored'), 'success', 1800); }); break; }
     case 'mic-test': void micTestToggle(); break;
-    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text') + askRemoveHtml(keysOf(allNotes()).length), okLabel: t('events.resetDemo.ok'), danger: true, onOk(root) { removeNow(removeChecked(root)); if (rec.active) recStop('user', { silentReview: true, discard: true }); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
+    case 'reset-data': confirmModal({ title: t('events.resetDemo.title'), text: t('events.resetDemo.text') + askRemoveHtml(keysOf(allNotes()).length), okLabel: t('events.resetDemo.ok'), danger: true, onOk(root) { removeNow(removeChecked(root)); if (rec.active) recStop('user', { silentReview: true, discard: true }); dropHeld(); AudioDB.clear().catch(() => {}); void clearMedia(); Object.keys(audioURLs).forEach(k => { URL.revokeObjectURL(audioURLs[k]); delete audioURLs[k]; }); localStorage.removeItem(STORE_KEY); dropDraft(); clearStoreIssue(); replaceState(migrate(fresh())); save(); staleScrub(); void scrubStorage(); go('home'); render(); void applySavedShortcut(); toast(t('events.resetDemo.done'), 'info'); } }); break;
     case 'wipe-all': {
       const count = allNotes().length; const files = allNotes().filter(x => x.audio).length; // cả thùng rác (#316)
       // Đang lưu bản Markdown (#165): hỏi có xoá cả các file trong thư mục không (mặc định giữ)

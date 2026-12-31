@@ -363,9 +363,8 @@ body.has-recbar .main { scroll-padding-bottom: calc(var(--s5) + 72px + var(--s3)
 .voice-list > li { padding: var(--s2) 0; min-width: 0; }
 .voice-list strong { overflow-wrap: anywhere; }
 .voice-note { padding-bottom: var(--s2); }
-
-/* Hộp thoại đang mở (#392): thông báo lên góc trên, không che nút ở chân hộp. Dùng id để thắng các luật đặt đáy khi đang ghi,
-   có thanh ghi hay thẻ phát hiện họp. Bảng lệnh (.palette-scrim) nằm ở phía trên nên giữ thông báo ở dưới.
-   Thông báo không có nút hay link thì không nhận chuột: hộp cao tới mép trên vẫn bấm được nút đóng. */
-body:has(.scrim:not(.palette-scrim)) #toast-root { top: calc(var(--s6) + env(safe-area-inset-top, 0px)); bottom: auto; pointer-events: none; }
-body:has(.scrim:not(.palette-scrim)) #toast-root .toast:has(a, button) { pointer-events: auto; }
+/* #405 Chưa lưu được xuống đĩa: dấu hiệu trên đầu ghi chú, ở mọi tab */
+.note-unsaved { border-radius: var(--r-ctl); }
+.is-meet > .note-unsaved { margin: 16px var(--mt-end) 0 var(--mt-pad); }
+@media (max-width: 767px) { .is-meet > .note-unsaved { margin: 14px 18px 0 12px; } }
+.note-unsaved[hidden] { display: none; }

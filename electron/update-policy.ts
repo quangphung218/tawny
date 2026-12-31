@@ -84,7 +84,7 @@ export function releaseUrl(owner: string, repo: string, version: string) {
   return `https://github.com/${owner}/${repo}/releases/tag/v${encodeURIComponent(version.replace(/^v/, ''))}`;
 }
 
-export type RestartResult = 'restarting' | 'recording' | 'not-ready';
+export type RestartResult = 'restarting' | 'recording' | 'unsaved' | 'not-ready';
 
 export interface UpdateDeps {
   mode: UpdateMode;
@@ -103,6 +103,8 @@ export interface UpdateDeps {
   releaseUrl(version: string): string;
   /** Renderer đang ghi âm (trạng thái cuối cùng renderer báo) */
   recording(): boolean;
+  /** Còn ghi chú hay file ghi âm chưa lưu được (#405) */
+  unsaved?(): boolean;
   readAuto(): boolean;
   writeAuto(on: boolean): void;
   emit(state: UpdateState): void;
@@ -217,6 +219,7 @@ export function createUpdateController(d: UpdateDeps) {
     restart(): RestartResult {
       if (status !== 'ready') return 'not-ready';
       if (d.recording()) return 'recording';
+      if (d.unsaved?.()) return 'unsaved';
       d.install();
       return 'restarting';
     },

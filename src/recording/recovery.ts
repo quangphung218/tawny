@@ -15,7 +15,8 @@ import { go } from '../router';
 import { mascot } from '../shell/widgets';
 import { audioExt } from './files';
 import { replaceContent } from '../transcript/voice-names';
-import { PENDING_KEY, PENDING_META, pendingPart, type PendingMeta } from './capture';
+import { PENDING_KEY, pendingMeta, pendingPart, slotPrefix, type PendingMeta } from './capture';
+import { busySlots } from '../data/unsaved';
 import { drainQueue, queueEntry } from '../transcript/queue';
 import { usesWhisper } from '../transcript/whisper';
 import { t } from '../i18n';
@@ -36,15 +37,17 @@ async function headerChannels(head: Blob): Promise<string> {
 }
 /** Đọc bản ghi dở từ các khoá pending-* trong IndexedDB: các mẩu liền nhau từ mẩu 0 (có header webm), dừng ở mẩu đầu tiên bị thiếu.
     Không có mẩu 0 thì null; đọc lỗi thì ném lỗi (khác với không có). localStorage chỉ bổ sung tên, ghi chú, thời lượng cho dữ liệu của bản 0.3.4 (#303). */
-async function readPending(): Promise<Pending | null> {
-  const all = new Set<string>(await AudioDB.keys('pending'));
+async function readPending(slot = 0): Promise<Pending | null> {
+  const all = new Set<string>(await AudioDB.keys(slot ? slotPrefix(slot) : 'pending'));
   const get = (k: string) => (all.has(k) ? AudioDB.get(k) : null);
-  const info: PendingMeta | null = await get(PENDING_META);
+  const info: PendingMeta | null = await get(pendingMeta(slot));
   const blobs: Blob[] = []; const keys: string[] = [];
   // Có pending-meta thì mẩu sau secs.length là phần còn sót của bản ghi khác
-  for (let i = 0; !info || i < info.secs.length; i++) { const b = await get(pendingPart(i)); if (!b) break; blobs.push(b); keys.push(pendingPart(i)); }
+  for (let i = 0; !info || i < info.secs.length; i++) { const k = pendingPart(i, slot); const b = await get(k); if (!b) break; blobs.push(b); keys.push(k); }
   if (info && blobs.length) return { blobs, keys, gap: blobs.length < info.secs.length, meta: { ...info, seconds: info.secs[blobs.length - 1] } };
 
+  // Bản 0.3.4 trở về trước chỉ có chỗ 0
+  if (slot) return null;
   let old: any = null; try { old = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { /* hỏng: coi như không có */ }
   // Ghi chú đã có file ghi âm: thông tin trong localStorage là của lần ghi trước, không phải của các mẩu này
   if (anyNote(old?.noteId)?.audio) old = null;
@@ -75,13 +78,26 @@ async function savedAlready(blobs: Blob[]) {
   return false;
 }
 /** Chỉ xoá các mẩu đã ghép: mẩu sau chỗ thiếu ở lại trong IndexedDB */
-function dropPending(keys: string[]) { localStorage.removeItem(PENDING_KEY); for (const k of [...keys, PENDING_META]) AudioDB.del(k).catch(() => {}); }
+function dropPending(keys: string[], slot = 0) { if (!slot) localStorage.removeItem(PENDING_KEY); return Promise.all([...keys, pendingMeta(slot)].map(k => AudioDB.del(k).catch(() => {}))); }
+/** Các chỗ có mẩu (slotPrefix), trừ chỗ của file còn giữ trong bộ nhớ: app đang tự lưu lại file đó */
+async function slots() {
+  const held = busySlots();
+  const found = (await AudioDB.keys('pending')).flatMap(k => { const m = /^pending(\d*)(-|$)/.exec(k); return m ? [Number(m[1])] : []; });
+  return [...new Set([0, ...found])].filter(s => !held.includes(s)).sort((a, b) => a - b);
+}
 
 /** Còn bản ghi dang dở thì mở hộp khôi phục và trả true; không còn (hoặc đã nằm trong một ghi chú) thì trả false.
     starting: sắp ghi mới. Kho đọc lỗi thì không biết còn bản ghi dở hay không: báo và trả true, vì ghi mới sẽ đè các mẩu. */
 export async function checkRecovery(starting = false) {
-  let p: Pending | null;
-  try { p = await readPending(); recovery.dropped = false; } catch (e) {
+  let p: Pending | null = null; let slot = 0;
+  try {
+    for (slot of await slots()) {
+      p = await readPending(slot); if (!p) continue;
+      if (!(await savedAlready(p.blobs).catch(() => false))) break;
+      void dropPending(p.keys, slot); p = null;
+    }
+    recovery.dropped = false;
+  } catch (e) {
     // Trình duyệt không có IndexedDB thì không có mẩu nào để đè. Người dùng đã chọn Bỏ bản ghi (dropped) thì cho ghi mới.
     if (!starting || !window.indexedDB || recovery.dropped) return false;
     openModal({ title: t('recording.recover.readTitle'), body: `<p>${t('recording.recover.readBody')}</p>`,
@@ -89,17 +105,18 @@ export async function checkRecovery(starting = false) {
     return true;
   }
   if (!p) { localStorage.removeItem(PENDING_KEY); return false; }
-  if (await savedAlready(p.blobs).catch(() => false)) { dropPending(p.keys); return false; }
   const { meta } = p; const blob = new Blob(p.blobs, { type: meta.mime });
-  Object.assign(recovery, { blob, meta, keys: p.keys });
+  Object.assign(recovery, { blob, meta, keys: p.keys, slot });
   openModal({ title: t('recording.recover.title'), body: `<div class="od-row-top" style="--od-gap:16px">${mascot('done', 'mascot-sm')}<div class="od-stack" style="--od-gap:8px"><p>${t('recording.recover.body', { title: esc(meta.title) })}</p>${p.gap ? `<p>${t('recording.recover.gap')}</p>` : ''}<p class="small muted od-nowrap">${fmtTimer(meta.seconds)} · ${fmtBytes(blob.size)}</p></div></div>`,
     foot: `<button class="btn btn-ghost" data-action="recover-drop">${t('recording.recover.drop')}</button><button class="btn btn-primary" data-action="recover-save">${icon('check', 'icon icon-sm')}${t('recording.recover.save')}</button>` });
   return true;
 }
-export const recovery: Record<string, any> = { blob: null, meta: null, keys: [], dropped: false };
+export const recovery: Record<string, any> = { blob: null, meta: null, keys: [], slot: 0, dropped: false };
+/** Vừa xử lý xong một bản ghi dở: còn bản khác (#405) thì hỏi tiếp. Đang ghi thì mẩu trên đĩa là của bản đang ghi */
+export function nextRecovery() { if (!rec.active && !rec.starting) void checkRecovery(); }
 export function recoverFailText() { return isDesktop() ? t('recording.recover.failDesktop') : t('recording.recover.failWeb'); }
 export async function recoverSave() {
-  const { blob, meta, keys } = recovery; if (!blob) return;
+  const { blob, meta, keys, slot } = recovery; if (!blob) return;
   recovery.blob = null; // bấm hai lần không lưu hai bản
   let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
   const id = uid('a');
@@ -114,7 +131,7 @@ export async function recoverSave() {
   if (n.tsource === 'whisper-pending') n.whisperQueue = queueEntry();
   save(); dropOld();
   // Lưu hỏng thì giữ bản ghi dở: lần mở app sau hỏi khôi phục lại. Không dùng whenSaved: chờ lâu thì có thể xoá bản ghi dở của lần ghi mới
-  void saved().then(ok => { if (ok && !rec.active) dropPending(keys); });
+  void saved().then(ok => { if (ok && !rec.active) void dropPending(keys, slot).then(nextRecovery); });
   closeModal(true); go('note/' + n.id); toast(t('recording.recover.done'), 'success');
   void drainQueue();
 }

@@ -62,6 +62,7 @@ const vi: AreaShape<'editor'> = {
   'strip.failed': 'Chưa viết được biên bản',
   'strip.retry': 'Thử lại',
   'strip.quick': 'Tóm tắt nhanh',
+  'unsaved': 'Chưa lưu được ghi chú này. Hãy giải phóng dung lượng ổ đĩa. Tawny tự thử lại mỗi 10 giây. Đừng thoát khi dòng này còn hiện.',
   'strip.noAudio': 'Không có file ghi âm',
   'strip.noDue': 'chưa có hạn',
   'strip.label': 'Dải cuộc họp, {duration}',

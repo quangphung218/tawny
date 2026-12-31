@@ -24,6 +24,7 @@ const vi: AreaShape<'updates'> = {
   restart: 'Khởi động lại để cập nhật',
   retry: 'Thử lại',
   download: 'Trang phát hành',
+  unsavedBlocked: 'Có ghi chú chưa lưu được. Giải phóng dung lượng ổ đĩa, chờ Tawny lưu xong, rồi khởi động lại để cập nhật.',
   recordingBlocked: 'Dừng ghi âm trước, rồi khởi động lại để cập nhật.',
   'notifyHint.darwin': 'Bản này không tự cập nhật được. Mở trang phát hành, tải file DMG rồi kéo Tawny vào Applications.',
   'readyHint.darwin': 'Sau khi cập nhật, macOS có thể hỏi lại một số quyền.',

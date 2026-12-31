@@ -4,7 +4,7 @@ import type { AreaShape } from '../types';
 const vi: AreaShape<'recordings'> = {
   upload: 'Tải file lên',
   newRec: 'Ghi âm mới',
-  policy: 'File tự xoá sau {count} ngày. <a href="#/settings#privacy">Đổi trong Cài đặt</a>',
+  policy: 'File đã chép lời tự xoá sau {count} ngày. <a href="#/settings#privacy">Đổi trong Cài đặt</a>',
   delete: 'Xoá ghi âm',
   'empty.title': 'Chưa có file ghi âm nào',
   'empty.body': 'Ghi âm mới, hoặc tải lên file .mp3, .m4a, .wav, .webm, .ogg, .mp4, .mov, hay file lời thoại .vtt, .srt, .txt.',

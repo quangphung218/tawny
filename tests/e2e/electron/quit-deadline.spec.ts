@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { launchApp, readStore, STORE_KEY, removeTempDir, relaunchApp, waitBooted } from './launch';
@@ -94,6 +94,25 @@ test('thoát khi đang ghi, chọn Ở lại: quá hạn chót app vẫn chạy;
     expect(r.ms).toBeLessThan(LIMIT_MS);
     expect(existsSync(quitLog(run.userData))).toBe(false);
   } finally { removeTempDir(run.userData); }
+});
+
+test('còn ghi chú chưa lưu được (#405): ⌘Q hỏi đúng một lần mỗi lần thoát; Ở lại thì app chạy tiếp; ổ đĩa có chỗ thì thoát không hỏi', async () => {
+  test.setTimeout(90_000);
+  const run = await launchApp(); const notes = path.join(run.userData, 'notes');
+  try {
+    await run.app.evaluate(({ dialog }) => { const g = globalThis as any; g.__said = []; dialog.showMessageBoxSync = ((_w: unknown, o: { message: string }) => { g.__said.push(o.message); return 0; }) as unknown as typeof dialog.showMessageBoxSync; });
+    const said = () => run.app.evaluate(() => (globalThis as any).__said as string[]);
+    // Thư mục ghi chú không cho ghi: tiến trình chính nhận lỗi thật khi ghi file, như khi ổ đĩa đầy
+    chmodSync(notes, 0o500);
+    const id = (await readStore(run.page)).notes[0].id; await run.page.evaluate(x => { location.hash = '#/note/' + x; }, id); await run.page.locator('#note-title-input').fill('Tên mới');
+    await expect(run.page.locator('#note-unsaved')).toBeVisible({ timeout: 10_000 });
+    await run.app.evaluate(({ app }) => { app.quit(); });
+    await expect.poll(said).toEqual(['Some of your notes are not saved yet']);
+    await new Promise(r => setTimeout(r, 1_000)); expect(await said()).toHaveLength(1); expect(run.app.process().exitCode).toBeNull();
+    chmodSync(notes, 0o700);
+    await expect(run.page.locator('#note-unsaved')).toBeHidden({ timeout: 30_000 });
+    expect((await closeWithin(run.app)).ok).toBe(true); expect(existsSync(quitLog(run.userData))).toBe(false);
+  } finally { chmodSync(notes, 0o700); removeTempDir(run.userData); }
 });
 
 test('tải lại trang khi đang ghi, chọn Vẫn đóng: không phải thoát, quá hạn chót app vẫn chạy', async () => {

@@ -15,6 +15,7 @@ const vi: AreaShape<'desktop'> = {
   'notify.summary': 'Đã có bản tóm tắt',
   'notify.transcriptFail': 'Chưa tạo được lời thoại',
   'notify.summaryFail': 'Chưa tạo được bản tóm tắt',
+  'notify.unsaved': 'Chưa lưu được. Hãy giải phóng ổ đĩa',
   'notify.untitled': 'Ghi chú không có tiêu đề',
 };
 export default vi;

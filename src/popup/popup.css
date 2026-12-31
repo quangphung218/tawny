@@ -115,6 +115,8 @@ body.popup-body { overflow: hidden; transition: none; user-select: none; -webkit
 .s-text { display: grid; gap: 2px; min-width: 0; }
 .s-text strong { font-family: var(--font-display, 'Baloo 2'), sans-serif; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
 .s-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--ink-2); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+/* Lý do dừng cộng câu "đừng thoát": đọc được đủ */
+.is-unsaved .s-sub { -webkit-line-clamp: 4; }
 .s-actions { display: flex; align-items: center; gap: var(--s1); }
 .s-always { margin-left: auto; }
 /* Còn bao lâu thì thẻ tự ẩn (AUTO_HIDE_MS của electron/meeting-popup.ts): hàng chấm bị che dần, 24 nấc */

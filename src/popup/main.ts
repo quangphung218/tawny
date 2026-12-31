@@ -77,6 +77,7 @@ function afterHtml(c: After, size: Size) {
     case 'notes': return box('is-after', t('popup.after.notes'), esc(c.line || c.title), steps, open(true) + later);
     case 'transcript': return box('is-after', t('popup.after.transcript'), esc(c.title), steps, open(true) + later);
     case 'saved': return box('is-after', esc(c.title), esc(c.line) || kept, '', open(true) + later);
+    case 'unsaved': return box('is-after is-lost is-unsaved', t('popup.after.unsaved'), `${c.why ? `${t(STOPPED[c.why])}. ` : ''}${t('popup.after.unsavedSub')}`, '', open(true) + later);
     case 'failed': return box('is-after is-failed', t('popup.after.failed'), kept || esc(c.title), steps, btn('retry', t('popup.after.retry'), 'btn-primary', 'refresh') + open(false));
     default: return box('is-after is-lost', t(STOPPED[c.state]), kept || esc(c.title), '', open(true) + later);
   }
@@ -86,6 +87,11 @@ const quietHtml = () => `<p class="s-note is-warn" role="status">${icon('alert',
 /** Dòng nhỏ trên sóng, chỉ một việc một lúc: micro bị ngắt, micro im lặng, người khác im lặng, nhắc báo mọi người, chỉ thu được một bên, tên cuộc họp trước câu đầu.
     Micro bị ngắt hay im lặng mà người khác cũng im lặng thì hiện cả hai dòng: người dùng có thể đã tự tắt micro và bỏ qua dòng đầu */
 function subHtml(c: Bar, first: boolean) {
+  // Chưa lưu được hay ổ đĩa sắp đầy (#405): luôn hiện; dưới nó chỉ còn các cảnh báo khác, không còn dòng nhắc
+  const disk = c.disk ? `<p class="s-note is-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.disk === 'fail' ? 'popup.live.diskFail' : 'popup.live.diskLow')}</span></p>` : '';
+  return disk + (disk && !c.warn && !c.quiet ? '' : warnHtml(c, first));
+}
+function warnHtml(c: Bar, first: boolean) {
   if (c.warn === 'lost') return `<p class="s-note is-warn has-close" role="alert">${icon('alert', 'icon icon-sm')}<span>${t('popup.live.micGone')}</span>${iconBtn('warn-close', t('common.close'), 'x', 'btn-ghost')}</p>${c.quiet ? quietHtml() : ''}`;
   if (c.warn) return `<p class="s-note is-warn" role="alert">${icon('alert', 'icon icon-sm')}<span>${t(c.warn === 'zero' ? 'recording.micWarn.zeroTitle' : 'recording.micWarn.quietTitle')}</span></p>${c.quiet ? quietHtml() : ''}`;
   if (c.quiet) return quietHtml();
@@ -95,7 +101,7 @@ function subHtml(c: Bar, first: boolean) {
   return first && c.title ? `<p class="s-note"><span>${esc(c.title)}</span></p>` : '';
 }
 function liveHtml(c: Bar, size: Size, first: boolean) {
-  if (c.end) return box('is-end', t('popup.end.title'), t('popup.end.sub'), '', btn('stop', t('popup.stop'), 'btn-danger', 'stop') + btn('keep', t('popup.end.keep')));
+  if (c.end) return box('is-end', t('popup.end.title'), t(c.disk === 'fail' ? 'popup.live.diskFail' : 'popup.end.sub'), '', btn('stop', t('popup.stop'), 'btn-danger', 'stop') + btn('keep', t('popup.end.keep')));
   if (size === 'pill') return sheet('is-pill', `aria-label="${esc(c.title)}"`, `<button type="button" class="s-open" data-size="card" aria-label="${t('popup.expand')}">${time()}<span class="s-paused">${t('shell.rec.paused')}</span><span class="s-dots" aria-hidden="true"></span></button><span class="s-hover">${mark()}${stop()}</span>`);
   const tall = size === 'panel';
   return sheet((tall ? 'is-panel' : 'is-card') + (c.tr ? ' is-tr' : ''), `aria-label="${esc(c.title)}"`, `
@@ -130,7 +136,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
 
   const report = () => { const s = el(); if (s && !s.classList.contains('is-leaving')) api.resize({ x: s.offsetLeft, y: s.offsetTop, width: s.offsetWidth, height: s.offsetHeight }); };
   // Nội dung cần đọc hay cần bấm thì không ở trong viên hay tấm cao
-  const shownSize = (): Size => (view?.kind === 'bar' ? (view.end || view.warn || view.quiet ? 'card' : size) : view?.kind === 'after' && view.state === 'busy' ? size : 'card');
+  const shownSize = (): Size => (view?.kind === 'bar' ? (view.end || view.warn || view.disk || view.quiet ? 'card' : size) : view?.kind === 'after' && view.state === 'busy' ? size : 'card');
 
   /** Vẽ lại khi cấu trúc đổi; đồng hồ, tên, sóng và câu được cập nhật tại chỗ */
   function draw(enter = false) {
@@ -229,7 +235,7 @@ export function mountPopup(api: PopupApi, root: HTMLElement, doc: Document = doc
     const left = active + limit() - Date.now();
     // Con trỏ đang ở trên, đang chờ chữ, hay đang hỏi thì chưa thu
     if (left > 0) { arm(left); return; }
-    if (over || (view.kind === 'bar' && (view.end || view.warn || view.quiet || live?.writing))) { arm(1000); return; }
+    if (over || (view.kind === 'bar' && (view.end || view.warn || view.disk || view.quiet || live?.writing))) { arm(1000); return; }
     size = 'pill'; draw();
   }
   function pick(next: Size) { size = next; chosen = next !== 'card'; active = Date.now(); arm(limit()); draw(); }
