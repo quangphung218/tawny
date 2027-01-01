@@ -212,7 +212,7 @@ Cách chia spec nằm ở `tests/e2e/groups.ts`. `tests/unit/e2e-groups.test.ts`
   gh run view <run id> --log | node scripts/e2e-durations.mjs
   ```
 
-- **Chạy như CI trên Linux:** cài `xvfb openbox dbus gnome-keyring dunst`, rồi chạy:
+- **Chạy như CI trên Linux:** cài `xvfb openbox dbus gnome-keyring libsecret-1-0 libglib2.0-bin dunst`, rồi chạy:
 
   ```bash
   E2E_GROUP=linux E2E_SHARD=1/3 bash scripts/e2e-linux.sh npm run test:e2e:electron
