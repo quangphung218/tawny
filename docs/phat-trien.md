@@ -205,7 +205,7 @@ Cách chia spec nằm ở `tests/e2e/groups.ts`. `tests/unit/e2e-groups.test.ts`
 | `perf` (`perf.yml`) | Test có tag `@perf`, trên macOS | Hằng đêm và khi push tag `v*` |
 
 - **Spec chỉ chạy được trên macOS:** thêm một mục vào `MACOS` trong `tests/e2e/groups.ts`, kèm lý do. Không dùng `test.skip` một mình: test đó sẽ không chạy ở PR.
-- **Test đo mili giây:** gắn `{ tag: '@perf' }`. PR không chạy test này. Khi lượt chạy hằng đêm đỏ, `perf.yml` mở issue "Performance tests (@perf) are red". Lượt xanh kế tiếp đóng issue đó.
+- **Test đo mili giây:** gắn `{ tag: '@perf' }`. `ci.yml` không chạy test này, kể cả trên `main`: release cần lượt `main` xanh. Khi lượt chạy hằng đêm đỏ, `perf.yml` mở issue "Performance tests (@perf) are red". Lượt xanh kế tiếp đóng issue đó.
 - **Cân lại shard:** shard chia theo số giây của từng spec trong `tests/e2e/durations.json`. Spec mới tính bằng trung bình. Khi các shard lệch nhau nhiều, lấy số mới từ một lượt CI xanh:
 
   ```bash

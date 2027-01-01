@@ -30,7 +30,7 @@ export const MACOS: MacOnly[] = [
   { spec: 'electron/share-pdf.spec.ts', reason: 'reads the PDF back with PDFKit (osascript)' },
   { spec: 'electron/top-spacing.spec.ts', tests: ['Electron: thanh tiêu đề chuẩn'], reason: 'measures the macOS title bar' },
   { spec: 'electron/translate.spec.ts', reason: 'skips itself outside macOS; it uses the fake helper, so it can move to Linux when that skip is removed' },
-  { spec: 'electron/two-tracks.spec.ts', tests: ['cài mới: nguồn micro và âm thanh máy', 'không có quyền: Chỉ ghi giọng tôi'], reason: 'opens the screen recording pane of System Settings, which main.ts does on macOS only' },
+  { spec: 'electron/two-tracks.spec.ts', tests: ['cài mới: nguồn micro và âm thanh máy', '#287 lời thoại trực tiếp', 'không có quyền: Chỉ ghi giọng tôi'], reason: `opens the screen recording pane of System Settings (macOS only), or closes the main window while recording; ${STAYS}` },
   { spec: 'electron/updates.spec.ts', reason: 'the macOS installer needs ditto, codesign and plutil' },
   { spec: 'electron/voices-native.spec.ts', reason: 'needs the macOS diarization binary and the voices of `say`; skips itself on CI' },
   { spec: 'electron/whisper-dev.spec.ts', reason: 'needs whisper.cpp with Metal (npm run whisper:dev); skips itself on CI' },

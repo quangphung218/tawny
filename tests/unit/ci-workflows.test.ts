@@ -179,8 +179,8 @@ describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', ()
     expect(job.strategy).toBeUndefined();
     expect(step('e2e-electron-macos').env).toEqual({ E2E_GROUP: "${{ github.event_name == 'pull_request' && 'macos' || 'all' }}" });
   });
-  it('chỉ PR bỏ qua @perf, và mọi job e2e dùng chung bộ lọc đó', () => {
-    expect(ci.env.PERF_FILTER).toBe("${{ github.event_name == 'pull_request' && '--grep-invert=@perf' || '' }}");
+  it('ci.yml bỏ qua @perf ở PR và main (release cần lượt main xanh), mọi job e2e dùng chung bộ lọc đó', () => {
+    expect(ci.env.PERF_FILTER).toBe('--grep-invert=@perf');
     for (const j of ['e2e-web', 'e2e-electron', 'e2e-electron-macos']) expect(step(j).run, j).toMatch(/ \$PERF_FILTER$/);
   });
 });

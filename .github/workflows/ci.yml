@@ -19,9 +19,9 @@ env:
   # Fixed test clocks (new Date('2026-10-02T13:45:00') in tests/e2e) are written in the dev machine's local time;
   # parity.spec.ts and first-run.spec.ts also pin the page to Asia/Ho_Chi_Minh. Keep Node and the browser on the same zone.
   TZ: Asia/Ho_Chi_Minh
-  # Tests tagged @perf measure milliseconds, which depend on the speed of the runner. Pull requests skip them; pushes to main run
-  # them, and perf.yml runs them every night and on release tags.
-  PERF_FILTER: ${{ github.event_name == 'pull_request' && '--grep-invert=@perf' || '' }}
+  # Tests tagged @perf measure milliseconds, which depend on the speed of the runner. perf.yml runs them every night and on release
+  # tags. Pushes to main skip them too: a slow runner must not make the run red, because release.yml needs a green run on main.
+  PERF_FILTER: --grep-invert=@perf
 
 jobs:
   # Docs-only PRs (docs/** except the prototype docs/spec/**, *.md) skip the e2e jobs. Pushes to main always run everything.
@@ -203,6 +203,7 @@ jobs:
 
   # macOS. Pull requests: only the specs and tests of the MACOS list, which cannot run on Linux. Pushes to main: every Electron
   # spec; release.yml accepts a tag only when this run is green, so each release has passed the full suite on macOS.
+  # The full suite takes up to 38 minutes: globalTimeout in playwright.config.ts (55 minutes) stops it before the job timeout.
   # One job: more macOS jobs would wait longer for a machine. Not a required check (#242): a cancelled or missing macOS runner
   # would block merges. Specs that need whisper.cpp or diarization models skip themselves.
   e2e-electron-macos:
@@ -210,7 +211,7 @@ jobs:
     if: needs.changes.outputs.e2e == 'true'
     # macos-14 is refused on this repo ("The configuration 'macos-14-arm64-us-xl' is not supported")
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
