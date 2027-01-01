@@ -1,9 +1,10 @@
+import { isLocalSummary } from '../ai/local-summary';
 import { esc } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { attendeesOf } from '../data/attendees';
 import { ownerName, unassigned } from '../data/people';
 import { folderOf, whoName } from '../data/query';
-import type { ActionItem } from '../data/types';
+import type { ActionItem, Enhanced } from '../data/types';
 import { lineTime } from '../transcript/times';
 import { lineReader } from '../transcript/translated';
 import { t } from '../i18n';
@@ -23,13 +24,15 @@ const keepLines = (s: string) => s.split('\n').map((l, i, a) => (l.trim() && a[i
 
 /** Người làm ghi cạnh việc: model không trả tên thì "Chưa giao" (#350) */
 const taskOwner = (a: ActionItem, name: (a: ActionItem) => string) => (unassigned(a) ? t('exporter.noOwner') : name(a));
+/** Tiêu đề của mục quyết định: tóm tắt nhanh chỉ chép các câu có thể là quyết định (#394) */
+const decisionsTitle = (e: Enhanced) => t(isLocalSummary(e) ? 'editor.quote.maybeTitle' : 'exporter.decisions');
 /** Các mục của bản tóm tắt dạng Markdown ("\n## Tổng quan\n…\n" …), mục rỗng thì bỏ; việc cần làm kèm người làm */
 function summarySections(n): string {
   const e = n.enhanced; let md = '';
   const sec = (title, body) => { if (body) md += `\n## ${title}\n${body}\n`; };
   sec(t('exporter.overview'), String(e.summary || '').trim());
   sec(t('exporter.points'), list(e.points).map(p => '- ' + p).join('\n'));
-  sec(t('exporter.decisions'), list(e.decisions).map(p => '- ' + p).join('\n'));
+  sec(decisionsTitle(e), list(e.decisions).map(p => '- ' + p).join('\n'));
   sec(t('exporter.tasks'), (e.actions || []).map(a => { const o = taskOwner(a, () => ownerName(n, a)); return `- [${a.done ? 'x' : ' '}] ${a.text}${o ? ` (${o})` : ''}`; }).join('\n'));
   sec(t('exporter.questions'), list(e.questions).map(p => '- ' + p).join('\n'));
   return md;
@@ -74,7 +77,7 @@ function summarySectionsHtml(n, head: (title: string) => string): string {
   sec(t('exporter.overview'), sum ? `<p>${esc(sum)}</p>` : '');
   const bullets = arr => { const l = list(arr); return l.length ? ul(l.map(x => esc(String(x)))) : ''; };
   sec(t('exporter.points'), bullets(e.points));
-  sec(t('exporter.decisions'), bullets(e.decisions));
+  sec(decisionsTitle(e), bullets(e.decisions));
   sec(t('exporter.tasks'), (e.actions || []).length ? ul(e.actions.map(a => { const o = taskOwner(a, () => ownerName(n, a)); return `${a.done ? '☑' : '☐'} ${esc(String(a.text ?? ''))}${o ? ` (${esc(o)})` : ''}`; })) : '');
   sec(t('exporter.questions'), bullets(e.questions));
   return html;

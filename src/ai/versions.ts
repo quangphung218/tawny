@@ -5,7 +5,7 @@ import { ui } from '../core/state';
 import { uid } from '../data/query';
 import { openModal } from '../overlays/modal';
 import { t } from '../i18n';
-import { LOCAL_PROVIDER } from './local-summary';
+import { isLocalSummary, LOCAL_PROVIDER } from './local-summary';
 import { carryReminders, linkNew } from '../reminders/link';
 
 /* ---------- Phiên bản tóm tắt: lưu, xem, dùng, so sánh ---------- */
@@ -58,7 +58,7 @@ export function compareBody(n, aId, bId) {
   const useBtn = cur => cur === n.vActive ? `<span class="badge badge-done cmp-active">${icon('check', 'icon icon-sm')}${t('ai.cmp.active')}</span>` : `<button class="btn btn-sm btn-primary" data-action="cmp-use" data-note="${esc(n.id)}" data-id="${esc(cur)}">${icon('check', 'icon icon-sm')}${t('ai.cmp.use')}</button>`;
   const col = (e, o, name, cur) => `<div class="cmp-col">${sel(name, cur)}<div class="cmp-head">${useBtn(cur)}<span class="small muted">${(vs.find(v => v.id === cur) || {}).seconds ? t('common.seconds', { count: vs.find(v => v.id === cur).seconds }) : ''}</span></div>
     <section><h4>${t('ai.cmp.overview')}</h4><p>${esc(e.summary || '')}</p></section>
-    <section><h4>${t('ai.cmp.decisions')} <span class="chip-count">${(e.decisions || []).length}</span></h4>${cmpList(e.decisions, o.decisions)}</section>
+    <section><h4>${t(isLocalSummary(e) ? 'editor.quote.maybeTitle' : 'ai.cmp.decisions')} <span class="chip-count">${(e.decisions || []).length}</span></h4>${cmpList(e.decisions, o.decisions)}</section>
     <section><h4>${t('ai.cmp.tasks')} <span class="chip-count">${(e.actions || []).length}</span></h4>${cmpList(e.actions, o.actions, 'text')}</section>
     <section><h4>${t('ai.cmp.questions')} <span class="chip-count">${(e.questions || []).length}</span></h4>${cmpList(e.questions, o.questions)}</section></div>`;
   return `<div class="cmp-grid">${col(ea, eb, 'a', aId)}${col(eb, ea, 'b', bId)}</div>`;

@@ -93,6 +93,12 @@ test('quyết định dài: hai dòng, dừng ở cuối từ, không có dấu 
   expect(r.lines).toBeCloseTo(2, 1); expect(r).toMatchObject({ cut: true, dots: 'clip', title: true });
 });
 
+test('ghi chú chỉ có tóm tắt nhanh: câu có thể là quyết định không thành kết quả của cuộc họp (#412)', async ({ page }) => {
+  const maybe = 'We agree to go with option two.'; const quick = { ...sum([maybe]), summary: `${maybe} The team looked at the booking screen.`, by: { provider: 'local', model: '', at: 1 } };
+  await openApp(page); await seed(page, [note('q', { enhanced: quick }), note('q2', { start: '08:00', end: '08:30', enhanced: { ...quick, summary: maybe } }), note('ai', { start: '07:00', end: '07:30', enhanced: { ...quick, by: { provider: 'ollama', model: 'm', at: 1 } } })]);
+  await expect(page.locator('.result-text')).toHaveText(['The team looked at the booking screen.', 'No minutes yet', maybe]);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`tương phản (${theme}): chữ trên mỗi màu nền từ 4.5, sóng và đường chấm từ 3 trên cả vùng màu và nền giấy`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' }); await openApp(page); await seed(page, DAY); await expect(page.locator('#day-list path').first()).toBeAttached();

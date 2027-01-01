@@ -13,6 +13,8 @@ export const LOCAL_PROVIDER = 'local';
 
 /** Bản tóm tắt này do tóm tắt nhanh tạo (không phải model AI). */
 export const isLocalSummary = (e: { by?: { provider?: string }; [k: string]: any } | null | undefined) => !!(e && e.by && e.by.provider === LOCAL_PROVIDER);
+/** Quyết định thật của bản tóm tắt. Tóm tắt nhanh chỉ chép các câu có thể là quyết định (#394), nên không có quyết định nào. */
+export const realDecisions = (e: Enhanced | null | undefined): string[] => (isLocalSummary(e) ? [] : e?.decisions || []);
 
 // Từ không mang nội dung, tiếng Việt và tiếng Anh: không tính khi chấm điểm câu
 const STOP = new Set(`và là của có cho với các những một này đó thì mà để được không đã đang sẽ rồi cũng như nhưng vì nên khi nếu thế vậy
@@ -25,6 +27,8 @@ const STOP = new Set(`và là của có cho với các những một này đó t
 // Luật nhận câu, viết bằng regex literal (từ khoá tiếng Việt của người dùng, không phải chữ hiển thị).
 // Ranh giới từ tự viết bằng \p{L}: \b của JavaScript chỉ hiểu chữ ASCII nên không dùng được với chữ có dấu.
 const DECISION = /(?<![\p{L}\p{N}])(?:chốt|quyết định|thống nhất|đồng ý|duyệt|phê duyệt|decide|decided|decision|agree|agreed|approve|approved|go with)(?![\p{L}\p{N}])/iu;
+/** Câu có thể là quyết định, theo chính chữ của câu: đúng cả khi câu nằm ở tóm tắt, vượt MAX.decisions, hay đã bị sửa hoặc xoá ở mục quyết định */
+export const maybeDecision = (s: string) => DECISION.test(s.normalize('NFC'));
 // Việc cần làm: động từ giao việc (ACTION_DO) hoặc mốc thời gian (ACTION_WHEN). Câu quyết định chỉ là việc khi có động từ giao việc (#234)
 const ACTION_DO = /(?<![\p{L}\p{N}])(?:sẽ|cần|phải|giao|nhờ|phụ trách|deadline|hạn chót|todo|to do|will|need to|needs to|must|follow up|action item|assign|assigned)(?![\p{L}\p{N}])/iu;
 const ACTION_WHEN = /(?<![\p{L}\p{N}])(?:hạn|trước thứ|trước ngày|thứ hai|thứ ba|thứ tư|thứ năm|thứ sáu|thứ bảy|thứ [2-7]|chủ nhật|ngày mai|tuần sau|cuối tuần|cuối tháng|due|monday|tuesday|wednesday|thursday|friday|tomorrow|next week)(?![\p{L}\p{N}])/iu;
@@ -126,7 +130,7 @@ export function localSummary(n: Note, now = Date.now()): Enhanced {
   const ranked = [...items].sort((a, b) => score(b) - score(a) || a.order - b.order);
   const inOrder = (arr: Item[]) => [...arr].sort((a, b) => a.order - b.order);
   const isQuestion = (it: Item) => /[?？]$/.test(it.text);
-  const decisions = items.filter(it => !isQuestion(it) && DECISION.test(it.text)).slice(0, MAX.decisions);
+  const decisions = items.filter(it => !isQuestion(it) && maybeDecision(it.text)).slice(0, MAX.decisions);
   // Câu đã là quyết định chỉ vào việc cần làm khi có động từ giao việc ("An cần chốt… ngày 15/10"), không vì mốc thời gian (#234)
   const decided = new Set(decisions);
   const isAction = (it: Item) => ACTION_DO.test(it.text) || (!decided.has(it) && (ACTION_WHEN.test(it.text) || DATE.test(it.text)));

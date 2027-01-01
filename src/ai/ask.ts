@@ -1,6 +1,6 @@
 import { foldVi, hasDiacritics, hasTerm, matchText, spellings } from '../core/fold';
 import { fmtDate, fmtTimer } from '../core/format';
-import { allLocales, getLocale, type Locale } from '../i18n';
+import { allLocales, getLocale, tIn, type Locale } from '../i18n';
 import { ownerName } from '../data/people';
 import { attendeesOf } from '../data/attendees';
 import { whoName } from '../data/query';
@@ -8,7 +8,7 @@ import { noteFolds } from '../data/search';
 import type { Note } from '../data/types';
 import { lineTime } from '../transcript/times';
 import { CHARS_PER_TOKEN, PROMPT_CHARS_MAX } from './llm';
-import { p } from './prompts';
+import { isLocalSummary } from './local-summary'; import { p } from './prompts';
 import { fitScreens, screensOf, wrapScreens } from './screen-text';
 
 /* =====================================================================
@@ -122,7 +122,7 @@ function summaryPart(n: Note, l: Locale) {
   const e = n.enhanced;
   if (e) {
     const list = (label: string, xs: string[]) => xs && xs.length ? `\n${label}:\n${xs.map(x => `- ${x}`).join('\n')}` : '';
-    return `${p(l, 'prompts.askSummary')}: ${e.summary || ''}${list(p(l, 'prompts.askPoints'), e.points)}${list(p(l, 'prompts.askDecisions'), e.decisions)}${list(p(l, 'prompts.askActions'), (e.actions || []).map(a => { const o = ownerName(n, a); return `${a.text}${o ? ` (${o})` : ''}${a.done ? ' ✓' : ''}`; }))}`;
+    return `${p(l, 'prompts.askSummary')}: ${e.summary || ''}${list(p(l, 'prompts.askPoints'), e.points)}${list(isLocalSummary(e) ? tIn(l, 'editor.quote.maybeTitle') : p(l, 'prompts.askDecisions'), e.decisions)}${list(p(l, 'prompts.askActions'), (e.actions || []).map(a => { const o = ownerName(n, a); return `${a.text}${o ? ` (${o})` : ''}${a.done ? ' ✓' : ''}`; }))}`;
   }
   const raw = String(n.raw || '').trim();
   return raw ? `${p(l, 'prompts.askNotes')}: ${raw.slice(0, 1200)}` : '';

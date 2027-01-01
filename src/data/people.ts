@@ -1,3 +1,4 @@
+import { realDecisions } from '../ai/local-summary';
 import { foldVi, hasDiacritics } from '../core/fold';
 import { state } from '../core/state';
 import { cutOwner, type Known, otherSex, type OwnerPart, personKey, splitOwner } from './owner-names';
@@ -135,7 +136,7 @@ export function personPage(at: string): PersonPage | null {
     let met = false;
     for (const p of present(note, who).values()) if (p.key === key) { met = true; count(names, p.name); }
     const e = note.enhanced;
-    if (met) { meetings.push(note); for (const text of e?.decisions || []) if (text.trim()) decisions.push({ note, text }); }
+    if (met) { meetings.push(note); for (const text of realDecisions(e)) if (text.trim()) decisions.push({ note, text }); }
     (e?.actions || []).forEach((action, index) => {
       const p = ownersOf(note, action, who).find(x => x.key === key); if (!p) return;
       if (!names.size) count(names, p.name);
