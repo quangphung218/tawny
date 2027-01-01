@@ -36,7 +36,9 @@ import { queueOpenFile, setupOpenFiles } from './open-files.js';
 import { answerDisplayMedia, createCaptureChoice, setupCapturePicker } from './capture-source.js';
 import { captureShot, CARD_DISMISS_ACCELERATOR, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
-import { setupUpdater } from './updater.js';
+import { installsAtQuit, setupUpdater } from './updater.js';
+import { ownGroups } from './child-groups.js';
+import { startQuitGuard } from './quit-guard.js';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { eraseVoices, hearSpeakers, setupVoices } from './voices.js';
 import { wipeUserData } from './wipe.js';
@@ -283,11 +285,11 @@ function setupSecrets() {
   ipcMain.on('tawny:notes-load', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? notes.load() : { kind: 'error', message: 'Not allowed' }; });
   ipcMain.handle('tawny:notes-write', (e, b: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
-    notes.write(b); return true;
+    quitDeadline.saving(() => notes.write(b)); return true;
   });
   ipcMain.on('tawny:notes-write-sync', (e, b: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
-    try { notes.write(b); e.returnValue = true; } catch { e.returnValue = false; }
+    try { quitDeadline.saving(() => notes.write(b)); e.returnValue = true; } catch { e.returnValue = false; }
   });
   ipcMain.on('tawny:notes-import', (e, list: unknown, raw: unknown, trash: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
@@ -413,21 +415,34 @@ let quitting = false;
    bước will-quit không xong thì ghi bước đang dừng vào userData/logs/quit.log rồi buộc thoát. Hạn đủ cho các bước chờ có sẵn:
    viết lại Local Storage (tối đa 5 giây) và tắt whisper-server (SIGTERM, 2 giây rồi SIGKILL). */
 const QUIT_LIMIT_MS = 10_000;
-const QUIT_LOG = 'quit.log';
+/** Luồng chính đứng thì hạn trên không chạy: script ngoài app buộc thoát sau số giây này (electron/quit-guard.ts). Dài hơn hạn trên để app.exit kịp xong */
+const QUIT_GUARD_S = 12;
+const quitLogFile = () => path.join(app.getPath('userData'), 'logs', 'quit.log');
 const quitDeadline = createQuitDeadline({
   ms: QUIT_LIMIT_MS,
   log(stage, ms) {
     const line = `${new Date().toISOString()} quit stalled ${ms} ms at: ${stage}; forcing exit`;
     console.error(`[tawny] ${line}`);
-    const dir = path.join(app.getPath('userData'), 'logs');
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(path.join(dir, QUIT_LOG), line + '\n');
+    mkdirSync(path.dirname(quitLogFile()), { recursive: true });
+    appendFileSync(quitLogFile(), line + '\n');
   },
   flush: () => session.defaultSession.flushStorageData(),
   exit: () => app.exit(0),
+  guard: stage => startQuitGuard({ seconds: QUIT_GUARD_S, log: quitLogFile(), stage, groups: ownGroups() }),
 });
 app.on('before-quit', () => { quitting = true; quitDeadline.arm('before-quit'); });
 app.on('will-quit', () => quitDeadline.stage('will-quit'));
+/** Đang đóng cửa sổ chính trước các cửa sổ khác: đóng xong thì gọi lại app.quit() */
+let quitAfterMain = false;
+/** app.quit() đóng mọi cửa sổ, và cửa sổ không có beforeunload (cửa sổ nổi, cửa sổ in PDF) đóng trước cửa sổ chính. GPU process không trả lời thì
+    app đứng ngay ở cửa sổ đó, khi cửa sổ chính chưa lưu lần cuối và chưa hỏi Ở lại (#137). Vì vậy đóng cửa sổ chính trước.
+    Đăng ký sau các listener before-quit khác: listener trước đã chặn (đang viết lại Local Storage) thì cửa sổ chính phải còn mở. */
+function closeMainFirst(e: Electron.Event) {
+  if (e.defaultPrevented || !mainWindow || mainWindow.isDestroyed() || BrowserWindow.getAllWindows().length < 2) return;
+  e.preventDefault(); quitAfterMain = true;
+  mainWindow.close();
+}
+app.on('quit', () => quitDeadline.quit(installsAtQuit()));
 
 /** Hiện lại cửa sổ chính đang ẩn (Dock, menubar); chưa có cửa sổ thì tạo mới. */
 export function showMainWindow() {
@@ -475,7 +490,7 @@ function createWindow() {
     if (win.isFullScreen()) { win.once('leave-full-screen', hide); win.setFullScreen(false); }
     else hide();
   });
-  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); closeSharePdf(); } });
+  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); closeSharePdf(); } if (quitAfterMain) { quitAfterMain = false; app.quit(); } });
 
   // Không mở cửa sổ mới, không điều hướng ra ngoài app. Link http(s) mở bằng trình duyệt.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -502,7 +517,7 @@ function createWindow() {
       message: t(ask.message), detail: ask.detail.map(k => t(k)).join(' '),
     });
     if (choice === 1) { e.preventDefault(); if (wasQuitting) quitDeadline.arm('closing main window (after quit question)'); } // bỏ qua beforeunload, cho đóng
-    else quitting = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
+    else quitting = quitAfterMain = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
   });
 
   // Renderer crash (hết bộ nhớ, lỗi GPU) hay treo: tải lại và báo người dùng, không để trang trắng (#87)
@@ -638,6 +653,7 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', flushMdFolder);
   // Thư mục nhập tự động (#157): theo dõi thư mục người dùng chọn, đưa file ghi âm mới cho renderer
   setupInbox({ isAppUrl, window: () => mainWindow });
+  app.on('before-quit', closeMainFirst);
   app.on('will-quit', stopInbox);
   await setupWhisper();
   // Dịch trực tiếp (#287): llama-server chỉ chạy lúc ghi có bật dịch

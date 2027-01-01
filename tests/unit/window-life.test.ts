@@ -204,4 +204,38 @@ describe('createQuitDeadline', () => {
     vi.advanceTimersByTime(10_000);
     expect(exit).toHaveBeenCalledTimes(1);
   });
+
+  /* Hạn chót ngoài tiến trình chính (electron/quit-guard.ts) đi cùng hẹn giờ này */
+  const withGuard = () => {
+    const seen: string[] = []; let n = 0;
+    const r = make({ guard: stage => { const id = ++n; seen.push(`start${id} ${stage}`); return { stage: s => { seen.push(`${id} ${s}`); }, hold: on => { seen.push(`${id} ${on ? 'hold' : 'go'}`); }, stop: () => { seen.push(`stop${id}`); } }; } });
+    return { ...r, seen };
+  };
+
+  it('guard: chạy một lần lúc arm, nhận từng bước, dừng khi disarm, chạy lại khi arm lại', () => {
+    const { d, seen } = withGuard();
+    d.stage('chưa thoát'); d.arm('before-quit'); d.arm('before-quit'); d.stage('closing'); d.disarm(); d.stage('đang hỏi'); d.arm('after question');
+    expect(seen).toEqual(['start1 before-quit', '1 before-quit', '1 closing', 'stop1', 'start2 after question']);
+  });
+
+  it('guard: quá hạn 10 giây thì vẫn chạy, vì app.exit cũng có thể đứng ở bước đóng cửa sổ', () => {
+    const { d, seen, calls } = withGuard();
+    d.arm('before-quit'); vi.advanceTimersByTime(10_000);
+    expect(calls.at(-1)).toBe('exit'); expect(seen).toEqual(['start1 before-quit']);
+  });
+
+  it('quit: đang cài bản mới (AppImage) thì bỏ hạn chót và dừng guard; không thì ghi bước', () => {
+    const a = withGuard(); a.d.arm('before-quit'); a.d.quit(false);
+    expect(a.seen).toEqual(['start1 before-quit', '1 Chromium shutdown (after quit)']); expect(a.d.armed()).toBe(true);
+    const b = withGuard(); b.d.arm('before-quit'); b.d.quit(true); vi.advanceTimersByTime(60_000);
+    expect(b.seen).toEqual(['start1 before-quit', 'stop1']); expect(b.calls).toEqual([]);
+  });
+
+  it('saving: báo guard trước và sau lần ghi, kể cả khi ghi lỗi; không đang thoát thì chỉ chạy hàm', () => {
+    const { d, seen } = withGuard();
+    expect(d.saving(() => 7)).toBe(7); expect(seen).toEqual([]);
+    d.arm('before-quit');
+    expect(() => d.saving(() => { throw new Error('ENOSPC'); })).toThrow('ENOSPC');
+    expect(seen).toEqual(['start1 before-quit', '1 hold', '1 go']);
+  });
 });

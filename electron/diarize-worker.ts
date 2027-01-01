@@ -1,6 +1,7 @@
 import { execFile, spawn as cpSpawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { ownGroup } from './child-groups.js';
 
 /* Tách người nói bằng binary C++ của sherpa-onnx (sherpa-onnx-offline-speaker-diarization), chạy thành tiến trình con như
    whisper-server. Không dùng addon sherpa-onnx-node: Electron (V8 memory cage) chặn external buffer mà addon tạo
@@ -91,7 +92,7 @@ const TIME = '/usr/bin/time';
 const TIMED = process.platform === 'darwin' && existsSync(TIME);
 function nativeSpawn(bin: string, args: string[]): NativeProc {
   if (!TIMED) return cpSpawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-  const c = cpSpawn(TIME, ['-l', bin, ...args], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const c = ownGroup(cpSpawn(TIME, ['-l', bin, ...args], { stdio: ['ignore', 'pipe', 'pipe'], detached: true }));
   return Object.assign(c, { kill: (signal: NodeJS.Signals = 'SIGTERM') => { try { process.kill(-c.pid!, signal); return true; } catch { return c.kill(signal); } } });
 }
 /** Tách phần rusage mà `time -l` in cuối stderr (từ dòng "… real … user … sys"); maxRss: byte, 0 nếu không có */

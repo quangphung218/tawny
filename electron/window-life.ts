@@ -1,3 +1,5 @@
+import type { QuitGuard } from './quit-guard.js';
+
 /* Vòng đời cửa sổ chính: bấm đóng (nút đỏ, ⌘W) trên macOS chỉ ẩn cửa sổ để renderer (ghi âm, phát hiện app họp) chạy tiếp.
    Thoát hẳn (⌘Q, Thoát trên menubar, app.quit()) thì quitting = true và cửa sổ đóng bình thường. */
 
@@ -26,7 +28,8 @@ export function isAppUrl(url: string, { scheme, host, devUrl }: AppOrigin): bool
 /** Thoát (⌘Q, Thoát, app.quit()) đi qua before-quit → đóng cửa sổ (renderer chạy beforeunload) → will-quit → thoát. Bước nào không
     xong (renderer không trả lời beforeunload, listener will-quit chặn mà không gọi lại quit) thì tiến trình chạy mãi. Đo trên
     Electron 44: renderer bận thì app.quit() chờ quá 20 giây vẫn không thoát. Hạn chót đếm từ before-quit đầu tiên; quá hạn thì ghi
-    bước đang dừng rồi buộc thoát. disarm khi lần thoát bị huỷ (Ở lại ở hộp hỏi khi đang ghi); arm lại thì đếm lại đủ hạn. */
+    bước đang dừng rồi buộc thoát. disarm khi lần thoát bị huỷ (Ở lại ở hộp hỏi khi đang ghi); arm lại thì đếm lại đủ hạn.
+    Luồng chính đứng thì hẹn giờ này không chạy: guard (quit-guard.ts) là tiến trình riêng, hạn dài hơn, chạy và dừng cùng hẹn giờ này. */
 export interface QuitDeadlineDeps {
   ms: number;
   /** Ghi bước đang dừng (log file, stderr); ném lỗi thì vẫn thoát */
@@ -35,6 +38,8 @@ export interface QuitDeadlineDeps {
   flush(): void;
   /** app.exit(0): không chạy will-quit; các hàm dọn tiến trình con đã đăng ký process.on('exit') */
   exit(): void;
+  /** Hạn chót ngoài tiến trình chính; null khi không có (Windows) */
+  guard?: (stage: string) => QuitGuard | null;
   now?: () => number;
 }
 export function createQuitDeadline(d: QuitDeadlineDeps) {
@@ -42,6 +47,7 @@ export function createQuitDeadline(d: QuitDeadlineDeps) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let at = '';
   let since = 0;
+  let guard: QuitGuard | null = null;
   const fire = () => {
     timer = null;
     try { d.log(at, now() - since); } catch { /* không ghi được log: vẫn thoát */ }
@@ -50,14 +56,20 @@ export function createQuitDeadline(d: QuitDeadlineDeps) {
   return {
     /** Bắt đầu đếm nếu chưa đếm; đang đếm thì chỉ ghi bước */
     arm(stage: string) {
+      if (timer) { this.stage(stage); return; }
       at = stage;
-      if (timer) return;
       since = now();
       timer = setTimeout(fire, d.ms);
+      guard?.stop(); guard = d.guard?.(stage) ?? null;
     },
     /** Ghi bước đang tới, chỉ khi đang đếm */
-    stage(stage: string) { if (timer) at = stage; },
-    disarm() { if (timer) { clearTimeout(timer); timer = null; } },
+    stage(stage: string) { if (timer) { at = stage; guard?.stage(stage); } },
+    disarm() { if (timer) { clearTimeout(timer); timer = null; } guard?.stop(); guard = null; },
+    /** Sự kiện 'quit', chạy trước listener của electron-updater. installing: bản mới đang được chép đè lên bản cũ ngay sau đây, bị dừng giữa chừng
+        thì không còn bản nào mở được, nên bỏ hạn chót */
+    quit(installing: boolean) { if (installing) this.disarm(); else this.stage('Chromium shutdown (after quit)'); },
+    /** Ghi ghi chú xuống đĩa (đồng bộ): guard không buộc thoát khi fn chưa xong */
+    saving<T>(fn: () => T): T { guard?.hold(true); try { return fn(); } finally { guard?.hold(false); } },
     armed: () => timer !== null,
   };
 }

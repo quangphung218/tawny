@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { closeApp, launchApp, removeTempDir } from './launch';
+import { closeApp, launchApp, quitLog, removeTempDir } from './launch';
 
 /* #198 Cài đặt › Updates trên macOS: tải nền có %, kiểm, "Restart to update", cài lúc thoát. Feed giả trên 127.0.0.1
    (TAWNY_UPDATE_FEED, provider generic của electron-updater) phát latest-mac.yml và zip của một bundle giả ký ad-hoc.
@@ -123,6 +123,30 @@ test('có bản mới: tải có %, kiểm, Restart to update; thoát không b�
   expect(readFileSync(path.join(target, 'Contents', 'Resources', 'version.txt'), 'utf8')).toBe(VERSION);
   expect(readFileSync(path.join(path.dirname(target), '.Tawny.app.tawny-old', 'Contents', 'version.txt'), 'utf8')).toBe('old');
   execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', target]);
+  removeTempDir(run.userData);
+});
+
+/* Chromium đứng ở bước đóng cửa sổ sau khi will-quit đã mở script cài (#137, electron/quit-guard.ts): app bị buộc thoát, script cài phải chạy tiếp.
+   Không bấm Restart: script mở bundle giả bằng `open`, và bundle giả có cùng bundle id với Tawny thật trên máy. */
+test('GPU process không trả lời lúc thoát: app vẫn thoát trong 15 giây, bản mới vẫn được cài', async () => {
+  test.setTimeout(90_000);
+  mode.sha = ''; mode.dropFirst = 0; mode.sig = 'ok';
+  const target = installed('gpu');
+  const run = await launchApp({ env: env(target) });
+  const proc = run.app.process(); let gpu = 0;
+  try {
+    await openUpdates(run.page);
+    await section(run.page).locator('[data-action="updates-check"]').click();
+    await expect(section(run.page).locator('[data-action="updates-restart"]')).toBeVisible({ timeout: 30_000 });
+    gpu = await run.app.evaluate(({ app }) => app.getAppMetrics().find(m => m.type === 'GPU')!.pid);
+    process.kill(gpu, 'SIGSTOP');
+    void run.app.close().catch(() => {});
+    await expect.poll(() => proc.exitCode !== null || !!proc.signalCode, { message: 'app không thoát trong 15 giây', timeout: 15_000 }).toBe(true);
+    expect(quitLog(run.userData)).toMatch(/main thread blocked, killing the app/);
+  } finally { for (const p of [gpu, proc.exitCode === null && !proc.signalCode ? proc.pid! : 0]) if (p) try { process.kill(p, 'SIGKILL'); } catch { /* đã thoát */ } }
+  const result = path.join(run.userData, 'tawny-updater', 'result');
+  await expect.poll(() => existsSync(result) ? readFileSync(result, 'utf8').trim() : '', { timeout: 15_000 }).toBe(`ok:${VERSION}`);
+  expect(readFileSync(path.join(target, 'Contents', 'Resources', 'version.txt'), 'utf8')).toBe(VERSION);
   removeTempDir(run.userData);
 });
 
