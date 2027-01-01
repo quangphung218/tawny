@@ -145,17 +145,21 @@ test('sha512 sai: không cài, báo lỗi kiểm tra kèm Retry và Release page
   expect(readFileSync(path.join(target, 'Contents', 'version.txt'), 'utf8')).toBe('old');
 });
 
+/* Đóng app ở afterEach: Playwright cho afterEach hạn riêng, không tính vào 30 giây của thân test. Trên CI (run 53099805991) thân test xong ở giây 18, app
+   không thoát (#137) và finally chờ nó tới hết giờ của test. App tự buộc thoát sau 10 giây (electron/main.ts QUIT_LIMIT_MS), nên sau 15 giây không còn gì
+   để chờ: closeApp kill app và ghi cảnh báo. Test này không kiểm gì sau khi thoát; lần thoát do quit-deadline.spec.ts kiểm. */
+let toClose: Awaited<ReturnType<typeof launchApp>> | null = null;
+test.afterEach(async () => { const run = toClose; toClose = null; if (run) { await closeApp(run.app, { ms: 15_000, userData: run.userData }); removeTempDir(run.userData); } });
+
 test('mạng đứt lúc tải: báo lỗi mạng kèm Retry; Retry tải lại từ đầu tới Restart to update', async () => {
   mode.sha = ''; mode.dropFirst = 1; mode.sig = 'ok';
   const target = installed('drop');
-  const run = await launchApp({ env: env(target) });
-  try {
-    await openUpdates(run.page);
-    await section(run.page).locator('[data-action="updates-check"]').click();
-    await expect(section(run.page)).toContainText(`Couldn’t download version ${VERSION}`, { timeout: 30_000 });
-    await section(run.page).locator('[data-action="updates-check"]', { hasText: 'Retry' }).click();
-    await expect(section(run.page).locator('[data-action="updates-restart"]')).toBeVisible({ timeout: 30_000 });
-  } finally { await run.close(); }
+  const run = toClose = await launchApp({ env: env(target) });
+  await openUpdates(run.page);
+  await section(run.page).locator('[data-action="updates-check"]').click();
+  await expect(section(run.page)).toContainText(`Couldn’t download version ${VERSION}`, { timeout: 30_000 });
+  await section(run.page).locator('[data-action="updates-check"]', { hasText: 'Retry' }).click();
+  await expect(section(run.page).locator('[data-action="updates-restart"]')).toBeVisible({ timeout: 30_000 });
 });
 
 for (const [sig, what] of [['none', 'release không có latest-mac.yml.sig'], ['other', 'latest-mac.yml ký bằng khoá khác']] as const) {
