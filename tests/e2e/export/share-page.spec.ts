@@ -170,18 +170,28 @@ test('trang biên bản (#350): mọi mục, điện thoại 360 px sáng và t�
   }
 });
 
-test('cuộc họp một giờ, ghi âm 64 kbps: cỡ hiện đúng, giao diện vẫn chạy trong lúc tạo file', async ({ page }, info) => {
+/** Mẩu lớn nhất được đọc một lần: CHUNK của src/export/share-dialog.ts là 1,5 MB */
+const READ_LIMIT = 2 * 1024 * 1024;
+/** Cuộc họp một giờ có lời thoại và 28,8 MB âm thanh, hộp chọn đang mở với cả hai phần */
+async function openHour(page: Page) {
   const lines = Array.from({ length: 1200 }, (_, i) => [i % 2 ? 'spk2' : 'me', `Câu ${i}: phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới.`, i * 3]);
   await seed(page, { transcript: lines }, { junk: 28_800_000 });
   await openDialog(page); await turnOn(page, 'transcript'); await turnOn(page, 'audio');
-  const shown = Number(/([\d.]+) MB/.exec((await panel(page).locator('#share-size').textContent())!)![1]) * 1024 * 1024;
+}
+test('cuộc họp một giờ, ghi âm 64 kbps: cỡ hiện đúng, file ghi âm được đọc từng mẩu nhỏ', async ({ page }, info) => {
+  await openHour(page); const shown = Number(/([\d.]+) MB/.exec((await panel(page).locator('#share-size').textContent())!)![1]) * 1024 * 1024;
+  // Đọc cả file một lần thì giao diện đứng trong lúc dựng chuỗi base64
+  await page.evaluate(() => { const w = window as any; w.__reads = []; const read = FileReader.prototype.readAsDataURL; FileReader.prototype.readAsDataURL = function (b) { w.__reads.push(b.size); read.call(this, b); }; });
+  const { path } = await savePage(page, info); const bytes = statSync(path).size; const reads: number[] = await page.evaluate(() => (window as any).__reads);
+  console.log(`share 1h: ${(bytes / 1e6).toFixed(1)} MB, ${reads.length} reads, max ${Math.max(...reads)} bytes`);
+  expect(Math.abs(shown - bytes) / bytes).toBeLessThan(0.05);
+  expect(reads.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(28_800_000); expect(Math.max(...reads)).toBeLessThanOrEqual(READ_LIMIT);
+});
+test('cuộc họp một giờ, ghi âm 64 kbps: giao diện không đứng quá 500 ms trong lúc tạo file', { tag: '@perf' }, async ({ page }, info) => {
+  await openHour(page);
   // Khoảng nghỉ dài nhất giữa hai nhịp hẹn giờ trong lúc tạo file
   await page.evaluate(() => { const w = window as any; w.__gap = 0; let last = performance.now(); w.__tick = setInterval(() => { const now = performance.now(); w.__gap = Math.max(w.__gap, now - last); last = now; }, 5); });
-  const { path } = await savePage(page, info);
-  const gap = await page.evaluate(() => { clearInterval((window as any).__tick); return (window as any).__gap as number; });
-  const bytes = statSync(path).size;
-  info.annotations.push({ type: 'đo', description: `file ${(bytes / 1e6).toFixed(1)} MB, khoảng nghỉ dài nhất ${Math.round(gap)} ms` });
-  console.log(`share 1h: ${(bytes / 1e6).toFixed(1)} MB, gap ${Math.round(gap)} ms`);
-  expect(Math.abs(shown - bytes) / bytes).toBeLessThan(0.05);
+  await savePage(page, info);
+  const gap = await page.evaluate(() => { clearInterval((window as any).__tick); return (window as any).__gap as number; }); console.log(`share 1h: gap ${Math.round(gap)} ms`);
   expect(gap).toBeLessThan(500);
 });

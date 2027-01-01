@@ -57,10 +57,16 @@ const misfits = (p: Page) => p.locator('.sheet').evaluate(card => {
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; for (const pid of existsSync(PIDS) ? readFileSync(PIDS, 'utf8').split('\n').filter(Boolean).map(Number) : []) { try { process.kill(pid, 'SIGKILL'); } catch { /* đã thoát */ } } });
 test.afterAll(() => { removeTempDir(tmp); });
 
-test('đang ghi: rời cửa sổ chính thì lời thoại hiện trong 1 giây không lấy focus, quay lại thì ẩn; câu chép xong hiện ở thẻ và tấm cao (check 1, 6)', async () => {
+test('đang ghi: rời cửa sổ chính thì lời thoại hiện trong 1 giây', { tag: '@perf' }, async () => {
+  test.setTimeout(120_000);
+  const { page } = await open('en', true); await burstMic(page); await main('focus'); await recordFromHome(page); expect(await visible()).toBe(false);
+  const t0 = Date.now(); await main('close'); await popup(); const took = Date.now() - t0; console.log(`rời cửa sổ chính tới khi hiện: ${took} ms`); expect(took).toBeLessThan(1000);
+});
+
+test('đang ghi: rời cửa sổ chính thì lời thoại hiện, không lấy focus, quay lại thì ẩn; câu chép xong hiện ở thẻ và tấm cao (check 1, 6)', async () => {
   test.setTimeout(120_000);
   const { page } = await open('en', true); await burstMic(page); await main('focus'); const id = await recordFromHome(page); expect(await visible()).toBe(false);
-  const t0 = Date.now(); await main('close'); const p = await popup(); expect(Date.now() - t0).toBeLessThan(1000);
+  await main('close'); const p = await popup();
   expect((await win())!.focused).toBe(false); await expect(p.locator('.is-card')).toBeVisible();
   await expect(p.locator('[data-say]')).toContainText('Hôm nay mình chốt phương án hai', { timeout: 20_000 });
   expect(await misfits(p)).toEqual([]);

@@ -1,11 +1,12 @@
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { closeApp, launchApp, readStore, STORE_KEY, writeStore, removeTempDir, relaunchApp, TO_END } from './launch';
 
 /* #160: kho 200 cuộc họp một giờ (900 dòng lời thoại mỗi cuộc, khoảng 18 triệu ký tự, gấp ba hạn mức localStorage) mở, sửa và
    mở lại được ở bản desktop: ghi chú nằm trong userData/notes/, mỗi lần lưu chỉ ghi ghi chú đổi.
-   Tiêu chí của issue: phần đồng bộ khi gõ có median ≤ 2 ms; lần lưu gộp (chạy trên luồng chính) không quá 16 ms. */
+   Tiêu chí của issue: phần đồng bộ khi gõ có median ≤ 2 ms; lần lưu gộp (chạy trên luồng chính) không quá 16 ms.
+   Ca ở PR dùng kho nhỏ hơn và kiểm file nào được ghi; ca @perf đo mili giây. */
 const MEETINGS = 200;
 const LINES = 900;
 const KEYS = 30;
@@ -14,20 +15,43 @@ const LINE = 'Phần này mình đã thống nhất với nhóm thiết kế r�
 function dirSize(d: string): number { let n = 0; for (const f of readdirSync(d)) { const st = statSync(path.join(d, f)); n += st.isFile() ? st.size : 0; } return n; }
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
+/** Kho chỉ gồm `count` cuộc họp một giờ, id n-big-<i>. Trả số ký tự */
+async function seed(page: Page, count: number): Promise<number> {
+  const s = await readStore(page); const base = s.notes[0];
+  s.notes = Array.from({ length: count }, (_, i) => ({
+    ...base, id: `n-big-${i}`, title: `Họp dài ${i + 1}`, calendar: false, duration: 60, raw: '', audio: undefined,
+    transcript: Array.from({ length: LINES }, (_, j) => [['me', 'minh', 'thu', 'quan'][j % 4], `${LINE} (${i}-${j})`, j * 4, j * 4 + 3.5]),
+  }));
+  await writeStore(page, s); return JSON.stringify(s.notes).length;
+}
+
+test('20 cuộc họp một giờ: gõ ghi chú chỉ ghi lại file của ghi chú đó, không ghi lời thoại; đổi cài đặt không ghi ghi chú nào', async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp(); const { userData } = run;
+  try {
+    expect(await seed(run.page, 20)).toBeGreaterThan(1_800_000); await closeApp(run.app, { userData });
+    const a = await relaunchApp(userData); const { page } = a; const dir = path.join(userData, 'notes');
+    // Mỗi lần ghi thay file bằng file mới (rename), nên số inode đổi
+    const files = () => Object.fromEntries(readdirSync(dir).filter(f => /^n-big-\d+\.(t\.)?json$/.test(f)).map(f => [f, statSync(path.join(dir, f)).ino]));
+    const changed = (was: Record<string, number>) => Object.entries(files()).filter(([f, ino]) => was[f] !== ino).map(([f]) => f);
+    await page.evaluate(() => { location.hash = '#/note/n-big-0'; }); await page.locator('.mt-tabs [data-value="mine"]').click(); await expect(page.locator('#notes-area')).toBeVisible();
+    const before = files(); expect(Object.keys(before)).toHaveLength(40);
+    await page.locator('#notes-area').click(); await page.keyboard.press(TO_END); await page.keyboard.type(' gõ thử');
+    await expect.poll(async () => (await readStore(page)).notes[0].raw).toContain('gõ thử'); expect(changed(before)).toEqual(['n-big-0.json']);
+    await page.evaluate(() => { location.hash = '#/settings'; }); const toggle = page.locator('#s-templates input[type="checkbox"]').first(); await toggle.waitFor();
+    const typed = files(); const slim = () => page.evaluate(k => localStorage.getItem(k) as string, STORE_KEY); const settings = await slim();
+    await toggle.evaluate(el => (el as HTMLInputElement).click()); await expect.poll(slim).not.toBe(settings);
+    await closeApp(a.app, { userData }); expect(changed(typed)).toEqual([]);
+  } finally { removeTempDir(userData); }
+});
+
 test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, đổi cài đặt, mở lại; lưu không chặn luồng chính', { tag: '@perf' }, async () => {
   test.setTimeout(300_000);
   const run = await launchApp();
   const { userData } = run;
   try {
-    const s = await readStore(run.page);
-    const base = s.notes[0];
-    s.notes = Array.from({ length: MEETINGS }, (_, i) => ({
-      ...base, id: `n-big-${i}`, title: `Họp dài ${i + 1}`, calendar: false, duration: 60, raw: '', audio: undefined,
-      transcript: Array.from({ length: LINES }, (_, j) => [['me', 'minh', 'thu', 'quan'][j % 4], `${LINE} (${i}-${j})`, j * 4, j * 4 + 3.5]),
-    }));
-    const chars = JSON.stringify(s.notes).length;
+    const chars = await seed(run.page, MEETINGS);
     expect(chars).toBeGreaterThan(18_000_000);
-    await writeStore(run.page, s);
     await closeApp(run.app, { userData });
     test.info().annotations.push({ type: 'size', description: `ghi chú ${chars} ký tự; userData/notes ${(dirSize(path.join(userData, 'notes')) / 1e6).toFixed(1)} MB` });
 

@@ -36,6 +36,10 @@ const menuLabels = () => app.evaluate(({ Menu }) => {
   return out;
 });
 const firstNoteId = () => page.evaluate(k => (window as any).tawny.notes.load().notes[0].id as string, STORE_KEY);
+/** Cửa sổ chính, tìm theo URL: cửa sổ nổi mở ra thì có thể đứng trước nó trong getAllWindows() */
+const main = (op: 'show' | 'hide' | 'focus' | 'isFocused' | 'isVisible') => app.evaluate(({ BrowserWindow }, o) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))![o](), op);
+/** Renderer báo trạng thái ghi qua tawny:rec-state mỗi giây (src/desktop/menubar.ts): báo thẳng một trạng thái */
+const recState = (s: object) => app.evaluate(({ ipcMain, BrowserWindow }, st) => { const wc = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.webContents; ipcMain.emit('tawny:rec-state', { sender: wc, senderFrame: { url: wc.getURL() } }, st); }, s);
 const noteCount = () => page.evaluate(k => (window as any).tawny.notes.load().notes.length as number, STORE_KEY);
 
 test('menu ứng dụng tiếng Việt khi giao diện tiếng Việt: không còn nhãn tiếng Anh (#90)', async () => {
@@ -69,22 +73,20 @@ test('menu cấu trúc đủ: Cài đặt ⌘, Tệp, Đi tới ⌘1–3, Ghi â
 
 test('menu Ghi âm theo trạng thái ghi: đang ghi thì Dừng ghi, Tạm dừng bật (#73)', async () => {
   const rec = () => app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.find(i => i.label === 'Recording')!.submenu!.items.slice(0, 3).map(i => [i.label, i.enabled]));
-  // Renderer báo trạng thái ghi qua tawny:rec-state mỗi giây (src/desktop/menubar.ts): báo thẳng một trạng thái
-  await app.evaluate(({ ipcMain, BrowserWindow }) => { const wc = BrowserWindow.getAllWindows()[0].webContents; ipcMain.emit('tawny:rec-state', { sender: wc, senderFrame: { url: wc.getURL() } }, { active: true, paused: true, seconds: 3, title: 'x' }); });
+  await recState({ active: true, paused: true, seconds: 3, title: 'x' });
   await expect.poll(rec).toEqual([['Stop Recording', true], ['Resume', true], ['Add Mark', false]]);
-  await app.evaluate(({ ipcMain, BrowserWindow }) => { const wc = BrowserWindow.getAllWindows()[0].webContents; ipcMain.emit('tawny:rec-state', { sender: wc, senderFrame: { url: wc.getURL() } }, { active: false, paused: false, seconds: 0, title: '' }); });
+  await recState({ active: false, paused: false, seconds: 0, title: '' });
   await expect.poll(rec).toEqual([['Start Recording', true], ['Pause', false], ['Add Mark', false]]);
 });
 
 test('phím chụp màn hình ⌘⌥⇧S chỉ đăng ký khi đang ghi, gỡ khi dừng; trạng thái tới mỗi giây không đổi phím (#58)', async () => {
-  const send = (s: object) => app.evaluate(({ ipcMain, BrowserWindow }, st) => { const wc = BrowserWindow.getAllWindows()[0].webContents; ipcMain.emit('tawny:rec-state', { sender: wc, senderFrame: { url: wc.getURL() } }, st); }, s);
   const held = () => app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('CommandOrControl+Alt+Shift+S'));
   expect(await held()).toBe(false);
-  await send({ active: true, paused: false, seconds: 1, title: 'x' });
+  await recState({ active: true, paused: false, seconds: 1, title: 'x' });
   await expect.poll(held).toBe(true);
-  await send({ active: true, paused: false, seconds: 2, title: 'x' });
+  await recState({ active: true, paused: false, seconds: 2, title: 'x' });
   expect(await held()).toBe(true);
-  await send({ active: false, paused: false, seconds: 0, title: '' });
+  await recState({ active: false, paused: false, seconds: 0, title: '' });
   await expect.poll(held).toBe(false);
 });
 
@@ -99,7 +101,7 @@ test('chuột phải trong ô ghi chú: menu Cắt/Sao chép/Dán tiếng Việt
   await page.keyboard.press('End');
   await app.evaluate(({ clipboard, BrowserWindow }) => {
     clipboard.writeText(' dán từ clipboard');
-    const wc = BrowserWindow.getAllWindows()[0].webContents;
+    const wc = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.webContents;
     wc.emit('context-menu', { preventDefault() {} }, {
       isEditable: true, selectionText: '', misspelledWord: '', dictionarySuggestions: [],
       editFlags: { canUndo: false, canRedo: false, canCut: false, canCopy: false, canPaste: true, canSelectAll: true },
@@ -168,18 +170,18 @@ test('thông báo xử lý xong: cửa sổ đang dùng thì không báo; ẩn t
   const id = await firstNoteId();
   await page.evaluate(() => { location.hash = '#/home'; });
   const show = () => page.evaluate(n => (window as any).tawny.notify.show({ noteId: n, title: 'Summary ready', body: 'Họp quý' }), id);
-  await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.show(); w.focus(); });
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFocused())).toBe(true);
+  await main('show'); await main('focus');
+  await expect.poll(() => main('isFocused')).toBe(true);
   expect(await show()).toBe(false);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].hide());
+  await main('hide');
   expect(await show()).toBe(true);
   const shown = await app.evaluate(() => (globalThis as any).__notes.map((n: any) => [n.title, n.body]));
   expect(shown).toEqual([['Summary ready', 'Họp quý']]);
   if (process.platform === 'darwin') expect(await app.evaluate(({ app: a }) => a.getBadgeCount())).toBe(1);
   await app.evaluate(() => (globalThis as any).__notes.at(-1).emit('click'));
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(true);
+  await expect.poll(() => main('isVisible')).toBe(true);
   await expect(page).toHaveURL(new RegExp(`#/note/${id}$`));
-  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].emit('focus'); });
+  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.emit('focus'); });
   expect(await app.evaluate(({ app: a }) => a.getBadgeCount())).toBe(0);
 });
 

@@ -168,11 +168,9 @@ test('#216: lần ghi lớn không chặn tiến trình chính; tắt (stop qua 
     (window as any).__mdBig = (window as any).tawny.mdFolder.sync(d, notes);
   }, [dir2, N] as const);
   await expect.poll(count, SYNC).toBeGreaterThan(10);
-  // Tiến trình chính vẫn trả lời trong lúc ghi (bản cũ chặn suốt lần ghi, ~5 ms mỗi file)
-  let slowest = 0;
-  for (let i = 0; i < 10; i++) { const a = Date.now(); await app.evaluate(() => 1); slowest = Math.max(slowest, Date.now() - a); }
+  // Tiến trình chính trả lời 10 lần mà lần ghi chưa xong. Bản cũ chặn suốt lần ghi (~5 ms mỗi file): câu trả lời đầu tới khi đã đủ N file
+  for (let i = 0; i < 10; i++) await app.evaluate(() => 1);
   expect(count()).toBeLessThan(N);
-  expect(slowest).toBeLessThan(500);
   await page.evaluate(() => (window as any).tawny.mdFolder.stop());
   expect(await page.evaluate(() => (window as any).__mdBig)).toEqual({ ok: false, kind: 'not-picked' });
   const after = count();

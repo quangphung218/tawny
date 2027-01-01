@@ -132,19 +132,25 @@ test('tiếng Việt, tên app dài nhất: chữ theo thiết kế, mọi nút 
   await expectFits(p); await shots(p, 'card-vi');
 });
 
-test('Ghi lại khi cửa sổ chính ẩn: ghi trong 2 giây, lời thoại hiện ở đúng chỗ thẻ, có tên người nói; app họp tắt micro thì hỏi; Dừng ghi không mở cửa sổ chính', async () => {
+/** Chờ thẻ trượt vào xong: trial chỉ chờ nút đứng yên và bấm được, không bấm */
+const settled = (p: Page) => p.locator('[data-act="rec"]').click({ trial: true });
+test('Ghi lại khi cửa sổ chính ẩn: ghi trong 2 giây', { tag: '@perf' }, async () => {
+  await open({ events: [SPRINT], ready: true, sys: 'mic-tab' }); await hideMain(); await expect.poll(mainVisible).toEqual([false]);
+  micUsers(CHROME); const p = await popup(); await expect(p.locator('.s-sub')).toHaveText('Google Meet · Sprint review'); await settled(p);
+  const t0 = Date.now(); await p.locator('[data-act="rec"]').click(); await expect(timer(p)).toBeVisible({ timeout: 5000 });
+  const took = Date.now() - t0; console.log(`bấm Ghi lại tới khi ghi: ${took} ms`); expect(took).toBeLessThanOrEqual(2000);
+});
+
+test('Ghi lại khi cửa sổ chính ẩn: lời thoại hiện ở đúng chỗ thẻ, có tên người nói; app họp tắt micro thì hỏi; Dừng ghi không mở cửa sổ chính', async () => {
   test.setTimeout(120_000);
   const { page } = await open({ events: [SPRINT], ready: true, sys: 'mic-tab' });
   await hideMain(); await expect.poll(mainVisible).toEqual([false]);
   micUsers(CHROME);
   const p = await popup(); await expect(p.locator('.s-sub')).toHaveText('Google Meet · Sprint review');
-  await p.waitForTimeout(400);
+  await settled(p);
   const at = (await windows()).popup[0].bounds;
-  const t0 = Date.now();
   await p.locator('[data-act="rec"]').click();
-  await expect(timer(p)).toBeVisible({ timeout: 5000 });
-  const took = Date.now() - t0; test.info().annotations.push({ type: 'note', description: `bấm Ghi lại tới khi ghi: ${took} ms` });
-  expect(took).toBeLessThanOrEqual(2000);
+  await expect(timer(p)).toBeVisible();
   const w = (await windows()).popup[0];
   expect([w.bounds.x, w.bounds.y, w.bounds.width]).toEqual([at.x, at.y, at.width]);
   expect(await mainVisible()).toEqual([false]);

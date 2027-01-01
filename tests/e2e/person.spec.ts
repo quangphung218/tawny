@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openScreen, STORE_KEY } from './sweep';
 import { openSide } from './side-tab';
+import { countWork } from './work';
 
 /* #313: trang của một người. Vào từ tên người nói trong lời thoại và từ ⌘K; tick việc, đổi tên, kho lớn. */
 const NOTE = 'n-lan-1'; const OLD = 'n-lan-2';
@@ -92,8 +93,18 @@ test('360 px: menu của người có tên 40 ký tự nằm trong cửa sổ, c
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
-test('2.000 ghi chú: mở trang không chậm thấy được', async ({ page }) => {
-  await open(page, '#/home', { prep: `${PREP} const src = JSON.stringify(s.notes[1]); for (let i = 0; i < 2000; i++) s.notes.push({ ...JSON.parse(src), id: 'n-x' + i, title: 'Note ' + i });` });
+/** Kho 2.000 ghi chú, mỗi ghi chú có một việc và một quyết định của người này */
+const openBig = (page: Page) => open(page, '#/home', { prep: `${PREP} const src = JSON.stringify(s.notes[1]); for (let i = 0; i < 2000; i++) s.notes.push({ ...JSON.parse(src), id: 'n-x' + i, title: 'Note ' + i });` });
+test('2.000 ghi chú: mở trang đọc mỗi ghi chú một số lượt cố định, chỉ vẽ trang đầu', async ({ page }) => {
+  await openBig(page); const work = await countWork(page); await page.evaluate(h => { location.hash = h; }, PAGE); await expect(title(page)).toBeVisible();
+  const n = await work.take(); console.log(`open person page, 2000 notes: ${n} calls`);
+  // Đo được khoảng 116 lời gọi hàm mỗi ghi chú
+  expect(n).toBeGreaterThan(2000); expect(n).toBeLessThan(2000 * 200);
+  await expect(page.locator('.note-row')).toHaveCount(30); await expect(page.locator('.task-row')).toHaveCount(30); await expect(page.locator('.person-decision')).toHaveCount(30);
+});
+
+test('2.000 ghi chú: mở trang không chậm thấy được', { tag: '@perf' }, async ({ page }) => {
+  await openBig(page);
   const ms = await page.evaluate(hash => new Promise<number>(done => {
     const t0 = performance.now();
     addEventListener('hashchange', () => { document.querySelector('#person-title')!.getBoundingClientRect(); done(performance.now() - t0); }, { once: true });
