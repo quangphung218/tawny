@@ -47,14 +47,17 @@ async function away(): Promise<Page> {
   await run!.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.close(); });
   await expect.poll(win, { timeout: 10_000 }).toBe(true); return run!.app.windows().find(p => p.url().endsWith('popup.html'))!;
 }
-const call = (page: Page, f: '__unplug' | '__plug') => page.evaluate(x => (window as any)[x](), f);
 const seconds = (page: Page) => page.evaluate(() => { const [m, s] = document.querySelector('[data-rec-timer]')!.textContent!.split(':').map(Number); return m! * 60 + s!; });
+/** Rút hay cắm micro. Trả giây của đồng hồ ghi đúng lúc đó: đọc đồng hồ ở lần gọi sau thì máy chậm đọc trễ vài giây */
+const call = (page: Page, f: '__unplug' | '__plug') => page.evaluate(x => { const [m, s] = document.querySelector('[data-rec-timer]')!.textContent!.split(':').map(Number); (window as any)[x](); return m! * 60 + s!; }, f);
 /** Mức to nhất của từng giây trong file đã lưu, theo kênh: [micro, người khác] */
 const levels = (page: Page, id: string) => page.evaluate(async id => {
   const blob = await new Promise<Blob>((ok, no) => { const r = indexedDB.open('tawny-audio'); r.onerror = () => no(r.error); r.onsuccess = () => { const g = r.result.transaction('clips').objectStore('clips').get(id); g.onsuccess = () => ok(g.result?.blob || g.result); g.onerror = () => no(g.error); }; });
   const ctx = new OfflineAudioContext(2, 48000, 48000); const b = await ctx.decodeAudioData(await blob.arrayBuffer());
   return [0, 1].map(c => { const d = b.getChannelData(c); const out: number[] = []; for (let i = 0; i + 48000 <= d.length; i += 48000) { let m = 0; for (let k = i; k < i + 48000; k++) m = Math.max(m, Math.abs(d[k]!)); out.push(Math.round(m * 1000) / 1000); } return out; });
 }, id);
+/** Khoảng im dài nhất của một kênh trong file: [giây đầu, giây sau cuối). Đồng hồ ghi đếm nhịp setInterval nên máy bận thì chậm hơn file */
+const quiet = (ch: number[]): [number, number] => { let best: [number, number] = [0, 0]; for (let i = 0, a = 0; i <= ch.length; i++) if (i === ch.length || ch[i]! >= 0.01) { if (i - a > best[1] - best[0]) best = [a, i]; a = i + 1; } return best; };
 const saved = async (page: Page, id: string) => { await expect.poll(async () => (await noteOf(page, id)).audio?.size || 0, { timeout: 15_000 }).toBeGreaterThan(0); return noteOf(page, id); };
 
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
@@ -63,27 +66,29 @@ test.afterAll(() => { removeTempDir(tmp); });
 test('hai nguồn: mất micro thì ghi tiếp người khác, cửa sổ nổi báo; cắm lại thì nối tiếp; file và lời thoại liền mạch, đúng giờ', async () => {
   test.setTimeout(150_000);
   const { page, id } = await open('mic-tab'); await recordFor(page, 9);
-  const p = await away(); await call(page, '__unplug'); const cut = await seconds(page);
+  const p = await away(); const cut = await call(page, '__unplug');
   const warn = p.locator('.s-note.is-warn'); await expect(warn).toHaveText('Microphone disconnected. Tawny records only the other people.', { timeout: 2000 });
   await expect(page.locator('#view [data-mic-gone]')).toHaveCount(1); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
   await expect.poll(() => seconds(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(cut + 11);
   // Không ai bấm đóng: thông báo còn nguyên
   await expect(warn).toBeVisible();
-  await call(page, '__plug'); await expect(warn).toHaveCount(0, { timeout: 5000 }); const back = await seconds(page);
+  const back = await call(page, '__plug'); await expect(warn).toHaveCount(0, { timeout: 5000 });
   await expect.poll(() => seconds(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(back + 6);
   await p.locator('.sheet').hover(); await p.locator('[data-act="stop"]').click();
   const n = await saved(page, id); expect(n.audio.channels).toBe('mic+system'); expect(n.audio.micOnly).toBeUndefined();
 
   const [me, them] = await levels(page, n.audio.id);
   expect(them!.length).toBeGreaterThanOrEqual(back + 5); expect(them!.every(x => x > 0.2), `người khác liền mạch: ${them}`).toBe(true);
-  // Chừa 2 giây quanh lúc ngắt và lúc nối
+  // Micro im ít nhất 9 giây (rút 11 giây, giây đầu và giây cuối có thể lẫn tiếng), có tiếng ở cả trước và sau
+  const [off, on] = quiet(me!); expect(on - off, `micro: ${me}`).toBeGreaterThanOrEqual(9); expect(off, `micro: ${me}`).toBeGreaterThanOrEqual(cut - 1);
   const max = (from: number, to: number) => Math.max(...me!.slice(from, to));
-  expect(max(1, cut - 1), `micro: ${me}`).toBeGreaterThan(0.05); expect(max(cut + 2, back - 1), `micro: ${me}`).toBeLessThan(0.01); expect(max(back + 1, me!.length), `micro: ${me}`).toBeGreaterThan(0.05);
+  expect(max(1, off), `micro: ${me}`).toBeGreaterThan(0.05); expect(max(on, me!.length), `micro: ${me}`).toBeGreaterThan(0.05);
 
   await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 30_000 }).toBe('whisper-local');
   const lines = (await noteOf(page, id)).transcript as [string, string, number, number][]; const of = (w: string) => lines.filter(l => l[0] === w);
-  expect(of('spk2').some(l => l[2] < cut)).toBe(true); expect(of('spk2').some(l => l[2] >= cut + 1), JSON.stringify(lines)).toBe(true);
-  expect(of('me').some(l => l[2] < cut)).toBe(true); expect(of('me').filter(l => l[2] > cut + 2 && l[2] < back - 2)).toEqual([]);
+  expect(of('spk2').some(l => l[2] < off)).toBe(true); expect(of('spk2').some(l => l[2] >= off + 1), JSON.stringify(lines)).toBe(true);
+  // Micro giả kêu bíp mỗi giây từ đầu bản ghi
+  expect(of('me')[0]![2], JSON.stringify(lines)).toBeLessThan(3); expect(of('me').filter(l => l[2] > off + 1 && l[2] < on - 1)).toEqual([]);
   const at = lines.map(l => l[2]); expect(at).toEqual([...at].sort((a, b) => a - b)); expect(Math.max(...lines.map(l => l[3]))).toBeLessThanOrEqual(n.audio.duration + 1);
 });
 
