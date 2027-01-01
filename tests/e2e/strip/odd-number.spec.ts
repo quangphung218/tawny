@@ -37,7 +37,9 @@ test('Sửa: chọn sẵn số đó; sửa xong thì ghi là đã sửa, câu g�
 
 test('rời ô mà không đổi chữ thì dấu còn; đang sửa dở mà bấm Đúng rồi thì chữ đã sửa vẫn được lưu', async ({ page }) => {
   await openNote(page, booking()); await row(page, 1).locator('.dec-text').click(); await page.keyboard.press('Tab'); await expect(row(page, 1).locator('.dec-note')).toContainText('24/02'); expect((await source(page, 1)).edited).toBeUndefined();
-  await row(page, 1).locator('[data-action="quote-fix"]').click(); await page.keyboard.type('23/02'); await ok(page, 1).click();
+  await row(page, 1).locator('[data-action="quote-fix"]').click(); await page.keyboard.type('23/02');
+  // Người bấm giữ chuột chừng 0,2 giây: nút không được biến mất giữa lúc nhấn và lúc nhả
+  await ok(page, 1).click({ delay: 200 }); expect((await source(page, 1)).ok).toContain('23/02');
   await expect(row(page, 1).locator('.dec-note')).toHaveText('Bạn đã sửa quyết định này'); expect((await stored(page)).enhanced.decisions[1]).toContain('23/02'); await expect(page.locator('#modal-root')).toBeEmpty();
 });
 

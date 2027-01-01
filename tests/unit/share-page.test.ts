@@ -210,8 +210,9 @@ describe('cỡ file', () => {
 describe('vùng sáng khớp với file', () => {
   // Trang theo ngôn ngữ biên bản: chưa có bản tóm tắt thì đoán từ lời thoại, nên nhãn có thể là tiếng Việt
   const MARK: Record<string, string | RegExp> = { people: 'Lan Phạm', folder: /Folder: |Thư mục: /, tags: 'kế hoạch', summary: 'Chốt phạm vi', quotes: 'class="said"', notes: 'Ghi tay', pics: 'alt="bảng"', shots: /(Screenshot|Ảnh chụp) 00:12/, audio: '<audio', transcript: 'id="lines"' };
-  it.each([['đủ dữ liệu', {}], ['không người dự, nhãn, ảnh chụp', { attendees: [], tags: [], shots: [] }], ['không ghi chú tay, lời thoại', { raw: '', transcript: [] }], ['chưa tóm tắt', { enhanced: null }], ['quyết định có câu gốc', { enhanced: { ...note().enhanced, decisions: ['Bắt đầu nhé'] } }]] as const)('%s', (_what, over) => {
+  it.each([['đủ dữ liệu', {}], ['không người dự, nhãn, ảnh chụp', { attendees: [], tags: [], shots: [] }], ['không ghi chú tay, lời thoại', { raw: '', transcript: [] }], ['chưa tóm tắt', { enhanced: null }], ['quyết định có câu gốc', { transcript: [['me', 'Mình chốt phát hành bản mới vào thứ Sáu.', 1.5], ['spk2', 'Ok anh', 65]], enhanced: { ...note().enhanced, decisions: ['Phát hành bản mới vào thứ Sáu'] } }]] as const)('%s', (_what, over) => {
     const keys = ['summary', 'transcript', 'notes', 'images', 'audio', 'filed', 'quotes'] as const; const n = note({ folder: state.folders[0]!.id, ...over });
+    expect(shareParts(n, ALL).includes('quotes')).toBe(_what === 'quyết định có câu gốc');
     for (let bits = 0; bits < 128; bits++) {
       const o = { ...ALL, ...Object.fromEntries(keys.map((k, i) => [k, !!(bits & (1 << i))])) } as ShareOptions;
       const html = sharePage(n, o, ASSETS).filter(p => typeof p === 'string').join(''); const parts = shareParts(n, o);
