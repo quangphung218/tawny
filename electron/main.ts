@@ -18,6 +18,7 @@ import { isSendId, setupSend, type Sender } from './send.js';
 import { diarizeRoot, killDiarizeNow, setupDiarize } from './diarize.js';
 import { killDecodeNow, setupAudioDecode } from './audio-decode.js';
 import { killOcrNow, setupOcr } from './ocr.js';
+import { allowRequest } from './permission.js';
 import { setupDiarizeModels, stopDiarizeDownload } from './diarize-models.js';
 import { appMenuTemplate, contextMenuTemplate } from './app-menu.js';
 import { APP_NAME, getMainLocale, onMainLocaleChange, setMainLocale, t } from './i18n.js';
@@ -115,12 +116,8 @@ async function askMic() {
 
 function setupPermissions() {
   const ses = session.defaultSession;
-  // Chỉ cho micro ('media'), từ chối mọi quyền khác (camera, thông báo, vị trí…).
-  ses.setPermissionRequestHandler(async (_wc, permission, callback, details) => {
-    const media = details as Electron.MediaAccessPermissionRequest;
-    if (permission !== 'media' || !isAppUrl(details.requestingUrl) || (media.mediaTypes || []).includes('video')) { callback(false); return; }
-    callback(await askMic());
-  });
+  // Chỉ cho micro và quay màn hình, từ chối mọi quyền khác (electron/permission.ts).
+  ses.setPermissionRequestHandler(async (_wc, permission, callback, details) => { callback(await allowRequest(permission, details, { isAppUrl, askMic })); });
   // navigator.permissions.query: chưa hỏi thì coi như được, để getUserMedia gọi tới hộp xin quyền của hệ điều hành.
   ses.setPermissionCheckHandler((_wc, permission, origin) => {
     if (permission !== 'media' || !isAppUrl(origin)) return false;

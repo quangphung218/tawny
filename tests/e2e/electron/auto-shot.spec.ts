@@ -32,8 +32,8 @@ async function open(recording: Record<string, unknown> = {}) {
   const { app, page } = run;
   await app.evaluate(({ desktopCapturer, dialog, nativeImage, session, systemPreferences }) => {
     const g = globalThis as any; g.__windows = ['window:42:0'];
-    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
-    session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => (permission === 'media' ? cb(true) : g.__appPermissions.request(wc, permission, cb, details)));
+    session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => permission === 'media' || g.__appPermissions.check(wc, permission, origin, details));
     dialog.showMessageBoxSync = () => 1;
     (systemPreferences as any).getMediaAccessStatus = () => 'granted';
     const px = nativeImage.createFromBitmap(Buffer.from([255, 0, 0, 255]), { width: 1, height: 1 });
