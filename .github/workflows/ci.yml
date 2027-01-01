@@ -241,8 +241,8 @@ jobs:
 
   # macOS. Pull requests: only the specs and tests of the MACOS list, which cannot run on Linux. Pushes to main: every Electron
   # spec; release.yml accepts a tag only when this run is green, so each release has passed the full suite on macOS.
-  # The full suite takes up to 38 minutes: globalTimeout in playwright.config.ts (55 minutes) stops it before the job timeout.
-  # One job: more macOS jobs would wait longer for a machine. Not a required check (#242): a cancelled or missing macOS runner
+  # Half of the full suite takes about 20 minutes: globalTimeout in playwright.config.ts (55 minutes) stops it before the job timeout.
+  # Not a required check (#242): a cancelled or missing macOS runner
   # would block merges. Specs that need whisper.cpp or diarization models skip themselves.
   e2e-electron-macos:
     needs: changes
@@ -250,6 +250,12 @@ jobs:
     # macos-14 is refused on this repo ("The configuration 'macos-14-arm64-us-xl' is not supported")
     runs-on: macos-15
     timeout-minutes: 65
+    # A push to main runs all Electron specs (35 min in one job, and a release waits for it), so two jobs share them by measured
+    # time. Not more: a job that gets no macOS runner in 15 minutes is cancelled. Pull requests use one job.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '["1/1"]' || '["1/2", "2/2"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -267,6 +273,8 @@ jobs:
       - run: node node_modules/electron/install.js
       - if: github.event_name != 'pull_request'
         run: npm run test:e2e:electron -- --retries=1 $PERF_FILTER
+        env:
+          E2E_SHARD: ${{ matrix.shard }}
       # Pull requests run the MACOS list in two steps. The specs marked `front` need the main window in front of other apps, and an
       # app opened by a second worker takes the focus: they run alone. The second step also runs when the first one is red.
       - if: github.event_name == 'pull_request'
@@ -281,7 +289,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-electron-macos
+          name: playwright-report-electron-macos-${{ strategy.job-index }}
           path: |
             playwright-report*/
             test-results*/
