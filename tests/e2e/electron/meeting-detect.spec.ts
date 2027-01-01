@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { median } from '../work';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, passPrecheck, recordFromHome, settingsOf, waitRecording } from '../recording/helpers';
 import { launchApp, STORE_KEY, todayAt, type Launched, removeTempDir } from './launch';
 
@@ -135,10 +136,16 @@ test('tiếng Việt, tên app dài nhất: chữ theo thiết kế, mọi nút 
 /** Chờ thẻ trượt vào xong: trial chỉ chờ nút đứng yên và bấm được, không bấm */
 const settled = (p: Page) => p.locator('[data-act="rec"]').click({ trial: true });
 test('Ghi lại khi cửa sổ chính ẩn: ghi trong 2 giây', { tag: '@perf' }, async () => {
-  await open({ events: [SPRINT], ready: true, sys: 'mic-tab' }); await hideMain(); await expect.poll(mainVisible).toEqual([false]);
-  micUsers(CHROME); const p = await popup(); await expect(p.locator('.s-sub')).toHaveText('Google Meet · Sprint review'); await settled(p);
-  const t0 = Date.now(); await p.locator('[data-act="rec"]').click(); await expect(timer(p)).toBeVisible({ timeout: 5000 });
-  const took = Date.now() - t0; console.log(`bấm Ghi lại tới khi ghi: ${took} ms`); expect(took).toBeLessThanOrEqual(2000);
+  test.setTimeout(180_000); const ms: number[] = [];
+  // Mỗi lần một app vừa mở, như lần ghi đầu trong ngày
+  for (let i = 0; i < 5; i++) {
+    await run?.close(); await open({ events: [SPRINT], ready: true, sys: 'mic-tab' }); await hideMain(); await expect.poll(mainVisible).toEqual([false]);
+    micUsers(CHROME); const p = await popup(); await expect(p.locator('.s-sub')).toHaveText('Google Meet · Sprint review'); await settled(p);
+    // Từ cú bấm tới khi đồng hồ ghi có trong trang
+    await p.evaluate(() => { const w = window as any; w.__took = new Promise<number>(done => { addEventListener('click', () => { const t0 = performance.now(); const look = new MutationObserver(() => { if (document.querySelector('[data-timer]')) { look.disconnect(); done(performance.now() - t0); } }); look.observe(document.documentElement, { childList: true, subtree: true }); }, { capture: true, once: true }); }); });
+    await p.locator('[data-act="rec"]').click(); await expect(timer(p)).toBeVisible(); ms.push(await p.evaluate(() => (window as any).__took as Promise<number>));
+  }
+  console.log(`bấm Ghi lại tới khi ghi: ${ms.map(Math.round).join(', ')} ms`); expect(median(ms)).toBeLessThanOrEqual(2000);
 });
 
 test('Ghi lại khi cửa sổ chính ẩn: lời thoại hiện ở đúng chỗ thẻ, có tên người nói; app họp tắt micro thì hỏi; Dừng ghi không mở cửa sổ chính', async () => {

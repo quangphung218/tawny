@@ -1,5 +1,9 @@
 import type { Page } from '@playwright/test';
 
+/** Số ở giữa của các lần đo trong test @perf: một lần chậm vì máy không làm test đỏ. Đo bên trong app, không đo bằng expect.poll hay toBeVisible:
+    chúng chỉ kiểm ở 0, 100, 350, 850, 1850 ms, nên số đo nhảy tới mốc kế tiếp. */
+export const median = (ms: number[]) => [...ms].sort((a, b) => a - b)[ms.length >> 1]!;
+
 /* Đếm việc app làm, thay cho đo mili giây: số lời gọi hàm của app (V8 precise coverage). Con số chỉ theo mã và dữ liệu, máy
    nhanh hay chậm cũng như nhau, nên test ở PR dùng nó; test đo mili giây gắn @perf (perf.yml). Việc nằm trong hàm của trình duyệt
    (JSON.stringify cả kho, dựng DOM) không có ở đây: đếm riêng ở test. Không đếm theo khối lệnh

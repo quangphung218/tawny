@@ -178,6 +178,7 @@ describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', ()
     const runs = (j: string) => ci.jobs[j].steps.map((s: any) => s.run || '').join('\n');
     expect(runs('unit')).toMatch(new RegExp(`^npm test -- --shard=\\$\\{\\{ matrix\\.shard \\}\\}/${ci.jobs.unit.strategy.matrix.shard.length}$`, 'm'));
     expect(ci.jobs.unit.strategy.matrix.shard).toEqual(ci.jobs.unit.strategy.matrix.shard.map((_: number, i: number) => i + 1));
+    expect(runs('static')).toContain('npm test -- tests/unit/e2e- tests/unit/ci-workflows.test.ts');
     for (const c of ['typecheck', 'typecheck:strict', 'typecheck:electron']) expect(runs('static')).toMatch(new RegExp(`^npm run ${c}$`, 'm'));
     for (const j of ['static', 'unit']) { expect(ci.jobs[j].if, j).toBeUndefined(); expect(JSON.stringify(ci.jobs[j]), j).not.toContain('continue-on-error'); }
   });
