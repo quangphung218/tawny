@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seedNotes } from '../ai/helpers';
 import {
-  BASE_SETTINGS, CAL_ID, CAL_ON, CAL_TITLE, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, openApp, passPrecheck, recordFromHome, seedCalendarMeeting, settingsOf, waitRecording,
+  BASE_SETTINGS, CAL_ID, CAL_ON, CAL_TITLE, FAKE_MEDIA_ARGS, gate, LLM_READY, mockOllama, openApp, passPrecheck, recordFromHome, seedCalendarMeeting, settingsOf, waitRecording,
 } from '../recording/helpers';
 import { expectLayoutSane, watchConsole } from './guard';
 
 // T104 · Tự phát hiện (docs/spec/ca-kiem-thu.csv PH-04…PH-25) còn thiếu E2E. Giờ đóng băng 13:45, cuộc họp của người dùng lúc 14:00.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
+/** Đếm ngược đã kiểm ở audit/recording.spec.ts (GA-16, GA-19) */
+const NO_COUNT = { recording: { countdown: false } };
 const root = (page: Page) => page.locator('#detect-root');
 const card = (page: Page) => page.locator('#detect-root .detect-card');
 const toastWith = (page: Page, t: string | RegExp) => page.locator('#toast-root .toast', { hasText: t });
@@ -82,7 +84,7 @@ test('PH-10 cuộc họp 14:00 đã có lời thoại: không nhắc', async ({ 
 });
 
 test('PH-11 bắt đầu ghi một ghi chú khác: thẻ đang hiện biến mất, đi qua các màn không có thẻ', async ({ page }) => {
-  await openCalendarCard(page);
+  await openCalendarCard(page, NO_COUNT);
   await expect(card(page)).toBeVisible();
   await recordFromHome(page);
   await expect(root(page)).toBeEmpty();
@@ -94,9 +96,10 @@ test('PH-11 bắt đầu ghi một ghi chú khác: thẻ đang hiện biến m�
 });
 
 test('PH-12 đang xử lý sau khi ghi: thẻ tạm ẩn khi thanh xử lý hiện, xử lý xong thì thẻ hiện lại', async ({ page }) => {
-  await mockOllama(page, 5000);
+  const reply = gate();
+  await mockOllama(page, reply.shut);
   // Cuộc họp trong lịch đặt Không ghi: chưa có thẻ lúc ghi (PH-11 xoá thẻ khi bắt đầu ghi); đổi về Hỏi trong lúc đang xử lý
-  await openCalendarCard(page, { ...LLM_READY, detect: { choices: { calendar: 'never' } } });
+  await openCalendarCard(page, { ...LLM_READY, ...NO_COUNT, detect: { choices: { calendar: 'never' } } });
   await recordFromHome(page);
   await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-action="rec-stop"]').first().click();
@@ -109,6 +112,7 @@ test('PH-12 đang xử lý sau khi ghi: thẻ tạm ẩn khi thanh xử lý hi�
   await page.locator('#sidebar :is(.nav-item, .rail-btn)[href="#/home"]').click();
   await expect(bar).toBeVisible();
   await expect(root(page)).toBeEmpty();
+  reply.open();
   await expect(bar).toHaveCount(0, { timeout: 15_000 });
   await expect(card(page)).toBeVisible();
   await expect(card(page).locator('#detect-title')).toHaveText(`Meeting soon: ${CAL_TITLE}`);
@@ -127,7 +131,7 @@ test('PH-14 Chạy thử với Zoom: thẻ "Zoom đang dùng micro", nhãn Mô p
 });
 
 test('PH-15 thẻ app → Ghi âm: tạo ghi chú mới "Họp Zoom 13:45" và vào luồng ghi âm', async ({ page }) => {
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...NO_COUNT } });
   await simApp(page);
   await card(page).locator('[data-action="detect-rec"]').click();
   await expect(root(page)).toBeEmpty();
@@ -163,7 +167,7 @@ test('PH-18 tắt Hỏi khi có cuộc họp: Chạy thử không có thẻ, bá
 });
 
 test('PH-19 Chạy thử khi đang ghi (nút trong Cài đặt): không có thẻ, báo "Already recording, so no reminder."', async ({ page }) => {
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...NO_COUNT } });
   await recordFromHome(page);
   await page.goto('/#/settings#detect');
   await simApp(page);
@@ -173,7 +177,7 @@ test('PH-19 Chạy thử khi đang ghi (nút trong Cài đặt): không có th�
 
 // Theo CSV (prototype ẩn lệnh này khi đang ghi): bảng ⌘K vẫn có lệnh, chạy thì báo và không có thẻ.
 test('PH-19 Chạy thử từ bảng ⌘K khi đang ghi: không có thẻ, báo "Already recording, so no reminder."', async ({ page }) => {
-  await openApp(page, { settings: BASE_SETTINGS });
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...NO_COUNT } });
   await recordFromHome(page);
   await page.locator('#view').focus();
   await page.keyboard.press('ControlOrMeta+KeyK');

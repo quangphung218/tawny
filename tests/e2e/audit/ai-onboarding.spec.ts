@@ -157,10 +157,10 @@ for (const width of [1100, 700, 390]) {
 for (const p of PROVIDERS) {
   test(`Model AI · ${p.name}: Lưu rồi Summary and Q&A ghi đúng nhà cung cấp, khung app nguyên vẹn`, async ({ page }) => {
     const errs = watchConsole(page);
-    if (isCloud(p.id)) await fakeCloudDesktop(page);
+    if (isCloud(p.id)) await fakeCloudDesktop(page, { delay: 2 });
     await openApp(page, { settings: { detect: { on: false } } });
     await fakeModelEndpoints(page, p);
-    const srv = await fakeServers(page, { delay: 100 });
+    const srv = await fakeServers(page, { delay: 0 });
     await connectPickSave(page, p);
     await expectLayoutSane(page);
 
@@ -172,7 +172,8 @@ for (const p of PROVIDERS) {
 
     await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
     await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
-    await page.locator('[data-form="chat"] button[type="submit"]').click();
+    // Enter: thông báo vừa tóm tắt xong còn nằm trên nút Gửi vài giây
+    await page.keyboard.press('Enter');
     await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`${p.name} · ${p.model}`, { timeout: 10_000 });
     expect(chatCalls(srv).length).toBe(isCloud(p.id) ? 0 : 2);
     if (isCloud(p.id)) expect((await aiChatCalls(page)).map(c => [c.provider, c.model, c.json])).toEqual([[p.id, p.model, true], [p.id, p.model, false]]);

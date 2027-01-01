@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { caretEnd, ID, meeting, openNote, soundReady, stored, tab } from './meeting';
 import { fakeServers, LLM_READY } from '../ai/helpers';
+import { gate } from '../recording/helpers';
 
 /* #351: đang gõ ghi chú hay sửa một dòng lời thoại thì phát, tua, cuộn theo và vẽ lại dải không đụng ô đang gõ (#233: không gỡ node). */
 test.use({ viewport: { width: 1280, height: 820 } });
@@ -55,10 +56,10 @@ test.describe('viết biên bản', () => {
   const state = (page: Page) => page.locator('#sum-state');
   test('đang viết: "Đang viết biên bản…", giờ và Huỷ; ghi chú vẫn thấy, vẫn gõ được; xong thì ⌘Z còn đủ', async ({ page }) => {
     const srv = await fakeServers(page, { failIf: () => true }); await openNote(page, bare(), { settings: LLM_READY }); await page.locator('.toolbar [data-action="enhance"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'fail'); await page.locator('#modal-root [data-action="close-modal"]').first().click();
-    srv.failIf = undefined; srv.delay = 2500; await state(page).locator('[data-action="sum-retry"]').click();
+    const reply = gate(); srv.failIf = undefined; srv.delay = reply.shut; await state(page).locator('[data-action="sum-retry"]').click();
     await expect(state(page)).toHaveAttribute('data-state', 'busy'); await expect(state(page).locator('h2')).toHaveText('Đang viết biên bản…'); await expect(page.locator('#proc-time')).toHaveCount(1); await expect(page.locator('.recbar.is-proc')).toHaveCount(0); await expect(state(page).locator('[data-action="proc-cancel"]')).toBeVisible();
     await area(page).click(); await page.keyboard.press(`${MOD}+End`); await page.keyboard.type(' them mot'); await page.waitForTimeout(300); await page.keyboard.type(' y'); const raw = bare().raw + ' them mot y';
-    await expect(page.locator('.mt-tabs')).toBeVisible({ timeout: 8000 }); await expect(page.locator('.mt-tabs [data-value="mine"]')).toHaveAttribute('aria-selected', 'true'); await expect(state(page)).toBeHidden(); await expect(area(page)).toBeFocused(); await expect(area(page)).toHaveValue(raw);
+    reply.open(); await expect(page.locator('.mt-tabs')).toBeVisible({ timeout: 8000 }); await expect(page.locator('.mt-tabs [data-value="mine"]')).toHaveAttribute('aria-selected', 'true'); await expect(state(page)).toBeHidden(); await expect(area(page)).toBeFocused(); await expect(area(page)).toHaveValue(raw);
     // Màn vẽ lại lúc có biên bản nên phần gõ trước đó là một nhóm riêng: hai lần ⌘Z về đúng chữ ban đầu, không mất phần nào
     await page.keyboard.type(' nua'); await page.keyboard.press(`${MOD}+z`); await expect(area(page)).toHaveValue(raw); await page.keyboard.press(`${MOD}+z`); await expect(area(page)).toHaveValue(bare().raw);
   });
@@ -75,19 +76,22 @@ test.describe('viết biên bản', () => {
   for (const [name, p] of Object.entries(places)) test(`đang gõ ở ${name} thì biên bản xong: đủ chữ, con trỏ ở nguyên, không phím nào thành phím tắt`, async ({ page }) => {
     const srv = await fakeServers(page, { failIf: () => true }); const note = bare(); await openNote(page, note, { settings: LLM_READY, notes: [note, meeting({ id: 'n-2', title: 'Khác' })] });
     await page.locator('.toolbar [data-action="enhance"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'fail'); await page.locator('#modal-root [data-action="close-modal"]').first().click();
-    srv.failIf = undefined; srv.delay = 3500; await state(page).locator('[data-action="sum-retry"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'busy');
+    const reply = gate(); srv.failIf = undefined; srv.delay = reply.shut; await state(page).locator('[data-action="sum-retry"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'busy');
     await p.open(page); const box = page.locator(p.box); await expect(box).toBeFocused(); if (p.box === '#notes-area') await page.keyboard.press(`${MOD}+End`); else if (p.box.startsWith('.t-text')) await caretEnd(page);
     const text = () => box.evaluate(e => (e as HTMLInputElement).value ?? e.textContent!); const was = await text();
-    await page.keyboard.type(SAID, { delay: 150 }); // 6 giây: biên bản xong ở giữa
-    expect((await stored(page)).enhanced).toBeTruthy(); await expect(box).toBeFocused(); expect(await text()).toBe(was + SAID);
+    // Server trả lời giữa lúc đang gõ; gõ tiếp, không nghỉ, tới khi biên bản đã vào ghi chú rồi gõ nốt
+    let n = 0; const key = () => page.keyboard.type(SAID[n++]!, { delay: 30 }); while (n < 8) await key(); reply.open();
+    while (!(await stored(page)).enhanced) { expect(n, 'biên bản xong trước khi gõ hết').toBeLessThan(SAID.length - 8); await key(); }
+    while (n < SAID.length) await key();
+    await expect(box).toBeFocused(); expect(await text()).toBe(was + SAID);
     await expect(page.locator(`.mt-tabs [data-value="${p.tab}"]`)).toHaveAttribute('aria-selected', 'true'); expect(new URL(page.url()).hash).toBe('#/note/' + ID); if (p.kept) await expect.poll(() => p.kept!(page)).toBe(was + SAID);
   });
   test('đang đọc Lời thoại của ghi chú khác thì biên bản xong: màn đang đọc giữ nguyên', async ({ page }) => {
     const srv = await fakeServers(page, { failIf: () => true }); const note = bare(); await openNote(page, note, { settings: LLM_READY, notes: [note, meeting({ id: 'n-2', title: 'Khác' })] });
     await page.locator('.toolbar [data-action="enhance"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'fail'); await page.locator('#modal-root [data-action="close-modal"]').first().click();
-    srv.failIf = undefined; srv.delay = 2500; await state(page).locator('[data-action="sum-retry"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'busy');
+    const reply = gate(); srv.failIf = undefined; srv.delay = reply.shut; await state(page).locator('[data-action="sum-retry"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'busy');
     await page.goto('/#/note/n-2'); await tab(page, 'side'); await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'side');
-    await expect.poll(async () => !!(await stored(page)).enhanced, { timeout: 10_000 }).toBe(true); await page.waitForTimeout(300); await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'side');
+    reply.open(); await expect.poll(async () => !!(await stored(page)).enhanced, { timeout: 10_000 }).toBe(true); await page.waitForTimeout(300); await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'side');
     // Mở lại ghi chú vừa xong: thấy Biên bản
     await page.goto('/#/note/' + ID); await expect(page.locator('.mt-tabs [data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true');
   });
@@ -95,7 +99,7 @@ test.describe('viết biên bản', () => {
     const srv = await fakeServers(page, { down: true }); await openNote(page, bare(), { settings: LLM_READY }); await page.locator('.toolbar [data-action="enhance"]').click(); await expect(page.locator('#modal-root .modal')).toBeVisible(); await page.locator('#modal-root [data-action="close-modal"]').first().click();
     await expect(state(page).locator('h2')).toHaveText('Chưa viết được biên bản'); expect((await stored(page)).sumFail).toBe(true); await expect(page.locator('.toolbar [data-action="enhance"]:visible')).toHaveCount(0); await expect(area(page)).toBeVisible();
     await page.reload(); await expect(state(page)).toHaveAttribute('data-state', 'fail'); // mở lại app vẫn biết
-    srv.down = false; srv.delay = 4000; await state(page).locator('[data-action="sum-retry"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'busy'); await state(page).locator('[data-action="proc-cancel"]').click(); await expect(state(page)).toBeHidden(); await expect(page.locator('.toolbar [data-action="enhance"]')).toBeVisible(); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+    srv.down = false; srv.delay = gate().shut; await state(page).locator('[data-action="sum-retry"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'busy'); await state(page).locator('[data-action="proc-cancel"]').click(); await expect(state(page)).toBeHidden(); await expect(page.locator('.toolbar [data-action="enhance"]')).toBeVisible(); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
     srv.down = true; await page.locator('.toolbar [data-action="enhance"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'fail'); await page.locator('#modal-root [data-action="close-modal"]').first().click();
     await state(page).locator('[data-action="sum-local"]').click(); await expect(page.locator('.enhanced')).toBeVisible(); expect((await stored(page)).sumFail).toBeUndefined(); expect(ID).toBeTruthy();
   });

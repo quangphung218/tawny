@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BASE_SETTINGS, noteOf, openApp, settingsOf, STORE_KEY, waitRecording } from './helpers';
-import { fakeTalk, loud, say, startLive } from './live-helpers';
+import { BASE_SETTINGS, noteOf, openApp, settingsOf, skipToRecording, STORE_KEY, watchFile } from './helpers';
+import { fakeTalk, heardAll, loud, say, startLive, stay, still } from './live-helpers';
 import { openSide } from '../side-tab';
 
 /* #329, vòng review 1 của PR #346: bắt đầu ghi và làm việc lúc đang ghi không làm mất chữ, focus hay nút nào. */
@@ -14,7 +14,7 @@ async function openNote(page: Page, countdown = false) {
   await page.context().grantPermissions(['microphone']); await fakeTalk(page);
   await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, autoEnhance: false, recording: { source: 'mic', countdown, precheck: false, noise: false, echo: false, agc: false }, privacy: { cloudSpeech: 'always' } } });
   await page.evaluate(([k, n]) => { const s = JSON.parse(localStorage.getItem(k) as string); s.notes.unshift(n); localStorage.setItem(k, JSON.stringify(s)); }, [STORE_KEY, NOTE] as const);
-  await page.reload(); await page.goto('/#/note/' + ID); await expect(page.locator('#note-title-input')).toHaveValue('Họp nhóm');
+  await page.reload(); await page.goto('/#/note/' + ID); await expect(page.locator('#note-title-input')).toHaveValue('Họp nhóm'); await watchFile(page);
 }
 /** Bắt đầu ghi mà focus vẫn ở ô đang gõ, như menu của app, menubar và phím tắt toàn máy trên bản desktop */
 const startKeepingFocus = (page: Page) => page.evaluate(id => { const b = document.createElement('button'); b.dataset.action = 'rec-start'; b.dataset.note = id; document.querySelector('#view .screen')!.append(b); b.click(); b.remove(); }, ID);
@@ -41,8 +41,8 @@ const FIELDS: { name: string; open: (page: Page) => Promise<void>; kept: (page: 
 ];
 for (const countdown of [false, true]) for (const f of FIELDS) {
   test(`gõ dở ở ${f.name}, bắt đầu ghi${countdown ? ' có đếm ngược' : ''}, gõ tiếp "mrn": vẫn ghi, chữ gõ tiếp vào ô ghi chú, chữ gõ dở còn sau khi dừng`, async ({ page }) => {
-    await openNote(page, countdown); await f.open(page); await startKeepingFocus(page); await waitRecording(page); await loud(page, 'mic', true);
-    await expect(page.locator('#notes-area')).toBeFocused(); await page.keyboard.type('mrn'); await page.waitForTimeout(1200);
+    await openNote(page, countdown); await f.open(page); await startKeepingFocus(page); await skipToRecording(page); await loud(page, 'mic', true);
+    await expect(page.locator('#notes-area')).toBeFocused(); await page.keyboard.type('mrn'); await page.clock.runFor(1200);
     await stillRecording(page); await expect(page.locator('#notes-area')).toHaveValue('Ghi chú tay.mrn');
     await page.locator('.rec-stop').click(); await expect(page.locator('.editor.rl')).toHaveCount(0);
     await page.locator('#modal-root [role="dialog"]').waitFor(); await page.keyboard.press('Escape'); await expect(page.locator('#modal-root [role="dialog"]')).toHaveCount(0); // hộp Xem lại bản ghi
@@ -51,11 +51,11 @@ for (const countdown of [false, true]) for (const f of FIELDS) {
 }
 test('360×560: đang gõ câu hỏi thì bắt đầu ghi: sang tab ghi chú, gõ tiếp ở ô ghi chú', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 560 }); await openNote(page); await page.keyboard.press('c'); await page.locator('#chat-input').fill('Ai chốt?');
-  await startKeepingFocus(page); await waitRecording(page); await expect(page.locator('#notes-area')).toBeVisible(); await expect(page.locator('#notes-area')).toBeFocused();
+  await startKeepingFocus(page); await skipToRecording(page); await expect(page.locator('#notes-area')).toBeVisible(); await expect(page.locator('#notes-area')).toBeFocused();
 });
 test('đang gõ ghi chú tay thì bắt đầu ghi: con trỏ ở nguyên chỗ', async ({ page }) => {
   await openNote(page); await page.locator('.mt-tabs [data-value="mine"]').click(); const area = page.locator('#notes-area'); await area.click(); await page.keyboard.press('ControlOrMeta+Home'); await area.evaluate((a: HTMLTextAreaElement) => a.setSelectionRange(3, 3));
-  await startKeepingFocus(page); await waitRecording(page); await expect(area).toBeFocused(); await page.keyboard.type('X'); await expect(area).toHaveValue('GhiX chú tay.');
+  await startKeepingFocus(page); await skipToRecording(page); await expect(area).toBeFocused(); await page.keyboard.type('X'); await expect(area).toHaveValue('GhiX chú tay.');
 });
 test('câu hỏi gửi rồi thì không hiện lại', async ({ page }) => {
   await openNote(page); await openSide(page); await page.locator('[data-action="toggle-chat"]').first().click(); await page.locator('#chat-input').fill('Ai chốt?'); await page.keyboard.press('Enter');
@@ -68,7 +68,7 @@ test('câu hỏi gửi rồi thì không hiện lại', async ({ page }) => {
 const inside = (page: Page, sel: string) => page.evaluate(s => { const b = document.querySelector(s)!.getBoundingClientRect(); return b.height > 0 && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight; }, sel);
 for (const [w, h] of [[1280, 820], [360, 560]] as const) {
   test(`${w}×${h}: người khác im quá một phút, ở màn khác vẫn thấy dòng nhắc`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: h }); await startLive(page, { both: true }); await loud(page, 'mic', true);
+    await page.setViewportSize({ width: w, height: h }); await startLive(page, { both: true }); await loud(page, 'mic', true); await heardAll(page, true);
     await page.evaluate(() => { location.hash = '#/home'; }); await page.clock.runFor(66_000);
     await expect(page.locator('#recbar-root [data-other-warn]')).toBeVisible(); expect(await inside(page, '#recbar-root [data-other-warn]')).toBe(true);
     expect(await inside(page, '#recbar-root [data-action="other-warn-close"]')).toBe(true);
@@ -105,12 +105,12 @@ test('menu "+" khi đang ghi: Tìm và Sao chép lời thoại, chỉ khi đã c
 
 for (const [w, h] of [[1280, 820], [900, 700], [360, 560]] as const) {
   test(`${w}×${h}: đang đọc lại, thông báo và thẻ họp không che dải Về câu đang nói`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: h }); await startLive(page); await say(page, ...Array.from({ length: 60 }, (_, i) => `Câu ${i + 1}.`)); await page.waitForTimeout(1700);
+    await page.setViewportSize({ width: w, height: h }); await startLive(page); await say(page, ...Array.from({ length: 60 }, (_, i) => `Câu ${i + 1}.`)); await stay(page);
     const b = (await page.locator('.rl-talk').boundingBox())!; await page.mouse.move(b.x + b.width / 3, b.y + b.height * .3); await page.mouse.wheel(0, -600); await expect(page.locator('.rl.is-reading')).toBeVisible();
     const gap = () => page.evaluate(() => { const s = document.querySelector('.rl-strip')!.getBoundingClientRect(); return [...document.querySelectorAll('.toast, .detect-card')].map(e => Math.round(s.top - e.getBoundingClientRect().bottom)); });
-    await page.keyboard.press('m'); await expect(page.locator('.toast').first()).toBeVisible(); await page.waitForTimeout(400);
+    await page.keyboard.press('m'); await expect(page.locator('.toast').first()).toBeVisible(); await still(page);
     let g = await gap(); expect(g.length).toBeGreaterThan(0); expect(Math.min(...g)).toBeGreaterThanOrEqual(0);
-    await page.evaluate(() => { document.querySelector('.detect-root')!.innerHTML = '<div class="detect-card"><strong>Meeting</strong><p>Zoom</p></div>'; }); await page.waitForTimeout(400); g = await gap(); expect(Math.min(...g)).toBeGreaterThanOrEqual(0);
+    await page.evaluate(() => { document.querySelector('.detect-root')!.innerHTML = '<div class="detect-card"><strong>Meeting</strong><p>Zoom</p></div>'; }); await still(page); g = await gap(); expect(Math.min(...g)).toBeGreaterThanOrEqual(0);
   });
 }
 test('câu hỏi gõ dở của ghi chú này không sang ghi chú khác', async ({ page }) => {

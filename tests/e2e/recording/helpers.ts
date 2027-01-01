@@ -168,12 +168,28 @@ export async function waitRecording(page: Page) {
   await expect(page.locator('.countdown')).toHaveCount(0);
 }
 /** Trang chủ › Ghi âm ngay, qua hộp kiểm tra (lần đầu), chờ bắt đầu ghi. Trả về id ghi chú mới. */
-export async function recordFromHome(page: Page, { precheck = true } = {}) {
+export async function recordFromHome(page: Page, { precheck = true, started = waitRecording } = {}) {
+  if (started === skipToRecording) await watchFile(page);
   await page.locator('[data-action="new-rec"]').first().click();
   await expect(page).toHaveURL(/#\/note\/n-/);
   if (precheck) await passPrecheck(page);
-  await waitRecording(page);
+  await started(page);
   return currentNoteId(page);
+}
+/** Gọi trước khi bắt đầu ghi, nếu sau đó tua đồng hồ của trang: file ghi là âm thanh thật, tua không làm nó dài ra. Một MediaRecorder thứ hai nghe cùng luồng;
+    nó có dữ liệu thì bản ghi của app cũng có, dừng lúc này không ra file rỗng. skipToRecording chờ tới lúc đó. */
+export const watchFile = (page: Page) => page.evaluate(() => {
+  const w = window as any; if (w.__file) return; w.__file = { ready: true }; const start = MediaRecorder.prototype.start;
+  MediaRecorder.prototype.start = function (ms?: number) {
+    start.call(this, ms); w.__file.ready = false; const probe = new MediaRecorder(this.stream, { mimeType: this.mimeType });
+    probe.ondataavailable = e => { if (e.data.size && !w.__file.ready) { w.__file.ready = true; probe.stop(); } }; start.call(probe, 50);
+  };
+});
+/** Ca dùng clock 'flow': tua đồng hồ của trang qua lúc app đo mức micro và đếm ngược, tới khi đang ghi */
+export async function skipToRecording(page: Page) {
+  const stop = page.locator('[data-action="rec-stop"]').first();
+  await expect(async () => { if (!(await stop.isVisible())) await page.clock.runFor(300); expect(await stop.isVisible()).toBe(true); }).toPass({ intervals: [20], timeout: 15_000 });
+  await expect(page.locator('.countdown')).toHaveCount(0); await page.waitForFunction(() => (window as any).__file?.ready ?? true);
 }
 /** Chờ đồng hồ ghi tới ít nhất `sec` giây */
 export async function recordFor(page: Page, sec: number) {
@@ -233,7 +249,11 @@ export async function watchProcBar(page: Page) {
 
 /* ---------- Server chạy trên máy giả lập ---------- */
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
-const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
+/** Server giả trả lời sau chừng này ms, hoặc khi test bảo (gate) */
+export type Wait = number | Promise<void>;
+export const pause = (wait: Wait) => (typeof wait === 'number' ? new Promise<void>(r => setTimeout(r, wait)) : wait);
+/** Cửa của server giả: request chờ ở `shut` tới khi test gọi open() */
+export function gate() { let open!: () => void; const shut = new Promise<void>(r => { open = r; }); return { shut, open }; }
 async function preflight(route: Route) { if (route.request().method() !== 'OPTIONS') return false; await route.fulfill({ status: 204, headers: CORS }); return true; }
 
 export const WHISPER_SEGMENTS = [
@@ -241,7 +261,7 @@ export const WHISPER_SEGMENTS = [
   { start: 2, end: 4, text: 'Hôm nay mình chốt phương án hai.' },
 ];
 /** whisper.cpp: POST /inference trả verbose_json sau `delay` ms, có language_probabilities như server thật (#363). Trả mảng để đếm số lần gọi. replies: câu trả lời riêng của từng lần gọi */
-export async function mockWhisper(page: Page, delay = 1500, replies: (typeof WHISPER_SEGMENTS)[] = []) {
+export async function mockWhisper(page: Page, delay: Wait = 1500, replies: (typeof WHISPER_SEGMENTS)[] = []) {
   const calls: string[] = [];
   await page.route('http://127.0.0.1:17821/**', async route => {
     if (await preflight(route)) return;
@@ -253,7 +273,7 @@ export async function mockWhisper(page: Page, delay = 1500, replies: (typeof WHI
 }
 export const SUMMARY = { tong_quan: 'Nhóm chốt phương án hai.', diem_chinh: ['[00:02] Chốt phương án hai'], quyet_dinh: ['Dùng phương án hai'], viec_can_lam: [{ viec: 'Gửi kế hoạch chi tiết', nguoi: '', han: 'thứ Tư' }], cau_hoi: [] };
 /** Ollama: POST /api/chat trả stream NDJSON chứa JSON tóm tắt sau `delay` ms */
-export async function mockOllama(page: Page, delay = 1500) {
+export async function mockOllama(page: Page, delay: Wait = 1500) {
   const calls: string[] = [];
   await page.route(OLLAMA_URL + '/**', async route => {
     if (await preflight(route)) return;

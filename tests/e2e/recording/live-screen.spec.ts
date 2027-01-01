@@ -1,16 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import { noteOf, settingsOf } from './helpers';
-import { loud, say, startLive } from './live-helpers';
+import { heardAll, loud, say, startLive, stay, still } from './live-helpers';
 
 /* #329: màn đang ghi trên trình duyệt thật, theo các mục nghiệm thu của issue. Phần không cần layout: tests/unit/live-stage.test.ts.
-   Lời thoại và âm thanh do test phát (live-helpers.ts). */
-const STAY = 1700; // mỗi câu đứng ở vùng lớn 1,5 giây
+   Lời thoại và âm thanh do test phát (live-helpers.ts). Giờ của app là page.clock: chờ bao lâu thì tua bấy nhiêu, chỉ âm thanh chạy theo giờ thật.
+   Hai bên nói qua lại nhanh (check 4): luật 1,2 giây ở tests/unit/voices.test.ts, trên trình duyệt ở live-voices.spec.ts. */
 const LONG = Array.from({ length: 300 }, (_, i) => `Câu số ${i + 1} của cuộc họp.`);
 const big = (page: Page) => page.locator('.rl-say');
 const reading = (page: Page) => page.locator('.editor.rl.is-reading');
 const box = async (page: Page, sel: string) => { const b = (await page.locator(sel).boundingBox())!; return [b.x, b.y, b.width, b.height].map(Math.round); };
 /** Lăn chuột giữa khung lời thoại */
 async function wheel(page: Page, dy: number) { const b = (await page.locator('.rl-talk').boundingBox())!; await page.mouse.move(b.x + b.width / 3, b.y + b.height * .3); await page.mouse.wheel(0, dy); }
+/** Chờ khung lời thoại cuộn xong: hai lần đọc liền nhau cùng một chỗ, khác chỗ cũ */
+async function scrolled(page: Page, from?: unknown) {
+  let was = ''; await expect.poll(async () => { const now = JSON.stringify(await firstSeen(page)); const same = now === was && now !== JSON.stringify(from); was = now; return same; }, { intervals: [60] }).toBe(true); return JSON.parse(was);
+}
 /** Dòng đầu tiên thấy được trong khung, và vị trí của nó */
 const firstSeen = (page: Page) => page.evaluate(() => {
   const b = document.querySelector('#transcript-body')!.getBoundingClientRect(); const l = [...document.querySelectorAll('#transcript-list .t-line[data-i]')].find(x => x.getBoundingClientRect().bottom > b.top + 1)!;
@@ -45,43 +49,32 @@ test('nhãn và sóng theo tiếng, trước khi có chữ; câu cuối ở lạ
   await expect.poll(async () => { const w = await waveInk(page); return w.them > 0 && w.me === 0; }).toBe(true);
   await expect(big(page)).toHaveText('Listening…');
   await say(page, 'Tuần này mình chốt lịch nhé.'); await expect(big(page)).toHaveText('Tuần này mình chốt lịch nhé.');
-  await loud(page, 'sys', false); await page.waitForTimeout(2500); await expect(big(page)).toHaveText('Tuần này mình chốt lịch nhé.');
+  await loud(page, 'sys', false); await heardAll(page, false); await page.clock.runFor(2500); await expect(big(page)).toHaveText('Tuần này mình chốt lịch nhé.');
   // Im lặng: không vẽ khung nào
-  const shot = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('.rl-wave')!.toDataURL()); const a = await shot(); await page.waitForTimeout(1200); expect(await shot()).toBe(a);
+  const shot = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('.rl-wave')!.toDataURL()); const a = await shot(); await page.clock.runFor(1200); expect(await shot()).toBe(a);
   // Cả hai cùng nói: nửa trên là người khác, nửa dưới là bạn
   await loud(page, 'sys', true); await loud(page, 'mic', true); await expect(page.locator('#rl-label')).toHaveText('You and others are speaking'); await expect.poll(async () => { const w = await waveInk(page); return w.them > 0 && w.me > 0; }).toBe(true);
 });
 
-test('hai bên nói qua lại 0,5 giây một lần trong 20 giây: nhãn đổi nhiều nhất 1,2 giây một lần, vùng lớn không đổi (check 4)', async ({ page }) => {
-  test.setTimeout(60_000);
-  await startLive(page, { both: true }); await say(page, 'Câu đang đứng.'); await watchLabel(page);
-  await page.evaluate(() => { const w = window as any; w.__big = 0; new MutationObserver(() => w.__big++).observe(document.querySelector('.rl-say')!, { childList: true, characterData: true, subtree: true }); });
-  for (let i = 0; i < 40; i++) { await page.evaluate(k => { const w = window as any; w.__loud('mic', k % 2 === 0); w.__loud('sys', k % 2 === 1); }, i); await page.waitForTimeout(500); }
-  const { who, changes } = await page.evaluate(() => ({ who: (window as any).__who as [number, string][], changes: (window as any).__big as number }));
-  expect(who.length).toBeGreaterThan(3); expect(changes).toBe(0);
-  const gaps = who.slice(1).map((x, i) => x[0] - who[i]![0]); expect(Math.min(...gaps)).toBeGreaterThan(1100);
-});
-
 for (const [w, h] of [[1280, 820], [900, 700], [360, 560]] as const) {
   test(`${w}×${h}: 300 câu, phần các câu trước bám cuối; đọc lại giữ chỗ khi có câu mới; bấm dải thì về (check 5)`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: h }); await startLive(page); await say(page, ...LONG); await page.waitForTimeout(STAY);
-    await expect(big(page)).toHaveText(LONG[299]!); expect(await seen(page, LONG[298]!)).toBe(true); expect(await seen(page, LONG[299]!)).toBe(false);
+    await page.setViewportSize({ width: w, height: h }); await startLive(page); await say(page, ...LONG); await stay(page);
+    await expect(big(page)).toHaveText(LONG[299]!); await expect.poll(() => seen(page, LONG[298]!)).toBe(true); expect(await seen(page, LONG[299]!)).toBe(false);
     await wheel(page, -300); await expect(reading(page)).toBeVisible(); await expect(big(page)).toBeHidden();
-    await wheel(page, -900); await page.waitForTimeout(300);
-    const was = await firstSeen(page); await say(page, ...Array.from({ length: 10 }, (_, i) => `Câu mới ${i + 1}.`)); await page.waitForTimeout(STAY);
+    const at = await scrolled(page); await wheel(page, -900); const was = await scrolled(page, at); await say(page, ...Array.from({ length: 10 }, (_, i) => `Câu mới ${i + 1}.`)); await stay(page);
     expect(await firstSeen(page)).toEqual(was); await expect(page.locator('.rl-strip-text')).toHaveText('Câu mới 10.');
-    await page.locator('.rl-strip').click(); await expect(reading(page)).toHaveCount(0); await expect(big(page)).toHaveText('Câu mới 10.'); expect(await seen(page, 'Câu mới 9.')).toBe(true);
+    await page.locator('.rl-strip').click(); await expect(reading(page)).toHaveCount(0); await expect(big(page)).toHaveText('Câu mới 10.'); await expect.poll(() => seen(page, 'Câu mới 9.')).toBe(true);
     // Cuộn lên rồi cuộn tới cuối cũng về
     await wheel(page, -400); await expect(reading(page)).toBeVisible(); await wheel(page, 4000); await expect(reading(page)).toHaveCount(0);
   });
 
   test(`${w}×${h}: đang đọc lại mà bản dịch tới cho các dòng phía trên khung: dòng đang nhìn không dời (#287)`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: h }); await startLive(page); await say(page, ...LONG.slice(0, 60)); await page.waitForTimeout(STAY);
+    await page.setViewportSize({ width: w, height: h }); await startLive(page); await say(page, ...LONG.slice(0, 60)); await stay(page);
     // Ghi hai kênh cần bản desktop: thêm đúng phần tử mà tLine vẽ, rồi điền chữ như stageTranslated
     await page.evaluate(() => document.querySelectorAll('#transcript-list .t-line .t-text').forEach(x => { const s = document.createElement('span'); s.className = 't-tr'; x.after(s); }));
-    await wheel(page, -300); await expect(reading(page)).toBeVisible(); await wheel(page, -500); await page.waitForTimeout(300); const was = await firstSeen(page);
+    await wheel(page, -300); await expect(reading(page)).toBeVisible(); const at = await scrolled(page); await wheel(page, -500); const was = await scrolled(page, at);
     const filled = await page.evaluate(() => { const top = document.querySelector('#transcript-body')!.getBoundingClientRect().top; const l = [...document.querySelectorAll('#transcript-list .t-line')].filter(x => x.getBoundingClientRect().bottom < top && x.querySelector('.t-tr')); l.slice(-5).forEach(x => { x.querySelector('.t-tr')!.textContent = 'Bản dịch vừa tới của câu này.'; }); return l.slice(-5).map(x => (x.querySelector('.t-tr') as HTMLElement).offsetHeight); });
-    expect(filled).toHaveLength(5); expect(Math.min(...filled)).toBeGreaterThan(10); await page.waitForTimeout(200); expect(await firstSeen(page)).toEqual(was);
+    expect(filled).toHaveLength(5); expect(Math.min(...filled)).toBeGreaterThan(10); expect(await scrolled(page)).toEqual(was);
   });
 
   test(`${w}×${h}: không cuộn ngang, không nút nào bị cắt; thông báo và thẻ họp không che nút Dừng`, async ({ page }) => {
@@ -95,31 +88,31 @@ for (const [w, h] of [[1280, 820], [900, 700], [360, 560]] as const) {
 }
 
 test('3 câu, chưa có gì để cuộn: ↑ vẫn mở đọc lại và không tự đóng; ↓ qua câu cuối thì về', async ({ page }) => {
-  await startLive(page); await say(page, 'Một.', 'Hai.', 'Ba.'); await page.waitForTimeout(STAY);
-  await page.locator('.rl-now').focus(); await page.keyboard.press('ArrowUp'); await page.waitForTimeout(700); await expect(reading(page)).toBeVisible();
+  await startLive(page); await say(page, 'Một.', 'Hai.', 'Ba.'); await stay(page);
+  await page.locator('.rl-now').focus(); await page.keyboard.press('ArrowUp'); await scrolled(page); await page.clock.runFor(700); await expect(reading(page)).toBeVisible();
   await expect(page.locator('.t-line:focus .t-text')).toHaveText('Ba.'); await page.keyboard.press('ArrowUp'); await expect(page.locator('.t-line:focus .t-text')).toHaveText('Hai.');
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await expect(reading(page)).toHaveCount(0); await expect(page.locator('.rl-now')).toBeFocused();
 });
 
 for (const [w, h] of [[1280, 820], [360, 560]] as const) for (const i of [20, 60]) {
   test(`${w}×${h}: từ màn khác mở kết quả tìm vào ghi chú đang ghi: câu ${i}/60 trong khung, có focus, đứng yên khi có câu mới (#74)`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: h }); const id = await startLive(page); await say(page, ...LONG.slice(0, 60)); await page.waitForTimeout(STAY);
+    await page.setViewportSize({ width: w, height: h }); const id = await startLive(page); await say(page, ...LONG.slice(0, 60)); await stay(page);
     await page.evaluate(() => { location.hash = '#/'; }); await expect(page.locator('.rl')).toHaveCount(0);
     await page.evaluate(([n, q]) => { location.hash = `#/note/${n}?q=${encodeURIComponent(q!)}`; }, [id, `số ${i} của`]);
-    const want = LONG[i - 1]!; await expect(page.locator('.t-line:focus .t-text')).toHaveText(want); await page.waitForTimeout(700); expect(await seen(page, want)).toBe(true);
-    await say(page, 'Câu mới.'); await page.waitForTimeout(STAY); expect(await seen(page, want)).toBe(true); await expect(page.locator('.t-line:focus .t-text')).toHaveText(want);
+    const want = LONG[i - 1]!; await expect(page.locator('.t-line:focus .t-text')).toHaveText(want); await page.clock.runFor(700); await scrolled(page); expect(await seen(page, want)).toBe(true);
+    await say(page, 'Câu mới.'); await stay(page); expect(await seen(page, want)).toBe(true); await expect(page.locator('.t-line:focus .t-text')).toHaveText(want);
   });
 }
 
 test('chọn chữ qua hai câu còn nguyên khi có câu mới, ⌘C chép đúng; sao chép và đánh dấu một câu (check 6)', async ({ page }) => {
   await page.context().grantPermissions(['microphone', 'clipboard-read', 'clipboard-write']);
   await startLive(page); await page.context().grantPermissions(['microphone', 'clipboard-read', 'clipboard-write']);
-  await say(page, ...LONG.slice(0, 40)); await page.waitForTimeout(STAY); await wheel(page, -500); await expect(reading(page)).toBeVisible(); await page.waitForTimeout(700);
+  await say(page, ...LONG.slice(0, 40)); await stay(page); await wheel(page, -500); await expect(reading(page)).toBeVisible(); await scrolled(page); await page.clock.runFor(700);
   const mid = page.locator('.t-line .t-text', { hasText: 'Câu số 30 ' }); const next = page.locator('.t-line .t-text', { hasText: 'Câu số 31 ' }); await mid.scrollIntoViewIfNeeded();
   const a = (await mid.boundingBox())!; const b = (await next.boundingBox())!;
   await page.mouse.move(a.x + 1, a.y + 12); await page.mouse.down(); await page.mouse.move(b.x + b.width - 2, b.y + 14, { steps: 6 }); await page.mouse.up();
   const picked = () => page.evaluate(() => getSelection()!.toString()); const was = await picked(); expect(was).toContain('30'); expect(was).toContain('31');
-  await say(page, 'Mới một.', 'Mới hai.'); await page.waitForTimeout(STAY); expect(await picked()).toBe(was); await expect(reading(page)).toBeVisible();
+  await say(page, 'Mới một.', 'Mới hai.'); await stay(page); expect(await picked()).toBe(was); await expect(reading(page)).toBeVisible();
   await page.keyboard.press('ControlOrMeta+c'); const clip = () => page.evaluate(() => navigator.clipboard.readText()); expect(await clip()).toContain('31');
   const row = page.locator('.t-line', { hasText: 'Câu số 30 ' }); await row.hover(); await row.locator('[data-action="rl-copy"]').click(); await expect.poll(clip).toBe(LONG[29]!);
   await row.hover(); await row.locator('[data-action="rl-mark"]').click(); await expect(row).toHaveClass(/is-marked/);
@@ -130,11 +123,11 @@ const SENT = { 50: 'Ngày mai mình gửi lịch họp mới cho cả nhóm nhé
 for (const theme of ['light', 'dark']) test(`câu 50, 110, 150 chữ ở ba cỡ cửa sổ, ${theme}: không cắt chữ, ghi chú và thanh ghi không dời; độ tương phản đủ (check 7, 12)`, async ({ page }) => {
   test.setTimeout(60_000); await startLive(page, { both: true, settings: { theme } }); const sizes: Record<string, number[]> = {};
   for (const [w, h] of [[1280, 820], [900, 700], [360, 560]] as const) {
-    await page.setViewportSize({ width: w, height: h }); const still = [await box(page, '.rl-notes'), await box(page, '.rec-toolbar')]; sizes[w] = [];
+    await page.setViewportSize({ width: w, height: h }); const fixed = [await box(page, '.rl-notes'), await box(page, '.rec-toolbar')]; sizes[w] = [];
     for (const text of Object.values(SENT)) {
-      await say(page, text); await expect(big(page)).toHaveText(text); await page.waitForTimeout(400);
+      await say(page, text); await expect(big(page)).toHaveText(text); await still(page);
       const fit = await page.evaluate(() => { const p = document.querySelector<HTMLElement>('.rl-say')!; const s = p.firstElementChild!.getBoundingClientRect(); const n = document.querySelector('.rl-now')!.getBoundingClientRect(); const bar = document.querySelector('.rec-toolbar')!.getBoundingClientRect(); return { size: parseFloat(getComputedStyle(p).fontSize), cut: p.scrollWidth > p.clientWidth || s.right > n.right + 1 || s.bottom > Math.min(n.bottom, bar.top) + 1, long: p.classList.contains('is-long') }; });
-      expect(fit).toMatchObject({ cut: false, long: false }); sizes[w]!.push(fit.size); expect([await box(page, '.rl-notes'), await box(page, '.rec-toolbar')]).toEqual(still); await page.waitForTimeout(1200);
+      expect(fit).toMatchObject({ cut: false, long: false }); sizes[w]!.push(fit.size); expect([await box(page, '.rl-notes'), await box(page, '.rec-toolbar')]).toEqual(fixed); await stay(page);
     }
   }
   // Cỡ theo issue; câu không vừa thì xuống một bậc
@@ -150,7 +143,7 @@ for (const theme of ['light', 'dark']) test(`câu 50, 110, 150 chữ ở ba cỡ
 });
 
 test('câu rất dài: cỡ nhỏ nhất, hiện các dòng cuối, không có nửa dòng', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 560 }); await startLive(page); await say(page, (SENT[150] + ' ').repeat(4) + 'Hết câu.'); await expect(big(page)).toHaveClass(/is-long/); await page.waitForTimeout(400);
+  await page.setViewportSize({ width: 360, height: 560 }); await startLive(page); await say(page, (SENT[150] + ' ').repeat(4) + 'Hết câu.'); await expect(big(page)).toHaveClass(/is-long/); await still(page);
   const r = await page.evaluate(() => { const p = document.querySelector<HTMLElement>('.rl-say')!; return { under: p.getBoundingClientRect().bottom - document.querySelector('.rl-now')!.getBoundingClientRect().bottom, lines: p.clientHeight / parseFloat(getComputedStyle(p).lineHeight), end: Math.abs(p.getBoundingClientRect().bottom - p.firstElementChild!.getBoundingClientRect().bottom) }; });
   expect(Math.abs(r.lines - Math.round(r.lines))).toBeLessThan(.05); expect(r.end).toBeLessThan(1.5); expect(r.under).toBeLessThanOrEqual(0);
 });
@@ -174,8 +167,9 @@ test('gõ 5 dòng trong lúc câu mới tới: không mất chữ, con trỏ kh�
   // Thông báo biến mất lúc đang gõ có thể chia chữ thành nhiều nhóm hoàn tác: bấm tới khi hết
   for (let i = 0; i < 6 && (await area.inputValue()) !== head; i++) await page.keyboard.press('ControlOrMeta+z'); await expect(area).toHaveValue(head);
   await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
-  const talk = (async () => { for (let i = 0; i < 8; i++) { await say(page, `Câu chen ${i + 1}.`); await page.waitForTimeout(250); } })();
-  await area.pressSequentially(typed, { delay: 50 }); await talk; await page.waitForTimeout(STAY); expect(await at()).toEqual([typed, typed.length]);
+  // Câu mới tới sau mỗi vài chữ, kể cả giữa dòng
+  for (let i = 0; i < typed.length; i += 4) { await say(page, `Câu chen ${i / 4 + 1}.`); await page.keyboard.type(typed.slice(i, i + 4)); await page.clock.runFor(400); }
+  await stay(page); expect(await at()).toEqual([typed, typed.length]);
   await page.evaluate(() => { (document.querySelector('[data-action="rec-stop"]') as HTMLElement).click(); }); await expect(page.locator('.editor.rl')).toHaveCount(0); expect(await area.inputValue()).toBe(typed); await saved(); await area.focus();
   for (let i = 0; i < 12 && (await area.inputValue()) === typed; i++) await page.keyboard.press('ControlOrMeta+z'); expect((await area.inputValue()).length).toBeLessThan(typed.length);
 });
@@ -187,12 +181,12 @@ test('đang gõ ghi chú thì câu đầu tiên tới: bố cục và nhóm hoà
 
 test('Giảm chuyển động: không sóng, không chuyển động, nhãn và chữ vẫn đổi ngay (check 10)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await startLive(page, { both: true }); const shot = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>('.rl-wave')!.toDataURL());
-  await loud(page, 'sys', true); await expect(page.locator('#rl-label')).toHaveText('Others are speaking'); await page.waitForTimeout(300); const a = await shot(); await page.waitForTimeout(1500); expect(await shot()).toBe(a);
+  await loud(page, 'sys', true); await expect(page.locator('#rl-label')).toHaveText('Others are speaking'); await page.clock.runFor(300); const a = await shot(); await page.clock.runFor(1500); expect(await shot()).toBe(a);
   await say(page, 'Câu một.'); await expect(big(page)).toHaveText('Câu một.'); expect(await page.evaluate(() => document.querySelector('.editor.rl')!.getAnimations({ subtree: true }).filter(x => x.playState === 'running' && Number(x.effect!.getTiming().duration) > 1).length)).toBe(0);
 });
 
 test('vẽ lại giữa bản ghi, sang màn khác rồi về: câu lớn, hàng chấm còn; thanh nổi ở màn khác vẫn chạy', async ({ page }) => {
-  await startLive(page, { both: true }); await say(page, 'Câu đang đứng.'); await page.waitForTimeout(400); const ink = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.rl-wave')!; return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some(x => x > 0); });
+  await startLive(page, { both: true }); await say(page, 'Câu đang đứng.'); await page.clock.runFor(400); const ink = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.rl-wave')!; return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some(x => x > 0); });
   await page.locator('[data-action="rec-toggle-pause"]').click(); await expect(page.locator('#rl-label')).toHaveText('Paused'); expect(await ink()).toBe(true); await page.locator('[data-action="rec-toggle-pause"]').click(); await expect(big(page)).toHaveText('Câu đang đứng.'); expect(await ink()).toBe(true);
   await loud(page, 'mic', true); await page.locator('.rail-nav a').first().click(); await expect(page.locator('.editor.rl')).toHaveCount(0); await expect(page.locator('html')).not.toHaveClass(/is-rec-live/);
   const bar = () => page.locator('#recbar-root .lvl i').first().evaluate(e => (e as HTMLElement).style.transform); const a = await bar(); await expect.poll(bar).not.toBe(a); expect(await bar()).not.toBe('');
@@ -200,7 +194,7 @@ test('vẽ lại giữa bản ghi, sang màn khác rồi về: câu lớn, hàng
 });
 
 test('phím Tab: quay lại, tên, vùng câu, câu gần nhất, mép, ghi chú, thanh ghi; nút nào cũng có tên (check 11)', async ({ page }) => {
-  await startLive(page); await say(page, 'Một.'); await page.waitForTimeout(STAY); await say(page, 'Hai.'); await page.waitForTimeout(STAY); await page.locator('.note-back').focus(); const at = () => page.evaluate(() => { const e = document.activeElement as HTMLElement; return e.id || e.dataset.action || (e.dataset.rlEdge !== undefined ? 'edge' : e.classList.contains('t-line') ? 'line' : e.className); }); const got = [] as string[];
+  await startLive(page); await say(page, 'Một.'); await stay(page); await say(page, 'Hai.'); await stay(page); await page.locator('.note-back').focus(); const at = () => page.evaluate(() => { const e = document.activeElement as HTMLElement; return e.id || e.dataset.action || (e.dataset.rlEdge !== undefined ? 'edge' : e.classList.contains('t-line') ? 'line' : e.className); }); const got = [] as string[];
   for (let i = 0; i < 6; i++) { await page.keyboard.press('Tab'); got.push(await at()); }
   expect(got.filter(x => !/t-spk|t-time/.test(x)).slice(0, 3)).toEqual(['note-title-input', 'rl-now', 'line']); for (let i = 0; i < 4 && !got.includes('notes-area'); i++) { await page.keyboard.press('Tab'); got.push(await at()); } expect(got.indexOf('edge')).toBeGreaterThan(got.indexOf('line')); expect(got.indexOf('notes-area')).toBe(got.indexOf('edge') + 1);
   const tree = await page.locator('#app').ariaSnapshot(); expect(tree).not.toMatch(/- (button|link)( \[|:|$)/m);
@@ -208,9 +202,9 @@ test('phím Tab: quay lại, tên, vùng câu, câu gần nhất, mép, ghi chú
 
 test('đang gõ ghi chú mà cửa sổ thu hẹp thành hai tab: vẫn ở ô đang gõ; cảnh báo hiện ở cả hai tab', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 }); await startLive(page); const area = page.locator('#notes-area'); await area.click(); await page.setViewportSize({ width: 360, height: 560 });
-  await page.waitForTimeout(300); await expect(area).toBeFocused(); await expect(area).toBeVisible(); await expect(page.locator('.rl-say')).toBeHidden();
+  await page.clock.runFor(300); await expect(area).toBeFocused(); await expect(area).toBeVisible(); await expect(page.locator('.rl-say')).toBeHidden();
   // Micro gửi số 0: cảnh báo của #67
-  await page.evaluate(() => (window as any).__loud('mic', true, 0)); const warn = page.locator('.rl [data-mic-warn="zero"]'); await expect(warn).toBeVisible({ timeout: 20_000 }); await expect(area).toBeFocused();
+  await page.evaluate(() => (window as any).__loud('mic', true, 0)); await heardAll(page, false); await page.clock.runFor(3000); const warn = page.locator('.rl [data-mic-warn="zero"]'); await expect(warn).toBeVisible({ timeout: 20_000 }); await expect(area).toBeFocused();
   const clear = () => page.evaluate(() => { const w = document.querySelector('.rl-warn')!.getBoundingClientRect(); const n = document.querySelector('.rl-notes')!.getBoundingClientRect(); const b = document.querySelector('.rec-toolbar')!.getBoundingClientRect(); return w.bottom <= n.top + 1 && n.bottom <= b.top + 1; });
   expect(await clear()).toBe(true); await page.locator('.rl-tabs button').first().click(); await expect(warn).toBeVisible(); await expect(page.locator('.rl-say')).toBeVisible();
 });
@@ -219,15 +213,15 @@ test('bộ gõ đang ghép chữ thì câu đầu tiên và các câu sau tới:
   await startLive(page); const area = page.locator('#notes-area'); await area.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace');
   const cdp = await page.context().newCDPSession(page); const ime = (text: string) => cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
   await ime('t'); await ime('ti'); await say(page, 'Câu đầu tiên.'); await expect(page.locator('.rl.has-said .rl-say')).toHaveText('Câu đầu tiên.'); await expect(area).toHaveValue('ti');
-  await ime('tiế'); await say(page, 'Câu thứ hai.'); await expect(page.locator('.rl-say')).toHaveText('Câu thứ hai.'); await expect(area).toHaveValue('tiế');
+  await ime('tiế'); await say(page, 'Câu thứ hai.'); await stay(page); await expect(page.locator('.rl-say')).toHaveText('Câu thứ hai.'); await expect(area).toHaveValue('tiế');
   await cdp.send('Input.insertText', { text: 'tiếng' }); await expect(area).toHaveValue('tiếng'); await expect(area).toBeFocused();
 });
 
 test('im lặng, tạm dừng: không vẽ khung sóng nào; có tiếng: có sóng, tối đa 12 khung mỗi giây (check 13)', async ({ page }) => {
   await page.addInitScript(() => { const w = window as any; w.__waves = 0; const clear = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.className === 'rl-wave') w.__waves++; clear.apply(this, a); }; });
-  await startLive(page); const drawn = (ms: number) => page.evaluate(async t => { const w = window as any; const from = w.__waves; const at = performance.now(); await new Promise(r => setTimeout(r, t)); return { n: w.__waves - from, secs: (performance.now() - at) / 1000 }; }, ms);
-  await page.waitForTimeout(1500); expect((await drawn(3000)).n).toBe(0);
-  await loud(page, 'mic', true); await expect(page.locator('#rl-label')).toHaveText('Listening…'); await page.waitForTimeout(300); const on = await drawn(3000); expect(on.n).toBeGreaterThan(5); expect(on.n / on.secs).toBeLessThanOrEqual(12);
-  await page.locator('[data-action="rec-toggle-pause"]').click(); await page.waitForTimeout(500); expect((await drawn(2000)).n).toBe(0);
-  await page.locator('[data-action="rec-toggle-pause"]').click(); await loud(page, 'mic', false); await page.waitForTimeout(3500); expect((await drawn(3000)).n).toBe(0);
+  await startLive(page); const drawn = async (ms: number) => { const n = () => page.evaluate(() => (window as any).__waves as number); const from = await n(); await page.clock.runFor(ms); return (await n()) - from; };
+  await page.clock.runFor(1500); expect(await drawn(3000)).toBe(0);
+  await loud(page, 'mic', true); await heardAll(page, true); await expect(page.locator('#rl-label')).toHaveText('Listening…'); await page.clock.runFor(300); const on = await drawn(3000); expect(on).toBeGreaterThan(5); expect(on / 3).toBeLessThanOrEqual(12);
+  await page.locator('[data-action="rec-toggle-pause"]').click(); await page.clock.runFor(500); expect(await drawn(2000)).toBe(0);
+  await page.locator('[data-action="rec-toggle-pause"]').click(); await loud(page, 'mic', false); await heardAll(page, false); await page.clock.runFor(3500); expect(await drawn(3000)).toBe(0);
 });

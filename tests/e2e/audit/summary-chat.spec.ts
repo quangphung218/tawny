@@ -3,6 +3,7 @@ import {
   CHAT_ANSWER, DONE_ID, LLM_READY, LMSTUDIO, LONG_ID, LONG_PARTS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, longNote, modal, noteOf, openApp, openNote,
   seedNotes, settingsOf, summaryOf, toastWith, versionMenu, clickSummarize, watchTexts, watched, expectVersion } from '../ai/helpers';
 import { aiChatCalls, fakeCloudDesktop } from '../ai/frame';
+import { gate } from '../recording/helpers';
 import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
 import { openSide } from '../side-tab';
 
@@ -57,7 +58,7 @@ test('TT-01 chưa có gì để tóm tắt: không có nút Tóm tắt, Ghi âm 
 
 test('TT-02 nhà cung cấp trên mạng (OpenAI): tóm tắt gọi thật qua tiến trình chính với model đã chọn, phiên bản ghi OpenAI · model, không còn kết quả mẫu', async ({ page }) => {
   const errs = watchConsole(page);
-  await fakeCloudDesktop(page, { delay: 30 });
+  await fakeCloudDesktop(page, { delay: 10 });
   await openApp(page, { settings: CLOUD_READY });
   await openNote(page, SHORT_ID);
   await runSummary(page);
@@ -147,7 +148,7 @@ test('TT-08 JSON sai cả hai lần: hộp lỗi kèm ~300 ký tự đầu, bả
 
 test('TT-10 phiên bản thứ hai: "Phiên bản 2/2", việc đã tick vẫn tick khi bản mới có việc trùng nội dung', async ({ page }) => {
   const errs = watchConsole(page);
-  await fakeServers(page, { delay: 300 });
+  await fakeServers(page, { delay: 50 });
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await summarize(page);
@@ -179,7 +180,7 @@ test('TT-11 quá 10 bản: vẫn 10 bản, bản cũ nhất không phải bản 
 
 test('TT-12 + SS-03 Try another model với 1 model rồi dùng lại bản cũ: bản cũ chỉ xem; Dùng bản này thì Việc cần làm theo bản đó', async ({ page }) => {
   const errs = watchConsole(page);
-  const srv = await fakeServers(page, { delay: 300 });
+  const srv = await fakeServers(page, { delay: 50 });
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
   await summarize(page);
@@ -287,7 +288,7 @@ test('SS-02 + SS-05 chưa tích gì: nút "Choose a model" bị vô hiệu; tíc
 });
 
 test('SS-07 lời thoại dài: mỗi cột có dãy Phần riêng, chạy độc lập; xong mở So sánh', async ({ page }) => {
-  const srv = await fakeServers(page, { delay: 400 });
+  const srv = await fakeServers(page, { delay: 50 });
   await openApp(page, { settings: LLM_READY });
   await seedNotes(page, [longNote()]);
   await openNote(page, LONG_ID);
@@ -302,7 +303,8 @@ test('SS-07 lời thoại dài: mỗi cột có dãy Phần riêng, chạy độ
 });
 
 test('SS-08 Huỷ khi đang chạy 2 model: cả hai dừng, báo bản đang dùng giữ nguyên, không thêm phiên bản', async ({ page }) => {
-  await fakeServers(page, { delay: 4000 });
+  const reply = gate();
+  await fakeServers(page, { delay: reply.shut });
   await openApp(page, { settings: LLM_READY });
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
@@ -312,7 +314,9 @@ test('SS-08 Huỷ khi đang chạy 2 model: cả hai dừng, báo bản đang d�
   await expect(modal(page).locator('#modal-title')).toHaveText('Running 2 models');
   await modal(page).locator('.modal-foot button', { hasText: 'Cancel' }).click();
   await expect(toastWith(page, 'Canceled. The summary in use is unchanged.')).toBeVisible();
-  await page.waitForTimeout(4500);
+  // Server trả lời sau khi đã huỷ: câu trả lời muộn không thành phiên bản nào
+  reply.open();
+  await page.waitForTimeout(500);
   const n = await noteOf(page, DONE_ID);
   expect((n.versions || []).length).toBeLessThanOrEqual(1);
   await expect(page.locator('#modal-root')).toBeEmpty();
@@ -335,7 +339,7 @@ test('SS-10 cả hai lỗi: "Neither model could run", mỗi cột "Couldn’t r
 });
 
 test('SS-11 Chạy lại bên lỗi sau khi cài lại model: chạy một model, thêm 1 phiên bản', async ({ page }) => {
-  const srv = await fakeServers(page, { delay: 300, missing: [B] });
+  const srv = await fakeServers(page, { delay: 50, missing: [B] });
   await openApp(page, { settings: LLM_READY });
   await openNote(page, DONE_ID);
   await enhancedTab(page).click();
