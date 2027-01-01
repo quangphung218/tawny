@@ -12,6 +12,8 @@ import { reloadMain, timersSet, waitingTimers, watchTimers } from './main-proces
    (helper, whisper-server, tách người nói được tắt ở đó). */
 const LIMIT_MS = 10_000;
 const quitLog = (userData: string) => path.join(userData, 'logs', 'quit.log');
+/** Bước chỉ có khi JavaScript của app chặn luồng chính lúc đóng cửa sổ. GPU process dừng thì app có thể đứng ở nhiều bước khác, kể cả beforeunload khi máy bận */
+const APP_LISTENER = /at: main window closed; main thread blocked/;
 const RESCUE = 'storage-rescue.json';
 
 /** app.close() trong hạn chót + 5 giây; quá thì kill để test báo đỏ thay vì treo */
@@ -204,7 +206,9 @@ test('GPU process không trả lời: ⌘Q vẫn thoát trong 15 giây, có quit
     const r = await closeWithin(run.app);
     expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
     // Đứng trong Chromium: mọi spec khác coi lần thoát này là cảnh báo, không phải lỗi của app
-    expect(chromiumStall(readFileSync(quitLog(userData), 'utf8'))?.[0]).toMatch(/quit stalled \d+ ms at: .+; main thread blocked, killing the app/);
+    const stalled = readFileSync(quitLog(userData), 'utf8');
+    expect(stalled).toMatch(/quit stalled \d+ ms at: .+; main thread blocked, killing the app/);
+    expect(stalled).not.toMatch(APP_LISTENER);
     await expect.poll(() => procs().filter(p => pids.includes(p.pid))).toEqual([]);
     await expect.poll(() => guards(userData)).toBe(0);
     rmSync(quitLog(userData));
@@ -252,7 +256,9 @@ test('GPU process không trả lời khi có cửa sổ nổi: cửa sổ chính
     await run.app.evaluate(() => { (globalThis as any).__answer = 1; });
     const r = await closeWithin(run.app);
     expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
-    expect(chromiumStall(readFileSync(quitLog(userData), 'utf8'))).not.toBeNull();
+    const stalled = readFileSync(quitLog(userData), 'utf8');
+    expect(stalled).toMatch(/main thread blocked, killing the app/);
+    expect(stalled).not.toMatch(APP_LISTENER);
     const b = await relaunchApp(userData);
     expect(await firstTitle(b.page)).toBe('Gõ khi có cửa sổ nổi');
     expect((await closeWithin(b.app)).ok).toBe(true);

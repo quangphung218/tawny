@@ -54,7 +54,7 @@ vi.mock('../../electron/shortcut', () => ({ CARD_DISMISS_ACCELERATOR: 'X', setup
 vi.mock('../../electron/calendar', () => ({ setupCalendar() {} }));
 vi.mock('../../electron/meeting-detect', () => ({ setupMeetingDetect() {}, killMeetingDetectNow() {} }));
 
-process.setMaxListeners(30); // mỗi lần nạp main.ts gắn thêm listener exit
+const exitListeners = process.listeners('exit');
 const children: ChildProcess[] = [];
 /** Tiến trình con im lặng, nhóm riêng, như agent trong agent-runner.ts */
 function sleeper() {
@@ -81,6 +81,8 @@ beforeEach(() => {
 afterEach(() => {
   h.installing = true; h.app.emit('quit'); // bỏ hẹn giờ 10 giây của lần thoát trong test
   for (const c of children.splice(0)) c.kill('SIGKILL');
+  // Mỗi lần nạp main.ts gắn thêm listener exit
+  for (const l of process.listeners('exit')) if (!exitListeners.includes(l)) process.removeListener('exit', l);
 });
 afterAll(() => { rmSync(tmp, { recursive: true, force: true }); });
 
