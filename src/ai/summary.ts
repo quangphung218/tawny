@@ -7,6 +7,7 @@ import { isTyping } from '../core/morph';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
 import { folders } from '../data/folders';
+import type { Note } from '../data/types';
 import { ownerFor } from '../data/people';
 import { noteById, whoName } from '../data/query';
 import { save, saveResult } from '../data/save';
@@ -80,7 +81,9 @@ export function noAiModal(n) {
 const typingInNotes = () => { const el = document.activeElement; return !!el?.closest('.pane-notes, #side-pane') && isTyping(el); };
 /** Có biên bản mới, gọi trước khi vẽ lại. Đang gõ thì giữ đúng khung và tab đang gõ: lúc chưa có biên bản hai khung đứng cạnh nhau nên khung đã chọn
     có thể là khung kia, còn từ lúc này chỉ một khung hiện (#394). data-tab là tab đang hiện, ui.noteTab có thể còn của ghi chú khác */
-function showMinutes(opts: Record<string, any>) {
+function showMinutes(n: Note, opts: Record<string, any>) {
+  // Chạy nền mà người dùng đang mở ghi chú khác: tab và khung của ghi chú đó giữ nguyên
+  if (opts.bg && route().name === 'note' && route().arg.split('?')[0] !== n.id) return;
   if (opts.bg && typingInNotes()) pickTab(document.activeElement!.closest('#side-pane') ? 'side' : $('.editor-grid')?.dataset.tab); else if (!opts.quiet) pickTab('enhanced');
 }
 /** Tóm tắt nhanh trên máy (#66): không gọi model nào. Lưu thành phiên bản mới như bản AI. */
@@ -90,7 +93,7 @@ export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   pushVersion(n, e, { provider: LOCAL_PROVIDER, model: '', seconds: 0, sample: false }); save();
   firstRunStep('summary', n.id);
   notifyDone(n, 'summary'); if (!opts.bg) closeModal(true);
-  showMinutes(opts); if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+  showMinutes(n, opts); if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
   announceFirstRun();
   toast(t('ai.local.done', { count: e.actions.length }), 'success', 5000);
   return true;
@@ -256,7 +259,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
     if (gone()) { ctrl.abort(); throw new Error('gone'); }
     pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); saveResult(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true); notifyDone(n, 'summary');
-    showMinutes(opts); if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+    showMinutes(n, opts); if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);

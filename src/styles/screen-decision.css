@@ -37,6 +37,8 @@
 .dec-main { min-width: 0; }
 .is-meet .enh-decided .dec-text { display: block; }
 .dec-quotes { min-width: 0; }
+/* Thùng rác không có .is-paged: câu gốc nằm dưới chữ quyết định, không chia bề ngang với nó */
+.is-trashed .decided:not(.is-maybe) > li > .dec-quotes { grid-column: 2; }
 .quote { display: flex; align-items: center; gap: 14px; background: var(--v); color: var(--ink); }
 .quote-text { display: block; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 500 17px/26px var(--font-body); text-align: left; overflow-wrap: anywhere; }
 button.quote-text { cursor: pointer; }

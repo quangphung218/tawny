@@ -82,6 +82,15 @@ test.describe('viết biên bản', () => {
     expect((await stored(page)).enhanced).toBeTruthy(); await expect(box).toBeFocused(); expect(await text()).toBe(was + SAID);
     await expect(page.locator(`.mt-tabs [data-value="${p.tab}"]`)).toHaveAttribute('aria-selected', 'true'); expect(new URL(page.url()).hash).toBe('#/note/' + ID); if (p.kept) await expect.poll(() => p.kept!(page)).toBe(was + SAID);
   });
+  test('đang đọc Lời thoại của ghi chú khác thì biên bản xong: màn đang đọc giữ nguyên', async ({ page }) => {
+    const srv = await fakeServers(page, { failIf: () => true }); const note = bare(); await openNote(page, note, { settings: LLM_READY, notes: [note, meeting({ id: 'n-2', title: 'Khác' })] });
+    await page.locator('.toolbar [data-action="enhance"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'fail'); await page.locator('#modal-root [data-action="close-modal"]').first().click();
+    srv.failIf = undefined; srv.delay = 2500; await state(page).locator('[data-action="sum-retry"]').click(); await expect(state(page)).toHaveAttribute('data-state', 'busy');
+    await page.goto('/#/note/n-2'); await tab(page, 'side'); await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'side');
+    await expect.poll(async () => !!(await stored(page)).enhanced, { timeout: 10_000 }).toBe(true); await page.waitForTimeout(300); await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'side');
+    // Mở lại ghi chú vừa xong: thấy Biên bản
+    await page.goto('/#/note/' + ID); await expect(page.locator('.mt-tabs [data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true');
+  });
   test('viết lỗi: "Chưa viết được biên bản", Thử lại, Tóm tắt nhanh; Huỷ thì về như chưa viết', async ({ page }) => {
     const srv = await fakeServers(page, { down: true }); await openNote(page, bare(), { settings: LLM_READY }); await page.locator('.toolbar [data-action="enhance"]').click(); await expect(page.locator('#modal-root .modal')).toBeVisible(); await page.locator('#modal-root [data-action="close-modal"]').first().click();
     await expect(state(page).locator('h2')).toHaveText('Chưa viết được biên bản'); expect((await stored(page)).sumFail).toBe(true); await expect(page.locator('.toolbar [data-action="enhance"]:visible')).toHaveCount(0); await expect(area(page)).toBeVisible();

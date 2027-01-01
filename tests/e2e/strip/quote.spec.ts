@@ -86,6 +86,7 @@ test('từ 6 quyết định: câu gốc dài còn nhiều nhất hai dòng; b�
   // Trong thùng rác câu không bấm được nên phải hiện hết
   await openNote(page, long(8)); await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)!); s.trash = s.notes.map((n: any) => ({ ...n, deletedAt: Date.now() })); s.notes = []; localStorage.setItem(k, JSON.stringify(s)); }, 'tawny-v1');
   await page.goto('/#/trash/' + ID); await page.reload(); await page.locator('[data-action="note-tab"][data-value="enhanced"]').click(); await expect(page.locator('.decided p.quote-text')).toHaveCount(8); expect(Math.min(...await lines())).toBeGreaterThan(2);
+  for (const width of [1280, 360]) { await page.setViewportSize({ width, height: 820 }); for (const w of await page.locator('.decided .dec-text').evaluateAll(l => l.map(e => e.getBoundingClientRect().width))) expect(w, `chữ quyết định ở ${width} px`).toBeGreaterThan(100); }
 });
 test('không màn nào nói con số đúng: không dấu tích, không phần trăm trong phần quyết định', async ({ page }) => {
   await openNote(page, booking()); const box = page.locator('.enh-decided'); expect(await box.locator('use[href="#i-check"], .icon-check').count()).toBe(0); expect(await box.innerText()).not.toMatch(/%|chắc chắn|chính xác|✓|✔/i);
