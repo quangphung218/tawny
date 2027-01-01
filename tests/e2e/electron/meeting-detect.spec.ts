@@ -145,7 +145,7 @@ test('Ghi lại khi cửa sổ chính ẩn: ghi trong 2 giây', { tag: '@perf' }
     await p.evaluate(() => { const w = window as any; w.__took = new Promise<number>(done => { addEventListener('click', () => { const t0 = performance.now(); const look = new MutationObserver(() => { if (document.querySelector('[data-timer]')) { look.disconnect(); done(performance.now() - t0); } }); look.observe(document.documentElement, { childList: true, subtree: true }); }, { capture: true, once: true }); }); });
     await p.locator('[data-act="rec"]').click(); await expect(timer(p)).toBeVisible(); ms.push(await p.evaluate(() => (window as any).__took as Promise<number>));
   }
-  console.log(`bấm Ghi lại tới khi ghi: ${ms.map(Math.round).join(', ')} ms`); expect(median(ms)).toBeLessThanOrEqual(2000);
+  console.log(`bấm Ghi lại tới khi ghi: ${ms.map(Math.round).join(', ')} ms`); expect(median(ms)).toBeLessThanOrEqual(2000); expect(Math.max(...ms), 'lần chậm nhất').toBeLessThan(6000);
 });
 
 test('Ghi lại khi cửa sổ chính ẩn: lời thoại hiện ở đúng chỗ thẻ, có tên người nói; app họp tắt micro thì hỏi; Dừng ghi không mở cửa sổ chính', async () => {

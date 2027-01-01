@@ -957,7 +957,7 @@ Ca tương ứng tự bỏ qua trong các trường hợp sau:
 | Mục | Giá trị |
 | --- | --- |
 | Mã nguồn | `native/tawny-helper/*.swift` (`main.swift`, `AudioTap.swift`, `Calendar.swift`, `Reminders.swift`, `RemindersRules.swift`, `MicUsers.swift`, `Decode.swift`, `Ocr.swift`, `Output.swift`) |
-| Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos13.0` (macOS thấp nhất của Electron 44), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
+| Build | `node scripts/build-native.mjs` (`dist:mac` tự chạy): `xcrun swiftc -O -target arm64-apple-macos13.0` (macOS thấp nhất của Electron 45), ký ad-hoc với hardened runtime và `build/entitlements.mac.plist` |
 | Kết quả build | `resources/native/tawny-helper` (không commit) |
 | Trong `.app` | `Tawny.app/Contents/Resources/native/tawny-helper` (`extraResources` trong `electron-builder.yml`) |
 | Kiểm bản đóng gói | `node scripts/build-native.mjs --check-app [đường/dẫn/Tawny.app]`: in minos, báo lỗi nếu lớn hơn 13.0 |

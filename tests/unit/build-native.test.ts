@@ -34,7 +34,7 @@ describe('build-native: đường dẫn và lệnh build', () => {
     expect(swiftSources(path.join(mk(), 'không-có'))).toEqual([]);
   });
 
-  it('swiftc build arm64 cho macOS 13.0 (đích thấp nhất của Electron 44), ký ad-hoc với hardened runtime và entitlements của app', () => {
+  it('swiftc build arm64 cho macOS 13.0 (đích thấp nhất của Electron 45), ký ad-hoc với hardened runtime và entitlements của app', () => {
     expect(MIN_MACOS).toBe('13.0');
     expect(TARGET).toBe('arm64-apple-macos13.0');
     expect(swiftcArgs(['/a/main.swift'], '/o/tawny-helper')).toEqual(['swiftc', '-O', '-target', 'arm64-apple-macos13.0', '-o', '/o/tawny-helper', '/a/main.swift']);

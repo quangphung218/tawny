@@ -70,7 +70,7 @@ test('đang ghi: rời cửa sổ chính thì lời thoại hiện trong 1 giây
     await main('showInactive'); await main('focus'); await expect.poll(visible).toBe(false);
   }
   // Lần đầu app còn tạo cửa sổ nổi
-  console.log(`rời cửa sổ chính tới khi hiện: ${ms.map(Math.round).join(', ')} ms`); expect(median(ms.slice(1))).toBeLessThan(1000);
+  console.log(`rời cửa sổ chính tới khi hiện: ${ms.map(Math.round).join(', ')} ms`); expect(median(ms.slice(1))).toBeLessThan(1000); expect(Math.max(...ms), 'lần chậm nhất').toBeLessThan(5000);
 });
 
 test('đang ghi: rời cửa sổ chính thì lời thoại hiện, không lấy focus, quay lại thì ẩn; câu chép xong hiện ở thẻ và tấm cao (check 1, 6)', async () => {
