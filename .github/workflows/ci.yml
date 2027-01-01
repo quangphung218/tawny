@@ -225,16 +225,26 @@ jobs:
           path: ~/Library/Caches/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - run: npm run test:e2e:electron -- --retries=1 $PERF_FILTER
+      - if: github.event_name != 'pull_request'
+        run: npm run test:e2e:electron -- --retries=1 $PERF_FILTER
+      # Pull requests run the MACOS list in two steps. The specs marked `front` need the main window in front of other apps, and an
+      # app opened by a second worker takes the focus: they run alone. The second step also runs when the first one is red.
+      - if: github.event_name == 'pull_request'
+        run: npm run test:e2e:electron -- --workers=2 --retries=1 $PERF_FILTER
         env:
-          E2E_GROUP: ${{ github.event_name == 'pull_request' && 'macos' || 'all' }}
+          E2E_GROUP: macos-rest
+      - if: github.event_name == 'pull_request' && !cancelled()
+        run: npm run test:e2e:electron -- --workers=1 --retries=1 --output=test-results-front $PERF_FILTER
+        env:
+          E2E_GROUP: macos-front
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-front
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-electron-macos
           path: |
-            playwright-report/
-            test-results/
+            playwright-report*/
+            test-results*/
           retention-days: 7
 
   # Build the app unpacked (electron-builder --dir) on the three desktop OSes and launch it: catches a main process that

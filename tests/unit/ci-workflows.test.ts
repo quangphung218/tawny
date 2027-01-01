@@ -158,7 +158,8 @@ describe('#247: spec Electron chạy mọi PR trừ PR chỉ đổi docs', () =>
 });
 
 describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', () => {
-  const step = (job: string) => ci.jobs[job].steps.find((s: any) => /test:e2e/.test(s.run || ''));
+  const steps = (job: string): any[] => ci.jobs[job].steps.filter((s: any) => /test:e2e/.test(s.run || ''));
+  const step = (job: string) => steps(job)[0];
   it('tên các check bắt buộc của ruleset main giữ nguyên', () => {
     expect(Object.keys(ci.jobs)).toEqual(expect.arrayContaining(['check', 'secrets']));
     for (const j of ['check', 'secrets']) expect(ci.jobs[j].name, j).toBeUndefined();
@@ -173,15 +174,20 @@ describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', ()
     expect(step('e2e-electron').env.E2E_GROUP).toBe('linux');
     expect(step('e2e-electron').run).toContain('scripts/e2e-linux.sh');
   });
-  it('một job macOS: PR chỉ chạy nhóm macos, push main chạy đủ bộ', () => {
+  it('một job macOS: PR chạy đúng hai nhóm macos-rest và macos-front (1 worker), nhóm sau chạy cả khi nhóm trước đỏ; push main chạy đủ bộ', () => {
     const job = ci.jobs['e2e-electron-macos'];
     expect(job['runs-on']).toMatch(/^macos-/);
     expect(job.strategy).toBeUndefined();
-    expect(step('e2e-electron-macos').env).toEqual({ E2E_GROUP: "${{ github.event_name == 'pull_request' && 'macos' || 'all' }}" });
+    const [all, rest, front, ...more] = steps('e2e-electron-macos');
+    expect(more).toEqual([]);
+    expect(all.if).toBe("github.event_name != 'pull_request'"); expect(all.env).toBeUndefined();
+    expect(rest.if).toBe("github.event_name == 'pull_request'"); expect(rest.env.E2E_GROUP).toBe('macos-rest');
+    expect(front.if).toBe("github.event_name == 'pull_request' && !cancelled()"); expect(front.env.E2E_GROUP).toBe('macos-front');
+    expect(front.run).toContain(' --workers=1 ');
   });
   it('ci.yml bỏ qua @perf ở PR và main (release cần lượt main xanh), mọi job e2e dùng chung bộ lọc đó', () => {
     expect(ci.env.PERF_FILTER).toBe('--grep-invert=@perf');
-    for (const j of ['e2e-web', 'e2e-electron', 'e2e-electron-macos']) expect(step(j).run, j).toMatch(/ \$PERF_FILTER$/);
+    for (const j of ['e2e-web', 'e2e-electron', 'e2e-electron-macos']) for (const s of steps(j)) expect(s.run, j).toMatch(/ \$PERF_FILTER$/);
   });
 });
 

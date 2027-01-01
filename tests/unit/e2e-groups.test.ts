@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { merge, readLog } from '../../scripts/e2e-durations.mjs';
 import seconds from '../e2e/durations.json';
-import { DIR, linuxSpecs, MACOS, MACOS_GREP, planShards, shardMatch, specFiles } from '../e2e/groups';
+import { DIR, electronGroup, linuxSpecs, MACOS, MACOS_GREP, planShards, shardMatch, specFiles } from '../e2e/groups';
 
 /* Chia spec e2e cho CI (tests/e2e/groups.ts): không spec nào bị bỏ sót hay chạy hai lần, và spec chỉ chạy được trên macOS không lọt
    sang Linux, nơi test.skip làm nó im lặng. */
@@ -31,6 +31,16 @@ describe('nhóm macOS', () => {
     expect(MACOS_GREP.test(line('electron/locale.spec.ts', 'cài mới trên máy vi'))).toBe(false);
     expect(MACOS_GREP.test(line('electron/smoke.spec.ts', 'chọn Tiếng Việt ở Cài đặt'))).toBe(false);
     expect(MACOS_GREP.test(line('recording/mic-silence.spec.ts', 'x'))).toBe(false);
+  });
+  it('mỗi test Electron thuộc đúng một trong ba nhóm linux, macos-front, macos-rest; không đặt E2E_GROUP là đủ bộ; tên nhóm sai thì báo lỗi', () => {
+    const groups = ['linux', 'macos-front', 'macos-rest'].map(g => electronGroup(g));
+    const runs = (g: ReturnType<typeof electronGroup>, spec: string, title: string) =>
+      g.files.includes(spec) && (!g.grep || g.grep.test(line(spec, title))) && !g.grepInvert?.test(line(spec, title));
+    for (const spec of ELECTRON) for (const title of ['một test khác', ...(MACOS.find(m => m.spec === spec)?.tests || [])]) {
+      expect(groups.filter(g => runs(g, spec, title)).length, `${spec}: ${title}`).toBe(1);
+    }
+    expect(electronGroup('all')).toEqual({ files: ELECTRON });
+    expect(() => electronGroup('macos')).toThrow('E2E_GROUP="macos"');
   });
   it('spec Electron có test.skip ngoài macOS (hay theo bảng nền tảng) đều nằm trong danh sách: trên Linux không test nào bỏ qua im lặng', () => {
     const skips = ELECTRON.filter(f => /test\.skip\([^\n]*process\.platform(?! === 'win32')/.test(read(f)));
