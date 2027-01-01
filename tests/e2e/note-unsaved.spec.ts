@@ -14,10 +14,10 @@ const plain = () => meeting({ transcript: [], audio: null, enhanced: null, speak
 
 for (const [name, note, h] of [['ghi chú chưa có lời thoại', plain, 800], ['ghi chú cuộc họp', meeting, 800]] as const) test(`${name}, 1280 px: hàng tab giữ chiều cao, dòng báo nằm trên cả hai khung`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: h }); await openNote(page, note(), { lang: 'en' });
-  if (note === meeting) await page.locator('.pane-notes [data-action="note-tab"][data-value="mine"]').click();
-  const tabs = await height(page, '.pane-notes > .pane-head-tabs'); const body = await height(page, '.pane-notes > .pane-body'); expect(tabs).toBeLessThan(60); await expect(line(page)).toBeHidden();
+  if (note === meeting) await page.locator('.mt-tabs [data-value="mine"]').click(); const bar = note === meeting ? '.mt-tabs' : '.pane-notes > .pane-head-tabs';
+  const tabs = await height(page, bar); const body = await height(page, '.pane-notes > .pane-body'); expect(tabs).toBeLessThan(60); await expect(line(page)).toBeHidden();
   await failSave(page);
-  expect(await height(page, '.pane-notes > .pane-head-tabs')).toBe(tabs); expect(await height(page, '.pane-notes > .pane-body')).toBeGreaterThan(body - 90);
+  expect(await height(page, bar)).toBe(tabs); expect(await height(page, '.pane-notes > .pane-body')).toBeGreaterThan(body - 90);
   const [a, grid] = [await line(page).boundingBox(), await page.locator('.editor-grid').boundingBox()]; expect(a!.y + a!.height).toBeLessThanOrEqual(grid!.y + 1); expect(a!.width).toBeGreaterThan(800);
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/unsaved-${note === meeting ? 'meeting' : 'plain'}-1280.png` });
 });

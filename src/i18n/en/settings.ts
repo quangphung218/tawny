@@ -35,7 +35,7 @@ export default {
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'paper.title': 'Note paper',
-  'paper.hint': 'Background for My notes and the summary',
+  'paper.hint': 'Background for My notes',
   'paper.dotted': 'Dotted rules',
   'paper.ruled': 'Ruled notebook',
   'paper.grid': 'Dot grid',

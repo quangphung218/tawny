@@ -88,7 +88,7 @@ test('trình soạn: C mở hỏi đáp, Esc đóng, Mod+J nhảy khung, Mod+Z h
   await page.keyboard.press('ControlOrMeta+KeyJ');
   await expect(page.locator('#transcript-list .t-line[data-t]').first()).toBeFocused();
   await page.keyboard.press('ControlOrMeta+KeyJ');
-  await expect(page.locator('.pane-notes [role="tab"][aria-selected="true"]')).toBeFocused(); // #351: mở ở tab Biên bản
+  await expect(page.locator('.mt-tabs [role="tab"][aria-selected="true"]')).toBeFocused(); // #394: hàng tab cạnh tên
 
   await page.locator('[data-action="remove-tag"][data-tag="standup"]').click();
   await expect(page.locator('[data-action="remove-tag"][data-tag="standup"]')).toHaveCount(0);

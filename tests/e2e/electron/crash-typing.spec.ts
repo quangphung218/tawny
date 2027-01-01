@@ -31,7 +31,7 @@ test('gõ tiêu đề và ghi chú tay rồi renderer crash ngay (chưa tới l�
   const title = page.locator('#note-title-input');
   await title.click(); await page.keyboard.press('End');
   await page.keyboard.type(' TIEUDECRASH');
-  await page.locator('.pane-notes [data-action="note-tab"][data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
+  await page.locator('.mt-tabs [data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
   const area = page.locator('#notes-area');
   await area.click(); await page.keyboard.press('Meta+ArrowDown');
   await page.keyboard.type(' GHICHUCRASH');

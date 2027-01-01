@@ -248,7 +248,7 @@ describe('#395 mở kết quả ở đúng tab', () => {
     });
     it(`${from}: khớp ở biên bản mở Biên bản, dù lần trước đang xem Ghi chú của tôi`, () => { add({ raw: 'Khác' }); open('ra mat'); expect(tab()).toBe('enhanced'); expect(ui.editorPane).toBe('notes'); });
     it(`${from}: khớp ở lời thoại như cũ: khung lời thoại, dòng khớp có focus`, () => {
-      add({ raw: 'Khác' }); open('hen gap'); expect(tab()).toBe('enhanced'); expect(ui.editorPane).toBe('side'); expect(document.activeElement?.closest('.t-line')?.textContent).toContain('Hẹn gặp lại');
+      add({ raw: 'Khác' }); open('hen gap'); expect(tab()).toBe('side'); expect(ui.editorPane).toBe('side'); expect(document.activeElement?.closest('.t-line')?.textContent).toContain('Hẹn gặp lại');
     });
   }
   it('ghi chú dạng NFD: con trỏ vẫn đúng chỗ', () => {
@@ -262,5 +262,5 @@ describe('#395 mở kết quả ở đúng tab', () => {
     add({ raw: 'Khác', vActive: 'v2', versions: [{ id: 'v1', at: 1, data: sum('Bản cũ') }, { id: 'v2', at: 2, data: null }] }); ui.viewVer = { 'n-tab': 'v1' }; openFrom['⌘K']('ra mat');
     expect(document.querySelector('.enhanced')!.textContent).toContain('Chốt lịch ra mắt'); expect(document.querySelector('.enhanced.is-old')).toBeNull();
   });
-  it('khớp ở tiêu đề và ở lời thoại: vẫn tới dòng lời thoại như cũ', () => { add({ raw: 'phỏng vấn', transcript: [['me', 'Buổi phỏng vấn', 0]] }); openFrom['⌘K']('phong van'); expect(tab()).toBe('enhanced'); expect(document.activeElement?.closest('.t-line')).not.toBeNull(); });
+  it('khớp ở tiêu đề và ở lời thoại: vẫn tới dòng lời thoại như cũ', () => { add({ raw: 'phỏng vấn', transcript: [['me', 'Buổi phỏng vấn', 0]] }); openFrom['⌘K']('phong van'); expect(tab()).toBe('side'); expect(document.activeElement?.closest('.t-line')).not.toBeNull(); });
 });

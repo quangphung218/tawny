@@ -127,7 +127,6 @@ export default {
   // Background processing after recording
   'proc.saved': 'Recording saved.',
   // Quick summary without AI (#66)
-  'local.label': 'Quick summary, no AI used. It picks sentences from your notes and transcript.',
   'local.redo': 'Summarize again with AI',
   'local.use': 'Make a quick summary',
   'local.done': 'Quick summary ready, {count, plural, one {# task} other {# tasks}} found. No AI was used.',

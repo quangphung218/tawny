@@ -28,6 +28,10 @@ export function transcript(scale = 1): Line[] {
   }
   return scale === 1 ? out : out.map(([w, x, f, e]) => [w, x, Math.round(f! * scale), Math.round(e! * scale)]);
 }
+/** Câu gốc đã lưu của từng quyết định: dòng đang nói ở giây đó; null là không có câu gốc */
+export const sourcesAt = (times: (number | null)[], lines: Line[] = transcript()) => times.map(t => { if (t === null) return { q: null }; const l = lines.filter(x => x[2]! <= t).at(-1)!; return { q: { t: l[2]!, to: l[2]!, end: l[3]!, who: l[0], c: 0 } }; });
+/** Chọn tab của ghi chú đã có biên bản, ở hàng tab đang hiện (cạnh tên, hay dưới dải khi cửa sổ hẹp) */
+export const tab = (page: Page, v: 'enhanced' | 'side' | 'mine') => page.locator(`:is(.mt-tabs, .pane-switch) [data-value="${v}"]:visible`).click();
 export const DECISIONS = ['Phát hành bản 2.0 vào thứ Sáu, 25/12', 'Bản này có xuất PDF, Slack để tháng 1', 'VinaTech dùng thử với 20 người trước'];
 export const DURATION = 2702;
 
@@ -82,6 +86,12 @@ export function booking(over: Record<string, any> = {}): Record<string, any> {
 export const quickBooking = (over: Record<string, any> = {}) => booking({ enhanced: {
   summary: BOOKING[0]![1], points: [], decisions: [BOOKING[6]![1], BOOKING[12]![1], BOOKING[17]![1]], actions: [{ text: BOOKING[18]![1], owner: 'spk3', done: false }], questions: [],
   times: { decisions: [67.2, 174.7, 331], points: [], actions: [342], questions: [] }, by: { provider: 'local', model: '', at: 1 } }, ...over });
+
+/** Cùng cuộc họp, tám quyết định; quyết định 6 không có câu gốc trong lời thoại */
+const EIGHT: [string, number | null][] = [[BOOKED[0]!, 67], ['Thử lại lỗi trừ tiền với mạng chậm trước khi ra mắt', 99], ['Không ra mắt trước kỳ nghỉ, cửa hàng nào cũng bận dịp Tết', 129], [BOOKED[1]!, 174], ['Có bốn ý tưởng quảng cáo', 240], ['Giảm cỡ ảnh cho máy cũ', 200], ['Chạy hai mẫu quảng cáo trong một tuần, mỗi mẫu 5 triệu', 298], [BOOKED[2]!, 331]];
+export const eightBooking = (over: Record<string, any> = {}) => booking({ enhanced: { ...booking().enhanced, decisions: EIGHT.map(d => d[0]), times: { decisions: EIGHT.map(d => d[1]) } }, ...over });
+/** Cùng cuộc họp, chưa chốt điều gì */
+export const openBooking = (over: Record<string, any> = {}) => booking({ enhanced: { ...booking().enhanced, summary: 'Nhóm trao đổi về màn đặt bàn, ngày ra mắt và cách chạy thử quảng cáo. Chưa chốt điều gì. Sarah gửi thêm số liệu trước buổi sau.', decisions: [], questions: [], times: null }, ...over });
 
 export interface OpenOptions { lang?: 'vi' | 'en'; theme?: 'light' | 'dark'; motion?: 'reduce' | 'no-preference'; hash?: string; settings?: Record<string, any>;
   /** Kho IndexedDB có file ghi âm thật (im lặng) dài bằng audio.duration; false: ghi chú trỏ tới file không còn */ sound?: boolean; notes?: Record<string, any>[]; folders?: any[] }

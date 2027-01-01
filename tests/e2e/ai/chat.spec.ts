@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { aiChatCalls, fakeCloudDesktop } from './frame';
 import { CHAT_ANSWER, DONE_ID, LLM_READY, SHORT_ID, SHORT_TITLE, chatCalls, fakeServers, openApp, openNote, watchTexts, watched } from './helpers';
+import { openSide } from '../side-tab';
 
 // 10.8 Hỏi đáp.
 
@@ -36,7 +37,7 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   await fakeCloudDesktop(page, { delay: 60 });
   await openApp(page, { settings: { ai: { llm: { provider: 'openai', model: 'gpt-4.1', endpoint: '' }, profiles: { openai: { model: 'gpt-4.1' } }, pstatus: { openai: { ok: true, models: ['gpt-4.1'], at: 0 } } }, detect: { calendar: false } } });
   await openNote(page, DONE_ID);
-  await page.locator('#side-pane [data-action="toggle-chat"]').click();
+  await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');
   await page.locator('[data-action="chat-suggest"][data-value="Any action items?"]').click();
 
@@ -61,7 +62,7 @@ test('HD-05 Ollama thật: câu trả lời hiện dần từng chữ, cuối gh
   const srv = await fakeServers(page, { delay: 300 });
   await openApp(page, { settings: LLM_READY });
   await openNote(page, SHORT_ID);
-  await page.locator('#side-pane [data-action="toggle-chat"]').click();
+  await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();

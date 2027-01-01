@@ -38,13 +38,13 @@ test('avatar trong chồng không che chữ viết tắt của avatar trước',
 });
 
 for (const width of [1024, 1280, 1920]) {
-  test(`tab của tờ biên bản một dòng, đủ cả hai ở ${width}px`, async ({ page }) => {
+  test(`tab của ghi chú có biên bản một dòng, đủ cả ba ở ${width}px`, async ({ page }) => {
     await openApp(page, '#/note/n-standup-0210', { width, height: 820 });
     const m = await page.evaluate(() => {
-      const bar = document.querySelector<HTMLElement>('.pane-head-tabs .tabs')!;
+      const bar = document.querySelector<HTMLElement>('.mt-tabs')!;
       return { heights: Array.from(bar.querySelectorAll<HTMLElement>('.tab')).map(t => Math.round(t.getBoundingClientRect().height)), overflow: bar.scrollWidth - bar.clientWidth };
     });
-    expect(m.heights.length).toBe(2); // #351: Phân tích nằm trong ⋯
+    expect(m.heights.length).toBe(3); // #351: Phân tích nằm trong ⋯; #394: Lời thoại là một tab
     for (const h of m.heights) expect(h).toBeLessThanOrEqual(48);
     expect(m.overflow).toBeLessThanOrEqual(0);
   });

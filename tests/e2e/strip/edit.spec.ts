@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { caretEnd, meeting, openNote, soundReady, stored } from './meeting';
+import { caretEnd, meeting, openNote, soundReady, sourcesAt, stored } from './meeting';
 import { say, startLive } from '../recording/live-helpers';
 
 /* #351: sửa biên bản rồi bấm chuột thật sang ô khác và gõ tiếp. Vẽ lại màn ngay trong focusout thì trình duyệt bỏ lần chuyển focus đó,
@@ -27,7 +27,7 @@ for (const [name, to, saved] of [
 }
 test('sửa hạn rồi Tab: focus sang ô kế, không về đầu trang; bấm ô chọn thì ô chọn mở', async ({ page }) => {
   await openNote(page); await due(page, 0).click(); await clear(page); await page.keyboard.type('30/12'); await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => (document.activeElement as HTMLElement).closest('.action-row')?.querySelector('.check-text-main')?.textContent)).toBe('Chuẩn bị tài khoản dùng thử cho 20 người');
+  expect(await page.evaluate(() => { const a = document.activeElement as HTMLElement; return [!!a.closest('.task-acts'), a.closest('.action-row')?.querySelector('.check-text-main')?.textContent]; })).toEqual([true, 'Gửi danh sách lỗi còn mở']); // ô chọn người làm của chính việc đó
   await editDue(page); await page.locator('.action-row').nth(1).locator('.box').click(); expect((await stored(page)).enhanced.actions[1].done).toBe(true); await dueSaved(page);
 });
 test('sửa hạn rồi sửa về ngày cũ: lần sửa thứ hai cũng được lưu', async ({ page }) => {
@@ -45,7 +45,7 @@ test('xoá hết chữ của quyết định rồi bấm ô đánh dấu ở dư
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up(); await expect(page.locator('.dec-num')).toHaveCount(2); expect((await stored(page)).enhanced.actions[0].done).toBe(true);
 });
 test('xoá quyết định cuối cùng: tóm tắt lên đầu như ghi chú không có quyết định', async ({ page }) => {
-  await openNote(page, meeting({ enhanced: { ...meeting().enhanced, decisions: ['Chỉ một'], times: null } })); await decision(page, 0).click(); await clear(page); await page.locator('#transcript-list .t-line').nth(2).locator('.t-text').click();
+  await openNote(page, meeting({ enhanced: { ...meeting().enhanced, decisions: ['Chỉ một'], times: null } })); await decision(page, 0).click(); await clear(page); await page.locator('#note-title-input').click();
   await expect(page.locator('.enh-decided')).toHaveCount(0); await expect(page.locator('.enhanced > section').first()).toHaveClass(/enh-lead/);
 });
 test('xoá hết chữ của việc có hạn: không lưu phần hạn thành tên việc', async ({ page }) => {
@@ -64,7 +64,7 @@ test('ghi thêm vào ghi chú có biên bản, ghé ghi chú khác rồi quay l�
   await go('n-standup-0210'); await page.locator('.toolbar [data-action="open-note-menu"]').click(); await page.locator('.menu [data-action="rec-start"]').click(); await page.locator('.modal .btn-primary, .modal .btn-danger').first().click(); await expect(page.locator('.editor.rl')).toBeVisible(); await say(page, 'Câu mới của cuộc họp.');
   await go('n-1on1-minh'); await expect(page.locator('.editor.is-meet')).toBeVisible(); await go('n-standup-0210'); await expect(page.locator('.editor.rl')).toBeVisible();
   const area = page.locator('#notes-area'); await area.click(); await expect(area).toBeFocused(); await area.evaluate((e: HTMLTextAreaElement) => e.setSelectionRange(e.value.length, e.value.length)); await page.keyboard.type(' mot'); await expect(area).toHaveValue(/ mot$/); await page.evaluate(() => { (document.querySelector('[data-action="rec-stop"]') as HTMLElement).click(); });
-  await expect(page.locator('.editor.rl')).toHaveCount(0); await expect(page.locator('.pane-notes [role="tab"][data-value="mine"]')).toHaveAttribute('aria-selected', 'true'); await expect(area).toHaveValue(/ mot$/);
+  await expect(page.locator('.editor.rl')).toHaveCount(0); await expect(page.locator('.mt-tabs [data-value="mine"]')).toHaveAttribute('aria-selected', 'true'); await expect(area).toHaveValue(/ mot$/);
 });
 test('tên người làm dài: nội dung không vượt mép tờ, từ 768 tới 1440 px', async ({ page }) => {
   const names = ['Trần Quốc Dũng', 'Nguyễn Hoàng Phương Thảo', 'Nguyễn Hoàng Phương Thảo Nguyên']; const n = meeting({ speakers: { spk2: names[0], spk3: names[1], spk4: names[2] } }); n.enhanced.actions[3].owner = 'spk4'; n.enhanced.actions[3].due = '2026-12-31'; await openNote(page, n);
@@ -72,9 +72,8 @@ test('tên người làm dài: nội dung không vượt mép tờ, từ 768 t�
     await page.setViewportSize({ width, height: 820 }); await page.waitForTimeout(120);
     const over = await page.evaluate(() => { const right = (e: Element) => e.getBoundingClientRect().right - parseFloat(getComputedStyle(e).paddingRight); const p = document.querySelector('.pane-notes')!; const edge = p.getBoundingClientRect().right - parseFloat(getComputedStyle(p).paddingRight); return [...p.querySelectorAll('.enhanced *')].filter(e => !e.closest('.task-acts, .sr-only') && e.getClientRects().length && right(e) > edge + 1).map(e => `${e.tagName}.${e.className} ${Math.round(right(e) - edge)}`); });
     expect(over, `${width} px`).toEqual([]);
-    // Đo chữ thật bằng Range: dưới 1180 px tên là chữ inline, clientWidth luôn bằng 0
-    const cut = await page.locator('.task-who .sel-val').evaluateAll(l => l.filter(e => { const r = document.createRange(); r.selectNodeContents(e); const inline = getComputedStyle(e).display === 'inline'; const edge = (inline ? e.closest('.action-row')! : e).getBoundingClientRect().right; return Math.max(...[...r.getClientRects()].map(x => x.right)) > edge + 1; }).map(e => e.textContent));
-    if (width < 1180) expect(cut, `${width} px`).toEqual([]); else expect(cut, `${width} px: tên 24 ký tự phải hiện đủ`).not.toContain(names[1]);
+    // Tên người làm đứng đầu cột (#394): hiện đủ ở mọi bề rộng
+    expect(await page.locator('.task-name').evaluateAll(l => l.map(e => ({ name: e.textContent, cut: e.scrollWidth > e.clientWidth + 1 }))), `${width} px`).toEqual([names[1]!, names[2]!, 'Bạn'].map(name => ({ name, cut: false })));
   }
 });
 test('tên và giờ trên dải: chương bắt đầu lúc người đó nói liền (02:42 và 13:30)', async ({ page }) => {
@@ -120,6 +119,6 @@ test('đang gõ hạn thì đổi app: ô giữ nguyên chữ, gõ tiếp ra đ�
 test('xoá chữ của quyết định rồi Tab hay Shift+Tab: focus ở lại trong biên bản', async ({ page }) => {
   const at = () => page.evaluate(() => (document.activeElement as HTMLElement).closest('.enhanced') ? (document.activeElement as HTMLElement).closest('li')?.className ?? 'khac' : 'mat');
   await openNote(page); await decision(page, 1).click(); await clear(page); await page.keyboard.press('Shift+Tab'); await expect(page.locator('.dec-num')).toHaveCount(2); expect(await at()).not.toBe('mat');
-  const one = meeting({ enhanced: { ...meeting().enhanced, decisions: ['Chỉ một'], times: { decisions: [755] } } });
+  const one = meeting({ enhanced: { ...meeting().enhanced, decisions: ['Chỉ một'], sources: sourcesAt([755]) } });
   for (const k of ['Tab', 'Shift+Tab']) { await openNote(page, one); await decision(page, 0).click(); await clear(page); await page.keyboard.press(k); await expect(page.locator('.enh-decided')).toHaveCount(0); expect(await at()).not.toBe('mat'); }
 });

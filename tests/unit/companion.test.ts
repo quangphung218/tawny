@@ -210,10 +210,10 @@ describe('Mở biên bản khi cửa sổ chính đang ở đúng ghi chú đó 
   async function typed(pane = 'notes') {
     const n = await startRec(); location.hash = '#/note/' + n.id; render(); n.raw = 'ý của tôi'; n.transcript.push(['s1', 'một câu', 0, 2]); setFront('hidden'); await tick(300); act('stop'); await tick(300);
     ui.noteTab = 'mine'; ui.tabNote = n.id; ui.editorPane = pane; n.enhanced = { summary: 'Chốt phương án hai.', points: [], decisions: [], actions: [], questions: [], generated: true } as any; notifyDone(n, 'summary'); render();
-    document.querySelector<HTMLTextAreaElement>('#notes-area')?.focus(); expect(tab()).toBe('mine'); expect(after()?.state).toBe('notes'); return n;
+    document.querySelector<HTMLTextAreaElement>('#notes-area')?.focus(); expect(tab()).toBe(pane === 'side' ? 'side' : 'mine'); expect(after()?.state).toBe('notes'); return n;
   }
   it('cửa sổ nổi: tab Biên bản được chọn, chữ đã gõ còn nguyên', async () => { const n = await typed(); act('open'); expect(tab()).toBe('enhanced'); expect(n.raw).toBe('ý của tôi'); expect(document.querySelector('#view')!.textContent).toContain('Chốt phương án hai.'); });
-  it('cửa sổ hẹp đang ở khung Lời thoại: về khung Biên bản', async () => { await typed('side'); act('open'); expect([ui.editorPane, tab()]).toEqual(['notes', 'enhanced']); });
+  it('đang ở tab Lời thoại: về tab Biên bản', async () => { await typed('side'); act('open'); expect([ui.editorPane, tab()]).toEqual(['notes', 'enhanced']); });
   it('menu biểu tượng, sau khi bấm Để sau', async () => { await typed(); act('later'); trayAction('open'); expect(tab()).toBe('enhanced'); });
   it('thông báo macOS tóm tắt xong: cũng mở tab Biên bản', async () => {
     let open: (id: string) => void = () => {}; (window as any).tawny.notify = { show: vi.fn(async () => true), onOpen: (cb: typeof open) => { open = cb; } }; initNotify();

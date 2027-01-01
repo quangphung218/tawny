@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { openApp, openNote, STORE_KEY } from '../ai/helpers';
+import { openSide } from '../side-tab';
 
 /* #350: Gửi biên bản. Phần sáng trong ghi chú đúng bằng phần trong file; số lần bấm; bàn phím; VoiceOver; giảm chuyển động; tốc độ mở menu.
    PDF thật của bản desktop: electron/share-pdf.spec.ts. */
@@ -31,9 +32,10 @@ const sw = (page: Page, name: string) => panel(page).locator(`[name="${name}"]`)
 const flip = (page: Page, name: string) => panel(page).locator('label.switch', { has: page.locator(`[name="${name}"]`) }).click();
 const openParts = async (page: Page) => { await send(page).click(); await page.getByRole('menuitem', { name: 'Choose the parts…' }).click(); await expect(panel(page)).toBeVisible(); };
 /** Ghi chú có biên bản mở ở tab Biên bản (#351): sang tab Ghi chú của tôi */
-const mine = async (page: Page) => { await page.locator('.pane-notes [data-value="mine"]').click(); await expect(page.locator('#notes-area')).toBeVisible(); };
-/** Chữ đang sáng và chữ đang mờ trong ghi chú: tính opacity thật của mọi lớp cha, không đọc data-send */
+const mine = async (page: Page) => { await page.locator('.mt-tabs [data-value="mine"]').click(); await expect(page.locator('#notes-area')).toBeVisible(); };
+/** Chữ đang sáng và chữ đang mờ trong ghi chú: tính opacity thật của mọi lớp cha, không đọc data-send. Lời thoại và Biên bản là hai tab (#394): cho cả hai hiện ra trong lúc đo */
 const seen = (page: Page) => page.evaluate(async () => {
+  const both = document.createElement('style'); both.textContent = '.editor-grid > .pane { display: block !important; }'; document.head.append(both);
   await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
   const out = { lit: '', dim: '' }; const walk = document.createTreeWalker(document.querySelector('#view .editor')!, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -42,7 +44,7 @@ const seen = (page: Page) => page.evaluate(async () => {
     let o = 1; for (let e: HTMLElement | null = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity);
     if (o > .99) out.lit += s + '\n'; else out.dim += s + '\n';
   }
-  return out;
+  both.remove(); return out;
 });
 const save = async (page: Page, click: () => Promise<void>) => { const [dl] = await Promise.all([page.waitForEvent('download'), click()]); return { name: dl.suggestedFilename(), html: readFileSync((await dl.path())!, 'utf8') }; };
 
@@ -138,7 +140,7 @@ test('đổi màn khi bảng đang mở: bảng đóng, màn mới không mờ',
 });
 
 test('bật Lời thoại khi Hỏi đáp đang mở, và ở cửa sổ 360 px: lời thoại hiện ra và sáng; đóng thì trở lại như cũ', async ({ page }) => {
-  await seed(page);
+  await seed(page); await openSide(page);
   await page.locator('[data-action="toggle-chat"]:visible').first().click(); await expect(page.locator('.chat-panel')).toBeVisible();
   await openParts(page); await flip(page, 'transcript');
   await expect(page.locator('#transcript-list')).toBeVisible(); expect((await seen(page)).lit).toContain('Lời thoại một');

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BASE_SETTINGS, noteOf, openApp, settingsOf, STORE_KEY, waitRecording } from './helpers';
 import { fakeTalk, loud, say, startLive } from './live-helpers';
+import { openSide } from '../side-tab';
 
 /* #329, vòng review 1 của PR #346: bắt đầu ghi và làm việc lúc đang ghi không làm mất chữ, focus hay nút nào. */
 const ID = 'n-keep';
@@ -24,8 +25,8 @@ async function stillRecording(page: Page) {
 const FIELDS: { name: string; open: (page: Page) => Promise<void>; kept: (page: Page) => Promise<void> }[] = [
   {
     name: 'Hỏi đáp',
-    open: async page => { await page.locator('[data-action="toggle-chat"]').first().click(); await page.locator('#chat-input').click(); await page.keyboard.type('Ai làm phần '); },
-    kept: async page => { await page.locator('[data-action="toggle-chat"]').first().click(); await expect(page.locator('#chat-input')).toHaveValue('Ai làm phần '); },
+    open: async page => { await openSide(page); await page.locator('[data-action="toggle-chat"]').first().click(); await page.locator('#chat-input').click(); await page.keyboard.type('Ai làm phần '); },
+    kept: async page => { await openSide(page); await page.locator('[data-action="toggle-chat"]').first().click(); await expect(page.locator('#chat-input')).toHaveValue('Ai làm phần '); },
   },
   {
     name: 'Tóm tắt',
@@ -53,11 +54,11 @@ test('360×560: đang gõ câu hỏi thì bắt đầu ghi: sang tab ghi chú, g
   await startKeepingFocus(page); await waitRecording(page); await expect(page.locator('#notes-area')).toBeVisible(); await expect(page.locator('#notes-area')).toBeFocused();
 });
 test('đang gõ ghi chú tay thì bắt đầu ghi: con trỏ ở nguyên chỗ', async ({ page }) => {
-  await openNote(page); await page.locator('.pane-notes [data-value="mine"]').click(); const area = page.locator('#notes-area'); await area.click(); await page.keyboard.press('ControlOrMeta+Home'); await area.evaluate((a: HTMLTextAreaElement) => a.setSelectionRange(3, 3));
+  await openNote(page); await page.locator('.mt-tabs [data-value="mine"]').click(); const area = page.locator('#notes-area'); await area.click(); await page.keyboard.press('ControlOrMeta+Home'); await area.evaluate((a: HTMLTextAreaElement) => a.setSelectionRange(3, 3));
   await startKeepingFocus(page); await waitRecording(page); await expect(area).toBeFocused(); await page.keyboard.type('X'); await expect(area).toHaveValue('GhiX chú tay.');
 });
 test('câu hỏi gửi rồi thì không hiện lại', async ({ page }) => {
-  await openNote(page); await page.locator('[data-action="toggle-chat"]').first().click(); await page.locator('#chat-input').fill('Ai chốt?'); await page.keyboard.press('Enter');
+  await openNote(page); await openSide(page); await page.locator('[data-action="toggle-chat"]').first().click(); await page.locator('#chat-input').fill('Ai chốt?'); await page.keyboard.press('Enter');
   await expect(page.locator('#chat-input')).toHaveValue(''); 
   // Đóng rồi mở lại khung Hỏi đáp: ô nhập được vẽ mới từ chữ đang giữ
   for (const n of [0, 1]) { await page.locator('#view [data-action="toggle-chat"]').first().dispatchEvent('click'); await expect(page.locator('#chat-input')).toHaveCount(n); }
@@ -114,6 +115,6 @@ for (const [w, h] of [[1280, 820], [900, 700], [360, 560]] as const) {
 }
 test('câu hỏi gõ dở của ghi chú này không sang ghi chú khác', async ({ page }) => {
   await openNote(page); await FIELDS[0]!.open(page); const other = await page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k) as string).notes.find((n: { id: string }) => n.id !== id).id, [STORE_KEY, ID] as const);
-  await page.goto('/#/note/' + other); if (!(await page.locator('#chat-input').count())) await page.locator('[data-action="toggle-chat"]').first().click();
+  await page.goto('/#/note/' + other); if (!(await page.locator('#chat-input').count())) { await openSide(page); await page.locator('[data-action="toggle-chat"]').first().click(); }
   await expect(page.locator('#chat-input')).toHaveValue(''); expect((await settingsOf(page)).onboarded).toBe(true);
 });

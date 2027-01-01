@@ -11,7 +11,8 @@ import { isFiller, type Word, wordsOf } from './words';
 export interface Place { t: number; to: number; end: number; who: string; c: number; i?: number; n?: number; size?: number; head?: string }
 /** q: câu gốc, null là không tìm thấy; more: câu khác cũng nói về quyết định này. edited: người dùng đã sửa chữ của quyết định.
     ok: người dùng bấm Đúng rồi cho đúng câu chữ này */
-export interface Source { q: Place | null; more?: Place[]; edited?: true; ok?: string }
+/** seen: số dòng lời thoại lúc tìm mà không thấy. Lời thoại đổi (chép lại, ghi tiếp) thì tìm lại */
+export interface Source { q: Place | null; seen?: number; more?: Place[]; edited?: true; ok?: string }
 /** Câu đã định vị trong lời thoại: dòng i tới j, cùng người nói */
 export interface Said { i: number; j: number; who: string; at: number; end: number; text: string; c: number }
 
@@ -136,7 +137,7 @@ export function findSources(n: Lines, decisions: unknown[], given: (number | nul
   const list = decisions.map(d => String(d || '').trim()); if (!n.transcript.length || !list.some(Boolean)) return list.map(() => ({ q: null }));
   const said = copied ? null : indexSaid(n);
   return list.map((d, i) => {
-    const q = !d ? null : said ? said.find(d, given[i] ?? null) : exactSaid(n, d, given[i] ?? null); if (!q) return { q: null };
+    const q = !d ? null : said ? said.find(d, given[i] ?? null) : exactSaid(n, d, given[i] ?? null); if (!q) return { q: null, seen: n.transcript.length };
     const more = said ? said.more(d, q) : []; return { q: placeOf(n, q), ...(more.length ? { more: more.map(m => placeOf(n, m)) } : {}) };
   });
 }
@@ -149,14 +150,15 @@ const placeOk = (p: any) => !!p && typeof p === 'object' && [p.t, p.to, p.end, p
 const sourceOk = (s: any) => !!s && typeof s === 'object' && (s.q === null || placeOk(s.q)) && (s.more === undefined || (Array.isArray(s.more) && s.more.every(placeOk)));
 /** Đủ và đúng dạng. File sao lưu sửa tay có thể mang dạng khác */
 export const hasSources = (e: Enhanced) => Array.isArray(e.sources) && e.sources.length === (e.decisions || []).length && e.sources.every(sourceOk);
-const made = new WeakMap<Enhanced, { lines: Note['transcript']; list: Source[] }>();
-/** Câu gốc của từng quyết định. Chưa lưu thì tìm và nhớ trong bộ nhớ, không ghi vào ghi chú (keepSources ghi) */
+const made = new WeakMap<Enhanced, { lines: Note['transcript']; size: number; list: Source[] }>();
+/** Câu gốc của từng quyết định. Chưa lưu thì tìm và nhớ trong bộ nhớ, không ghi vào ghi chú (keepSources ghi).
+    size: đang ghi thì câu mới được chèn vào chính mảng đó */
 export function sourcesOf(n: Lines, e: Enhanced): Source[] {
-  if (hasSources(e)) return e.sources; const old = made.get(e); if (old && old.lines === n.transcript && old.list.length === (e.decisions || []).length) return old.list;
-  const list = findSources(n, e.decisions || [], givenTimes(n, e), e.by?.provider === 'local'); made.set(e, { lines: n.transcript, list }); return list;
+  if (hasSources(e)) return e.sources; const old = made.get(e); if (old && old.lines === n.transcript && old.size === n.transcript.length && old.list.length === (e.decisions || []).length) return old.list;
+  const list = findSources(n, e.decisions || [], givenTimes(n, e), e.by?.provider === 'local'); made.set(e, { lines: n.transcript, size: n.transcript.length, list }); return list;
 }
 /** Ghi kết quả vào biên bản. Trả true khi có gì mới để lưu */
-export function keepSources(n: Lines, e: Enhanced): boolean { if (hasSources(e)) return false; e.sources = sourcesOf(n, e); return true; }
+export function keepSources(n: Lines, e: Enhanced): boolean { if (hasSources(e) || !n.transcript.length) return false; e.sources = sourcesOf(n, e); return true; }
 
 /* ---------- Từ chỗ đã lưu tới các dòng hiện nay ---------- */
 const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
@@ -182,10 +184,10 @@ const again = new WeakMap<Source, { lines: string; q: Said | null; more: Said[] 
 /** Câu gốc để hiện. Dòng đã lưu không còn (xoá dòng, chép lại lời thoại) thì tìm lại, không lưu: xoá dòng còn Hoàn tác được */
 export function quoteOf(n: Lines, e: Enhanced, i: number): Quote {
   const s: Source = sourcesOf(n, e)[i] || { q: null }; const d = String(e.decisions?.[i] || '').trim(); const own = { edited: !!s.edited, ok: !!s.ok && s.ok === d };
-  const here = (p: Place) => locate(n, p, d); if (!s.q) return { q: null, more: [], ...own };
-  const q = here(s.q); if (q) return { q, more: (s.more || []).map(here).filter((x): x is Said => !!x && (x.j < q.i || x.i > q.j)), ...own };
+  const here = (p: Place) => locate(n, p, d); if (!s.q && (s.seen === undefined || s.seen === n.transcript.length)) return { q: null, more: [], ...own };
+  const q = s.q && here(s.q); if (q) return { q, more: (s.more || []).map(here).filter((x): x is Said => !!x && (x.j < q.i || x.i > q.j)), ...own };
   const lines = `${n.transcript.length}|${JSON.stringify(n.transcript[0] || '')}|${d}`; let old = again.get(s);
-  if (!old || old.lines !== lines) { const x = indexSaid(n); const found = x.find(d, s.q.t >= 0 ? Math.floor(s.q.t) : null); old = { lines, q: found, more: found ? x.more(d, found) : [] }; again.set(s, old); }
+  if (!old || old.lines !== lines) { const x = indexSaid(n); const found = x.find(d, s.q && s.q.t >= 0 ? Math.floor(s.q.t) : null); old = { lines, q: found, more: found ? x.more(d, found) : [] }; again.set(s, old); }
   return { q: old.q, more: old.more, ...own };
 }
 /** Giây bắt đầu câu gốc của từng quyết định, cho cờ trên dải và trên trang biên bản. null: không có câu gốc hay lời thoại không có giờ */

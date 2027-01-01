@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectVersion } from './ai/helpers';
+import { openSide } from './side-tab';
 
 /* #186: màn ghi chú có một đầu trang yên, bản tóm tắt lên trước.
    · 1280×820: quyết định đầu tiên thấy ngay dưới dải cuộc họp, không cần cuộn (#351).
@@ -38,7 +39,8 @@ async function open(page: Page, hash: string, prep = '', theme: 'light' | 'dark'
 /** Nút (kiểu .btn) nằm phía trên hàng tab */
 function controlsAboveTabs(page: Page) {
   return page.evaluate(() => {
-    const top = document.querySelector('.pane-notes .tabs')!.getBoundingClientRect().top;
+    // #394: có biên bản thì hàng tab cùng hàng với các nút
+    const bar = document.querySelector('.mt-tabs'); const top = bar ? document.querySelector('.editor-grid')!.getBoundingClientRect().top : document.querySelector('.pane-notes .tabs')!.getBoundingClientRect().top;
     return [...document.querySelectorAll('#view .btn')].filter(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.bottom <= top + 1; })
       .map(b => ({ action: (b as HTMLElement).dataset.action || b.getAttribute('href') || '', primary: b.classList.contains('btn-primary') }));
   });
@@ -170,7 +172,7 @@ test('khung Lời thoại: một dòng nguồn không nhãn viền, Hỏi về c
   await expect(page.locator('.meta-src')).toHaveText('No audio file'); // #351: báo thiếu file ghi âm ở dòng dưới tên
   await expect(side.locator('.badge, .audio-empty')).toHaveCount(0);
   await expect(page.locator('.toolbar [data-action="toggle-chat"]')).toHaveCount(0);
-  await side.locator('[data-action="toggle-chat"]').click();
+  await openSide(page); await side.locator('[data-action="toggle-chat"]').click();
   await expect(page.locator('#chat-input')).toBeFocused();
   await side.locator('[data-action="toggle-chat"]').click();
   await expect(side.locator('.t-source')).toBeVisible();

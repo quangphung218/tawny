@@ -104,6 +104,17 @@ describe('lời thoại đổi sau khi lưu', () => {
     const [gone] = x.transcript.splice(0, 1); expect(quoteOf(x, m, 0).q!.at).toBe(20); expect(JSON.stringify(m.sources)).toBe(kept); expect(keepSources(x, m)).toBe(false);
     x.transcript.unshift(gone); expect(quoteOf(x, m, 0).q!.at).toBe(10);
   });
+  it('trước đó không thấy câu nào, chép lại lời thoại có câu đó: tìm lại', () => {
+    const x = n(['me', 'Vâng ạ.', 1, 2]); const m = e(['Phát hành bản 2.0 vào thứ Sáu']); expect(keepSources(x, m)).toBe(true); expect(quoteOf(x, m, 0).q).toBeNull();
+    x.transcript = [['me', 'Vâng ạ.', 1, 2], ['spk2', 'Vậy chốt phát hành bản 2.0 vào thứ Sáu nhé.', 5, 9]]; expect(quoteOf(x, m, 0).q).toMatchObject({ i: 1, at: 5 });
+  });
+  it('chưa có lời thoại thì chưa lưu: có lời thoại sau sẽ tìm', () => {
+    const x = n(); const m = e(['Phát hành bản 2.0 vào thứ Sáu']); expect(keepSources(x, m)).toBe(false); expect(m.sources).toBeUndefined();
+  });
+  it('đang ghi: câu mới chèn vào chính mảng lời thoại, kết quả cũ trong bộ nhớ không dùng lại', () => {
+    const x = n(['me', 'Vâng ạ.', 1, 2]); const m = e(['Phát hành bản 2.0 vào thứ Sáu']); expect(sourcesOf(x, m)[0]!.q).toBeNull();
+    x.transcript.push(['spk2', 'Vậy chốt phát hành bản 2.0 vào thứ Sáu nhé.', 5, 9]); expect(sourcesOf(x, m)[0]!.q).toMatchObject({ t: 5 });
+  });
   it('file chữ không có giờ: xoá dòng phía trên, câu vẫn đúng; không có giờ cho cờ', () => {
     const x = n(['me', 'Chào cả nhà.'], ['spk2', 'Chào anh.'], ['me', 'Chốt đổi nhà in Minh Khai.'], ['spk2', 'Vâng.']); const m = e(['Đổi nhà in Minh Khai']); keepSources(x, m); expect(m.sources[0].q).toMatchObject({ t: -1, i: 2 });
     x.transcript.splice(0, 1); expect(quoteOf(x, m, 0).q!.i).toBe(1); x.transcript[1][1] = 'Chốt đổi nhà in Minh Hà.'; m.sources[0].q.size = 3; m.sources[0].q.i = 1; expect(quoteOf(x, m, 0).q!.text).toBe('Chốt đổi nhà in Minh Hà.'); expect(sourceTimes(x, m)).toEqual([null]);

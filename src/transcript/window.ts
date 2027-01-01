@@ -2,6 +2,7 @@ import { $, esc } from '../core/dom';
 import { anyNote, inTrash } from '../data/trash';
 import { tLine, tScrollBehavior } from '../screens/editor';
 import { voices } from '../screens/note-strip';
+import { decidedLines } from '../screens/quote';
 import { lineTime } from './times';
 
 /* ---------- Lời thoại dài: chỉ render một cửa sổ dòng (#72) ----------
@@ -78,7 +79,7 @@ export function windowAttrs(n: Note, w: TWin) {
   return `data-note="${esc(n.id)}" data-start="${esc(w.start)}" data-end="${esc(w.end)}" data-len="${esc(w.len)}" data-cur="${esc(w.cur)}"${w.h !== null ? ` data-h="${esc(w.h)}"` : ''}${w.playing >= 0 ? ` data-playing="${esc(w.playing)}"` : ''}${w.len > T_WIN ? ' data-win' : ''}${style}`;
 }
 export function windowLines(n: Note, w: TWin, from = w.start, to = w.end) {
-  const colors = voices(n as any); let s = ''; for (let i = from; i < to; i++) s += tLine(n.transcript[i], i, n, w.tab, i === w.playing, colors);
+  const colors = voices(n as any); const marks = decidedLines(n); let s = ''; for (let i = from; i < to; i++) s += tLine(n.transcript[i], i, n, w.tab, i === w.playing, colors, marks);
   return s;
 }
 

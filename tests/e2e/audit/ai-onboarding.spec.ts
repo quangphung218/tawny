@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PROVIDERS, aiChatCalls, connectPickSave, fakeCloudDesktop, fakeModelEndpoints, isCloud, llmSlot } from '../ai/frame';
 import { LLM_READY, LMSTUDIO, LMSTUDIO_MODELS, OLLAMA, SHORT_ID, chatCalls, enhancedTab, fakeServers, freshStart, openApp, openNote, settingsOf, toastWith, expectVersion } from '../ai/helpers';
 import { expectLayoutSane, watchConsole } from './guard';
+import { openSide } from '../side-tab';
 
 // T104 · Model AI (AI-02, AI-04, AI-07, AI-10…AI-14 theo CSV), mỗi nhà cung cấp chạy hết luồng Lưu → Tóm tắt → Hỏi đáp, Onboarding OB-03, OB-06.
 
@@ -169,7 +170,7 @@ for (const p of PROVIDERS) {
     await expectVersion(page, `${p.name} · ${p.model}`);
     await expectLayoutSane(page);
 
-    await page.locator('#side-pane [data-action="toggle-chat"]').click();
+    await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
     await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
     await page.locator('[data-form="chat"] button[type="submit"]').click();
     await expect(page.locator('#chat-log .bubble-ai .bubble-by').last()).toHaveText(`${p.name} · ${p.model}`, { timeout: 10_000 });

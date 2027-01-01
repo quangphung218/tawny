@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { caretEnd, ID, meeting, openNote, soundReady, stored } from './meeting';
+import { caretEnd, ID, meeting, openNote, soundReady, stored, tab } from './meeting';
 import { fakeServers, LLM_READY } from '../ai/helpers';
 
 /* #351: đang gõ ghi chú hay sửa một dòng lời thoại thì phát, tua, cuộn theo và vẽ lại dải không đụng ô đang gõ (#233: không gỡ node). */
 test.use({ viewport: { width: 1280, height: 820 } });
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 // Chữ gõ trong test ⌘Z là ASCII: Playwright chèn chữ có dấu bằng insertText, Chromium cắt nhóm hoàn tác ở đó
-const mine = (page: Page) => page.locator('.pane-notes [data-action="note-tab"][data-value="mine"]').click();
+const mine = (page: Page) => tab(page, 'mine');
 const area = (page: Page) => page.locator('#notes-area');
 const playing = (page: Page) => page.evaluate(() => { const a = document.querySelector('#note-audio') as HTMLAudioElement; return !a.paused && a.currentTime; });
 
@@ -18,7 +18,7 @@ test('gõ ghi chú, bấm cờ, gõ tiếp: con trỏ ở lại, ⌘Z bỏ đư�
   await page.keyboard.press(`${MOD}+z`); await expect(area(page)).toHaveValue(raw + ' mot'); await page.keyboard.press(`${MOD}+z`); await expect(area(page)).toHaveValue(raw);
 });
 test('sửa một dòng lời thoại trong lúc phát: ô sửa còn nguyên, khung không cuộn đi', async ({ page }) => {
-  await openNote(page); await soundReady(page); await page.locator('#strip-box .strip-play').click(); await expect.poll(() => playing(page)).toBeTruthy();
+  await openNote(page); await soundReady(page); await tab(page, 'side'); await page.locator('#strip-box .strip-play').click(); await expect.poll(() => playing(page)).toBeTruthy();
   await page.locator('#transcript-list .t-line').nth(3).locator('.t-text').dblclick(); const ed = page.locator('.t-text.is-editing'); await expect(ed).toBeFocused(); await caretEnd(page); await page.keyboard.type(' xong'); const top = await page.locator('#transcript-body').evaluate(e => e.scrollTop);
   await page.locator('.strip-flag').nth(2).click(); await page.waitForTimeout(600); await expect(ed).toBeFocused(); await page.keyboard.type(' nhé'); await expect(ed).toHaveText(/ xong nhé$/); expect(await page.locator('#transcript-body').evaluate(e => e.scrollTop)).toBe(top);
   await page.keyboard.press('Enter'); expect((await stored(page)).transcript[3][1]).toMatch(/ xong nhé$/);
@@ -26,7 +26,7 @@ test('sửa một dòng lời thoại trong lúc phát: ô sửa còn nguyên, k
 test('đang phát: mở và đóng Hỏi đáp, đổi tab, đổi thư mục, thêm nhãn thì âm thanh không ngắt; mở ghi chú khác thì dừng', async ({ page }) => {
   await openNote(page, meeting(), { notes: [meeting(), { ...meeting({ id: 'n-2', title: 'Khác' }) }], folders: [{ id: 'kh', name: 'Khách hàng', color: '#D5C2EF' }] }); await soundReady(page); await page.locator('.strip-flag').first().click(); await expect.poll(() => playing(page)).toBeTruthy();
   const node = await page.locator('#note-audio').elementHandle(); const still = async (what: string) => { const a = await playing(page); await page.waitForTimeout(350); expect(await playing(page), what).toBeGreaterThan(a as number); expect(await node!.evaluate(x => x.isConnected), what).toBe(true); };
-  await page.locator('[data-action="toggle-chat"]').first().click(); await still('mở Hỏi đáp'); await page.keyboard.press('Escape'); await still('đóng Hỏi đáp'); await mine(page); await still('đổi tab');
+  await page.keyboard.press('c'); await expect(page.locator('#chat-input')).toBeFocused(); await still('mở Hỏi đáp'); await page.keyboard.press('Escape'); await still('đóng Hỏi đáp'); await mine(page); await still('đổi tab');
   await page.locator('.meta-folder .sel-box').click(); await page.locator('.sel-opt', { hasText: 'Khách hàng' }).click(); await still('đổi thư mục');
   await page.goto('/#/note/n-2'); await expect(page.locator('#note-title-input')).toHaveValue('Khác'); await page.waitForTimeout(300); expect(await playing(page)).toBe(false); expect(await node!.evaluate(x => (x as HTMLAudioElement).paused || !x.isConnected)).toBe(true);
   await expect(page.locator('.strip-needle:visible')).toHaveCount(0);
@@ -34,17 +34,17 @@ test('đang phát: mở và đóng Hỏi đáp, đổi tab, đổi thư mục, t
 test('đang phát mà đổi cỡ cửa sổ hay bấm dải lúc Hỏi đáp mở: vẫn phát, Hỏi đáp vẫn mở', async ({ page }) => {
   await openNote(page); await soundReady(page); await page.locator('.strip-flag').first().click(); await expect.poll(() => playing(page)).toBeTruthy(); const node = await page.locator('#note-audio').elementHandle();
   for (const [width, height] of [[900, 820], [360, 760], [1280, 820]] as const) { await page.setViewportSize({ width, height }); await page.waitForTimeout(200); expect(await playing(page), `${width}`).toBeTruthy(); expect(await node!.evaluate(x => x.isConnected)).toBe(true); }
-  await page.locator('[data-action="toggle-chat"]').first().click(); await expect(page.locator('#chat-input')).toBeVisible(); await page.locator('.strip-flag').nth(1).click(); await expect.poll(() => playing(page)).toBeGreaterThan(1449); await expect(page.locator('#chat-input')).toBeVisible();
+  await page.keyboard.press('c'); await expect(page.locator('#chat-input')).toBeVisible(); await page.locator('.strip-flag').nth(1).click(); await expect.poll(() => playing(page)).toBeGreaterThan(1449); await expect(page.locator('#chat-input')).toBeVisible();
 });
 test('đổi tên người nói và đổi người nói của một dòng: tên và màu trên dải đổi theo', async ({ page }) => {
-  await openNote(page); const names = page.locator('.strip-name strong'); await expect(names.filter({ hasText: 'Dũng' }).first()).toBeVisible();
+  await openNote(page); await tab(page, 'side'); const names = page.locator('.strip-name strong'); await expect(names.filter({ hasText: 'Dũng' }).first()).toBeVisible();
   const line = page.locator('#transcript-list .t-line').nth(1); await line.locator('[data-action="t-speaker"]').click(); await page.locator('.menu:not(.is-leaving) [data-action="t-spk-set"][data-who="me"]').click(); await expect(line).toHaveAttribute('data-v', 'me');
   await page.locator('.toolbar [data-action="open-note-menu"]').click(); await page.locator('.menu:not(.is-leaving) [data-action="open-speakers"]').click();
   const inputs = page.locator('#modal-root input'); const k = await inputs.evaluateAll(a => a.findIndex(x => (x as HTMLInputElement).value === 'Trần Quốc Dũng')); await inputs.nth(k).fill('Lê Hoàng Nam'); await page.locator('#modal-root .modal-foot .btn-primary').click();
   await expect(names.filter({ hasText: /Nam$/ }).first()).toBeVisible(); await expect(names.filter({ hasText: 'Dũng' })).toHaveCount(0);
 });
 test('tự cuộn lời thoại trong lúc phát: không bị kéo về câu đang phát, tới lần bấm kế tiếp', async ({ page }) => {
-  await openNote(page); await soundReady(page); await page.locator('.strip-flag').first().click(); await expect(page.locator('.t-line.is-playing')).toBeInViewport();
+  await openNote(page); await soundReady(page); await tab(page, 'side'); await page.locator('.strip-flag').first().click(); await expect(page.locator('.t-line.is-playing')).toBeInViewport();
   await page.locator('#transcript-body').hover(); await page.mouse.wheel(0, -3000); await page.waitForTimeout(200); const top = await page.locator('#transcript-body').evaluate(e => e.scrollTop);
   await page.evaluate(() => { (document.querySelector('#note-audio') as HTMLAudioElement).currentTime = 1300; }); await page.waitForTimeout(700); expect(Math.abs(await page.locator('#transcript-body').evaluate(e => e.scrollTop) - top)).toBeLessThan(4);
   await page.locator('.strip-flag').nth(1).click(); await expect(page.locator('.t-line.is-playing')).toBeInViewport();
@@ -58,7 +58,7 @@ test.describe('viết biên bản', () => {
     srv.failIf = undefined; srv.delay = 2500; await state(page).locator('[data-action="sum-retry"]').click();
     await expect(state(page)).toHaveAttribute('data-state', 'busy'); await expect(state(page).locator('h2')).toHaveText('Đang viết biên bản…'); await expect(page.locator('#proc-time')).toHaveCount(1); await expect(page.locator('.recbar.is-proc')).toHaveCount(0); await expect(state(page).locator('[data-action="proc-cancel"]')).toBeVisible();
     await area(page).click(); await page.keyboard.press(`${MOD}+End`); await page.keyboard.type(' them mot'); await page.waitForTimeout(300); await page.keyboard.type(' y'); const raw = bare().raw + ' them mot y';
-    await expect(page.locator('.pane-notes [data-action="note-tab"][data-value="enhanced"]')).not.toHaveAttribute('aria-disabled', 'true', { timeout: 8000 }); await expect(state(page)).toBeHidden(); await expect(area(page)).toBeFocused(); await expect(area(page)).toHaveValue(raw);
+    await expect(page.locator('.mt-tabs')).toBeVisible({ timeout: 8000 }); await expect(page.locator('.mt-tabs [data-value="mine"]')).toHaveAttribute('aria-selected', 'true'); await expect(state(page)).toBeHidden(); await expect(area(page)).toBeFocused(); await expect(area(page)).toHaveValue(raw);
     // Màn vẽ lại lúc có biên bản nên phần gõ trước đó là một nhóm riêng: hai lần ⌘Z về đúng chữ ban đầu, không mất phần nào
     await page.keyboard.type(' nua'); await page.keyboard.press(`${MOD}+z`); await expect(area(page)).toHaveValue(raw); await page.keyboard.press(`${MOD}+z`); await expect(area(page)).toHaveValue(bare().raw);
   });

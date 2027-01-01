@@ -79,6 +79,7 @@ const vi: AreaShape<'editor'> = {
   'quote.maybe': 'Đây là các câu có thể là quyết định, lấy nguyên từ lời thoại.',
   'quote.maybeTyped': 'Đây là các câu có thể là quyết định, lấy nguyên từ ghi chú và lời thoại.',
   'quote.pickAi': 'Chọn AI để viết',
+  'quote.line': 'Câu gốc của quyết định',
   'quote.playMaybe': 'Nghe câu {n}, {name}, {time}',
   'quote.open': 'Mở lời thoại: {name} {time}',
   'quote.play': 'Nghe câu gốc của quyết định {n}, {name}, {time}',

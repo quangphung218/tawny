@@ -77,6 +77,7 @@ export default {
   'quote.maybe': 'These sentences can be decisions. They are copied from the transcript.',
   'quote.maybeTyped': 'These sentences can be decisions. They are copied from your notes and the transcript.',
   'quote.pickAi': 'Choose an AI',
+  'quote.line': 'Original sentence of decision',
   'quote.playMaybe': 'Play sentence {n}, {name}, {time}',
   'quote.open': 'Open the transcript: {name} {time}',
   'quote.play': 'Play the original sentence of decision {n}, {name}, {time}',

@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
+import { openSide } from './side-tab';
 
 /* #153: sửa dòng lời thoại, đổi người nói từng dòng, hộp Người nói không cần file ghi âm, tìm và thay, học từ vựng.
    Dữ liệu mẫu English, ghi chú "Product team standup" (5 dòng, không có file ghi âm). */
@@ -19,7 +20,7 @@ async function openNote(page: Page) {
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)!); s.settings.onboarded = true; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
   await page.goto('/#/note/' + NOTE); await page.reload();
-  await page.locator('#transcript-list .t-line').first().waitFor();
+  await openSide(page); await page.locator('#transcript-list .t-line').first().waitFor();
 }
 const stored = (page: Page) => page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)!).notes.find((n: any) => n.id === id), [STORE_KEY, NOTE] as const);
 const line = (page: Page, i: number) => page.locator(`#transcript-list .t-line[data-i="${i}"]`);
@@ -56,7 +57,7 @@ test('sửa một dòng chỉ bằng bàn phím: Enter mở ô sửa (axe sạch
   expect(txt).toContain('Yesterday I shipped the Markdown export API.');
   await page.keyboard.press('Escape');
   // Tải lại: chữ mới còn; ⌘Z hoàn tác khi thông báo còn hiện
-  await page.reload(); await expect(line(page, 0)).toContainText('Yesterday I shipped');
+  await page.reload(); await openSide(page); await expect(line(page, 0)).toContainText('Yesterday I shipped');
   await line(page, 1).focus(); await page.keyboard.press('Enter');
   await page.keyboard.press('End'); await page.keyboard.type(' Two versions.'); await page.keyboard.press('Enter');
   await expect(line(page, 1)).toContainText('Two versions.');
@@ -88,7 +89,7 @@ for (const lang of ['en', 'vi'] as const) for (const width of [1280, 360]) {
       localStorage.setItem(k, JSON.stringify(s));
     }, [STORE_KEY, NOTE, lang, long] as const);
     await page.setViewportSize({ width, height: 820 }); await page.reload();
-    if (width < 1024) await page.locator('[data-action="editor-pane"][data-value="side"]').click();
+    await openSide(page);
     await line(page, 0).locator('[data-action="t-speaker"]').click();
     const whole = async (level: number, texts: string[]) => {
       const menu = page.locator(`.menu[role="menu"][data-level="${level}"]`); await expect(menu).toBeVisible();
@@ -133,7 +134,7 @@ test('hộp Người nói mở được trên ghi chú không có file ghi âm',
 
 test('⌘F: tìm không dấu, Thay tất cả, Hoàn tác, Thêm vào từ vựng (axe sạch)', async ({ page }) => {
   await openNote(page);
-  await page.locator('.pane-notes [data-value="mine"]').click();
+  await page.locator('.mt-tabs [data-value="mine"]').click();
   await page.locator('#notes-area').click();
   await page.keyboard.press('ControlOrMeta+f');
   await expect(page.locator('#t-find-q')).toBeFocused();
@@ -166,7 +167,7 @@ test('⌘F: tìm không dấu, Thay tất cả, Hoàn tác, Thêm vào từ vự
 test('sửa hơn 2 dòng sau khi có tóm tắt: tab Tóm tắt nhắc tóm tắt lại', async ({ page }) => {
   await openNote(page);
   for (const i of [0, 1, 2]) { await line(page, i).focus(); await page.keyboard.press('Enter'); await page.keyboard.type(' x'); await page.keyboard.press('Enter'); }
-  await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
+  await page.locator('.mt-tabs [data-value="enhanced"]').click();
   await expect(page.locator('[data-action="t-stale-redo"]')).toBeVisible();
   expect(await axe(page)).toEqual([]);
 });

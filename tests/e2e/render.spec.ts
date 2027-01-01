@@ -156,7 +156,7 @@ test('Cài đặt: bật/tắt một công tắc rồi màn vẽ lại, công t�
 
 test('Sửa ghi chú: đang gõ mà màn vẽ lại thì ô ghi chú giữ node, chữ, con trỏ và cuộn bên trong', async ({ page }) => {
   await openApp(page, '#/note/n-standup-0210');
-  await page.locator('.pane-notes [data-value="mine"]').click();
+  await page.locator('.mt-tabs [data-value="mine"]').click();
   const area = page.locator('#notes-area');
   await area.click();
   await area.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));

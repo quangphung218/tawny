@@ -187,15 +187,14 @@ html.is-landing .strip-bar { transition: none; }
 .decided li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 12px; align-items: start; }
 .dec-num { display: grid; place-items: center; min-width: 34px; height: 30px; margin-top: 4px; padding: 0 6px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 8px; background: var(--ink); color: var(--surface); font: 700 16px/1 var(--font-display); }
 .dec-num.is-open { background: transparent; color: var(--ink); }
-button:is(.dec-num, .dec-time) { cursor: pointer; }
+button.dec-num { cursor: pointer; }
 .dec-num:focus-visible { outline: var(--ring); outline-offset: var(--ring-gap); }
 .dec-text { min-width: 0; font: 700 30px/37px var(--font-display); overflow-wrap: anywhere; }
-.dec-time { height: 37px; padding: 0; border: 0; background: none; color: var(--ink-2); font: 600 14px/37px var(--font-body); font-variant-numeric: tabular-nums; }
 .decided li { --row: transparent; border-radius: 4px; background: var(--row); box-shadow: -8px 0 0 var(--row), 8px 0 0 var(--row); }
-@media (hover: hover) { .decided li:has(> button:hover) { --row: var(--hover-bg); } .dec-time:hover { text-decoration: underline; } }
+@media (hover: hover) { .decided li:has(> button:hover) { --row: var(--hover-bg); } }
 .decided li:has(> button:active) { --row: color-mix(in srgb, var(--brand) 30%, var(--paper)); }
-.decided[data-size="m"] :is(.dec-text, .dec-time) { height: auto; line-height: 31px; } .decided[data-size="m"] .dec-text { font-size: 23px; } .decided[data-size="m"] .dec-num { height: 26px; min-width: 30px; margin-top: 2px; font-size: 15px; }
-.decided[data-size="s"] { gap: 6px; } .decided[data-size="s"] :is(.dec-text, .dec-time) { height: auto; line-height: 27px; } .decided[data-size="s"] .dec-text { font-size: 19px; } .decided[data-size="s"] .dec-num { height: 24px; min-width: 28px; margin-top: 1px; font-size: 14px; }
+.decided[data-size="m"] .dec-text { height: auto; line-height: 31px; } .decided[data-size="m"] .dec-text { font-size: 23px; } .decided[data-size="m"] .dec-num { height: 26px; min-width: 30px; margin-top: 2px; font-size: 15px; }
+.decided[data-size="s"] { gap: 6px; } .decided[data-size="s"] .dec-text { height: auto; line-height: 27px; } .decided[data-size="s"] .dec-text { font-size: 19px; } .decided[data-size="s"] .dec-num { height: 24px; min-width: 28px; margin-top: 1px; font-size: 14px; }
 /* Vở kẻ và Giấy chấm: chữ to không nằm trên dòng kẻ, nên khối đó có nền trơn; các mục sau vẫn trên lưới 28 px */
 :root:is([data-paper="ruled"], [data-paper="grid"]) .is-meet .enh-decided { background: var(--paper); }
 :root:is([data-paper="ruled"], [data-paper="grid"]) .is-meet .decided { gap: 0; } :root:is([data-paper="ruled"], [data-paper="grid"]) .is-meet .decided li { min-height: 56px; align-items: center; } :root:is([data-paper="ruled"], [data-paper="grid"]) .is-meet .decided .dec-text { line-height: 28px; }
@@ -302,8 +301,7 @@ button:is(.dec-num, .dec-time) { cursor: pointer; }
   .is-meet .pane-side > .pane-body { overflow: visible; padding: 4px 0 0; }
   .is-meet .pane-notes > .pane-head-tabs { display: none; }
   .decided li { gap: 0 10px; } .dec-num { min-width: 26px; height: 22px; margin-top: 2px; padding: 0 4px; border-radius: 6px; font-size: 13px; }
-  .decided[data-size] :is(.dec-text, .dec-time) { line-height: 25px; } .decided[data-size="l"] .dec-text, .decided[data-size="m"] .dec-text { font-size: 19px; } .decided[data-size="s"] .dec-text { font-size: 17px; }
-  .decided[data-size] .dec-time { height: auto; font-size: 12px; }
+  .decided[data-size] .dec-text { line-height: 25px; } .decided[data-size="l"] .dec-text, .decided[data-size="m"] .dec-text { font-size: 19px; } .decided[data-size="s"] .dec-text { font-size: 17px; }
   :root[data-paper] .is-meet .pane-notes .enhanced:not(.analysis, .doc-view) { padding-top: 6px; }
   .is-meet .enh-lead > p { font-size: 19px; line-height: 26px; }
   /* Chỉ dòng cuối chừa chỗ cho giờ và nút xoá, tên dài dùng hết bề ngang */

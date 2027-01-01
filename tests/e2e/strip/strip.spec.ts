@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
-import { caretEnd, DECISIONS, HASH, ID, meeting, openNote, soundReady, stored, transcript } from './meeting';
+import { caretEnd, DECISIONS, HASH, ID, meeting, openNote, soundReady, sourcesAt, stored, tab, transcript } from './meeting';
 
 /* #351, mảnh 2, 3, 4 và 6: dải cuộc họp trên ghi chú đã xong. Mỗi dòng của bảng "Cases" và mỗi mục "Acceptance checks",
    "Keyboard", "VoiceOver" có một test ở đây; bảng "What to remove" ở moved.spec.ts; đang gõ ở typing.spec.ts; tốc độ ở perf.spec.ts. */
@@ -21,7 +21,7 @@ test('bấm cờ 2: phát từ quyết định, câu đang nói thành thẻ, ba
   await flag(page, 2).click();
   await expect.poll(() => paused(page)).toBe(false); expect(await now(page)).toBeGreaterThanOrEqual(1450); expect(await now(page)).toBeLessThan(1457);
   const card = page.locator('#transcript-list .t-line.is-playing'); await expect(card).toContainText('Bản này cần PDF trước'); await expect(card).toHaveAttribute('data-v', 'them');
-  await expect(card).toBeInViewport(); expect(await at()).toEqual(was);
+  expect(await at()).toEqual(was); await tab(page, 'side'); await expect(card).toBeInViewport();
   await expect(page.locator('.strip-needle > span')).toHaveText(/^24:1\d$/);
   await page.locator('#strip-box .strip-play').click(); await expect.poll(() => paused(page)).toBe(true);
 });
@@ -29,13 +29,13 @@ test('bấm cờ 2: phát từ quyết định, câu đang nói thành thẻ, ba
 test('bấm dải, ngôi sao, ảnh chụp, số của quyết định đều phát từ giờ đó', async ({ page }) => {
   await openNote(page, meeting({ shots: [{ id: 's1', t: 300 }] })); await soundReady(page);
   const go = async (sel: string, from: number) => { await page.locator(sel).first().click(); await expect.poll(async () => Math.abs((await now(page)) - from) < 4, { message: sel }).toBe(true); expect(await paused(page)).toBe(false); };
-  await go('.strip-star', 690); await go('.strip-slide', 300); await go('button.dec-num', 755); await go('button.dec-time >> nth=2', 2300);
+  await go('.strip-star', 690); await go('.strip-slide', 300); await go('button.dec-num', 755); await go('button.dec-num >> nth=2', 2300);
   await expect(page.locator('.strip-slide img')).toHaveJSProperty('complete', true); expect(await page.locator('.strip-slide img').evaluate(i => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   const b = (await slider(page).boundingBox())!; await page.mouse.click(b.x + b.width / 2, b.y + b.height - 70); await expect.poll(async () => Math.abs((await now(page)) - 1351) < 20).toBe(true);
 });
 
 test('bấm chữ của quyết định là sửa, không phát; số trên cờ và trên tờ là một', async ({ page }) => {
-  await openNote(page, meeting({ enhanced: enh({ decisions: ['', ...DECISIONS], times: { decisions: [10, 755, 1450, 2300] } }) })); await soundReady(page);
+  await openNote(page, meeting({ enhanced: enh({ decisions: ['', ...DECISIONS], sources: sourcesAt([10, 755, 1450, 2300]) }) })); await soundReady(page);
   await expect(page.locator('.dec-num')).toHaveText(['1', '2', '3']); await expect(page.locator('.strip-flag')).toHaveText(['1', '2', '3']);
   await page.locator('.dec-text').nth(1).click(); expect(await paused(page)).toBe(true);
   await caretEnd(page); await page.keyboard.type(' nhé'); await page.locator('.dec-text').nth(1).blur();
@@ -122,14 +122,14 @@ test('không có quyết định: tóm tắt lên đầu, chữ to; không có c
   expect(await first.locator('p').evaluate(p => parseFloat(getComputedStyle(p).fontSize))).toBeGreaterThanOrEqual(22);
 });
 
-test('quyết định không có giờ: số có viền, không có cờ, không ghi giờ', async ({ page }) => {
-  await openNote(page, meeting({ enhanced: enh({ times: { decisions: [755, null, 2300] } }) }));
-  await expect(page.locator('.strip-flag')).toHaveText(['1', '3']); await expect(page.locator('.dec-num.is-open')).toHaveText(['2']); await expect(page.locator('.dec-time')).toHaveCount(2);
+test('quyết định không có câu gốc: số có viền, không có cờ', async ({ page }) => {
+  await openNote(page, meeting({ enhanced: enh({ sources: sourcesAt([755, null, 2300]) }) }));
+  await expect(page.locator('.strip-flag')).toHaveText(['1', '3']); await expect(page.locator('.dec-num.is-open')).toHaveText(['2']); await expect(page.locator('.quote-time')).toHaveCount(2);
 });
 
 test('8 quyết định trong 2 giờ: chữ 19 px, cờ sát nhau thì gộp; 4 thì 23 px, 3 thì 30 px', async ({ page }) => {
   const list = Array.from({ length: 8 }, (_, i) => `Quyết định số ${i + 1}`); const size = () => page.locator('.dec-text').first().evaluate(e => getComputedStyle(e).fontSize);
-  await openNote(page, meeting({ transcript: transcript(2.665), audio: { ...meeting().audio, duration: 7200 }, enhanced: enh({ decisions: list, times: { decisions: [600, 660, 1900, 3000, 4000, 5000, 5060, 6500] } }) }), { sound: false });
+  await openNote(page, meeting({ transcript: transcript(2.665), audio: { ...meeting().audio, duration: 7200 }, enhanced: enh({ decisions: list, sources: sourcesAt([600, 660, 1900, 3000, 4000, 5000, 5060, 6500], transcript(2.665)) }) }), { sound: false });
   await expect(page.locator('.strip-flag')).toHaveText(['1–2', '3', '4', '5', '6–7', '8']); expect(await size()).toBe('19px');
   await openNote(page, meeting({ enhanced: enh({ decisions: list.slice(0, 4), times: null }) }), { sound: false }); expect(await size()).toBe('23px');
   await openNote(page, meeting(), { sound: false }); expect(await size()).toBe('30px');
@@ -140,21 +140,22 @@ test('8 quyết định trong 2 giờ: chữ 19 px, cờ sát nhau thì gộp; 4
 test('không có file ghi âm: dải còn, không có nút phát, bấm thì lời thoại cuộn tới câu', async ({ page }) => {
   const n = meeting(); delete n.audio; await openNote(page, n); await expect(page.locator('.strip-play')).toHaveCount(0); await expect(page.locator('#note-audio')).toHaveCount(0); await expect(page.locator('.meta-src')).toHaveText('Không có file ghi âm');
   await flag(page, 2).click(); const line = page.locator('#transcript-list .t-line', { hasText: 'Bản này cần PDF trước' }); await expect(line).toBeInViewport(); await expect(line).toHaveClass(/is-flash/); expect(await page.locator('.main').evaluate(m => m.scrollTop)).toBe(0);
-  // 360 px: chuyển sang tab Lời thoại để thấy câu
+  // Đang ở Biên bản: chuyển sang tab Lời thoại để thấy câu, ở mọi bề rộng
+  await expect(page.locator('.mt-tabs [data-value="side"]')).toHaveAttribute('aria-selected', 'true'); await tab(page, 'enhanced');
   await page.setViewportSize({ width: 360, height: 760 }); await flag(page, 3).click(); await expect(page.locator('.pane-switch [data-value="side"]')).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('#transcript-list .t-line.is-flash').last()).toBeInViewport();
 });
 
 test('file ghi âm không còn trên máy: bỏ nút phát, nói rõ, vẫn xoá được', async ({ page }) => {
-  await openNote(page, meeting(), { sound: false }); await expect(page.locator('.t-gone')).toContainText('Không tìm thấy file ghi âm'); await expect(page.locator('.strip-play')).toHaveCount(0);
-  await flag(page, 2).click(); await expect(page.locator('#transcript-list .t-line.is-flash')).toBeInViewport();
+  await openNote(page, meeting(), { sound: false }); await expect(page.locator('.strip-play, .quote-play')).toHaveCount(0); await expect(page.locator('.meta-src')).toHaveText('Không có file ghi âm');
+  await flag(page, 2).click(); await expect(page.locator('#transcript-list .t-line.is-flash')).toBeInViewport(); await expect(page.locator('.t-gone')).toContainText('Không tìm thấy file ghi âm');
   await page.locator('.t-gone [data-action="delete-audio"]').click(); await page.locator('#modal-root .btn-danger, #modal-root .btn-primary').last().click(); await expect(page.locator('.t-gone')).toHaveCount(0); expect((await stored(page)).audio).toBeUndefined();
 });
 
-test('file chữ không có giờ: chỉ có hàng chấm, không giờ nào hiện ra, số có viền vẫn cuộn tới câu', async ({ page }) => {
-  const n = meeting({ tsource: 'file', transcriptFile: { name: 'hop.txt', at: 1 }, transcript: transcript().map(([w, x]) => [w, x]), marks: [], enhanced: enh({ times: { decisions: [2400, null, null], points: [48, null, null, null] } }) }); delete n.audio;
+test('file chữ không có giờ: chỉ có hàng chấm, không giờ nào hiện ra, bấm câu gốc vẫn mở đúng dòng', async ({ page }) => {
+  const n = meeting({ tsource: 'file', transcriptFile: { name: 'hop.txt', at: 1 }, transcript: transcript().map(([w, x]) => [w, x]), marks: [], enhanced: enh({ times: { points: [48, null, null, null] } }) }); delete n.audio;
   await openNote(page, n); expect(await page.locator('#strip-box .strip-wave path').evaluateAll(a => a.map(x => x.getAttribute('data-v')))).toEqual(['dot']);
-  await expect(page.locator('.strip-flag, .strip-hit, .strip-total')).toHaveCount(0); await expect(page.locator('#transcript-list .t-time, .dec-time')).toHaveCount(0); await expect(page.locator('.enhanced .t-seek')).toHaveText(['']); await expect(page.locator('.enhanced .t-seek')).toHaveAttribute('aria-label', 'Xem câu gốc trong lời thoại'); await expect(page.locator('.dec-num.is-open')).toHaveCount(3);
-  await page.locator('button.dec-num').first().click(); await expect(page.locator('#transcript-list .t-line.is-flash')).toBeInViewport();
+  await expect(page.locator('.strip-flag, .strip-hit, .strip-total')).toHaveCount(0); await expect(page.locator('#transcript-list .t-time, .quote-time')).toHaveCount(0); await expect(page.locator('.enhanced .t-seek')).toHaveText(['']); await expect(page.locator('.enhanced .t-seek')).toHaveAttribute('aria-label', 'Xem câu gốc trong lời thoại'); await expect(page.locator('button.dec-num, .quote-play')).toHaveCount(0);
+  await page.locator('.quote-text').first().click(); await expect(page.locator('#transcript-list .t-line.is-flash')).toBeInViewport(); await expect(page.locator('#transcript-list .t-line.is-flash')).toContainText('Mình chốt phát hành bản 2.0'); await tab(page, 'enhanced');
   await expect(page.locator('.t-line.is-flash')).toHaveCount(0); await page.locator('.enhanced .t-seek').click(); await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveAttribute('data-i', '1');
 });
 
@@ -165,7 +166,7 @@ test('mọi người khác là một người nói: "Người bên kia", một m
 
 test('#349: việc giao cho người ngoài cuộc họp hiện đúng tên, không hiện "Bạn"', async ({ page }) => {
   await openNote(page, meeting({ enhanced: enh({ actions: [{ text: 'Gửi hợp đồng', owner: 'me', otherOwner: 'Carlos Vega', done: false }, { text: 'Đặt phòng', owner: 'me', noOwner: true, done: false }, { text: 'Gửi báo giá', owner: 'me', done: false }] }) }));
-  await expect(page.locator('.task-who .sel-val')).toHaveText(['Carlos Vega', 'Chưa giao', 'Bạn']);
+  await expect(page.locator('.task-name')).toHaveText(['Carlos Vega', 'Bạn', 'Chưa giao']);
 });
 
 test('nền tối: mọi tên trên vùng màu đọc được (tương phản từ 4,5), chữ lời thoại không có chấm giấy phía sau', async ({ page }) => {

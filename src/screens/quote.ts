@@ -5,6 +5,7 @@ import { fmtTimer } from '../core/format';
 import { ui } from '../core/state';
 import { t } from '../i18n';
 import { clip, quoteOf, type Quote, type Said } from '../transcript/quotes';
+import { viewedSummary } from './editor';
 import { canPlay, hasTimes, numbered, voiceName, voices } from './note-strip';
 
 /* ---------- Câu gốc cạnh mỗi quyết định (#394) ----------
@@ -23,16 +24,16 @@ const openKey = (n, i: number) => `${n.id}:${i}`;
 const opened = (): Set<string> => (ui.quoteOpen ||= new Set<string>());
 export function toggleQuotes(key: string) { const s = opened(); if (!s.delete(key)) s.add(key); }
 
-function quoteHtml(v: View, d: Decision, s: Said): string {
+function quoteHtml(v: View, d: Decision, s: Said, link: string): string {
   const { n, trash } = v; const name = voiceName(n, s.who); const c = clip(s); const inner = `${whoHtml(n, s)}<span class="quote-said">${esc(c.text)}</span>`;
-  return `<div class="quote" data-v="${esc(voices(n).get(s.who) || '6')}">${trash ? '' : playHtml(n, s, playLabel('play', d.n, name, s.at))}${trash ? `<p class="quote-text">${inner}</p>` : `<button type="button" class="quote-text" data-action="quote-open" data-i="${esc(s.i)}">${inner}</button>`}</div>`;
+  return `<div class="quote" data-v="${esc(voices(n).get(s.who) || '6')}">${trash ? '' : playHtml(n, s, playLabel('play', d.n, name, s.at))}<div class="quote-body">${trash ? `<p class="quote-text">${inner}</p>` : `<button type="button" class="quote-text" data-action="quote-open" data-i="${esc(s.i)}">${inner}</button>`}${link}</div></div>`;
 }
 function quotesHtml(v: View, d: Decision, x: Quote): string {
   const { n, trash } = v; if (!n.transcript.length) return '';
   if (!x.q) return `<div class="dec-quotes" data-part="quotes"><div class="quote is-none"><span>${t('editor.quote.none')}</span>${trash ? '' : `<button type="button" class="quote-link" data-action="t-find-open" data-note="${esc(n.id)}">${t('editor.quote.find')}</button>`}</div></div>`;
   const key = openKey(n, d.i); const all = opened().has(key) || trash; const list = all ? [...x.more, x.q].sort((a, b) => a.i - b.i) : [x.q];
   const link = x.more.length && !trash ? `<button type="button" class="quote-link" data-action="quote-more" data-id="${esc(key)}" aria-expanded="${esc(all)}">${all ? t('editor.quote.less') : t('editor.quote.more', { count: x.more.length })}</button>` : '';
-  return `<div class="dec-quotes${all && x.more.length ? ' is-all' : ''}" data-part="quotes">${list.map(s => quoteHtml(v, d, s)).join('')}${link}</div>`;
+  return `<div class="dec-quotes${all && x.more.length ? ' is-all' : ''}" data-part="quotes">${list.map((s, k) => quoteHtml(v, d, s, k === list.length - 1 ? link : '')).join('')}</div>`;
 }
 const textHtml = (v: View, i: number, text: string) => `<span class="dec-text" contenteditable="${esc(v.live)}" data-enh="decisions" data-index="${esc(i)}" data-note="${esc(v.n.id)}" spellcheck="false">${esc(text)}</span>`;
 
@@ -44,6 +45,13 @@ export function decidedHtml(v: View): string {
     const num = d.at === null ? `<span class="dec-num${x.q ? '' : ' is-open'}">${d.n}</span>` : `<button type="button" class="dec-num" data-action="strip-seek" data-t="${esc(d.at)}" aria-label="${esc(numLabel(d))}">${d.n}</button>`;
     return `<li>${num}<div class="dec-main">${textHtml(v, d.i, d.text)}</div>${quotesHtml(v, d, x)}</li>`;
   }).join('')}</ol>`;
+}
+
+/** Dòng lời thoại là câu gốc của quyết định nào: số thứ tự của các quyết định, theo dòng (tab Lời thoại) */
+export function decidedLines(n): Map<number, number[]> {
+  const out = new Map<number, number[]>(); const e = viewedSummary(n)?.e; if (!e) return out;
+  for (const d of numbered(n, e)) { const { q } = quoteOf(n, e, d.i); if (q) out.set(q.i, [...(out.get(q.i) || []), d.n]); }
+  return out;
 }
 
 /* ---------- Chưa có AI: các câu có thể là quyết định ---------- */

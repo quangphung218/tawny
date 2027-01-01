@@ -107,6 +107,11 @@ describe('xoá, Hoàn tác, Khôi phục', () => {
     expect(snap(state.notes[0])).toEqual(was); expect(trashed()).toEqual([]); expect(files(n)).toEqual([true, true, true]);
   });
 
+  it('tóm tắt nhanh chưa dùng AI: thùng rác vẫn hiện các câu, chỉ để đọc, không có nút phát và nút chọn AI', () => {
+    const n = full('Họp nhanh', { transcript: [['me', 'Chốt phát hành vào thứ Sáu.', 3, 6]] as any, enhanced: { summary: '', points: [], decisions: ['Chốt phát hành vào thứ Sáu.'], actions: [], questions: [], by: { provider: 'local', model: '' } } as any });
+    bin(n); ui.noteTab = 'enhanced'; open('trash/' + n.id); const rows = $$('#view .decided.is-maybe > li'); expect(rows).toHaveLength(1); expect(rows[0]!.textContent).toContain('Chốt phát hành vào thứ Sáu.');
+    expect(rows[0]!.querySelector('button, [contenteditable="true"]')).toBeNull(); expect($('#view [data-action="sum-ai"]')).toBeNull();
+  });
   it('xoá ghi chú cuối cùng, mở lại app: vẫn có bộ lọc Thùng rác để khôi phục', async () => {
     const n = full(); bin(n); replaceState(load()); expect(state.notes).toEqual([]);
     open('notes'); expect(view()).toContain('No notes yet');

@@ -1,3 +1,4 @@
+import { pickTab } from '../core/pane';
 import { $ } from '../core/dom';
 import { APP_NAME, t } from '../i18n';
 import { morph } from '../core/morph';
@@ -38,7 +39,7 @@ export function go(path: string) { location.hash = '#/' + path; }
 /** Người dùng bấm mở ghi chú từ ngoài cửa sổ chính (cửa sổ nổi, thông báo macOS). Đang ở đúng ghi chú đó thì địa chỉ không đổi, không có
     hashchange nào, nên tự vẽ lại để tab được chọn hiện ra (#390) */
 export function openNote(id: string, tab?: 'enhanced') {
-  if (tab) { ui.noteTab = tab; ui.editorPane = 'notes'; ui.tabNote = id; }
+  if (tab) { pickTab(tab); ui.tabNote = id; }
   const was = location.hash; go('note/' + id); if (location.hash === was) render();
 }
 /** Trang Cài đặt chính (không phải trang con #/settings/ai): chỗ vẽ lại khi trạng thái nền đổi (updater, tự phát hiện, quyền)
@@ -113,11 +114,11 @@ function syncFind(r) {
   const tab = field === 'notes' ? 'mine' : field === 'summary' ? 'enhanced' : ''; const line = n && sq && !tab ? transcriptHit(n, sq) : -1;
   ui.tFind = sq ? { id, sq, line, tab } : null;
   // tabNote: màn ghi chú không tự chọn lại tab khi mở (renderMeeting)
-  if (tab) { ui.noteTab = tab; ui.tabNote = id; ui.editorPane = 'notes'; }
+  if (tab) { pickTab(tab); ui.tabNote = id; }
   // Tìm chỉ xét biên bản đang dùng; lần trước có thể đang xem bản cũ
   if (tab === 'enhanced') ui.viewVer = { ...(ui.viewVer || {}), [id]: null };
   // Khung bên phải phải là lời thoại (không phải hỏi đáp); khổ hẹp một cột thì hiện khung lời thoại
-  if (line >= 0) { ui.chatOpen = false; ui.editorPane = 'side'; }
+  if (line >= 0) { ui.chatOpen = false; if (n!.enhanced) pickTab('enhanced'); pickTab('side'); ui.tabNote = id; }
 }
 
 /* Giữ focus qua mỗi lần vẽ lại màn: control đang focus được nhận lại bằng id hoặc bộ data-attribute của nó.

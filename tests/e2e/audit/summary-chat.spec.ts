@@ -4,6 +4,7 @@ import {
   seedNotes, settingsOf, summaryOf, toastWith, versionMenu, clickSummarize, watchTexts, watched, expectVersion } from '../ai/helpers';
 import { aiChatCalls, fakeCloudDesktop } from '../ai/frame';
 import { NET_ABORT, expectLayoutSane, watchConsole } from './guard';
+import { openSide } from '../side-tab';
 
 // T104 · Tóm tắt (TT), Chạy 2 model (SS), Hỏi đáp (HD) còn thiếu E2E. Server trên máy giả bằng page.route (ai/helpers.ts);
 // nhà cung cấp trên mạng giả bằng cầu nối desktop (ai/frame.ts), không gọi mạng thật.
@@ -225,10 +226,10 @@ test('TT-14 mốc thời gian, không có file: khung Lời thoại cuộn tới
   await seek.click();
   await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(1);
   await expect(page.locator('#transcript-list .t-line.is-flash')).toHaveCount(0, { timeout: 5_000 });
-  // Đang mở Hỏi đáp
+  // Đang mở Hỏi đáp ở tab Lời thoại, về Biên bản bấm mốc giờ
   await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await expect(page.locator('#side-pane .pane-head h2')).toHaveText('Ask about meeting');
-  await seek.click();
+  await page.locator('.mt-tabs [data-value="enhanced"]').click(); await seek.click();
   await expect(page.locator('#side-pane .pane-head h2')).toHaveText('Transcript');
   const line = page.locator('#transcript-list .t-line.is-flash');
   await expect(line).toHaveCount(1);
@@ -353,7 +354,7 @@ test('SS-11 Chạy lại bên lỗi sau khi cài lại model: chạy một model
 /* ---------- Hỏi đáp ---------- */
 
 async function openChat(page: Page) {
-  await page.locator('#side-pane [data-action="toggle-chat"]').click();
+  await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await expect(page.locator('#chat-input')).toBeFocused();
 }
 async function ask(page: Page, q: string) {

@@ -92,7 +92,7 @@ test('chuột phải trong ô ghi chú: menu Cắt/Sao chép/Dán tiếng Việt
   await page.evaluate(() => (window as any).tawny.locale.set('vi'));
   const id = await firstNoteId();
   await page.evaluate(i => { location.hash = '#/note/' + i; }, id);
-  await page.locator('.pane-notes [data-action="note-tab"][data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
+  await page.locator('.mt-tabs [data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
   const area = page.locator('#notes-area');
   await expect(area).toBeVisible();
   await area.click();
@@ -117,7 +117,7 @@ test('⌘N (Ghi chú mới) khi đang gõ trong ô ghi chú: tạo ghi chú mớ
   const before = await noteCount();
   const id = await firstNoteId();
   await page.evaluate(i => { location.hash = '#/note/' + i; }, id);
-  await page.locator('.pane-notes [data-action="note-tab"][data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
+  await page.locator('.mt-tabs [data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
   await page.locator('#notes-area').click();
   const item = await app.evaluate(({ Menu }) => { const i = Menu.getApplicationMenu()!.getMenuItemById('new-note')!; i.click(); return i.accelerator; });
   expect(item).toBe('CmdOrCtrl+N');

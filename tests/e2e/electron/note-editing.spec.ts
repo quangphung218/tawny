@@ -109,7 +109,7 @@ test('#236 1280×820: tab Phân tích hiện đủ khi có nút chọn phiên b�
   await openNote('n-standup-0210');
   await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
   const tabs = await page.evaluate(() => {
-    const row = document.querySelector('.pane-notes .tabs') as HTMLElement; const a = row.lastElementChild as HTMLElement;
+    const row = document.querySelector('.mt-tabs') as HTMLElement; const a = row.lastElementChild as HTMLElement;
     const r = row.getBoundingClientRect(); const b = a.getBoundingClientRect();
     return { clipped: row.scrollWidth > row.clientWidth + 1 || b.right > r.right + 1 };
   });

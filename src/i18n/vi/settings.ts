@@ -37,7 +37,7 @@ const vi: AreaShape<'settings'> = {
   'theme.light': 'Sáng',
   'theme.dark': 'Tối',
   'paper.title': 'Giấy ghi chú',
-  'paper.hint': 'Nền của Ghi chú của tôi và Bản tóm tắt',
+  'paper.hint': 'Nền của Ghi chú của tôi',
   'paper.dotted': 'Dòng chấm',
   'paper.ruled': 'Vở kẻ',
   'paper.grid': 'Giấy chấm',

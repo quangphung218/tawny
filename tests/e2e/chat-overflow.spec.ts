@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeServers, pickFakeModel } from './ai/helpers';
+import { openSide } from './side-tab';
 
 // Khung Hỏi đáp của màn ghi chú không được giãn rộng hơn cột chứa nó: trước đây hàng câu hỏi gợi ý không xuống dòng
 // ép cột ngầm của .chat-panel (và .editor/.editor-grid ở khổ hẹp) rộng theo tổng chiều dài chip, đẩy nút Gửi ra ngoài màn.
@@ -30,8 +31,7 @@ async function openNote(page: Page, noteId: string) {
 
 /** Ở khổ hẹp chỉ hiện một khung: chuyển sang khung bên (Lời thoại/Hỏi đáp) nếu có nút chuyển. */
 async function showSidePane(page: Page) {
-  const sw = page.locator('.pane-switch [data-value="side"]');
-  if (await sw.isVisible()) await sw.click();
+  await openSide(page);
   await expect(page.locator('#side-pane')).toBeVisible();
 }
 

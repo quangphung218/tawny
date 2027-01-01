@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, mockWhisper, openApp, recordFor, recordFromHome } from '../recording/helpers';
 import { loud, say, startLive } from '../recording/live-helpers';
 import { meeting, openNote } from './meeting';
+import recording from '../../../src/i18n/en/recording';
 
 /* #351, bảng "Motion": bấm Dừng ghi thì sóng vừa ghi dời lên thành dải cuộc họp, đúng một lần, và không bao giờ chặn thao tác.
    Mỗi ca đếm số lượt chuyển động (html.is-landing) và xem trang có về đúng trạng thái cuối không. */
@@ -109,7 +110,7 @@ test('tắt tự xử lý: hộp Xem lại mở trên màn đang chuyển, bấm
 });
 test('chưa có câu nào, chỉ có file ghi âm: sóng thành hàng chấm, lời thoại tới sau hiện như thường', async ({ page }) => {
   await page.context().grantPermissions(['microphone']); await mockWhisper(page, 2500); await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } }); const id = await recordFromHome(page); await recordFor(page, 2); await watchRuns(page); await stop(page); await expect(landing(page)).toHaveCount(1);
-  await expect(page.locator('#strip-box .strip-play')).toBeAttached(); await settled(page); await expect(page.locator('#transcript-list .t-line').first()).toBeVisible({ timeout: 10_000 }); await settled(page); expect(await runs(page)).toBe(1); expect(id).toBeTruthy();
+  await expect(page.locator('#strip-box .strip-play')).toBeAttached(); await settled(page); await expect(page.locator('#transcript-list .t-line').first()).toBeAttached({ timeout: 10_000 }); await settled(page); expect(await runs(page)).toBe(1); expect(id).toBeTruthy();
 });
 
 test('đang gõ lúc dừng, gõ tiếp giữa chừng: con trỏ, chữ và ⌘Z còn nguyên; phím kết thúc chuyển động', async ({ page }) => {
@@ -149,10 +150,10 @@ test('dừng khi đang ở màn khác rồi mở ghi chú: không chạy', async
 });
 
 test('ghi âm cho ghi chú đã có quyết định: từng lá cờ rơi, sau vùng màu', async ({ page }) => {
-  // Ghi chú có biên bản mà chưa có bản ghi; ba quyết định ở giây 0, 1, 2 của bản ghi mới
-  const note = meeting({ audio: null, transcript: [], tsource: null }); note.enhanced.times.decisions = [0, 1, 2];
+  // Ghi chú có biên bản mà chưa có bản ghi; ba quyết định là ba câu đầu của bản ghi mới (lời thoại mẫu tiếng Anh)
+  const note = meeting({ audio: null, transcript: [], tsource: null }); note.enhanced.times = null; note.enhanced.decisions = [1, 2, 3].map(i => recording[`sampleScript.${i}` as keyof typeof recording]);
   await page.context().grantPermissions(['microphone']); await openNote(page, note, { motion: 'no-preference', lang: 'en', sound: false, settings: { autoEnhance: false, privacy: { cloudSpeech: 'never' }, recording: { source: 'mic', countdown: false, precheck: false } } });
-  await page.keyboard.press('r'); await expect(page.locator('.rl.has-said')).toBeVisible({ timeout: 10_000 }); await expect(page.locator('#view [data-rec-timer]')).toHaveText(/0[3-9]$/); await watchRuns(page, 0); await stop(page); await expect(landing(page)).toHaveCount(1);
+  await page.keyboard.press('r'); await expect(page.locator('.rl.has-said')).toBeVisible({ timeout: 10_000 }); await expect(page.locator('#transcript-list .t-line')).toHaveCount(3, { timeout: 20_000 }); await watchRuns(page, 0); await stop(page); await expect(landing(page)).toHaveCount(1);
   const flags = (t: number) => page.evaluate(t => { for (const a of document.querySelector('.is-meet')!.getAnimations({ subtree: true })) if (a.playState === 'paused') a.currentTime = t; return [...document.querySelectorAll('.strip-flag > span')].map(e => Math.round(+getComputedStyle(e).opacity * 10) / 10); }, t);
   expect(await flags(1249)).toEqual([0, 0, 0]); expect(await flags(1250 + 230)).toEqual([1, 0, 0]); expect(await flags(1250 + 460)).toEqual([1, 1, 0]); expect(await flags(1250 + 689)).toEqual([1, 1, 1]);
   await page.evaluate(() => document.querySelector('.is-meet')!.getAnimations({ subtree: true }).forEach(x => x.playState === 'paused' && x.play())); await settled(page); expect(await runs(page)).toBe(1);

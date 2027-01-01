@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openScreen, STORE_KEY } from './sweep';
+import { openSide } from './side-tab';
 
 /* #313: trang của một người. Vào từ tên người nói trong lời thoại và từ ⌘K; tick việc, đổi tên, kho lớn. */
 const NOTE = 'n-lan-1'; const OLD = 'n-lan-2';
@@ -19,7 +20,7 @@ const speaker = (page: Page, i: number) => page.locator(`#transcript-list .t-lin
 
 test('tên người nói trong lời thoại mở trang của người đó; mỗi dòng mở cuộc họp của nó', async ({ page }) => {
   await open(page, '#/note/' + NOTE);
-  await speaker(page, 1).click();
+  await openSide(page); await speaker(page, 1).click();
   const first = page.locator('.menu [role^="menuitem"]').first();
   await expect(first).toHaveText('Open Phạm Lan’s page'); await expect(first).toBeFocused();
   await page.keyboard.press('Enter');
@@ -34,7 +35,7 @@ test('tên người nói trong lời thoại mở trang của người đó; m�
     await page.goBack(); await expect(title(page)).toBeVisible();
   }
   // Nhãn chung và Tôi: menu như cũ, không có mục mở trang
-  await page.goto('/#/note/' + NOTE);
+  await page.goto('/#/note/' + NOTE); await openSide(page);
   for (const i of [0, 2]) {
     await speaker(page, i).click();
     await expect(page.locator('.menu [data-action="t-spk-new"]')).toBeVisible();
@@ -73,7 +74,7 @@ test('đổi tên người nói rồi gộp: trang theo tên đang dùng', async
   await expect(page.locator('.note-row')).toHaveCount(3);
   await page.goto('/' + PAGE); await expect(page.locator('.note-row')).toHaveCount(1);
   // Gộp: dòng duy nhất của Zoe sang Tôi
-  await page.goto('/#/note/' + NOTE); await speaker(page, 1).click();
+  await page.goto('/#/note/' + NOTE); await openSide(page); await speaker(page, 1).click();
   await page.locator('.menu [data-action="t-spk-set"][data-who="me"]').click();
   await expect(page.locator('.modal')).toContainText('Zoe Park has no lines left in this transcript'); await page.locator('.modal [data-action="confirm-ok"]').click();
   await page.goto('/#/person/zoe%20park');
@@ -83,7 +84,7 @@ test('đổi tên người nói rồi gộp: trang theo tên đang dùng', async
 test('360 px: menu của người có tên 40 ký tự nằm trong cửa sổ, chữ không bị cắt', async ({ page }) => {
   const name = 'Nguyễn Hoàng Phương Khanh Trần Thị Mỹ Duyên'.slice(0, 40);
   await open(page, '#/note/' + NOTE, { size: { width: 360, height: 560 }, lang: 'vi', prep: `${PREP} s.notes[0].speakers.spk2 = '${name}';` });
-  await page.locator('[data-action="editor-pane"][data-value="side"]').click(); await speaker(page, 1).click();
+  await page.locator('[data-action="editor-pane"][data-value="side"]').click(); await openSide(page); await speaker(page, 1).click();
   const item = page.locator('.menu [data-action="open-person"]'); await expect(item).toHaveText('Mở trang của ' + name);
   const r = (await page.locator('.menu').boundingBox())!; expect(r.x).toBeGreaterThanOrEqual(0); expect(r.x + r.width).toBeLessThanOrEqual(360);
   expect(await item.evaluate(b => [b, ...b.querySelectorAll('*')].some(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'))).toBe(false);

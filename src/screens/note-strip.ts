@@ -3,7 +3,7 @@ import { foldVi } from '../core/fold';
 import { fmtTimer } from '../core/format';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
-import { setEditorPane } from '../core/pane';
+import { onePane, setEditorPane } from '../core/pane';
 import { scrollPos } from '../core/scroll';
 import { isLocalSummary } from '../ai/local-summary';
 import { callWords, SYLLABLE } from '../data/owner-names';
@@ -299,6 +299,8 @@ function nowCard(n: Note, i: number) {
   const v = voices(n).get(l[0]) || '6'; if (el.dataset.v !== v) el.dataset.v = v; setText(el.firstElementChild!, `${voiceName(n, l[0])} ${fmtTimer(lineTime(l, i))}`); setText(el.lastElementChild!, String(l[1]));
 }
 let followed = -1;
+/** Vừa mở tab Lời thoại giữa lúc phát: cuộn tới câu đang phát (#394) */
+export function showPlaying() { followed = -1; stripTick(true); }
 /** Đang gõ hay sửa trong khung Lời thoại (ô sửa dòng, ô tìm): không cuộn khung đó */
 const busyInTranscript = () => { const a = document.activeElement as HTMLElement | null; return !!a?.closest('#side-pane') && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
 function followLine(n: Note, i: number) {
@@ -315,7 +317,7 @@ const showAt = (n: Note, sec: number, flash: boolean) => (n.transcript.length ? 
 export function openLine(i: number) { const n = shownNote(); return n?.transcript[i] ? showLine(n, i, true) : undefined; }
 function showLine(n: Note, i: number, flash: boolean): HTMLElement | undefined {
   if (busyInTranscript()) return;
-  if (flash) { if (ui.chatOpen) { ui.chatOpen = false; render(); } if (innerWidth < 768 && ui.editorPane !== 'side') setEditorPane('side'); }
+  if (flash) { if (ui.chatOpen) { ui.chatOpen = false; render(); } if (onePane() && ui.editorPane !== 'side') setEditorPane('side'); }
   const { line } = ensureLine(n, i); if (!line?.getClientRects().length) return; scrollToLine(line);
   if (flash) { line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); }
   return line;

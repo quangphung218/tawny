@@ -1,4 +1,4 @@
-import { setEditorPane } from '../core/pane';
+import { flipChat, pickTab, setEditorPane } from '../core/pane';
 import { provList, provOf, removeKey, useFor } from '../ai/providers';
 import { enhance, enhanceLocal, enhancePair, enhanceReal } from '../ai/summary';
 import { openCompare, useVersion, versionsOf } from '../ai/versions';
@@ -62,7 +62,7 @@ import { allNotesFileName, noteMarkdown, summaryFileName, summaryHtml, summaryMa
 import { exportMenu, openParts, shareNow } from '../export/share-dialog';
 import { openAnalysis } from '../screens/editor';
 import { toggleQuotes, unfoldQuote } from '../screens/quote';
-import { openLine, playPart, seekTo, setPlayRate, toggleOnly, togglePlay } from '../screens/note-strip';
+import { openLine, playPart, showPlaying, seekTo, setPlayRate, toggleOnly, togglePlay } from '../screens/note-strip';
 import { NOTES_PAGE } from '../screens/notes';
 import { TASKS_PAGE } from '../screens/tasks';
 import { obName, obPolicyModal, obSetup, holdDownload, resetOnboarding } from '../screens/onboarding';
@@ -235,7 +235,7 @@ export function onClick(e) {
     case 'quote-open': { if (unfoldQuote(btn)) break; const l = openLine(+btn.dataset.i); if (l) focusTLine(l, false); break; }
     case 'audio-speed': setPlayRate(+btn.dataset.value); break;
     case 'strip-only': toggleOnly(btn.dataset.value); break;
-    case 'mt-tab': if (btn.getAttribute('aria-disabled') === 'true') break; ui.noteTab = btn.dataset.value; ui.editorPane = 'notes'; render(); break;
+    case 'mt-tab': if (btn.getAttribute('aria-disabled') === 'true') break; pickTab(btn.dataset.value); render(); break;
     case 'open-analysis': if (n) openAnalysis(n); break;
     case 'sum-retry': enhance(noteId, { bg: true }); break;
     case 'ver-view': ui.viewVer = { ...(ui.viewVer || {}), [n.id]: btn.dataset.id === n.vActive ? null : btn.dataset.id }; render(); { const b = $('[data-action="open-note-menu"]'); if (b) b.focus(); } break;
@@ -305,7 +305,7 @@ export function onClick(e) {
     case 'palette-scrim': if (e.target === btn) closePalette(); break;
     case 'toggle-theme': closeDrawer(); toggleTheme(); break;
     case 'tasks-status': ui.tasksStatus = btn.dataset.value; render(); break;
-    case 'editor-pane': setEditorPane(btn.dataset.value); break;
+    case 'editor-pane': setEditorPane(btn.dataset.value); if (btn.dataset.value === 'side') showPlaying(); break;
     case 'close-drawer': closeDrawer(); break;
     case 'close-modal': closeModal(); break;
     case 'open-shortcuts': closeDrawer(); shortcutsModal(); break;
@@ -338,7 +338,7 @@ export function onClick(e) {
       const rows = personRows(part); if (!$$('#view [data-action="person-more"]').some(b => b.dataset.value === part)) rows[before]?.focus();
       announce(t('person.shown', { count: rows.length })); break; }
     // Link tới cuộc họp từ một việc hay quyết định: trình duyệt tự đi theo href, ở đây chỉ chọn tab Tóm tắt
-    case 'open-summary': ui.noteTab = 'enhanced'; ui.editorPane = 'notes'; break;
+    case 'open-summary': pickTab('enhanced'); break;
     case 'notes-clear': ui.searchQuery = ''; ui.notesFilter = 'all'; ui.notesFolder = 'all'; ui.notesTag = ''; render(); break;
     case 'ob-policy': obPolicyModal(); break;
     case 'mic-open-privacy': openMicPrivacy(); break;
@@ -390,8 +390,8 @@ export function onClick(e) {
     case 'rec-toggle-pause': recTogglePause(); break;
     case 'rec-stop': recStop('user'); break;
     case 'enhance': case 'sum-ai': enhance(noteId); break;
-    case 'note-tab': ui.noteTab = btn.dataset.value; render(); break;
-    case 'toggle-chat': if (askLater()) break; ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
+    case 'note-tab': pickTab(btn.dataset.value); render(); if (btn.dataset.value === 'side') showPlaying(); break;
+    case 'toggle-chat': if (askLater()) break; flipChat(); render(); if (ui.chatOpen) { const i = $('#chat-input'); if (i) i.focus(); } break;
     case 'chat-suggest': sendChat(noteId, btn.dataset.value); break;
     case 'ask-suggest': sendAsk(btn.dataset.value as AskKind, btn.dataset.q); break;
     case 'ask-clear': clearAsk(btn.dataset.value as AskKind); break;
@@ -401,7 +401,7 @@ export function onClick(e) {
     case 'tpl-insert': {
       const tp = templateOf(btn.dataset.id); if (!tp || !n) break;
       const block = tp.sections.map(s => s + '\n- ').join('\n\n'); const prev = n.template;
-      n.raw = n.raw.trim() ? n.raw.replace(/\s+$/, '') + '\n\n' + block : block; n.template = tp.id; delete n.tplBy; save(); closeModal(); ui.noteTab = 'mine'; render(); toast(t('events.tpl.inserted', { name: esc(tp.name) }));
+      n.raw = n.raw.trim() ? n.raw.replace(/\s+$/, '') + '\n\n' + block : block; n.template = tp.id; delete n.tplBy; save(); closeModal(); pickTab('mine'); render(); toast(t('events.tpl.inserted', { name: esc(tp.name) }));
       // Cuộc họp lặp đổi sang mẫu khác (#159): hỏi có dùng mẫu này cho các lần sau không
       if (prev !== tp.id && isRecurring(n) && (state.settings.tplRecurring || {})[titleKey(n.title)] !== tp.id) askRecurringTemplate(n, tp);
       break; }
@@ -430,7 +430,7 @@ export function onClick(e) {
     case 'remove-tag': removeNoteTag(n, btn.dataset.tag); break;
     case 'folder-suggest-accept': acceptNoteFolderSuggest(n); break; // dải gợi ý thư mục ở .meta-row (screens/folder-suggest.ts)
     case 'folder-suggest-dismiss': dismissNoteFolderSuggest(n); break;
-    case 'add-action': n.enhanced.actions.push({ text: t('events.action.new'), owner: 'me', done: false }); if (n.enhanced.times && n.enhanced.times.actions) n.enhanced.times.actions.push(null); save(); render(); setTimeout(() => { const els = $$('[data-enh="actions"]'); const last = els[els.length - 1]; if (last) { last.focus(); document.getSelection().selectAllChildren(last); } }, 50); break;
+    case 'add-action': n.enhanced.actions.push({ text: t('events.action.new'), owner: 'me', done: false }); if (n.enhanced.times && n.enhanced.times.actions) n.enhanced.times.actions.push(null); save(); render(); const at = n!.enhanced!.actions.length - 1; setTimeout(() => { const last = $(`[data-enh="actions"][data-index="${esc(at)}"]`); if (last) { last.focus(); document.getSelection().selectAllChildren(last); } }, 50); break;
     case 'remove-action': askRemoveAction(n!, +btn.dataset.index); break;
     case 'send-reminder': sendReminder(n!, btn); break;
     case 'reminders-stale': askRemoveStale(); break;
