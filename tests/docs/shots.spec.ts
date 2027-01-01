@@ -84,11 +84,11 @@ for (const lang of ['en', 'vi'] as const) {
   test(`${lang}: các màn chính, sáng`, async ({ page }) => {
     await prep(page, lang, 'light');
     await open(page, '#/home'); await shot(page, `${lang}-home`);
-    await open(page, '#/note/' + TRANSCRIPT_NOTE); await shot(page, `${lang}-transcript`);
     await open(page, '#/note/' + SUMMARY_NOTE);
     await page.locator('[data-action="note-tab"][data-value="enhanced"]').click();
     await expect(page.locator('.enhanced .enh-section').first()).toBeVisible();
     await shot(page, `${lang}-summary`);
+    await page.locator('.mt-tabs [data-value="side"]').click(); await expect(page.locator('#transcript-list')).toBeVisible(); await shot(page, `${lang}-transcript`);
     await open(page, '#/tasks'); await shot(page, `${lang}-tasks`);
     await open(page, '#/settings#ai'); await shot(page, `${lang}-ai-models`);
     await open(page, '#/settings#templates'); await shot(page, `${lang}-templates`);
