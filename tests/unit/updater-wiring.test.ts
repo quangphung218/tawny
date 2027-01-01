@@ -47,10 +47,10 @@ function fakeAutoUpdater() {
 }
 
 /** Gọi setupUpdater như main.ts, chờ phần nạp electron-updater chạy xong, trả hàm gọi IPC tawny:updates */
-async function start(recording: () => boolean, states: unknown[] = [], unsaved = () => false) {
+async function start(recording: () => boolean, states: unknown[] = [], unsaved = () => false, saving = () => false) {
   const { setupUpdater } = await import('../../electron/updater');
   const win = { isDestroyed: () => false, webContents: { send: (_ch: string, s: unknown) => { states.push(s); } } };
-  setupUpdater({ isAppUrl: () => true, recording, unsaved, window: () => win as any });
+  setupUpdater({ isAppUrl: () => true, recording, unsaved, saving, window: () => win as any });
   await vi.waitFor(() => expect(h.au!.on).toHaveBeenCalled());
   const handler = h.handlers.get('tawny:updates')!;
   return (op: string, arg?: unknown) => handler({ senderFrame: { url: 'app://tawny/' } }, op, arg);
@@ -190,6 +190,10 @@ describe('setupUpdater: còn thứ chưa lưu (#405)', () => {
     unsaved = false;
     expect(await ipc('restart')).toBe('restarting');
   });
+  it('bản ghi vừa dừng đang được lưu: trả saving, không gọi quitAndInstall', async () => {
+    const ipc = await start(() => false, [], () => true, () => true); await ipc('check');
+    expect(await ipc('restart')).toBe('saving'); expect(h.au!.quitAndInstall).not.toHaveBeenCalled();
+  });
 });
 
 describe('electron/main.ts truyền trạng thái ghi thật', () => {
@@ -213,6 +217,7 @@ describe('electron/main.ts truyền trạng thái ghi thật', () => {
   });
   it('setupUpdater nhận unsaved: hasUnsaved; renderer mất thì xoá trạng thái (#405)', () => {
     expect(callArg(main, 'setupUpdater')).toMatch(/\bunsaved:\s*hasUnsaved\s*[,}]/);
+    expect(callArg(main, 'setupUpdater')).toMatch(/\bsaving:\s*isSaving\s*[,}]/);
     expect(main.slice(main.indexOf('function onRendererGone'))).toMatch(/^[^}]*?[\s\S]{0,900}forgetUnsaved\(\)/);
   });
   it('bộ đọc nguồn nhận cách viết xuống dòng, object lồng', () => {

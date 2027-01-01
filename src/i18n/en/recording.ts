@@ -23,6 +23,7 @@ export default {
   'quality.highHint': 'About 56 MB per hour, for noisy rooms',
   'quality.highSize': '~56 MB per hour',
   'countdown.label': 'Recording starts soon',
+  'savingWait': 'Tawny is saving the recording. Try again in a few seconds.',
   'busyOther': 'Another meeting is being recorded. Stop that recording first.',
   'preparing': 'Getting ready to record. One moment.',
   'permAskDesktop': 'macOS will ask for microphone access. Choose OK.',

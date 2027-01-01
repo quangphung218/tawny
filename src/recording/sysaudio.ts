@@ -9,7 +9,9 @@ import { SYSAUDIO_WORKLET, type SysAudioCommand, type SysAudioNews, type SysAudi
 type SysAudioApi = NonNullable<TawnyBridge['sysAudio']>;
 export interface SysAudioSession { api: SysAudioApi; port: SysAudioPort; pcm: MessagePort; sampleRate: number; node: AudioWorkletNode | null;
   /** Worklet còn tiếng tới trễ chưa phát */
-  late?: boolean; onDrained?: () => void }
+  late?: boolean; onDrained?: () => void;
+  /** Đã dừng helper của phiên này */
+  stopped?: boolean }
 
 /** Port mang PCM mà preload vừa gửi sang, chờ startSysAudio lấy. Chỉ giữ cái mới nhất: mỗi cửa sổ có một phiên */
 let arrived: { key: number; pcm: MessagePort } | null = null; let onArrive: (() => void) | null = null;
@@ -72,6 +74,8 @@ export async function sysAudioNode(ctx: AudioContext, s: SysAudioSession, onEnde
   return node;
 }
 
+/** api.stop dừng helper hiện có của cửa sổ, nên mỗi phiên chỉ gọi một lần: lần sau có thể dừng nhầm helper của lần ghi thử vừa mở */
+function stopHelper(s: SysAudioSession) { if (s.stopped) return; s.stopped = true; s.api.stop().catch(() => {}); }
 const send = (s: SysAudioSession | null, what: SysAudioCommand['do']) => s?.node?.port.postMessage({ do: what, at: Date.now() } satisfies SysAudioCommand);
 /** Bản ghi bắt đầu hay ghi tiếp: bỏ tiếng thu từ trước lúc bắt đầu, hay trong lúc tạm dừng; từ đây worklet giữ mọi mẫu */
 export function sysAudioLive(s: SysAudioSession | null) { send(s, 'live'); }
@@ -81,7 +85,7 @@ export function sysAudioHold(s: SysAudioSession | null) { send(s, 'hold'); }
 export const DRAIN_MS = 6000;
 /** Dừng ghi lúc đang trễ: dừng helper, phát nốt tiếng thu trước lúc này. Quá DRAIN_MS mà worklet không báo xong thì thôi chờ. */
 export function sysAudioDrain(s: SysAudioSession): Promise<void> {
-  s.api.stop().catch(() => {});
+  stopHelper(s);
   return new Promise(resolve => { const timer = setTimeout(resolve, DRAIN_MS); s.onDrained = () => { clearTimeout(timer); resolve(); }; send(s, 'drain'); });
 }
 
@@ -90,5 +94,5 @@ export function stopSysAudio(s: SysAudioSession | null) {
   if (!s) return;
   s.port.close(); s.pcm.close();
   if (s.node) { try { s.node.port.postMessage('stop'); s.node.port.close(); s.node.disconnect(); } catch (e) { /* context đã đóng */ } s.node = null; }
-  s.api.stop().catch(() => {});
+  stopHelper(s);
 }

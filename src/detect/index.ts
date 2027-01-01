@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { blankNote, isLongEvent, minutesOf, minutesPastEnd, minutesPastStart, noteById } from '../data/query';
 import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
-import { hasRecording } from '../data/unsaved';
+import { hasRecording, recSaving } from '../data/unsaved';
 import type { Note } from '../data/types';
 import { focusBack } from '../overlays/focus';
 import { proc } from '../processing';
@@ -79,7 +79,7 @@ function calMeetingsFor(source: string): Note[] {
 }
 export function calMeetingFor(source: string): Note | null { return calMeetingsFor(source)[0] || null; }
 /** Đã có bản ghi, kể cả bản vừa dừng đang được lưu (#405) */
-const recorded = (n: Note) => hasRecording(n) || media.savingId === n.id;
+const recorded = (n: Note) => hasRecording(n) || recSaving(n.id);
 /** Cuộc họp đã xong: đã có bản ghi, hoặc đã Bỏ qua */
 const calDone = (n: Note) => recorded(n) || detectDismissed().ids.includes(n.id);
 /** Tên hiện cho người dùng. Trình duyệt chỉ mang tên app họp khi link trong lịch cho biết. */

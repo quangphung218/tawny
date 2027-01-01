@@ -96,7 +96,7 @@ describe('#359: tự dừng theo giờ kết thúc của lịch', () => {
     await sync(ev('14:25', '15:25')); const n = calNotes()[0];
     at('14:26'); await record(n); await quiet(0.2); await stop(); expect(n.audio).toBeTruthy();
     await sync(ev('15:50', '16:50')); expect(n).toMatchObject({ start: '14:25', end: '15:25' });
-    at('15:55'); await record(n); await quiet(4); expect(rec.active).toBe(true);
+    at('15:55'); delete n.audio; /* đã đồng ý Ghi đè */ await record(n); await quiet(4); expect(rec.active).toBe(true);
   });
 
   it('đồng bộ ngay sau khi dừng, file chưa lưu xong: ghi chú không sang ngày khác', async () => {
@@ -105,6 +105,11 @@ describe('#359: tự dừng theo giờ kết thúc của lịch', () => {
     recStop('user', { silentReview: true }); delete n.audio;
     await sync(ev('10:00', '10:30', D2)); expect(n).toMatchObject({ date: D1, start: '14:00' });
   });
+});
+
+it('đồng bộ trong lúc lưu bản ghi: tên của ghi chú không đổi theo lịch, như lúc đang ghi', async () => {
+  await sync(ev('14:00', '14:30')); const n = calNotes()[0]; at('14:01'); await record(n); await quiet(0.2);
+  disk.ms = 800; recStop('user', { silentReview: true }); await sync(ev('14:00', '14:30', D1, { title: 'Tên mới' })); expect(n.title).toBe('Budget call'); await vi.advanceTimersByTimeAsync(3000); expect(n.audio).toBeTruthy();
 });
 
 /* Đã dừng, file ghi âm đang lưu: ghi chú trống chưa có audio. Đồng bộ xoá nó thì saveStopped xoá luôn file ghi âm. Không đặt raw: có chữ thì

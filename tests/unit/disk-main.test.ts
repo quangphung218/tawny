@@ -13,7 +13,8 @@ vi.mock('node:fs', async orig => {
   return { ...fs, writeSync, default: { ...fs, writeSync } };
 });
 const { writeAtomic } = await import('../../electron/notes-store');
-const { closeQuestion, freeBytes, setupDisk } = await import('../../electron/disk');
+const { closeQuestion, forgetUnsaved, freeBytes, setupDisk } = await import('../../electron/disk');
+const { en } = await import('../../electron/i18n/en'); const { vi: viText } = await import('../../electron/i18n/vi');
 
 let dir = '';
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'tawny-disk-')); h.on.clear(); h.short = false; });
@@ -27,6 +28,13 @@ it('dung lượng trống: số byte thật; thư mục không có thì null', a
 it('hộp hỏi lúc thoát nói đúng lý do', () => {
   expect(closeQuestion(true, false)).toEqual({ message: 'closeRec.message', detail: ['closeRec.detail'] });
   expect(closeQuestion(true, true).detail).toEqual(['closeRec.detail', 'closeUnsaved.detail']); expect(closeQuestion(false, true).message).toBe('closeUnsaved.message');
+});
+it('thoát lúc bản ghi vừa dừng đang được lưu: nói đúng như vậy, không nhắc ổ đĩa; tin "đang ghi" còn cũ cũng vậy', () => {
+  const session = { on: vi.fn() }; setupDisk({ dir, session: session as any, allowed: () => true }); const say = (on: boolean, saving: boolean) => h.on.get('tawny:unsaved')({ senderFrame: { url: '' } }, on, saving);
+  say(false, true); for (const recording of [false, true]) expect(closeQuestion(recording)).toEqual({ message: 'closeSaving.message', detail: ['closeSaving.detail'] });
+  say(true, true); expect(closeQuestion(false).detail).toEqual(['closeSaving.detail', 'closeUnsaved.detail']);
+  say(true, true); forgetUnsaved(); expect(closeQuestion(true).message).toBe('closeRec.message');
+  for (const m of [en, viText]) expect(`${m['closeSaving.message']} ${m['closeSaving.detail']}`).not.toMatch(/disk|đĩa/i);
 });
 it('IPC chỉ nhận từ trang của app', () => {
   const session = { on: vi.fn() }; setupDisk({ dir, session: session as any, allowed: u => u === 'app://tawny/' });

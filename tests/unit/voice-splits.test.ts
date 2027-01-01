@@ -364,8 +364,8 @@ describe('mọi chỗ đổi file ghi âm hay thay lời thoại đi qua replace
     expect(found(/\bdetachAudio\s*\(/g)).toEqual(['recording/files.ts: detachAudio(', 'recording/files.ts: detachAudio(', 'transcript/voice-names.ts: detachAudio(']); // files.ts: hàm, và Tự xoá file quá hạn (lời thoại giữ nguyên)
   });
   it('các chỗ gọi', () => {
-    expect(found(/\breplaceContent\(n, \{ \w+/g)).toEqual([
-      'events/click.ts: replaceContent(n, { lines', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { lines',
+    expect(found(/\breplaceContent\((?:n|to), \{ \w+/g)).toEqual([
+      'events/click.ts: replaceContent(n, { lines', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { audio', 'recording/capture.ts: replaceContent(n, { lines', 'recording/capture.ts: replaceContent(to, { audio',
       'recording/held.ts: replaceContent(n, { audio', 'recording/recovery.ts: replaceContent(n, { audio', 'transcript/import.ts: replaceContent(n, { audio', 'transcript/import.ts: replaceContent(n, { audio', 'transcript/whisper.ts: replaceContent(n, { lines',
     ]);
   });

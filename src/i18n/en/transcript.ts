@@ -25,6 +25,7 @@ export default {
   'import.tooBig': 'The file is larger than 500 MB. Split it into smaller parts and upload again.',
   'import.tooBigVideo': 'The video is larger than 1 GB. Export the audio only (.m4a) from the meeting app, or split the video, then upload again.',
   'import.decodeFail': 'Could not read the sound from {file}.',
+  'import.ownNote': 'Imported “{file}” into a separate note, to keep what is already in “{title}”.',
   'import.added': 'Imported “{file}”.',
   'import.unreadable': 'Tawny can’t read this file. It is empty or not complete. Copy it from your phone again.',
   'import.unreadableName': 'Tawny can’t read “{file}”. It is empty or not complete. Copy it from your phone again.',

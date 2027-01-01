@@ -99,6 +99,7 @@ export default {
   't.whisperAfter': 'The transcript is created right after you stop recording.',
   't.whisperNoModel': 'No speech model yet: the transcript is created once you download one.',
   't.appearsHere': 'The transcript appears here as soon as someone speaks.',
+  't.saving': 'Saving the recording…',
   't.none': 'No transcript yet',
   't.noneHint': 'Click <b>Record</b> when the meeting starts.',
   't.savedHint': 'The recording is saved. Click <b>Transcribe</b> to create the transcript.',

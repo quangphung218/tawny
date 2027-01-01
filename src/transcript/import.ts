@@ -10,6 +10,7 @@ import type { Note } from '../data/types';
 import { noteWritten } from '../data/notes-store';
 import { saveResult, saved } from '../data/save';
 import { trashed } from '../data/trash';
+import { recSaving, unsaved } from '../data/unsaved';
 import { stay } from '../core/stay';
 import { confirmModal } from '../overlays/modal';
 import { genericScript } from '../recording/live';
@@ -28,6 +29,19 @@ import { scrubStorage } from '../data/compact';
 
 /* ---------- Tải file ghi âm có sẵn ---------- */
 let importTarget = null;
+/** Ghi chú đang ghi, hay bản ghi vừa dừng của nó đang được lưu: báo và trả true, file nhập sẽ thay hay bị bản ghi đó thay */
+function recBusy(n: Note): boolean {
+  const why = busyWith(n); if (why) toast(t(why), 'error', 4500); return !!why;
+}
+const busyWith = (n: Note) => (rec.active && rec.noteId === n.id ? 'transcript.drop.recording' : recSaving(n.id) ? 'recording.savingWait' : '');
+/** Gọi lúc bắt đầu nhập hay lúc hỏi Thay file. Hàm trả về cho biết từ đó ghi chú đã có thêm bản ghi hay lời thoại mà người dùng chưa
+    đồng ý thay: file nhập phải sang ghi chú riêng */
+function contentWatch(n: Note | null): () => boolean {
+  const clip = () => n && (n.audio?.id || unsaved.files.get(n.id)?.audio.id); const was = clip(); const empty = !n || !filled(n);
+  return () => !!n && (!!busyWith(n) || (!!clip() && clip() !== was) || (empty && filled(n)));
+}
+const newNote = (file: File): Note => { const n: Note = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); return n; };
+const ownNoteToast = (file: File, kept: Note) => toast(t('transcript.import.ownNote', { file: esc(file.name), title: esc(kept.title) }), 'info', 8000);
 export function importFailText() { return isDesktop() ? t('transcript.import.failDesktop') : t('transcript.import.failWeb'); }
 /** Ô chọn file nhận âm thanh, video (#164) và file lời thoại */
 export const IMPORT_ACCEPT = 'audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,video/mp4,video/quicktime,.mp4,.mov,.m4v,.vtt,.srt,.txt';
@@ -131,9 +145,9 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     if (gone()) return null;
   }
   // Ghi chú đang ghi: nhập file sẽ xoá mốc và thay file đang ghi dở (nút Tải file lên ẩn khi đang ghi; file chọn trước lúc bắt đầu ghi cũng chặn ở đây)
-  if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
+  if (n && recBusy(n)) return null;
   // Thay bản ghi đã có: lời thoại cũ không còn trong kho, viết lại Local Storage (#136)
-  const replacing = !!n && filled(n);
+  const replacing = !!n && filled(n); let changed = contentWatch(n); let kept: Note | null = null;
   const run = async (): Promise<string | null> => {
     if (replacing) was = stay(); // vừa bấm Thay file: tính lại từ lúc này
     // Video: tách tiếng trước khi tạo ghi chú, để video không có tiếng không để lại ghi chú trống
@@ -147,12 +161,14 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
       if (!a) { toast(t('transcript.import.noAudioTrack', { file: esc(file.name) }), 'error', 6000); return null; }
       blob = a.blob; mime = 'audio/wav'; duration = Math.round(a.seconds);
     }
-    if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
-    // Ghi chú đang chép lời file cũ (chạy nền, #223): huỷ lượt đó, lời thoại của file cũ không ghi vào file mới
-    if (whisperRunning(n.id)) await whisperCancel(n.id);
+    if (!n) { n = newNote(file); changed = contentWatch(n); }
+    // Ghi chú đang chép lời file cũ (chạy nền, #223): huỷ lượt đó, lời thoại của file cũ không ghi vào file mới. Lượt chép của bản ghi mới thì để chạy
+    if (!changed() && whisperRunning(n.id)) await whisperCancel(n.id);
     const id = uid('a');
     try { await AudioDB.put(id, blob); } catch (e) { toast(importFailText(), 'error', 4500); return null; }
     if (gone()) { void AudioDB.del(id).catch(() => {}); return null; }
+    // Ghi âm vào ghi chú này trong lúc tách tiếng, lưu file hay hỏi Thay file: không đụng bản ghi
+    if (changed()) { kept = n as Note; n = newNote(file); }
     // File mới đã nằm trong kho rồi mới bỏ file cũ: kho đầy thì ghi chú giữ nguyên bản ghi đang có
     const script = genericScript(); const step = duration ? Math.max(4, Math.floor(duration / script.length)) : 20; const real = usesWhisper();
     const dropOld = replaceContent(n, { audio: { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name }, lines: real ? [] : script.map((l, i) => [l[0], l[1], i * step]) }); stampLang(n); delete n.trackLang;
@@ -162,14 +178,15 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     // Cờ chờ lưu cùng file (#358): app tắt trước khi tới lượt thì lần mở sau chép
     delete n.tGone; dropTranslation(n); if (real) { n.tsource = 'whisper-pending'; n.whisperQueue = { at: Date.now() }; } else n.tsource = 'import';
     saveResult(); dropOld(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
+    if (kept) ownNoteToast(file, kept);
     if (opts.batch) { render(); return n.id; }
     // Trong lúc đọc file, người dùng đã sang màn khác hay đang gõ: ở yên đó, chép lời chạy nền, lỗi báo bằng thông báo
-    const open = route().name === 'note' && route().arg.split('?')[0] === n.id; const bg = !was.here();
+    const open = route().name === 'note' && route().arg.split('?')[0] === n.id; const bg = !!kept || !was.here();
     if (open || bg) render(); else go('note/' + n.id);
     announceFirstRun();
-    if (bg && !open && usesWhisper()) toast(t('transcript.import.added', { file: esc(file.name) }), 'success', 5000);
+    if (bg && !kept && !open && usesWhisper()) toast(t('transcript.import.added', { file: esc(file.name) }), 'success', 5000);
     if (usesWhisper()) setTimeout(() => whisperTranscribe(n.id, { confirmed: true, ...(bg ? { bg: true, auto: true, quiet: true } : {}) }), 300);
-    else toast(t('transcript.import.uploadedSample', { file: esc(file.name) }), 'success', 5000);
+    else if (!kept) toast(t('transcript.import.uploadedSample', { file: esc(file.name) }), 'success', 5000);
     return n.id;
   };
   if (replacing) { confirmModal({ title: t('transcript.import.replaceTitle'), text: t('transcript.import.replaceText', { title: esc(n.title), file: esc(file.name) }), okLabel: t('transcript.import.replaceOk'), onOk: run }); return null; }
@@ -235,21 +252,23 @@ export async function importTranscriptFile(file, opts: { target?: string | null;
   if (!parsed.lines.length) { toast(t('transcript.import.emptyTranscript', { file: esc(file.name) }), 'error', 5000); return null; }
   const target = 'target' in opts ? opts.target : importTarget;
   let n: any = target ? noteById(target) : null;
-  if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
-  const replacing = !!(n && (n.audio || n.transcript.length));
+  if (n && recBusy(n)) return null;
+  const replacing = !!n && filled(n); const changed = contentWatch(n); let kept: Note | null = null;
   const run = (): string | null => {
     if (n && noteById(n.id) !== n) return null; // vào thùng rác trong lúc hỏi (#316)
-    if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
+    if (changed()) kept = n as Note; // ghi âm vào ghi chú này trong lúc hỏi
+    if (!n || kept) n = newNote(file);
     // File ghi âm cũ không còn khớp lời thoại mới: bỏ (như khi nhập file ghi âm thay bản cũ)
     const dropOld = replaceContent(n, { audio: null, lines: parsed.lines }); dropTranslation(n); n.speakers = parsed.speakers; n.tsource = 'file'; n.transcriptFile = { name: file.name, at: Date.now() };
     n.marks = []; delete n.whisper; delete n.whisperQueue; delete n.trackLang;
     n.duration = Math.max(1, Math.round(parsed.end / 60));
     saveResult(); dropOld(); if (replacing) void scrubStorage(); firstRunStep('record', n.id);
+    if (kept) ownNoteToast(file, kept);
     if (opts.batch) { render(); return n.id; }
-    if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
+    if (kept || route().name === 'note' && route().arg.split('?')[0] === n.id) render(); else go('note/' + n.id);
     announceFirstRun();
-    toast(t('transcript.import.transcriptDone', { count: parsed.lines.length, file: esc(file.name) }), 'success', 4500);
-    if (state.settings.autoEnhance) enhance(n.id, { auto: true });
+    if (!kept) toast(t('transcript.import.transcriptDone', { count: parsed.lines.length, file: esc(file.name) }), 'success', 4500);
+    if (state.settings.autoEnhance) enhance(n.id, { auto: true, ...(kept ? { bg: true } : {}) });
     return n.id;
   };
   if (replacing) { confirmModal({ title: t('transcript.import.replaceTitle'), text: t('transcript.import.replaceText', { title: esc(n.title), file: esc(file.name) }), okLabel: t('transcript.import.replaceOk'), onOk: run }); return null; }

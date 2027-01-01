@@ -4,6 +4,7 @@ import { rec, state } from '../core/state';
 import { pickTemplate } from '../docs/templates';
 import { setCalendarTimes } from '../data/query';
 import { save } from '../data/save';
+import { recSaving } from '../data/unsaved';
 import { trashed } from '../data/trash';
 import type { CalDeleted, Note } from '../data/types';
 import { bridge, type CalendarEvent } from '../platform/bridge';
@@ -169,7 +170,7 @@ async function run() {
   // Danh sách nằm trong localStorage, thùng rác nằm trong file: app bị tắt ngang giữa hai lần ghi thì chỉ còn thùng rác (#316)
   rememberDeleted(trashed());
   const moved: string[] = []; const deleted = calDeleted();
-  const changed = upsertEvents(state.notes, res.events, days, id => rec.noteId === id, { moved, deleted, open: /^#\/note\/([^?]+)/.exec(location.hash)?.[1], taken: trashed().map(n => n.id) });
+  const changed = upsertEvents(state.notes, res.events, days, id => rec.noteId === id || recSaving(id), { moved, deleted, open: /^#\/note\/([^?]+)/.exec(location.hash)?.[1], taken: trashed().map(n => n.id) });
   if (deleted.length) state.settings.calDeleted = deleted; else delete state.settings.calDeleted;
   if (changed) save();
   if (changed && cal.state === 'ok' && cal.calendars === res.calendars) onChange(moved);

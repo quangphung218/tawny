@@ -417,6 +417,15 @@ describe('file đổi khi đang chép nền (#223, review)', () => {
     expect(atPut).toEqual([false]);
     await job;
   });
+  it('ghi chú có bản ghi mới đang chép trong lúc hỏi Thay file: file nhập sang ghi chú riêng, lượt chép đó chạy tiếp', async () => {
+    vi.stubGlobal('Audio', class { duration = 30; preload = ''; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } });
+    auto = false; const n = imported(); void importAudio(new File([new Uint8Array(4096)], 'moi.m4a', { type: 'audio/mp4' }), { target: n.id });
+    await until(() => !!document.querySelector('#modal-root [data-action="confirm-ok"]'));
+    const fresh = imported().audio!; n.audio = fresh; const job = whisperTranscribe(n.id, { confirmed: true, bg: true }); await until(() => reqs.length === 1); const before = state.notes.length;
+    (document.querySelector('#modal-root [data-action="confirm-ok"]') as HTMLElement).click(); await until(() => state.notes.length > before);
+    await until(() => !!state.notes[0]!.audio); expect(state.notes[0]).toMatchObject({ title: 'moi', audio: { name: 'moi.m4a' } }); expect(n.audio).toBe(fresh); expect(whisperRunning(n.id)).toBe(true);
+    auto = true; reqs.forEach(r => r.release()); await job;
+  });
 });
 
 /* Vòng sửa review (ux): mỗi job nền có cách huỷ đúng job đó; thanh trống thì job đang chờ hiện ngay */

@@ -101,6 +101,7 @@ const vi: AreaShape<'editor'> = {
   't.whisperAfter': 'Lời thoại được tạo ngay sau khi dừng ghi.',
   't.whisperNoModel': 'Chưa có model chép lời: lời thoại được tạo sau khi tải model.',
   't.appearsHere': 'Lời thoại hiện ở đây ngay khi có người nói.',
+  't.saving': 'Đang lưu bản ghi…',
   't.none': 'Chưa có lời thoại',
   't.noneHint': 'Bấm <b>Ghi âm</b> khi cuộc họp bắt đầu.',
   't.savedHint': 'Bản ghi đã lưu. Bấm <b>Tạo lời thoại</b> để có lời thoại.',

@@ -11,6 +11,7 @@ import { allActions, dateGroup, folderOf, greetName, greeting, inToday, isLongEv
 import type { ActionItem, Note } from '../data/types';
 import { isSampleNote } from '../data/sample';
 import { LAST_TIME_MAX, openFromLast } from '../data/last-time';
+import { recSaving } from '../data/unsaved';
 import { isBlankNote } from '../docs/templates';
 import { mascot } from '../shell/widgets';
 import { modelStrip, sampleBanner, sampleNotes } from './first-run';
@@ -29,8 +30,8 @@ const HOME_RESULTS = 5;
 const HOME_NAMES = 4;
 type Status = ReturnType<typeof meetingStatus>;
 
-/** Đã ghi hoặc đã có biên bản: cuộc họp coi như đã họp, dù lịch chưa tới giờ kết thúc. Bấm Ghi âm lần nữa sẽ hỏi ghi đè bản ghi. */
-export const recorded = (n: Note): boolean => !!(n.audio || n.transcript.length || n.enhanced) && meetingStatus(n) !== 'live';
+/** Đã ghi (kể cả bản ghi đang được lưu) hoặc đã có biên bản: cuộc họp coi như đã họp, dù lịch chưa tới giờ kết thúc. Bấm Ghi âm lần nữa sẽ hỏi ghi đè bản ghi. */
+export const recorded = (n: Note): boolean => !!(n.audio || n.transcript.length || n.enhanced || recSaving(n.id)) && meetingStatus(n) !== 'live';
 /** Cuộc họp trong lịch hôm nay cho vùng màu: cuộc đang ghi trước, rồi cuộc sớm nhất chưa kết thúc và chưa ghi. Sự kiện dài từ 24 giờ
     (ca trực, hội thảo) không tính: ghi âm nhanh không ghi vào đó (isLongEvent); mở nó từ đường chấm. Không còn thì null. */
 export function nextMeeting(today: Note[]): { note: Note; status: Status } | null {

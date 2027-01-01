@@ -63,6 +63,10 @@ describe('spec Electron: dọn thư mục tạm và chờ app mở theo điều 
   it('không chỗ nào chờ app mở bằng "khoá localStorage đã có" (dùng waitBooted, relaunchApp)', () => {
     expect(files.flatMap(([f, t]) => existenceBootWaits(t).map(l => `${f}:${l}`))).toEqual([]);
   });
+  it('launchApp cho lệnh gửi worklet giờ thật trước khi đặt giờ trang: spec ghi âm thanh của máy không đỏ theo giờ chạy', () => {
+    const fn = body(files.find(([p]) => p === 'tests/e2e/electron/launch.ts')?.[1] ?? '', 'launchApp'); const real = fn.indexOf('addInitScript(realSoundClock)');
+    expect(real).toBeGreaterThan(0); expect(fn.indexOf('clock.setFixedTime')).toBeGreaterThan(real);
+  });
   it('waitBooted chờ #view hay #onboard-root có con; launchApp, relaunchApp và harness QA đều chờ nó', () => {
     const text = (f: string) => files.find(([p]) => p === f)?.[1] ?? '';
     const launch = text('tests/e2e/electron/launch.ts');

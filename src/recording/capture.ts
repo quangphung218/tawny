@@ -12,7 +12,7 @@ import { addFromLast } from '../data/last-time';
 import { allNotes } from '../data/trash';
 import { lockTrackLang, mainLang, noteLang, setTrackLang, stampLang, trackLang, trackLangAuto } from '../data/meeting-lang';
 import { save, saved as savedToDisk, saveResult, whenSaved } from '../data/save';
-import { busySlots, hasRecording, setLowSpace, setPartsUnsaved, unsaved } from '../data/unsaved';
+import { busySlots, hasRecording, recSaving, setLowSpace, setPartsUnsaved, setRecSaving, unsaved } from '../data/unsaved';
 import { downloadBlob, slug } from '../core/files';
 import { noteById, recPastCalendarEnd, uid } from '../data/query';
 import { focusWith, syncInert, usingKeyboard } from '../overlays/focus';
@@ -54,7 +54,7 @@ import { precheckModal } from './precheck';
 import { frameLevel, MIC_WINDOW, micSilenceStart, micSilenceStep } from './mic-silence';
 import { reviewModal } from './review';
 import { checkRecovery } from './recovery';
-import { discardHeld, holdStopped, saveHeld } from './held';
+import { discardHeld, holdStopped, ownNote, saveHeld } from './held';
 import { t } from '../i18n';
 import { dropTranslation } from '../transcript/translated';
 import { scrubStorage } from '../data/compact';
@@ -73,6 +73,8 @@ function askReplace(n, then) {
 }
 
 /* ---------- Cấu hình ghi âm ---------- */
+/** Lưu file lâu hơn chừng này thì giao diện báo đang lưu */
+const SAVING_MS = 300;
 export const QUALITY = {
   eco: { get label() { return t('recording.quality.eco'); }, bps: 32000, get hint() { return t('recording.quality.ecoHint'); }, get size() { return t('recording.quality.ecoSize'); } },
   standard: { get label() { return t('recording.quality.standard'); }, bps: 64000, get hint() { return t('recording.quality.standardHint'); }, get size() { return t('recording.quality.standardSize'); } },
@@ -103,6 +105,8 @@ export async function recStart(noteId, opts: Record<string, any> = {}) {
   if (rec.active) { toast(t('recording.busyOther'), 'error'); return; }
   if (rec.starting) { toast(t('recording.preparing'), 'info', 2500); return; }
   const n = noteById(noteId); if (!n) return;
+  // Hỏi ghi đè lúc này thì mất lời thoại của bản ghi đang được lưu
+  if (recSaving(noteId)) { toast(t('recording.savingWait'), 'info', 4000); return; }
   if (!opts.confirmed) { askReplace(n, () => recStart(noteId, { ...opts, confirmed: true })); return; }
   if (opts.sample) { beginRec(n, 'sample'); return; }
   if (!window.isSecureContext) { micProblemModal('insecure', noteId); return; }
@@ -186,6 +190,8 @@ async function capture(n, micStream, micOnly = false, quick = false) {
   if (c.countdown && !quick && !(await countdown(3))) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.cancelled'), 'info', 1800); return; }
   // Ghi chú bị xoá (hay dữ liệu bị đặt lại) trong lúc chuẩn bị: không ghi vào object đã rời khỏi state
   if (noteById(n.id) !== n) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); toast(t('recording.noteDeleted'), 'info', 3000); return; }
+  // File nhập xong trong lúc chuẩn bị: người dùng chưa trả lời hộp Ghi đè cho nó. Đã đồng ý Ghi đè thì n.audio đã bị bỏ
+  if (n.audio) { stopStream(micStream); stopStream(disp); stopSysAudio(sys); askReplace(n, () => recStart(n.id, { confirmed: true, micOnly, quick })); return; }
   let lost = false;
   try {
     // Context chạy ở tần số của helper để worklet không phải lấy mẫu lại; trình duyệt từ chối thì worklet tự nội suy
@@ -335,15 +341,15 @@ function guardsOn(n) {
   void checkSpace(); media.space = setInterval(() => void checkSpace(), SPACE_MS);
   // Mỗi lần chỉ lưu các chunk mới kể từ lần trước; lưu lỗi thì giữ nguyên để lần sau lưu lại đúng mẩu đó
   const slot = media.slot; let secs: number[] = []; let saved = 0; let busy = false;
-  media.persistNow = () => {
+  media.persistNow = (at = rec.seconds, micOnly = rec.other === 'off' || rec.other === 'wait') => {
     if (busy || !media.dirty || media.chunks.length <= saved) return; media.dirty = false; busy = true;
-    const end = media.chunks.length; const next = [...secs, rec.seconds];
-    const meta: PendingMeta = { noteId: n.id, title: n.title, mime: media.mime, channels: media.channels, micOnly: rec.other === 'off' || rec.other === 'wait', secs: next, at: Date.now() };
+    const end = media.chunks.length; const next = [...secs, at];
+    const meta: PendingMeta = { noteId: n.id, title: n.title, mime: media.mime, channels: media.channels, micOnly, secs: next, at: Date.now() };
     // recStop chờ lần lưu này xong rồi mới xoá pending-*, để không còn mẩu nào ghi sau khi đã xoá
-    media.persistJob = AudioDB.putAll([[pendingPart(secs.length, slot), new Blob(media.chunks.slice(saved, end), { type: media.mime })], [pendingMeta(slot), meta]])
+    return media.persistJob = AudioDB.putAll([[pendingPart(secs.length, slot), new Blob(media.chunks.slice(saved, end), { type: media.mime })], [pendingMeta(slot), meta]])
       .then(() => { secs = next; saved = end; setPartsUnsaved(false); }).catch(() => { media.dirty = true; setPartsUnsaved(true); }).finally(() => { busy = false; });
   };
-  media.persist = setInterval(media.persistNow, 5000);
+  media.persist = setInterval(() => media.persistNow(), 5000);
 }
 /** Ngừng lưu mẩu và nhả wake lock; pending-* còn nguyên để khôi phục được tới khi file cuối đã lưu */
 function guardsPause() {
@@ -362,7 +368,7 @@ export async function clearPending(slot = 0): Promise<boolean> {
   return Promise.all([...(slot ? [] : [AudioDB.del('pending')]), AudioDB.delPrefix(slotPrefix(slot))]).then(() => true, () => false);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec.active && rec.mode === 'real') wakeOn(); });
-window.addEventListener('beforeunload', e => { if ((rec.active && rec.mode === 'real') || media.draining) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if ((rec.active && rec.mode === 'real') || recSaving()) { e.preventDefault(); e.returnValue = ''; } });
 function recWatch() {
   if (rec.mode !== 'real') return; const c = recCfg();
   if (c.maxMin && rec.seconds >= c.maxMin * 60) { toast(t('recording.maxReached', { hours: c.maxMin / 60 }), 'info', 6000); recStop('max-length'); return; }
@@ -562,8 +568,8 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
   const micOnly = rec.other === 'off' || rec.other === 'wait'; const paused = rec.paused; const recorder: MediaRecorder | null = mode === 'real' ? media.recorder : null;
   // Tiếng của người khác tới trễ, chưa vào file: chờ worklet phát nốt rồi mới dừng recorder. Máy sắp ngủ thì lưu ngay
   const wait = !!media.sys?.late && !opts.discard && reason !== 'sleep' && !!recorder && recorder.state !== 'inactive' && media.ctx?.state === 'running';
-  // Mẩu lưu tạm phải theo kịp trước khi chờ: rec sắp bị đặt lại
-  if (wait) media.persistNow();
+  // Mẩu lưu tạm phải theo kịp lúc bấm dừng, sau lần lưu đang dở nếu có
+  if (wait) media.persistJob = Promise.resolve(media.persistJob).then(() => media.persistNow(seconds, micOnly));
   autoShotRecStopped(); if (reason === 'user' && !opts.discard && !opts.toTrash) stageStopped();
   clearInterval(rec.timer); clearTimeout(rec.lineTimer); speechStop(); stopLevels();
   Object.assign(rec, { active: false, paused: false, noteId: null, seconds: 0, lineIdx: 0, mode: null, micWarn: '', other: '', otherWarn: false, micGone: '' });
@@ -571,8 +577,10 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
   // Sau companionStopped: huỷ câu đang dịch làm cửa sổ nổi vẽ lại, lúc đó nó phải biết đã sang bước viết biên bản
   syncTranslate();
   const next = () => {
+    // Đã bị xoá trong lúc lưu: bản ghi nằm trong ghi chú ở thùng rác, không mở gì
+    if (n && noteById(n.id) !== n) return;
     // Đã Hoàn tác trước khi file lưu xong: không còn ai gọi hàng chờ cho ghi chú này
-    if (opts.toTrash) { if (n && noteById(n.id) === n) void drainQueue(); return; }
+    if (opts.toTrash) { void drainQueue(); return; }
     if (n && mode === 'real' && n.audio) {
       // Chép lại cả file bằng model đang chọn (#330), kể cả khi không mở Xem lại hay người dùng đóng nó mà không lưu
       // Lời thoại trực tiếp chưa đủ thì hàng chờ chép, với lựa chọn đã lưu trong whisperQueue (#358)
@@ -588,9 +596,9 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
   let extra = 0; let drained: Promise<void> | null = null;
   if (wait) {
     // Nhả micro trước, recorder đang tạm dừng mới ghi tiếp: từ đây chỉ phần chờ vào file
-    const from = performance.now(); media.draining = true; clearInterval(media.persist); stopStream(media.stream);
+    const from = performance.now(); clearInterval(media.persist); stopStream(media.stream);
     if (paused) { recorder!.resume(); if (keepLive) live.session.resume(); }
-    drained = sysAudioDrain(media.sys).then(() => { extra = (performance.now() - from) / 1000; media.draining = false; });
+    drained = sysAudioDrain(media.sys).then(() => { extra = (performance.now() - from) / 1000; });
   }
   if (!drained || !keepLive) stopLiveTap(live);
   const tail = !keepLive ? null : drained ? drained.then(() => { stopLiveTap(live); return finishLive(live); }) : finishLive(live);
@@ -617,7 +625,8 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
   if (recorder) {
     // Lần ghi mới chờ lần dừng này lưu xong (stopSettled)
     let settle!: () => void;
-    const stopping = media.stopping = new Promise<void>(r => { settle = r; }); media.savingId = opts.discard ? '' : n?.id || '';
+    const stopping = media.stopping = new Promise<void>(r => { settle = r; }); setRecSaving(opts.discard ? '' : n?.id || '');
+    const savingDone = () => { if (media.stopping === stopping) setRecSaving(''); };
     const saveStopped = async () => {
       const blob = new Blob(media.chunks, { type: media.mime });
       stopStream(media.stream); stopStream(media.display); stopSysAudio(media.sys);
@@ -635,9 +644,11 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
       const gone = () => !!n && !allNotes().includes(n);
       if (n && blob.size) {
         const id = uid('a'); const audio: NoteAudio = { id, mime: blob.type || 'audio/webm', size: blob.size, duration: Math.round(seconds + extra), createdAt: Date.now(), ...(channels ? { channels } : {}), ...(micOnly ? { micOnly: true as const } : {}) };
-        try { await AudioDB.putDurable(id, blob); replaceContent(n, { audio });
+        try { await AudioDB.putDurable(id, blob);
+          // Ghi chú đã nhận file khác (nhập xong trong lúc chuẩn bị ghi): bản ghi sang ghi chú riêng, không thay file đó
+          const to = n.audio ? ownNote(n.title) : n; replaceContent(to, { audio });
           // Cùng lần lưu với n.audio (finish): app tắt lúc nào sau đó thì lần mở sau cũng chép tiếp (#358)
-          if (n.tsource === 'whisper-pending') n.whisperQueue = queueEntry();
+          if (to.tsource === 'whisper-pending') to.whisperQueue = queueEntry();
           if (!privCfg().persistAsked) askPersist(true); }
         catch (e) { fileLost = true; holdStopped(n.id, { blob, audio, title: n.title, slot }); toast(isDesktop() ? t('recording.saveFailDesktop') : t('recording.saveFailWeb'), 'error', 5000);
           // Bản desktop giữ file và tự lưu lại (held.ts). Tải về mở hộp Save của macOS trên cửa sổ chính, làm cửa sổ nổi ẩn báo "chưa lưu được"
@@ -646,12 +657,12 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
       // Mẩu nào chưa lưu được cũng nằm trong file cuối: từ đây chỉ còn trạng thái của file đó
       setPartsUnsaved(false);
       if (gone()) { discardHeld(n!.id); whenSaved(() => dropGoneAudio(n)); }
-      await finish();
+      savingDone(); await finish();
     };
-    const done = () => saveStopped().finally(() => { if (media.stopping === stopping) { media.stopping = null; media.savingId = ''; } settle(); });
+    const done = () => saveStopped().finally(() => { savingDone(); if (media.stopping === stopping) media.stopping = null; settle(); });
     // Recorder đã tự dừng (micro bị rút, lỗi encoder) thì không còn sự kiện stop: lưu ngay các chunk đã có
     const end = () => { if (recorder.state === 'inactive') { recorder.onstop = null; done(); } else { recorder.onstop = done; recorder.stop(); } };
-    // Vẽ ngay: giao diện thôi báo đang ghi trong lúc chờ
-    if (drained) { void drained.then(end); render(); } else end();
+    // Chờ phát nốt: vẽ ngay, giao diện báo đang lưu. Không chờ thì thường lưu xong ngay, và chuyển động dừng ghi (strip-motion.ts) cần lần vẽ đầu là màn cuối: chỉ vẽ khi lưu lâu
+    if (drained) { void drained.then(end); render(); } else { end(); setTimeout(() => { if (recSaving()) render(); }, SAVING_MS); }
   } else { stopSysAudio(media.sys); media.sys = null; if (mode === 'real') guardsOff(); else guardsPause(); finish(); }
 }

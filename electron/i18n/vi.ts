@@ -27,6 +27,9 @@ export const vi: Record<keyof typeof en, string> = {
   'closeRec.message': 'Tawny đang ghi âm',
   'closeRec.detail': 'Đóng cửa sổ bây giờ thì việc ghi âm sẽ dừng.',
 
+  'closeSaving.message': 'Tawny đang lưu bản ghi',
+  'closeSaving.detail': 'Hãy chờ vài giây rồi đóng. Đóng bây giờ thì có thể mất phần cuối bản ghi.',
+
   'closeUnsaved.message': 'Có ghi chú chưa lưu được',
   'closeUnsaved.detail': 'Tawny chưa ghi được xuống đĩa. Đóng bây giờ thì mất phần ghi chú hoặc bản ghi chưa lưu. Hãy giải phóng dung lượng ổ đĩa rồi chờ Tawny lưu xong.',
 
