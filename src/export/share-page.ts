@@ -13,6 +13,7 @@ import { shownLine, trView } from '../transcript/translated';
 import { minutesHtml } from './minutes-page';
 import { STYLE } from './page-style';
 import { meetingTime, pageLang, pageText, type PageText, shortDate } from './page-text';
+import { quotesOut } from './share-parts';
 
 /* ---------- Trang chia sẻ (#158): một cuộc họp thành một file HTML tự chứa ----------
    Hàm thuần, không đụng DOM. Trang là dãy mảnh: chuỗi HTML đã escape, và chỗ đặt file (âm thanh, ảnh) sẽ thành base64 lúc ghi
@@ -21,7 +22,7 @@ import { meetingTime, pageLang, pageText, type PageText, shortDate } from './pag
    SCRIPT và STYLE là hằng số, không bao giờ ghép dữ liệu ghi chú vào.
    Phần biên bản nằm ở minutes-page.ts, nhãn và ngày theo ngôn ngữ biên bản ở page-text.ts (#350). */
 
-export interface ShareOptions { summary: boolean; transcript: boolean; notes: boolean; images: boolean; audio: boolean; /** thư mục và nhãn */ filed: boolean; redact: boolean }
+export interface ShareOptions { summary: boolean; /** câu gốc của quyết định, chỉ có khi summary bật */ quotes: boolean; transcript: boolean; notes: boolean; images: boolean; audio: boolean; /** thư mục và nhãn */ filed: boolean; redact: boolean }
 export type ShareKind = 'html' | 'pdf';
 /** File nhúng được, theo khoá AUDIO hoặc imageKey(id). Blob dùng được trực tiếp. */
 export type ShareAssets = Record<string, { type: string; size: number }>;
@@ -49,7 +50,7 @@ q.addEventListener('input',run);find.hidden=false;
 }
 })()`;
 /* Hash của SCRIPT ở trên và STYLE (page-style.ts, gồm cả font): sửa một ký tự thì trình duyệt chặn script hay style. tests/unit/share-page.test.ts tính lại và in giá trị mới. */
-const STYLE_HASH = 'sha256-l0JaYhI0o8PhZf7dXeCnYXmCTzvpMkp2TK/FbqL6FX0=';
+const STYLE_HASH = 'sha256-PGGacUWYaghFrze/VMXdqmb5xMByqXP3zYWR9sP4vWU=';
 const SCRIPT_HASH = 'sha256-V60vO+v5T+PsZk7pMPKbbaQ/djMD8Da6t+eG0JOTRUI=';
 const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE_HASH}'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'`;
 // PDF không có script
@@ -198,7 +199,7 @@ export function sharePage(n: Note, o: ShareOptions, assets: ShareAssets, kind: S
   // Ẩn tên thì bỏ nhãn và chú thích ảnh: app lưu nhãn bằng chữ thường, chú thích lấy từ tên file, không phân biệt được tên người với từ thường
   const tags = (o.redact || !o.filed ? [] : n.tags || []).filter(x => String(x || '').trim());
   const filed = [folder ? `${page('exporter.folder')} ${esc(label(folder.name))}` : '', tags.length ? `${page('exporter.tags')} ${esc(tags.join(comma))}` : ''].filter(Boolean).join(' · ');
-  const minutes = minutesHtml(n, { lang, t: page, owner, text, summary: o.summary }); const when = meetingTime(lang, n);
+  const minutes = minutesHtml(n, { lang, t: page, owner, text, summary: o.summary, quote: quotesOut(n, o, who, text) }); const when = meetingTime(lang, n);
   add(`<!DOCTYPE html>
 <html lang="${esc(lang)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${esc(kind === 'pdf' ? CSP_PDF : CSP)}"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="footer" content="${esc((lang === 'ja' ? ' ' : ', ') + shortDate(lang, n.date))}"><title>${title}</title><style>${STYLE}</style></head>
 <body><main><header class="top"><div class="in"><h1${name.length > LONG_TITLE ? ' class="long"' : ''}>${title}</h1>${when ? `<p class="meta when">${esc(when)}</p>` : ''}${people ? `<p class="meta people">${people}</p>` : ''}${filed ? `<p class="meta filed">${filed}</p>` : ''}${minutes.wave}</div></header>

@@ -1,3 +1,4 @@
+import { isLocalSummary } from '../ai/local-summary';
 import { guessLang, meetingLang } from '../ai/prompts';
 import type { Note } from '../data/types';
 import { type Locale, type Params, tIn } from '../i18n';
@@ -11,7 +12,7 @@ export type PageLang = Locale | 'ja';
 
 const JA = {
   'common.me': '自分', 'common.speakerN': '話者{n}', 'transcript.otherSide': '相手側', 'transcript.otherSideN': '相手側{n}', 'transcript.import.unknownSpeaker': '話者',
-  'exporter.page.decided': '決定事項', 'exporter.page.tasks': '担当と期限', 'exporter.page.summary': '概要', 'exporter.page.details': '詳細', 'exporter.page.open': '未決事項',
+  'exporter.page.decided': '決定事項', 'editor.quote.maybeTitle': '決定の可能性がある発言', 'exporter.page.tasks': '担当と期限', 'exporter.page.summary': '概要', 'exporter.page.details': '詳細', 'exporter.page.open': '未決事項',
   'exporter.page.noDue': '期限なし', 'exporter.page.noOwner': '担当未定', 'exporter.page.done': '完了', 'exporter.page.range': '{start}〜{end}', 'exporter.folder': 'フォルダ:', 'exporter.tags': 'タグ:',
   'exporter.myNotes': '自分のメモ', 'exporter.transcript': '文字起こし', 'exporter.share.audio': '録音', 'exporter.share.person': '参加者{n}', 'exporter.share.search': '文字起こしを検索',
   'exporter.share.play': '{time}から再生', 'exporter.share.cantPlay': 'このブラウザでは録音を再生できません。ChromeまたはFirefoxでこのファイルを開いてください。', 'exporter.share.clip': '画面録画 {time}（このファイルには含まれません）',
@@ -22,6 +23,9 @@ export type PageText = (key: PageKey, params?: Params) => string;
 export function pageText(lang: PageLang): PageText {
   return (key, params) => (lang === 'ja' ? formatMessage(JA[key], params, 'ja-JP') : tIn(lang, key, params));
 }
+
+/** Tóm tắt nhanh không có AI chỉ chép các câu có thể là quyết định, nên không ghi là đã chốt (#394) */
+export const decidedKey = (e: Note['enhanced']): PageKey => (isLocalSummary(e) ? 'editor.quote.maybeTitle' : 'exporter.page.decided');
 
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
 /** Kana chiếm từ 10% số chữ là tiếng Nhật. Tên Nhật trong câu tiếng Việt hay tiếng Anh không tới mức này. */

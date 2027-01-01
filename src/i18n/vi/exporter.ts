@@ -36,6 +36,8 @@ const vi: AreaShape<'exporter'> = {
   'page.done': 'Đã xong',
   'page.range': '{start} đến {end}',
   'share.summary': 'Bản tóm tắt',
+  'share.quotes': 'Câu gốc của quyết định',
+  'share.quotesInSummary': 'Câu gốc nằm trong Bản tóm tắt. Bật Bản tóm tắt trước.',
   'share.images': 'Ảnh',
   'share.imageCount': '{count} ảnh',
   'share.noNotes': 'Chưa có ghi chú',

@@ -18,7 +18,7 @@ export interface Said { i: number; j: number; who: string; at: number; end: numb
 
 type Lines = Pick<Note, 'transcript'>;
 const flat = (s: unknown) => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
-const hasTimes = (n: Lines) => n.transcript.some(l => typeof l[2] === 'number');
+export const hasTimes = (n: Lines) => n.transcript.some(l => typeof l[2] === 'number');
 /** Giây hết câu: mốc kết thúc của dòng cuối. Lời thoại cũ không có mốc đó thì tới dòng sau, lâu nhất 30 giây */
 function endOf(n: Lines, j: number): number {
   const l = n.transcript[j]!; const at = lineTime(l, j); if (typeof l[3] === 'number' && l[3] > at) return l[3];

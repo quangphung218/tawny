@@ -34,7 +34,7 @@ function rows(doc: SendDoc): { head?: string; lines: string[] }[] {
     head: s.title,
     lines: s.kind === 'tasks' ? s.tasks.flatMap(x => lines(x.done ? '☑ ' : '☐ ', x.text, `${x.owner ? ` · *${esc(cut(x.owner, 200))}*` : ''}${x.due ? ` · ${esc(cut(x.due, 100))}` : ''}`))
       : s.kind === 'lines' ? s.lines.flatMap(x => lines(`[${esc(x.time)}] *${esc(cut(x.who, 200))}:* `, x.text))
-        : s.items.flatMap(x => lines(s.kind === 'bullets' ? '• ' : '', x)),
+        : s.items.flatMap((x, i) => { const q = s.quotes?.[i]; return [...lines(s.kind === 'bullets' ? '• ' : '', x), ...(q ? lines(`> *${esc(cut(q.who, 200))}*${q.time ? ` ${esc(q.time)}` : ''} `, q.text) : [])]; }),
   }));
 }
 

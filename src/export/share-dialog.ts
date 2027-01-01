@@ -1,3 +1,4 @@
+import { isLocalSummary } from '../ai/local-summary';
 import { $, esc, icon } from '../core/dom';
 import { downloadBlob } from '../core/files';
 import { fmtBytes, fmtTimer } from '../core/format';
@@ -17,7 +18,7 @@ import { render } from '../router';
 import { audioMissingText } from '../screens/editor';
 import { AUDIO, imageKey, shareFileName, shareImageIds, sharePage, shareSize, type ShareKind, type ShareOptions, type SharePart } from './share-page';
 import { loadSends, sendMinutes, sends, sendToHtml } from './send-to';
-import { shareDefaults, shareParts, type SharePartName, sumSections } from './share-parts';
+import { hasQuotes, shareDefaults, shareParts, type SharePartName, sumSections } from './share-parts';
 
 /* ---------- Gửi biên bản (#350, trước là hộp chọn của #158) ----------
    Người dùng gửi file cho người ngoài: lời thoại, ghi chú riêng, ảnh, file ghi âm, thư mục và nhãn tắt sẵn, phải tự bật.
@@ -153,14 +154,14 @@ export function exportMenu(noteId: string, btn: HTMLElement) {
     { label: t('editor.send.parts'), icon: 'tasks', action: 'share-parts', data, dialog: true, keep: true, sepBefore: true },
     { label: t('editor.send.files'), icon: 'folder', sub: () => files },
   ], {
-    label: t('editor.send.label', { parts: sumSections(n.enhanced).map(k => t(`editor.send.part.${k}`)).join(', ') }), subLabel: t('editor.send.files'), title: t('editor.send.title'),
+    label: t('editor.send.label', { parts: sumSections(n.enhanced).map(k => (k === 'decisions' && isLocalSummary(n.enhanced) ? t('editor.quote.maybeTitle').toLocaleLowerCase() : t(`editor.send.part.${k}`))).join(', ') }), subLabel: t('editor.send.files'), title: t('editor.send.title'),
     onClose(back) { if (cur === c && !c.choosing) end(back); },
   });
 }
 
 /* ---------- Bảng Chọn phần đưa vào ---------- */
 /** Phần trên màn mà mỗi công tắc đổi, để cuộn tới khi bật hay tắt */
-const SHOWS: Partial<Record<keyof ShareOptions, SharePartName[]>> = { summary: ['summary'], notes: ['notes'], images: ['shots', 'pics'], audio: ['audio'], transcript: ['transcript'], filed: ['folder', 'tags'] };
+const SHOWS: Partial<Record<keyof ShareOptions, SharePartName[]>> = { summary: ['summary'], quotes: ['quotes'], notes: ['notes'], images: ['shots', 'pics'], audio: ['audio'], transcript: ['transcript'], filed: ['folder', 'tags'] };
 const narrow = () => innerWidth < 768;
 
 export async function openParts(noteId: string) {
@@ -176,6 +177,7 @@ export async function openParts(noteId: string) {
   const audioLock = !n.audio ? t('editor.exp.noAudio') : !sound ? audioMissingText() : sound.size > MAX_AUDIO ? t('exporter.share.audioTooLarge', { size: fmtBytes(sound.size) }) : '';
   const audioInfo = n.audio && sound ? `${fmtTimer(n.audio.duration)} · ${fmtBytes(sound.size)}` : '';
   const imagesLock = () => (images(opts.notes) ? '' : images(true) ? t('exporter.share.imagesInNotes') : t('media.export.noImages'));
+  const quotesLock = () => (!n.enhanced ? t('editor.exp.noSummary') : isLocalSummary(n.enhanced) ? t('editor.quote.noAi') : !n.transcript.length ? t('editor.exp.noTranscript') : !hasQuotes(n) ? t('editor.quote.none') : opts.summary ? '' : t('exporter.share.quotesInSummary'));
   /** lock: lý do khoá, rỗng là dùng được */
   const row = (key: keyof ShareOptions, label: string, lock: string, hint = '') => `<label class="switch"><input type="checkbox" name="${esc(key)}"${opts[key] ? ' checked' : ''}${lock ? ' disabled' : ''}><span class="track"></span><span class="sw-text"><strong>${label}</strong><span data-hint>${lock || hint}</span></span></label>`;
   const save = (kind: ShareKind, main: boolean) => `<button type="button" class="btn${main ? ' btn-primary' : ''}" data-save="${esc(kind)}">${icon('download', 'icon icon-sm')}<span>${t(kind === 'pdf' ? 'exporter.share.savePdf' : 'exporter.share.savePage')}</span></button>`;
@@ -183,6 +185,7 @@ export async function openParts(noteId: string) {
   panel.className = 'send-panel'; panel.id = 'send-panel'; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-labelledby', 'send-panel-title');
   panel.innerHTML = `<h2 class="menu-title" id="send-panel-title">${t('editor.send.partsTitle')}</h2><div class="share-options">${[
     row('summary', t('exporter.share.summary'), n.enhanced ? '' : t('editor.exp.noSummary')),
+    row('quotes', t('exporter.share.quotes'), quotesLock()),
     row('transcript', t('exporter.transcript'), n.transcript.length ? '' : t('editor.exp.noTranscript')),
     row('notes', t('exporter.myNotes'), n.raw.trim() ? '' : t('exporter.share.noNotes')),
     row('images', t('exporter.share.images'), imagesLock()),
@@ -208,6 +211,8 @@ export async function openParts(noteId: string) {
 
   const inputs = () => [...panel.querySelectorAll<HTMLInputElement>('.share-options input')];
   const refresh = () => {
+    const qu = panel.querySelector<HTMLInputElement>('[name="quotes"]')!; const why = quotesLock(); if (why) opts.quotes = false;
+    qu.disabled = !!why; qu.checked = opts.quotes; qu.closest('label')!.querySelector('[data-hint]')!.textContent = why;
     const im = panel.querySelector<HTMLInputElement>('[name="images"]')!; const lock = imagesLock();
     if (lock) opts.images = false;
     im.disabled = !!lock; im.checked = opts.images;

@@ -145,7 +145,7 @@ describe('tóm tắt nhanh gán người theo tên trong câu', () => {
   it('câu có tên người dùng, người khác nói: việc của người dùng, không ghi tên người nói', () => { expect(owner('An sẽ gửi báo giá trước thứ sáu.', ['Nguyễn Lan'], 'Nguyễn Lan')).toBe('me'); });
 });
 
-const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
+const ALL: ShareOptions = { summary: true, quotes: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
 describe('ẩn tên trong mọi câu chữ (#357)', () => {
   const build = (n: Note, kind: 'html' | 'pdf' = 'html') => sharePage(n, { ...ALL, redact: true }, { [AUDIO]: { type: 'audio/webm', size: 1 } }, kind).filter(p => typeof p === 'string').join('');
   /** Tóm tắt sau khi ẩn tên; người dự: An Vũ (1) rồi `people` */

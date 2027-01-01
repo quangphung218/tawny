@@ -1,10 +1,12 @@
+import { isLocalSummary } from '../ai/local-summary';
 import { dueTail, isDay, withoutDueTail } from '../ai/due';
 import { esc } from '../core/dom';
 import { personKeys, unassigned } from '../data/people';
 import type { ActionItem, Note } from '../data/types';
 import { bars, flagLabel, flags, readTalk, type Talk } from '../transcript/strip';
 import { sourceTimes } from '../transcript/quotes';
-import { dueDate, type PageLang, type PageText } from './page-text';
+import { decidedKey, dueDate, type PageLang, type PageText } from './page-text';
+import type { QuoteOut } from './share-parts';
 
 /* ---------- Phần biên bản của trang chia sẻ (#350) ----------
    Hàm thuần, trả HTML đã escape. share-page.ts ghép với đầu trang, ghi chú tay, ảnh và lời thoại.
@@ -16,6 +18,8 @@ export interface MinutesView {
   owner(a: ActionItem): string; text(s: string): string;
   /** Có đưa bản tóm tắt vào trang không */
   summary: boolean;
+  /** Câu gốc của quyết định thứ i (share-parts.ts quotesOut); null thì trang không ghi */
+  quote(i: number): QuoteOut | null;
 }
 
 /** Câu dài hơn hay nhiều quyết định hơn thì cả danh sách dùng cỡ chữ nhỏ */
@@ -77,16 +81,19 @@ export function minutesHtml(n: Note, v: MinutesView): { wave: string; band: stri
   const { t, text } = v; const e = v.summary ? n.enhanced : null; const say = (s: string) => esc(text(s));
   const times = e ? sourceTimes(n, e) : [];
   // Bỏ quyết định trống trước khi đánh số; giờ là của câu gốc (#394), không có câu gốc thì không có cờ, như dải trên ghi chú
-  const decisions = (e?.decisions || []).map((d, i) => ({ text: String(d || '').trim(), at: times[i] ?? null })).filter(d => d.text);
+  const decisions = (e?.decisions || []).map((d, i) => ({ text: String(d || '').trim(), at: times[i] ?? null, quote: v.quote(i) })).filter(d => d.text);
   const groups = e ? taskGroups(e.actions || [], v.owner) : []; const summary = String(e?.summary || '').trim(); const points = filled(e?.points); const open = filled(e?.questions);
   const flat = !!summary && !decisions.length && !groups.length && !points.length && !open.length;
   const talk = readTalk(n.transcript, n.audio?.duration || 0);
   const lines = `<div class="wave" aria-hidden="true">${wave(talk, 88, 'wide', decisions.map(d => d.at), flat)}${wave(talk, 36, 'narrow', decisions.map(d => d.at), flat)}</div>`;
 
+  // quotesOut đã ẩn tên: chỉ escape
+  const said = (q: QuoteOut) => `<blockquote class="said"><strong>${esc(q.who)}</strong> ${q.time ? `<span class="ts">${esc(q.time)}</span> ` : ''}${esc(q.text)}</blockquote>`;
+  const maybe = isLocalSummary(e);
   let band = '<div class="band bare"></div>';
   if (decisions.length) {
     const small = decisions.length >= MANY_DECISIONS || decisions.some(d => d.text.length > LONG_DECISION);
-    band = `<section class="band"><div class="in"><h2>${t('exporter.page.decided')}</h2><ol class="decided big${small ? ' small' : ''}">${decisions.map((d, i) => `<li>${flagIcon(i + 1)}<span>${say(d.text)}</span></li>`).join('')}</ol></div></section>`;
+    band = `<section class="band"><div class="in"><h2${maybe ? ' class="over"' : ''}>${t(decidedKey(e))}</h2><ol class="decided big${small ? ' small' : ''}">${decisions.map((d, i) => `<li>${flagIcon(i + 1)}${d.quote ? `<div><span>${say(d.text)}</span>${said(d.quote)}</div>` : `<span>${say(d.text)}</span>`}</li>`).join('')}</ol></div></section>`;
   } else if (summary) band = `<section class="band"><div class="in"><h2>${t('exporter.page.summary')}</h2><p class="lead big${summary.length > LONG_LEAD ? ' small' : ''}">${say(summary)}</p></div></section>`;
 
   const due = (x: Task) => (x.done ? `<span class="due none">${t('exporter.page.done')}</span>` : x.due ? `<span class="due">${dueDate(v.lang, x.due, n.date)}</span>` : x.said ? `<span class="due said">${say(x.said)}</span>` : `<span class="due none">${t('exporter.page.noDue')}</span>`);

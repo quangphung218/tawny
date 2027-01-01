@@ -25,16 +25,17 @@ const openKey = (n, i: number) => `${n.id}:${i}`;
 const opened = (): Set<string> => (ui.quoteOpen ||= new Set<string>());
 export function toggleQuotes(key: string) { const s = opened(); if (!s.delete(key)) s.add(key); }
 
-function quoteHtml(v: View, d: Decision, s: Said, link: string): string {
+/** sent: câu này ra file khi bật Câu gốc của quyết định (share-parts.ts quotesOut) */
+function quoteHtml(v: View, d: Decision, s: Said, link: string, sent: boolean): string {
   const { n, trash } = v; const name = voiceName(n, s.who); const c = clip(s); const inner = `${whoHtml(n, s)}<span class="quote-said">${esc(c.text)}</span>`;
-  return `<div class="quote" data-v="${esc(voices(n).get(s.who) || '6')}">${trash ? '' : playHtml(n, s, playLabel('play', d.n, name, s.at))}<div class="quote-body">${trash ? `<p class="quote-text">${inner}</p>` : `<button type="button" class="quote-text" data-action="quote-open" data-i="${esc(s.i)}">${inner}</button>`}${link}</div></div>`;
+  return `<div class="quote" data-part="${sent ? 'quotes' : 'unsent'}" data-v="${esc(voices(n).get(s.who) || '6')}">${trash ? '' : playHtml(n, s, playLabel('play', d.n, name, s.at))}<div class="quote-body">${trash ? `<p class="quote-text">${inner}</p>` : `<button type="button" class="quote-text" data-action="quote-open" data-i="${esc(s.i)}">${inner}</button>`}${link}</div></div>`;
 }
 function quotesHtml(v: View, d: Decision, x: Quote): string {
   const { n, trash } = v; if (!n.transcript.length) return '';
-  if (!x.q) return `<div class="dec-quotes" data-part="quotes"><div class="quote is-none"><span>${t('editor.quote.none')}</span>${trash ? '' : `<button type="button" class="quote-link" data-action="t-find-open" data-note="${esc(n.id)}">${t('editor.quote.find')}</button>`}</div></div>`;
+  if (!x.q) return `<div class="dec-quotes"><div class="quote is-none" data-part="unsent"><span>${t('editor.quote.none')}</span>${trash ? '' : `<button type="button" class="quote-link" data-action="t-find-open" data-note="${esc(n.id)}">${t('editor.quote.find')}</button>`}</div></div>`;
   const key = openKey(n, d.i); const all = opened().has(key) || trash; const list = all ? [...x.more, x.q].sort((a, b) => a.i - b.i) : [x.q];
   const link = x.more.length && !trash ? `<button type="button" class="quote-link" data-action="quote-more" data-id="${esc(key)}" aria-expanded="${esc(all)}">${all ? t('editor.quote.less') : t('editor.quote.more', { count: x.more.length })}</button>` : '';
-  return `<div class="dec-quotes${all && x.more.length ? ' is-all' : ''}" data-part="quotes">${list.map((s, k) => quoteHtml(v, d, s, k === list.length - 1 ? link : '')).join('')}</div>`;
+  return `<div class="dec-quotes${all && x.more.length ? ' is-all' : ''}">${list.map((s, k) => quoteHtml(v, d, s, k === list.length - 1 ? link : '', s === x.q)).join('')}</div>`;
 }
 const textHtml = (v: View, i: number, text: string, note = '') => `<span class="dec-text"${note ? ` aria-describedby="${esc(noteId(i))}"` : ''} contenteditable="${esc(v.live)}" data-enh="decisions" data-index="${esc(i)}" data-note="${esc(v.n.id)}" spellcheck="false">${esc(text)}</span>`;
 
@@ -44,9 +45,9 @@ const noteId = (i: number) => `dec-note-${i}`;
 /** Dòng dưới quyết định: số không có trong câu gốc, hay đã sửa. Không bao giờ nói số nào đúng */
 function noteHtml(v: View, d: { i: number; n: number; text: string }, x: Quote): string {
   if (!v.live || !x.q) return ''; const odd = oddNumbers(x, d.text); if (!odd.length && !x.edited) return '';
-  if (x.edited) return `<p class="dec-note is-edited" id="${esc(noteId(d.i))}">${t('editor.quote.edited')}</p>`;
+  if (x.edited) return `<p class="dec-note is-edited" data-part="unsent" id="${esc(noteId(d.i))}">${t('editor.quote.edited')}</p>`;
   const btn = (action: string, label: string, text: string) => `<button type="button" class="quote-link" data-action="${esc(action)}" data-note="${esc(v.n.id)}" data-index="${esc(d.i)}" aria-label="${esc(label)}">${text}</button>`;
-  return `<p class="dec-note is-odd" id="${esc(noteId(d.i))}"><span>${t('editor.quote.odd', { numbers: esc([...new Set(odd.map(o => `"${o.text}"`))].join(', ')) })}</span> ${btn('quote-fix', t('editor.quote.fixLabel', { n: d.n }), t('editor.quote.fix'))} ${btn('quote-ok', t('editor.quote.okLabel', { n: d.n }), t('editor.quote.ok'))}</p>`;
+  return `<p class="dec-note is-odd" data-part="unsent" id="${esc(noteId(d.i))}"><span>${t('editor.quote.odd', { numbers: esc([...new Set(odd.map(o => `"${o.text}"`))].join(', ')) })}</span> ${btn('quote-fix', t('editor.quote.fixLabel', { n: d.n }), t('editor.quote.fix'))} ${btn('quote-ok', t('editor.quote.okLabel', { n: d.n }), t('editor.quote.ok'))}</p>`;
 }
 const decisionEl = (i: number) => $$('.decided .dec-text').find(el => (el as HTMLElement).dataset.index === String(i)) as HTMLElement | undefined;
 /** Vùng chữ trên trang của các số không có trong câu gốc. Ô sửa được tại chỗ nên không chèn thẻ: chỉ đăng ký vùng tô (screen-decision.css) */

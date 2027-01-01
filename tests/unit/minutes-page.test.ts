@@ -10,7 +10,7 @@ import { AUDIO, sharePage, type ShareOptions } from '../../src/export/share-page
 import { setLocale } from '../../src/i18n';
 
 /* Trang biên bản (#350): bảng "Cases" của issue, nhãn theo ngôn ngữ biên bản, sóng và cờ, nhóm việc theo người. Dữ liệu giả. */
-const DEFAULTS: ShareOptions = { summary: true, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false };
+const DEFAULTS: ShareOptions = { summary: true, quotes: false, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false };
 const SUMMARY = 'VinaTech đồng ý lịch phát hành bản 2.0 và nhận dùng thử với một phòng ban.';
 const act = (text: string, owner = 'me', over: Partial<ActionItem> = {}): ActionItem => ({ text, owner, done: false, ...over });
 const LINES: TranscriptLine[] = Array.from({ length: 60 }, (_, i) => [['me', 'Trần Quốc Dũng'][Math.floor(i / 9) % 2]!, 'phần này bàn về kế hoạch phát hành và dùng thử', i * 20, i * 20 + 12]);

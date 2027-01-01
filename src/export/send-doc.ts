@@ -7,8 +7,9 @@ import type { SendDoc, SendSection } from '../platform/bridge';
 import { lineTime } from '../transcript/times';
 import { lineReader } from '../transcript/translated';
 import { hashText } from './md-folder';
-import { dueDate, meetingTime, pageLang, pageText } from './page-text';
+import { decidedKey, dueDate, meetingTime, pageLang, pageText } from './page-text';
 import { names, type ShareOptions } from './share-page';
+import { quotesOut } from './share-parts';
 
 /* ---------- Biên bản gửi tới Slack, Notion (#155) ----------
    Hàm thuần. Cùng lựa chọn, cùng cách ẩn tên và cùng ngôn ngữ với trang web và PDF (share-page.ts). Ảnh và file ghi âm không gửi được:
@@ -22,7 +23,8 @@ export function sendDoc(n: Note, o: ShareOptions): SendDoc {
   const e = o.summary ? n.enhanced : null;
   if (e) {
     add('text', page('exporter.page.summary'), list([e.summary]));
-    add('bullets', page('exporter.page.decided'), list(e.decisions));
+    const quote = quotesOut(n, o, who, text); const decided = (e.decisions || []).map((d, i) => ({ item: text(String(d || '').trim()), quote: quote(i) })).filter(d => d.item);
+    if (decided.length) sections.push({ kind: 'bullets', title: page(decidedKey(e)), items: decided.map(d => d.item), ...(decided.some(d => d.quote) ? { quotes: decided.map(d => d.quote) } : {}) });
     // Hạn nằm trong chữ của việc ("Gửi báo giá (hạn: thứ Sáu)") được tách ra như ở trang web (minutes-page.ts taskGroups)
     const tasks = (e.actions || []).flatMap(a => {
       const raw = String(a.text ?? '').trim(); if (!raw) return [];

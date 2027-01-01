@@ -479,7 +479,7 @@ export interface TawnyBridge {
 /* Gửi biên bản (#155): cùng kiểu với electron/send-doc.ts, send-http.ts, send-notion.ts, send.ts (electron/ không import được src/) */
 export interface SendTask { same?: string; text: string; owner: string; due: string; done: boolean }
 export type SendSection =
-  | { kind: 'text' | 'bullets'; title: string; items: string[] }
+  | { kind: 'text' | 'bullets'; title: string; items: string[]; /** câu gốc của từng item, cùng thứ tự (#394) */ quotes?: ({ time: string; who: string; text: string } | null)[] }
   | { kind: 'tasks'; title: string; tasks: SendTask[] }
   | { kind: 'lines'; title: string; lines: { time: string; who: string; text: string }[] };
 export interface SendDoc { title: string; meta: string[]; people: string[]; when: { start: string; end?: string; zone?: string } | null; sections: SendSection[] }

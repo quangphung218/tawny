@@ -45,7 +45,7 @@ async function copied(action: string): Promise<Record<string, string>> {
   Object.defineProperty(navigator, 'clipboard', { value: { write, writeText: async (s: string) => { got['text/plain'] = s; } }, configurable: true });
   press(action); await vi.waitFor(() => expect(got['text/plain']).toBeTruthy()); return got;
 }
-const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
+const ALL: ShareOptions = { summary: true, quotes: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
 const share = (n: Note, o: Partial<ShareOptions> = {}, kind: 'html' | 'pdf' = 'html') => sharePage(n, { ...ALL, ...o }, { [AUDIO]: { type: 'audio/webm', size: 1 } }, kind).filter(p => typeof p === 'string').join('');
 /** Dòng việc của bản HTML để dán (summaryHtml) */
 const pasted = (html: string) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('li')].map(l => l.textContent || '').filter(x => /^[☐☑]/.test(x));
