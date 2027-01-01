@@ -1,8 +1,8 @@
 import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, readStore, STORE_KEY, removeTempDir, relaunchApp, waitBooted } from './launch';
-import { reloadMain, waitingTimers, watchTimers } from './main-process';
+import { launchApp, readStore, STORE_KEY, removeTempDir, relaunchApp, todayAt, waitBooted } from './launch';
+import { reloadMain, timersSet, waitingTimers, watchTimers } from './main-process';
 
 /* #137: thoát app luôn xong trong hạn chót (electron/main.ts QUIT_LIMIT_MS, electron/window-life.ts createQuitDeadline).
    Trước bản sửa, renderer không trả lời beforeunload (hay một bước will-quit không xong) thì app.quit() không bao giờ thoát:
@@ -25,9 +25,11 @@ async function closeWithin(app: ElectronApplication, ms = LIMIT_MS + 5_000): Pro
 async function markExit(app: ElectronApplication, file: string) {
   await app.evaluate((_e, f) => { process.on('exit', () => { (process as any).getBuiltinModule('fs').writeFileSync(f, 'exit'); }); }, file);
 }
-/** Renderer bận, không trả lời beforeunload */
-function hangRenderer(page: Page) {
-  void page.evaluate(() => { const end = Date.now() + 600_000; while (Date.now() < end) { /* bận */ } }).catch(() => {});
+/** Renderer bận, không trả lời beforeunload. Trả về khi vòng lặp đã bắt đầu: trang tự báo ngay trước đó */
+async function hangRenderer(page: Page) {
+  const busy = page.waitForEvent('console', m => m.text() === 'e2e: busy');
+  void page.evaluate(() => { console.log('e2e: busy'); const end = Date.now() + 600_000; while (Date.now() < end) { /* bận */ } }).catch(() => {});
+  await busy;
 }
 /** Trang chặn beforeunload (như khi đang ghi), hộp hỏi của hệ điều hành trả answer (0 Ở lại, 1 Vẫn đóng) */
 async function blockUnload(app: ElectronApplication, page: Page, answer: number) {
@@ -46,8 +48,7 @@ test('renderer không trả lời: ⌘Q vẫn thoát trong hạn chót, ghi bư�
   try {
     const exitMark = path.join(run.userData, 'exit-mark');
     await markExit(run.app, exitMark);
-    hangRenderer(run.page);
-    await new Promise(r => setTimeout(r, 300));
+    await hangRenderer(run.page);
     const r = await closeWithin(run.app);
     expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
     expect(r.ms).toBeGreaterThanOrEqual(LIMIT_MS - 500);
@@ -82,11 +83,11 @@ test('thoát khi đang ghi, chọn Ở lại: bỏ hạn chót, app vẫn chạy
   test.setTimeout(90_000);
   const run = await launchApp();
   try {
-    await blockUnload(run.app, run.page, 0); await watchTimers(run.app, LIMIT_MS);
+    await blockUnload(run.app, run.page, 0); await watchTimers(run.app, 'window-life', LIMIT_MS);
     await run.app.evaluate(({ app }) => { app.quit(); });
     await expect.poll(() => run.app.evaluate(() => (globalThis as any).__asks)).toBe(1);
-    // Hạn chót đã được bỏ: không còn hẹn giờ nào buộc app thoát
-    expect(await waitingTimers(run.app)).toBe(0);
+    // Hạn chót đã được đặt rồi bỏ: không còn hẹn giờ nào buộc app thoát
+    expect(await timersSet(run.app)).toBe(1); await expect.poll(() => waitingTimers(run.app)).toBe(0);
     expect(run.app.process().exitCode).toBeNull();
     expect(await run.page.evaluate(() => document.visibilityState)).toBe('visible');
     expect(existsSync(quitLog(run.userData))).toBe(false);
@@ -119,14 +120,16 @@ test('còn ghi chú chưa lưu được (#405): ⌘Q hỏi đúng một lần m�
 
 test('tải lại trang khi đang ghi, chọn Vẫn đóng: không phải thoát, không đặt hạn chót, app vẫn chạy', async () => {
   test.setTimeout(90_000);
-  const run = await launchApp();
+  // 14:02: cuộc họp mẫu lúc 14:00 mở thẻ hỏi ghi, nên app có thêm cửa sổ nổi
+  const run = await launchApp({ now: todayAt(14, 2) });
   try {
-    await blockUnload(run.app, run.page, 1); await watchTimers(run.app, LIMIT_MS);
+    await expect.poll(() => run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
+    await blockUnload(run.app, run.page, 1); await watchTimers(run.app, 'window-life', LIMIT_MS);
     await run.page.evaluate(() => { (window as any).__tawnyReloading = true; });
     await reloadMain(run.app);
     await expect.poll(() => run.app.evaluate(() => (globalThis as any).__asks)).toBe(1);
-    // Không phải thoát: không có hẹn giờ nào buộc app thoát
-    expect(await waitingTimers(run.app)).toBe(0);
+    // Không phải thoát: hạn chót chưa từng được đặt
+    expect(await timersSet(run.app)).toBe(0);
     expect(run.app.process().exitCode).toBeNull();
     expect(existsSync(quitLog(run.userData))).toBe(false);
     await waitBooted(run.page);
@@ -148,8 +151,7 @@ test('đang viết lại Local Storage mà renderer không trả lời: buộc t
       await (window as any).tawny.compactStorage(snap);
     });
     expect(existsSync(path.join(userData, RESCUE))).toBe(true);
-    hangRenderer(run.page);
-    await new Promise(r => setTimeout(r, 300));
+    await hangRenderer(run.page);
     const r = await closeWithin(run.app);
     expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
     expect(readFileSync(quitLog(userData), 'utf8')).toMatch(/forcing exit/);

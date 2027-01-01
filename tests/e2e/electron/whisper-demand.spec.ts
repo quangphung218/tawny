@@ -30,7 +30,7 @@ test.beforeAll(async () => {
   writeFileSync(model, 'fake model');
   run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_LOAD_MS: '800', TAWNY_WHISPER_IDLE_MS: String(IDLE_MS), FAKE_SERVER_STAY: '1' } });
   ({ app, page } = run);
-  await watchTimers(app, IDLE_MS);
+  await watchTimers(app, 'whisper-demand', IDLE_MS);
   await app.evaluate(({ session }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
