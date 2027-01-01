@@ -1,0 +1,2 @@
+/* #392: thông báo chờ hộp thoại đóng (src/overlays/toast-place.ts) */
+.toast.is-waiting { display: none; }

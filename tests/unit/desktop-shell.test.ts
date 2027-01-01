@@ -195,6 +195,24 @@ describe('thả file ghi âm (#75)', () => {
     expect(toasts().join()).toContain('Skipped 1 file Tawny can’t import');
     expect(toasts().join()).toContain('Imported 2 files, one note each.');
   });
+  /** File không có quyền đọc, đã bị xoá hay ổ đã ngắt: trình duyệt chỉ báo khi đọc byte */
+  const locked = (name: string) => { const f = new File([new Uint8Array(64)], name, { type: 'audio/mp4' }); const deny = async () => { throw new DOMException('denied', 'NotReadableError'); }; Object.assign(f, { arrayBuffer: deny, slice: () => ({ arrayBuffer: deny }) }); return f; };
+  it.each(['a.m4a', 'a.mp4'])('file không đọc được (%s): báo tên file, không tạo ghi chú', async name => {
+    const before = state.notes.length; await importFiles([locked(name)]);
+    expect(state.notes).toHaveLength(before); expect(toasts().join()).toContain(name);
+  });
+  it('ba file, file giữa không đọc được: vẫn nhập hai file kia và báo file lỗi', async () => {
+    const before = state.notes.length; await importFiles([wav('a.m4a'), locked('b.m4a'), wav('c.m4a')]);
+    expect(state.notes.slice(0, state.notes.length - before).map(n => n.title).sort()).toEqual(['a', 'c']); expect(toasts().join()).toContain('b.m4a');
+  });
+  it('nhiều file, đang gõ ở chỗ khác lúc đọc xong và whisper lỗi: không đổi màn, không mở hộp', async () => {
+    const net = globalThis.fetch; aiCfg().stt.provider = 'local-stt'; vi.stubGlobal('fetch', async () => { throw new TypeError('offline'); });
+    const box = document.body.appendChild(document.createElement('textarea')); const at = hash();
+    try {
+      const run = importFiles([wav('a.m4a'), wav('b.m4a')]); box.focus(); box.dispatchEvent(new InputEvent('input', { bubbles: true })); await run;
+      expect(hash()).toBe(at); expect(modalTitle()).toBeFalsy(); expect(document.activeElement).toBe(box); expect(toasts().join()).toContain('Imported 2 files');
+    } finally { box.remove(); vi.stubGlobal('fetch', net); }
+  });
   it('file từ Finder/Dock: có byte thì thành File; quá lớn thì báo, không phải âm thanh thì đi đường báo lỗi chung', () => {
     const files = openedToFiles([{ name: 'a.m4a', size: 3, data: new Uint8Array([1, 2, 3]) }, { name: 'b.pdf', size: 10 }, { name: 'c.wav', size: 600 * 1024 * 1024 }]);
     expect(files.map(f => [f.name, f.type, f.size])).toEqual([['a.m4a', 'audio/mp4', 3], ['b.pdf', '', 0]]);

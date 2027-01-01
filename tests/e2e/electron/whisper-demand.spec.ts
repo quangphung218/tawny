@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper-server.mjs')}" "$@"\n`, { mode: 0o755 });
   const model = path.join(tmp, 'ggml-test.bin');
   writeFileSync(model, 'fake model');
-  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_LOAD_MS: '800', TAWNY_WHISPER_IDLE_MS: String(IDLE_MS) } });
+  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_LOAD_MS: '800', TAWNY_WHISPER_IDLE_MS: String(IDLE_MS), FAKE_SERVER_STAY: '1' } });
   ({ app, page } = run);
   await app.evaluate(({ session }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));

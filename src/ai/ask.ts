@@ -2,6 +2,7 @@ import { foldVi, hasDiacritics, hasTerm, matchText, spellings } from '../core/fo
 import { fmtDate, fmtTimer } from '../core/format';
 import { allLocales, getLocale, type Locale } from '../i18n';
 import { ownerName } from '../data/people';
+import { attendeesOf } from '../data/attendees';
 import { whoName } from '../data/query';
 import { noteFolds } from '../data/search';
 import type { Note } from '../data/types';
@@ -158,7 +159,7 @@ function screenPart(n: Note, q: Terms, max: number, l: Locale) {
 const hasScreens = (n: Note) => (n.shots || []).some(s => s.text);
 /** Đầu khối của cuộc họp thứ k: số trích dẫn, tên, ngày giờ, người dự */
 function headPart(n: Note, k: number) {
-  return `[${k}] ${n.title} · ${fmtDate(n.date, false)}${n.start ? ' ' + n.start : ''} · ${(n.attendees || []).map(id => whoName(n, id)).join(', ')}`;
+  return `[${k}] ${n.title} · ${fmtDate(n.date, false)}${n.start ? ' ' + n.start : ''} · ${attendeesOf(n).map(id => whoName(n, id)).join(', ')}`;
 }
 
 export interface Packed { ctx: string; used: Note[]; searched: number; total: number }

@@ -132,7 +132,7 @@ export type PopupAction = 'rec' | 'dismiss' | 'always' | 'stop' | 'switch' | 'ke
 export type OcrResult = { ok: true; text: string } | { ok: false; kind: 'unsupported' | 'error' };
 /** Kết quả tawny-helper decode (electron/audio-decode.ts). no-audio: file không có track âm thanh; unsupported: không có helper,
     helper cũ, hay AVFoundation không đọc được định dạng (webm, ogg); cancel: đã gọi end. */
-export type DecodeResult = { ok: true; samples: number; channels: number } | { ok: false; kind: 'unsupported' | 'no-audio' | 'error' | 'cancel' };
+export type DecodeResult = { ok: true; samples: number; channels: number } | { ok: false; kind: 'unsupported' | 'no-audio' | 'error' | 'crash' | 'cancel' };
 /** Tách người nói trên máy (electron/diarize.ts). missing: app không có model hay sherpa-onnx; cancel: đã huỷ.
     segments: [bắt đầu, kết thúc (giây), số thứ tự người nói từ 0]. */
 export type DiarizeKind = 'missing' | 'cancel' | 'timeout' | 'error';

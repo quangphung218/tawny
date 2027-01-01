@@ -6,7 +6,7 @@ import { makeNotes } from '../../src/data/sample';
 import { fresh } from '../../src/data/store';
 import { render } from '../../src/router';
 import { meetingStatus } from '../../src/data/query';
-import { outcome } from '../../src/screens/home';
+import { finished, outcome } from '../../src/screens/home';
 import { setLocale } from '../../src/i18n';
 
 function open(hash: string) { history.replaceState(null, '', hash); render(); }
@@ -215,5 +215,31 @@ describe('Trang chủ, Việc còn mở', () => {
   it('tối đa 5 việc, còn lại là link tới màn Việc cần làm', () => {
     state.notes = [own('n-t', { date: '2026-09-20', enhanced: sum({ actions: Array.from({ length: 7 }, (_, i) => act('v' + i)) }) })] as any; open('#/home');
     expect(document.querySelectorAll('.home-side input')).toHaveLength(5); expect($('.home-side .action-more')!.textContent).toBe('+ 2 more tasks'); expect($('.home-side .action-more')!.getAttribute('href')).toBe('#/tasks');
+  });
+});
+
+/* #392: cuộc họp mẫu có sẵn lời thoại và biên bản nên từng nằm ở "Vừa họp xong" trước giờ họp */
+describe('"Vừa họp xong" và cuộc họp mẫu chưa tới giờ (#392)', () => {
+  const sample = () => makeNotes().find(n => n.calendar && n.start === '10:30' && n.date === todayISO() && n.transcript.length)!;
+  const ids = () => finished().map(n => n.id);
+  it('09:34 chưa có, 10:40 đang họp chưa có, qua giờ kết thúc thì có', () => {
+    const n = sample(); expect(n).toBeTruthy(); state.notes = [n]; const at = (h: string) => { vi.setSystemTime(new Date(`${todayISO()}T${h}:00`)); return ids(); };
+    expect(at('09:34')).toEqual([]); open('#/home'); expect($('.home-results')!.textContent).not.toContain(n.title);
+    expect(at('10:40')).toEqual([]); expect(at('13:45')).toEqual([n.id]);
+  });
+  it('08:30: cuộc họp mẫu 09:00 đã có biên bản sẵn cũng chưa có', () => {
+    vi.setSystemTime(new Date(`${todayISO()}T08:30:00`)); state.notes = makeNotes(); const todays = state.notes.filter(n => n.calendar && n.date === todayISO());
+    expect(todays.some(n => n.start === '09:00' && n.enhanced)).toBe(true); expect(ids().filter(id => todays.some(n => n.id === id))).toEqual([]);
+  });
+  it('Trang chủ đang mở: tới giờ kết thúc thì cuộc họp mẫu tự vào danh sách', () => {
+    const n = sample(); vi.setSystemTime(new Date(new Date(`${todayISO()}T${n.end}:00`).getTime() - 30_000)); state.notes = [n]; open('#/home');
+    const list = () => $('.home-results')!.textContent; expect(list()).not.toContain(n.title); vi.advanceTimersByTime(61_000); expect(list()).toContain(n.title);
+  });
+  it('người dùng ghi hay nhập file vào cuộc họp mẫu trước giờ: có', () => {
+    vi.setSystemTime(new Date(`${todayISO()}T09:34:00`)); const n: any = sample(); state.notes = [n];
+    n.audio = { id: 'a', duration: 5 }; expect(ids()).toEqual([n.id]); delete n.audio; n.tsource = 'file'; expect(ids()).toEqual([n.id]);
+  });
+  it('cuộc họp thật ghi xong trước giờ: vẫn có', () => {
+    vi.setSystemTime(new Date(`${todayISO()}T09:34:00`)); state.notes = [cal('n-early', { start: '10:30', end: '11:00', transcript: [['me', 'Chào', 0]] })]; expect(ids()).toEqual(['n-early']);
   });
 });

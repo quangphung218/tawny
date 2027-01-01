@@ -101,18 +101,18 @@ describe('audio-decode: giải mã theo luồng ở tiến trình chính', () =>
     void k2;
   });
 
-  it('helper chết giữa chừng (không in JSON): unsupported (renderer giải mã như cũ), xoá .wav dở', async () => {
+  it('helper chết giữa chừng (không in JSON): crash, không phải unsupported (renderer giải mã như cũ, #403 không nói file hỏng), xoá .wav dở', async () => {
     process.env.FAKE_DECODE_MODE = 'crash';
     const k = await job();
-    expect(await runJob(k, () => {}, FAKE)).toEqual({ ok: false, kind: 'unsupported' });
+    expect(await runJob(k, () => {}, FAKE)).toEqual({ ok: false, kind: 'crash' });
     expect(files()).toEqual([]);
   });
 
-  it('không có helper, helper không chạy được, helper cũ (thoát 64): unsupported', async () => {
+  it('không có helper, helper không chạy được, helper cũ (thoát 64): không kết luận file hỏng', async () => {
     expect(await runJob(await job('1'), () => {}, null)).toEqual({ ok: false, kind: 'unsupported' });
-    expect(await runJob(await job('2'), () => {}, path.join(dir, 'khong-co'))).toEqual({ ok: false, kind: 'unsupported' });
+    expect(await runJob(await job('2'), () => {}, path.join(dir, 'khong-co'))).toEqual({ ok: false, kind: 'crash' });
     const old = path.join(dir, 'old-helper'); writeFileSync(old, '#!/bin/sh\necho "Cách dùng: tawny-helper audio-tap" >&2\nexit 64\n'); chmodSync(old, 0o755);
-    expect(await runJob(await job('3'), () => {}, old)).toEqual({ ok: false, kind: 'unsupported' });
+    expect(await runJob(await job('3'), () => {}, old)).toEqual({ ok: false, kind: 'crash' });
   });
 
   it('video không có tiếng: no-audio', async () => {
@@ -151,11 +151,11 @@ describe('audio-decode: giải mã theo luồng ở tiến trình chính', () =>
 
   it('parseDecodeOut: chỉ ok khi thoát 0 và JSON đúng; kind lạ thành unsupported', () => {
     expect(parseDecodeOut('{"ok":true,"samples":5,"channels":2}\n', 0)).toEqual({ ok: true, samples: 5, channels: 2 });
-    expect(parseDecodeOut('{"ok":true,"samples":5}\n', 1)).toEqual({ ok: false, kind: 'unsupported' });
+    expect(parseDecodeOut('{"ok":true,"samples":5}\n', 1)).toEqual({ ok: false, kind: 'crash' });
     expect(parseDecodeOut('{"ok":false,"kind":"no-audio"}', 1)).toEqual({ ok: false, kind: 'no-audio' });
     expect(parseDecodeOut('{"ok":false,"kind":"error"}', 1)).toEqual({ ok: false, kind: 'error' });
     expect(parseDecodeOut('{"ok":false,"kind":"la"}', 1)).toEqual({ ok: false, kind: 'unsupported' });
-    expect(parseDecodeOut('', null)).toEqual({ ok: false, kind: 'unsupported' });
+    expect(parseDecodeOut('', null)).toEqual({ ok: false, kind: 'crash' });
   });
 
   it('IPC: renderer nạp lại trang thì job của nó bị bỏ, file xoá; trang ngoài app bị từ chối', async () => {
