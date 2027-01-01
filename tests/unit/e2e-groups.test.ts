@@ -4,6 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { merge, readLog } from '../../scripts/e2e-durations.mjs';
 import seconds from '../e2e/durations.json';
+import { portFree, PREFERRED_PORT } from '../../electron/whisper-port';
+import electronConfig from '../../playwright.electron.config';
+import holdPort from '../e2e/electron/hold-port';
 import { linuxHooks } from '../e2e/electron/launch';
 import { DIR, electronGroup, linuxSpecs, MACOS, MACOS_GREP, planShards, shardMatch, specFiles } from '../e2e/groups';
 
@@ -64,6 +67,14 @@ describe('file nạp trước app trên Linux (launch.ts linuxHooks)', () => {
     expect(names({ TAWNY_HELPER: '/x/fake-helper.mjs' }, 'linux', '')).toEqual(['mac-bridge-hook.cjs']);
     expect(names({ TAWNY_HELPER: 'off' }, 'linux', '')).toEqual([]);
     expect(names({ TAWNY_HELPER: '/x/fake-helper.mjs' }, 'darwin', '1')).toEqual([]);
+  });
+});
+
+describe('hai worker mở app cùng lúc (hold-port.ts)', () => {
+  it('bộ Electron giữ cổng ưu tiên của whisper-server trong cả lượt chạy, nên không hai app nào cùng chọn nó', async () => {
+    expect(electronConfig.globalSetup).toContain('tests/e2e/electron/hold-port.ts');
+    const release = await holdPort();
+    try { expect(await portFree(PREFERRED_PORT)).toBe(0); } finally { await release(); }
   });
 });
 
