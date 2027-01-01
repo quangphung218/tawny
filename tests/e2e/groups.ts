@@ -12,35 +12,25 @@ export const DIR = import.meta.dirname;
 /** Lý do một spec hay một số test phải chạy trên macOS. tests: đoạn đầu của tên test; bỏ trống là cả file. */
 export interface MacOnly { spec: string; tests?: string[]; reason: string }
 
-const HELPER = 'records the sound of the computer through tawny-helper (Core Audio tap); preload.ts exposes sysAudio on macOS only';
 const STAYS = 'closing the main window keeps the app running on macOS only; on Linux the app quits (main.ts window-all-closed)';
-const DETECT = 'meeting detection reads which app uses the microphone through tawny-helper; preload.ts exposes meetingDetect on macOS only';
 
 export const MACOS: MacOnly[] = [
-  { spec: 'electron/auto-shot.spec.ts', tests: ['AS-01 '], reason: HELPER },
-  { spec: 'electron/calendar.spec.ts', reason: 'macOS Calendar (EventKit); preload.ts exposes calendar on macOS only' },
   { spec: 'electron/companion.spec.ts', tests: ['đang ghi: rời cửa sổ chính', 'cửa sổ chính bị cửa sổ khác che kín'], reason: STAYS },
-  { spec: 'electron/diarize.spec.ts', reason: HELPER },
   { spec: 'electron/diarize-native.spec.ts', reason: 'needs the macOS diarization binary and model (npm run diarize:fetch); skips itself on CI' },
   { spec: 'electron/import-stream.spec.ts', reason: 'decodes the file in tawny-helper (AVFoundation); decode is available on macOS only' },
   { spec: 'electron/import-stream-real.spec.ts', reason: 'needs the real tawny-helper (node scripts/build-native.mjs); skips itself on CI' },
   { spec: 'electron/inbox.spec.ts', reason: 'the first test picks the folder next to the iCloud Drive button, which exists on macOS only; the other tests use that folder' },
   { spec: 'electron/locale.spec.ts', tests: ['chọn Tiếng Việt ở Cài đặt'], reason: 'checks the menu bar icon, which exists on macOS only' },
   { spec: 'electron/lost-sound.spec.ts', reason: 'suspends the Chromium audio process; checked against Core Audio timing' },
-  { spec: 'electron/meeting-detect.spec.ts', reason: DETECT },
+  { spec: 'electron/meeting-detect.spec.ts', reason: `the card appears while the main window is closed or another app is in front; ${STAYS}` },
   { spec: 'electron/menubar-popup.spec.ts', reason: `menu bar icon and Dock; ${STAYS}` },
-  { spec: 'electron/mic-lost.spec.ts', reason: HELPER },
+  { spec: 'electron/mic-lost.spec.ts', reason: 'skips itself outside macOS; it uses the fake helper, so it can move to Linux when that skip is removed' },
   { spec: 'electron/mic-silence.spec.ts', reason: 'opens the microphone and sound panes of System Settings; Linux has no common pane' },
-  { spec: 'electron/reminders.spec.ts', reason: 'Apple Reminders (EventKit); preload.ts exposes reminders on macOS only' },
-  { spec: 'electron/screen-text.spec.ts', reason: 'reads text with Apple Vision in tawny-helper; preload.ts exposes ocr on macOS only' },
+  { spec: 'electron/screen-text.spec.ts', tests: ['helper thật: ba ảnh', 'helper thật: đọc đúng'], reason: 'needs the real tawny-helper (Apple Vision); skips itself on CI' },
   { spec: 'electron/share-pdf.spec.ts', reason: 'reads the PDF back with PDFKit (osascript)' },
-  { spec: 'electron/speakers.spec.ts', reason: HELPER },
-  { spec: 'electron/system-audio.spec.ts', reason: HELPER },
   { spec: 'electron/top-spacing.spec.ts', tests: ['Electron: thanh tiêu đề chuẩn'], reason: 'measures the macOS title bar' },
-  { spec: 'electron/translate.spec.ts', reason: HELPER },
-  { spec: 'electron/two-tracks.spec.ts', reason: HELPER },
+  { spec: 'electron/translate.spec.ts', reason: 'skips itself outside macOS; it uses the fake helper, so it can move to Linux when that skip is removed' },
   { spec: 'electron/updates.spec.ts', reason: 'the macOS installer needs ditto, codesign and plutil' },
-  { spec: 'electron/voices.spec.ts', reason: HELPER },
   { spec: 'electron/voices-native.spec.ts', reason: 'needs the macOS diarization binary and the voices of `say`; skips itself on CI' },
   { spec: 'electron/whisper-dev.spec.ts', reason: 'needs whisper.cpp with Metal (npm run whisper:dev); skips itself on CI' },
 ];

@@ -25,16 +25,16 @@ describe('nhóm macOS', () => {
     for (const m of MACOS) for (const t of m.tests || []) expect(read(m.spec).split(`test('${t}`).length - 1, `${m.spec}: ${t}`).toBe(1);
   });
   it('biểu thức grep: cả file khi không ghi tests; chỉ test được nêu khi có ghi; không khớp spec cùng đuôi tên', () => {
-    expect(MACOS_GREP.test(line('electron/two-tracks.spec.ts', 'bất kỳ'))).toBe(true);
-    expect(MACOS_GREP.test(line('electron/auto-shot.spec.ts', 'AS-01 bật từ menu'))).toBe(true);
-    expect(MACOS_GREP.test(line('electron/auto-shot.spec.ts', 'nhóm AS-01 bật từ menu'))).toBe(true);
-    expect(MACOS_GREP.test(line('electron/auto-shot.spec.ts', 'AS-02 bật ở Cài đặt'))).toBe(false);
-    expect(MACOS_GREP.test(line('electron/smoke.spec.ts', 'AS-01 '))).toBe(false);
+    expect(MACOS_GREP.test(line('electron/updates.spec.ts', 'bất kỳ'))).toBe(true);
+    expect(MACOS_GREP.test(line('electron/locale.spec.ts', 'chọn Tiếng Việt ở Cài đặt: lưu'))).toBe(true);
+    expect(MACOS_GREP.test(line('electron/locale.spec.ts', 'nhóm chọn Tiếng Việt ở Cài đặt: lưu'))).toBe(true);
+    expect(MACOS_GREP.test(line('electron/locale.spec.ts', 'cài mới trên máy vi'))).toBe(false);
+    expect(MACOS_GREP.test(line('electron/smoke.spec.ts', 'chọn Tiếng Việt ở Cài đặt'))).toBe(false);
     expect(MACOS_GREP.test(line('recording/mic-silence.spec.ts', 'x'))).toBe(false);
   });
   it('spec Electron có test.skip ngoài macOS (hay theo bảng nền tảng) đều nằm trong danh sách: trên Linux không test nào bỏ qua im lặng', () => {
     const skips = ELECTRON.filter(f => /test\.skip\([^\n]*process\.platform(?! === 'win32')/.test(read(f)));
-    expect(skips.length).toBeGreaterThan(10);
+    expect(skips.length).toBeGreaterThan(5);
     expect(skips.filter(f => !MACOS.some(m => m.spec === f))).toEqual([]);
   });
 });

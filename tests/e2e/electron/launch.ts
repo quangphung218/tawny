@@ -54,11 +54,17 @@ export async function waitBooted(page: Page) {
   await page.waitForFunction(() => !(window as any).__tawnyReloading && !!(document.querySelector('#view')?.firstElementChild || document.querySelector('#onboard-root')?.firstElementChild));
 }
 
+/** Spec dùng tawny-helper giả trên Linux: mở các API của helper mà preload.ts chỉ mở trên macOS (mac-bridge-hook.cjs) */
+function macBridge(env: Record<string, string> = {}): string[] {
+  const fake = !!env.TAWNY_HELPER && env.TAWNY_HELPER !== 'off';
+  return process.platform === 'linux' && fake ? ['-r', path.join(import.meta.dirname, 'mac-bridge-hook.cjs')] : [];
+}
+
 /** Mở lại app với userData có sẵn (không onboarding lại như launchApp). electron/ đã được launchApp biên dịch. Chờ app khởi động
     xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). args: tham số Chromium thêm.
     userData mới thì app dừng ở màn chào, và màn chào tự tải model chép lời (#321): đặt TAWNY_WHISPER_CATALOG trỏ tới máy chủ giả. */
 export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG, args: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ chromiumSandbox: true, args: ['--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+  const app = await electron.launch({ chromiumSandbox: true, args: [...macBridge(env), '--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
@@ -125,7 +131,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
   const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
-  const app = await electron.launch({ chromiumSandbox: true, args: ['--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
+  const app = await electron.launch({ chromiumSandbox: true, args: [...macBridge(opts.env), '--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
