@@ -4,7 +4,7 @@ import { recCfg } from '../config/recording';
 import { $$, esc, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { isTextField } from '../core/morph';
-import { rec, state, ui } from '../core/state';
+import { rec, reviewWait, state } from '../core/state';
 import { toast } from '../core/toast';
 import { enhance } from '../ai/summary';
 import { AudioDB } from '../data/audio-db';
@@ -577,7 +577,7 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
   companionStopped(mode === 'real' && !opts.discard && !opts.toTrash ? n : null, reason);
   // Sau companionStopped: huỷ câu đang dịch làm cửa sổ nổi vẽ lại, lúc đó nó phải biết đã sang bước viết biên bản
   syncTranslate();
-  const was = stay();
+  const was = stay({ typing: true });
   const next = () => {
     // Đã bị xoá trong lúc lưu: bản ghi nằm trong ghi chú ở thùng rác, không mở gì
     if (n && noteById(n.id) !== n) return;
@@ -590,9 +590,8 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
       if (opts.silentReview) again(); else if (state.settings.autoEnhance) autoProcess(n); else if (!was.busy()) reviewModal(n, again);
       // Lưu xong sau vài giây, người dùng đang gõ hay đang mở hộp khác: chờ họ xong, không lấy focus giữa chừng
       else {
-        // Hàng chờ chưa được chép ghi chú này, như lúc hộp đang mở (review.ts)
-        const hold = { id: n.id, saved: false }; ui.reviewing ||= hold;
-        void was.free().then(() => { if (ui.reviewing === hold) ui.reviewing = null; if (noteById(n.id) !== n) return; if (rec.active || rec.starting) again(); else reviewModal(n, again); });
+        reviewWait.add(n.id);
+        void was.free().then(() => { reviewWait.delete(n.id); if (noteById(n.id) !== n) return; if (rec.active || rec.starting) again(); else reviewModal(n, again); });
       }
       return;
     }

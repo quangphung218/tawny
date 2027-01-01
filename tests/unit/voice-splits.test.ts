@@ -214,9 +214,9 @@ describe('các ca bên cạnh', () => {
     onClick({ target: btn, preventDefault() {}, stopPropagation() {} } as any); press('[data-action="confirm-ok"]'); expect(n.transcript).toEqual([]); delete n.audio;
     await recStart(n.id, { sample: true }); rec.active = false; clearInterval(rec.timer); clearTimeout(rec.lineTimer); n.transcript.length = 0; await live(n); n.audio = audio('a-2'); await liveDone(n, Promise.resolve({ ok: true, lines: 3 })); await strangers(n); expect(shown(n)).toBe('- | -');
   });
-  it('khôi phục bản ghi dở vào ghi chú đã có file khác: tên còn hiện, đổi tên không chạm hồ sơ; chép file đó thì bỏ tên cũ', async () => {
-    const n = await named(); Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: n.title, mime: 'audio/webm', seconds: 60, channels: 'mic+system' }, keys: [] }); await recoverSave(); expect(shown(n)).toBe('Lan | Hùng');
-    await name(n, { spk3: 'Vy' }); await later(); expect(await people()).toEqual({ Lan: 2, 'Hùng': 2 });
+  it('khôi phục bản ghi dở khi ghi chú đã có file khác: tên và hồ sơ của ghi chú đó không đổi, bản khôi phục ở ghi chú riêng', async () => {
+    const n = await named(); Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: n.title, mime: 'audio/webm', seconds: 60, channels: 'mic+system' }, keys: [] }); const was = n.audio; await recoverSave(); expect(shown(n)).toBe('Lan | Hùng'); expect(n.audio).toBe(was);
+    const own: any = state.notes[0]; expect(own).toMatchObject({ audio: { recovered: true }, transcript: [] }); expect(own.speakers || {}).toEqual({}); await later(); expect(await people()).toEqual({ Lan: 2, 'Hùng': 2 });
   });
   it('ghi đè, không tách được: người bên kia có tên mặc định, không phải "Speaker 2"', async () => {
     const n = await named(); await overwrite(n); expect(n.speakers).toEqual({ spk2: 'Other side' }); again(n); expect(n.speakers).toEqual({ spk2: 'Other side' });

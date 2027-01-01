@@ -136,7 +136,6 @@ describe('thay hay tự xoá file ghi âm', () => {
     ['nhập file ghi âm đè', async n => { void importAudio(new File(['x'], 'm.m4a', { type: 'audio/mp4' }), { target: n.id } as any); await vi.waitFor(confirm); }],
     ['nhập lời thoại đè', async n => { void importTranscriptFile(new File(['Minh: chốt phương án hai'], 'a.txt'), { target: n.id }); await vi.waitFor(confirm); }],
     ['tự xoá file quá hạn', n => { n.transcript = [['me', 'a', 0, 1]]; save(); state.settings.recording = { ...state.settings.recording, keepDays: 1 } as any; purgeOldAudio(); }],
-    ['khôi phục bản ghi dở vào ghi chú đã có file', async n => { Object.assign(recovery, { blob: new Blob(['x']), meta: { noteId: n.id, title: 'A', mime: 'audio/webm', seconds: 5 }, keys: ['pending-0'] }); await recoverSave(); }],
     ['hết hạn hoàn tác xoá ghi chú mẫu', n => { state.notes = state.notes.filter(x => x.id !== n.id); save(); dropSampleAudio([{ index: 0, note: n }]); }],
   ];
   it.each(cases)('%s: lưu hỏng thì file cũ còn, lưu lại được thì xoá', async (_n, act) => {

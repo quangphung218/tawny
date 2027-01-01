@@ -1,6 +1,6 @@
 import { joinText } from '../core/cjk';
 import { $ } from '../core/dom';
-import { rec, state, ui } from '../core/state';
+import { inReview, rec, state } from '../core/state';
 import { toast } from '../core/toast';
 import { usedTrackLang } from '../data/meeting-lang';
 import { keepWords, namesIn, wordsFor } from '../data/terms';
@@ -68,7 +68,7 @@ const skips = new WeakMap<Note, number>();
 
 const wants = (n: Note) => !!n.tr?.on && !n.tr.stopped && !failed.has(n) && n.transcript.some(todo);
 /** Lời thoại của ghi chú còn sắp đổi: đang ở hàng chờ chép lời, hay hộp Xem lại đang mở */
-const unsettled = (n: Note) => (!!n.whisperQueue && willRun(n) && !gaveUp(n)) || whisperRunning(n.id) || liveTailBusy(n.id) || diarizeRunning(n.id) || ui.reviewing?.id === n.id;
+const unsettled = (n: Note) => (!!n.whisperQueue && willRun(n) && !gaveUp(n)) || whisperRunning(n.id) || liveTailBusy(n.id) || diarizeRunning(n.id) || inReview(n.id);
 /** GPU hay lời thoại đang bận việc khác */
 const busy = () => rec.active || rec.starting || whisperBusy() || !!proc.noteId || state.notes.some(x => whisperRunning(x.id) || liveTailBusy(x.id) || diarizeRunning(x.id));
 

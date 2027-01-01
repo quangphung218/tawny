@@ -24,4 +24,8 @@ export function recOpening(): boolean { return !!rec.starting || !!rec.opening |
    notesPage: số dòng đang hiện ở màn Ghi chú ({ view, n }, #72); đổi thư mục, bộ lọc, nhãn hay từ khoá (view) thì về trang đầu.
    chatDraft: câu hỏi đang gõ dở ở Hỏi đáp, theo id ghi chú; gửi thì xoá.
    tasksPage: số việc đang hiện ở màn Việc cần làm ({ view: tasksStatus, n }, #138). */
+/** Ghi chú chờ mở hộp Xem lại (recStop: người dùng đang gõ hay đang mở hộp khác) */
+export const reviewWait = new Set<string>();
+/** Hộp Xem lại của ghi chú này đang mở hay sắp mở: lựa chọn ở đó quyết định bước sau, nên chưa chép lời, chưa dịch */
+export const inReview = (id: string): boolean => ui.reviewing?.id === id || reviewWait.has(id);
 export const ui: Record<string, any> = { noteTab: 'mine', chatOpen: false, searchQuery: '', notesFilter: 'all', notesFolder: 'all', notesTag: '', notesPage: null, tasksPage: null, scroll: {}, editorPane: 'notes', tasksStatus: 'open', enterInstant: false };

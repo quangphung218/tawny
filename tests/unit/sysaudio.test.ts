@@ -4,7 +4,7 @@ import { fakeSysPort } from './helpers/sysaudio';
 import { FakeAudioContext, FakeMediaRecorder, installMedia, type FakeStream } from './helpers/media';
 import { privCfg } from '../../src/config/privacy';
 import { recCfg } from '../../src/config/recording';
-import { rec, replaceState, state, ui } from '../../src/core/state';
+import { inReview, rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { recSaving } from '../../src/data/unsaved';
 import { AudioDB } from '../../src/data/audio-db';
@@ -505,10 +505,23 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
         await vi.advanceTimersByTimeAsync(100); expect(document.querySelector('[data-action="rec-stop"]')).toBeNull(); expect(document.querySelector('[data-rec-saving]')).toBeTruthy();
         go(); await vi.advanceTimersByTimeAsync(10); expect(document.querySelector('[data-rec-saving]')).toBeNull(); expect(n.audio).toBeTruthy();
       });
-      it('lưu xong lúc người dùng đang gõ: hộp Xem lại chờ ngừng gõ mới mở, hàng chờ chưa chép', async () => {
-        state.settings.autoEnhance = false; const x = await saving({ silentReview: false }); const box = document.createElement('textarea'); document.body.append(box); box.focus(); const type = () => box.dispatchEvent(new Event('input', { bubbles: true })); type();
-        await x.done(); expect(x.n.audio).toBeTruthy(); for (let i = 0; i < 4; i++) { type(); await vi.advanceTimersByTimeAsync(1000); } expect(modalTitle()).toBeNull(); expect(document.activeElement).toBe(box); expect(ui.reviewing?.id).toBe(x.n.id);
-        await vi.advanceTimersByTimeAsync(2500); expect(modalTitle()).toBe('Review recording'); box.remove();
+      describe('hộp Xem lại không mở giữa lúc người dùng đang gõ', () => {
+        let box: HTMLTextAreaElement; const type = () => box.dispatchEvent(new Event('input', { bubbles: true })); const ms = (n: number) => vi.advanceTimersByTimeAsync(n);
+        beforeEach(() => { state.settings.autoEnhance = false; box = document.createElement('textarea'); document.body.append(box); box.focus(); });
+        afterEach(() => { box.remove(); });
+        /** Ghi, gõ, app tự dừng. Hộp phải chờ tới khi ngừng gõ 2 giây */
+        async function typed() { const { api } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true); const n = newNote(); await start(n); await ms(3000); type(); recStop('max-length'); await ms(10); expect(n.audio).toBeTruthy(); expect(modalTitle()).toBeNull(); expect(inReview(n.id)).toBe(true); return n; }
+        it('lưu xong ngay, trước phím tiếp theo: chờ ngừng gõ mới mở, chưa chép lời', async () => {
+          const n = await typed(); for (let i = 0; i < 4; i++) { type(); await ms(1000); } expect(modalTitle()).toBeNull(); expect(document.activeElement).toBe(box); await ms(1500); expect(modalTitle()).toBe('Review recording'); closeModal(true); expect(inReview(n.id)).toBe(false);
+        });
+        it('lưu chậm, gõ trong lúc chờ', async () => { const x = await saving({ silentReview: false }); type(); await x.done(); expect(x.n.audio).toBeTruthy(); type(); await ms(1000); expect(modalTitle()).toBeNull(); await ms(2500); expect(modalTitle()).toBe('Review recording'); });
+        it('ngừng gõ từ lâu, con trỏ còn trong ô: mở ngay', async () => { const { api } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true); const n = newNote(); type(); await start(n); await ms(3000); recStop('max-length'); await ms(10); expect(modalTitle()).toBe('Review recording'); });
+        it('đã ghi bản khác khi ngừng gõ: không mở hộp, ghi chú không kẹt', async () => { const n = await typed(); rec.active = true; await ms(2500); expect(modalTitle()).toBeNull(); expect(inReview(n.id)).toBe(false); rec.active = false; });
+        it('ghi chú bị xoá trong lúc chờ: không mở hộp', async () => { const n = await typed(); deleteNote(n); await ms(2500); expect(modalTitle()).toBeNull(); expect(inReview(n.id)).toBe(false); });
+        it('hộp Xem lại của ghi chú khác đang mở: cả hai ghi chú đều chưa chép lời', async () => {
+          const a = await typed(); await ms(2500); expect(modalTitle()).toBe('Review recording'); const b = newNote(); desktop(fakeApi({ ok: true, sampleRate: 48000 }).api); /* port của helper giả chỉ dùng được một lần */ await start(b); await ms(3000); recStop('max-length'); await ms(10); expect(b.audio).toBeTruthy(); expect([inReview(a.id), inReview(b.id)]).toEqual([true, true]);
+          closeModal(true); expect([inReview(a.id), inReview(b.id)]).toEqual([false, true]); /* đóng hộp thì focus về ô chữ */ await ms(2500); expect(modalTitle()).toBe('Review recording'); expect(inReview(b.id)).toBe(true);
+        });
       });
       it('ghi chú đã nhận file khác: bản ghi sang ghi chú riêng, file kia còn nguyên', async () => {
         const x = await saving(); const other = { id: 'a-khac', mime: 'audio/wav', size: 9, duration: 30, createdAt: 1, imported: true }; x.n.audio = other; db.set('a-khac', new Blob(['x'])); const before = state.notes.length;
