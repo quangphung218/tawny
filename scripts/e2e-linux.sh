@@ -19,8 +19,8 @@ XDG_RUNTIME_DIR=$(mktemp -d) && export XDG_RUNTIME_DIR
 openbox > /dev/null 2>&1 &
 dunst > /dev/null 2>&1 &
 printf '\n' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
-# The secret service starts on the first call. Electron asks once and falls back to storage without encryption, so make the first
-# call here and stop when the keyring is not ready.
+# Stop here when the keyring is not ready: Electron would fall back to storage without encryption and the specs would fail with
+# messages that do not name the keyring. keyring-hook.cjs makes the app use this keyring.
 default=$(gdbus call --session --dest org.freedesktop.secrets --object-path /org/freedesktop/secrets \
   --method org.freedesktop.Secret.Service.ReadAlias default)
 case "$default" in *collection*) ;; *) echo "the keyring has no default collection: $default" >&2; exit 1 ;; esac
