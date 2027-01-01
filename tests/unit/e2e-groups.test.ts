@@ -63,6 +63,11 @@ describe('file nạp trước app trên Linux (launch.ts linuxHooks)', () => {
     expect(script.indexOf('XDG_DATA_HOME=$(mktemp -d)')).toBeGreaterThan(0);
     expect(script.indexOf('XDG_DATA_HOME=$(mktemp -d)')).toBeLessThan(script.indexOf('gnome-keyring-daemon --unlock'));
   });
+  it('e2e-linux.sh chờ daemon đăng ký tên trên D-Bus trước lần gọi đầu: gọi sớm thì D-Bus mở daemon thứ hai, chưa mở khoá', () => {
+    const script = readFileSync(path.join(DIR, '../../scripts/e2e-linux.sh'), 'utf8');
+    const at = ['gnome-keyring-daemon --unlock', 'gdbus wait --session --timeout 20 org.freedesktop.secrets', 'gdbus call --session', '\n"$@"'].map(x => script.indexOf(x));
+    expect(at[0]).toBeGreaterThan(0); expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
   it('mac-bridge-hook.cjs chỉ nạp khi có helper giả; macOS không nạp file nào', () => {
     expect(names({ TAWNY_HELPER: '/x/fake-helper.mjs' }, 'linux', '')).toEqual(['mac-bridge-hook.cjs']);
     expect(names({ TAWNY_HELPER: 'off' }, 'linux', '')).toEqual([]);

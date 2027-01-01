@@ -19,6 +19,8 @@ XDG_RUNTIME_DIR=$(mktemp -d) && export XDG_RUNTIME_DIR
 openbox > /dev/null 2>&1 &
 dunst > /dev/null 2>&1 &
 printf '\n' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+# Wait for this daemon to own its D-Bus name. A call before that makes D-Bus start a second daemon, which has no unlocked keyring.
+gdbus wait --session --timeout 20 org.freedesktop.secrets
 # Stop here when the keyring is not ready: Electron would fall back to storage without encryption and the specs would fail with
 # messages that do not name the keyring. keyring-hook.cjs makes the app use this keyring.
 default=$(gdbus call --session --dest org.freedesktop.secrets --object-path /org/freedesktop/secrets \
