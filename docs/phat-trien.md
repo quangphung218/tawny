@@ -47,7 +47,7 @@ Chromium của Playwright dùng cho test e2e và cho `npm run icons:build`.
 | `npm run whisper:dev` | Chuẩn bị whisper.cpp và model cho bản desktop lúc dev. Xem [whisper.cpp](#whispercpp-lời-thoại). |
 | `npm run electron:dev` | Biên dịch `electron/`, chạy Vite dev server rồi mở Electron trỏ vào đó (có DevTools, tự tải lại). |
 | `npm run build` | Build bản web ra `dist/`. |
-| `npm run electron:build` | `vite build` rồi biên dịch `electron/` ra `dist-electron/`. |
+| `npm run electron:build` | Sinh lại `THIRD_PARTY_NOTICES.md`, chạy `vite build` rồi biên dịch `electron/` ra `dist-electron/`. |
 
 Lần đầu chạy bản desktop từ mã nguồn:
 
@@ -196,13 +196,13 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 
 ### Cấu hình Vitest
 
-`vitest.config.ts` giữ Vitest 3.2.7, `jsdom`, `forks` và `isolate`. Ngày 01/01/2027, mỗi lựa chọn khác được đo trên runner CI. Hai cấu hình được so chạy xen kẽ trên cùng một runner.
+`vitest.config.ts` giữ `jsdom`, `forks` và `isolate`. Repo dùng Vitest 5 từ tháng 01/2027. Ngày 01/01/2027, mỗi lựa chọn khác được so với Vitest 3.2.7 trên runner CI. Hai cấu hình được so chạy xen kẽ trên cùng một runner.
 
 | Lựa chọn | Kết quả | Dùng |
 | --- | --- | --- |
 | Môi trường `node` cho 58 file không cần DOM | 32–35 giây còn 23 giây cho 58 file này | Có |
 | `happy-dom` thay `jsdom` | Nhanh hơn 12–18 % trên nửa số file. Chưa tính 9 file đỏ | Không: dưới mức 20 % |
-| Vitest 5.1.2 | Nhanh hơn 4–9 %. 11 test đỏ | Không: dưới mức 20 % |
+| Vitest 5.1.2 | Nhanh hơn 4–9 %. Các test đỏ đã sửa | Có, để nhận bản vá |
 | `--pool=threads` | Chậm hơn 5–7 % | Không |
 | 4 worker thay mức mặc định | Nhanh hơn 5–6 % | Không |
 | `--no-isolate`, `vmThreads` | 876 và 21 test đỏ | Không |
