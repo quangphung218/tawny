@@ -4,6 +4,33 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+Tawny 0.5.0 for macOS, Windows and Linux: the original sentence below each decision, better search, and correct text after meetings with more than one language.
+
+### Added
+
+- Each decision shows the sentence it comes from, with a play button. A number that is not in that sentence is marked (#412).
+- Without an AI model, the finished note shows sentences that are possibly decisions (#412).
+- A switch adds the original sentences to the minutes you send. It is off by default (#412).
+- When your next meeting starts during a recording, Tawny asks, and marks the time in the note (#410, #411).
+
+### Changed
+
+- The finished note has three tabs: Minutes, Transcript and My notes. Tasks are in one column per person (#412).
+- Search puts the best match first and opens the note at the found word (#408).
+
+### Fixed
+
+- The text after **Stop** keeps the order, language and time of each sentence, also when people change language (#407).
+- Tawny warns before the disk is full and keeps the recording (#406).
+- Search finds both ways to write Vietnamese tone marks, and **Hide names** covers names in links and mail addresses (#408).
+- A damaged audio file does not leave an empty note, and the other files continue to import (#409).
+- Tawny stops transcription servers that stayed after a crash (#409).
+- Messages do not cover the buttons of a dialog (#409).
+- "The other side" does not count as an attendee (#409).
+- The floating window does not show a sentence from the previous meeting, and **Open the minutes** opens the minutes (#410).
+
 ## [0.4.1] - 2026-12-29
 
 Tawny 0.4.1 for macOS, Windows and Linux: translation during and after a meeting, a new Home and finished note, names suggested by voice, and minutes sent to Slack and Notion.
@@ -272,7 +299,8 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/quangphung218/tawny/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/quangphung218/tawny/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/quangphung218/tawny/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/quangphung218/tawny/compare/v0.3.3...v0.3.4
