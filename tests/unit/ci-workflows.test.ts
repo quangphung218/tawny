@@ -190,13 +190,17 @@ describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', ()
     expect(step('e2e-electron').env.E2E_GROUP).toBe('linux');
     expect(step('e2e-electron').run).toContain('scripts/e2e-linux.sh');
   });
-  it('một job macOS: PR chạy đúng hai nhóm macos-rest và macos-front (1 worker), nhóm sau chạy cả khi nhóm trước đỏ; push main chạy đủ bộ', () => {
+  it('macOS: PR một job, chạy đúng hai nhóm macos-rest và macos-front (1 worker), nhóm sau chạy cả khi nhóm trước đỏ; push main chia đủ bộ cho hai job', () => {
     const job = ci.jobs['e2e-electron-macos'];
     expect(job['runs-on']).toMatch(/^macos-/);
-    expect(job.strategy).toBeUndefined();
+    // Shard của push main phủ hết 1/n … n/n; PR không chia vì hai nhóm của nó không đọc E2E_SHARD
+    const [pr, main] = [...job.strategy.matrix.shard.matchAll(/'(\[.*?\])'/g)].map(m => JSON.parse(m[1]));
+    expect(job.strategy.matrix.shard).toContain("github.event_name == 'pull_request' &&"); expect(pr).toEqual(['1/1']);
+    expect(main).toEqual(main.map((_: string, i: number) => `${i + 1}/${main.length}`)); expect(main).toHaveLength(2);
+    expect(job.strategy['fail-fast']).toBe(false);
     const [all, rest, front, ...more] = steps('e2e-electron-macos');
     expect(more).toEqual([]);
-    expect(all.if).toBe("github.event_name != 'pull_request'"); expect(all.env).toBeUndefined();
+    expect(all.if).toBe("github.event_name != 'pull_request'"); expect(all.env).toEqual({ E2E_SHARD: '${{ matrix.shard }}' });
     expect(rest.if).toBe("github.event_name == 'pull_request'"); expect(rest.env.E2E_GROUP).toBe('macos-rest');
     expect(front.if).toBe("github.event_name == 'pull_request' && !cancelled()"); expect(front.env.E2E_GROUP).toBe('macos-front');
     expect(front.run).toContain(' --workers=1 ');

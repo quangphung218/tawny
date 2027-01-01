@@ -220,7 +220,7 @@ Cách chia spec nằm ở `tests/e2e/groups.ts`. `tests/unit/e2e-groups.test.ts`
 | `check` | Xanh khi `static` và cả ba `unit` xanh. Ruleset của `main` đòi job này | PR và push main |
 | `e2e-web (1/3)` đến `(3/3)` | Spec web, trên Ubuntu | PR và push main |
 | `e2e-electron (1/3)` đến `(3/3)` | Spec Electron chạy được trên Linux, trên Ubuntu | PR và push main |
-| `e2e-electron-macos` | PR: chỉ phần trong danh sách `MACOS`, chia hai bước (`macos-rest`, `macos-front`). Push main: đủ bộ spec Electron | PR và push main |
+| `e2e-electron-macos` | PR: chỉ phần trong danh sách `MACOS`, chia hai bước (`macos-rest`, `macos-front`). Push main: đủ bộ spec Electron, chia hai job | PR và push main |
 | `perf` (`perf.yml`) | Test có tag `@perf`, trên macOS | Hằng đêm và khi push tag `v*` |
 
 - **Spec chỉ chạy được trên macOS:** thêm một mục vào `MACOS` trong `tests/e2e/groups.ts`, kèm lý do. Không dùng `test.skip` một mình: test đó sẽ không chạy ở PR. Nếu test cần cửa sổ chính ở trước các app khác, đặt thêm `front: true`: bước `macos-front` chạy với 1 worker.
