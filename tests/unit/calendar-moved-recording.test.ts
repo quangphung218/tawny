@@ -96,7 +96,7 @@ describe('#359: tự dừng theo giờ kết thúc của lịch', () => {
     await sync(ev('14:25', '15:25')); const n = calNotes()[0];
     at('14:26'); await record(n); await quiet(0.2); await stop(); expect(n.audio).toBeTruthy();
     await sync(ev('15:50', '16:50')); expect(n).toMatchObject({ start: '14:25', end: '15:25' });
-    at('15:55'); n.audio = null; /* đã đồng ý Ghi đè */ await record(n); await quiet(4); expect(rec.active).toBe(true);
+    at('15:55'); delete n.audio; /* đã đồng ý Ghi đè */ await record(n); await quiet(4); expect(rec.active).toBe(true);
   });
 
   it('đồng bộ ngay sau khi dừng, file chưa lưu xong: ghi chú không sang ngày khác', async () => {
