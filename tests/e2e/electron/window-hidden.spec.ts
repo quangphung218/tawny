@@ -30,7 +30,7 @@ const states = () => page.evaluate(() => [...new Set(document.getAnimations()
   .filter(a => ((a.effect as KeyframeEffect).target as Element | null)?.closest('#probe-mascot') && a.effect?.getTiming().iterations === Infinity)
   .map(a => a.playState))]);
 const hidden = () => page.evaluate(() => document.documentElement.classList.contains('is-window-hidden'));
-const win = (op: 'hide' | 'show' | 'minimize' | 'restore') => app.evaluate(({ BrowserWindow }, o) => { BrowserWindow.getAllWindows()[0][o](); }, op);
+const win = (op: 'hide' | 'show' | 'minimize' | 'restore') => app.evaluate(({ BrowserWindow }, o) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))![o](); }, op);
 
 test('cửa sổ hiện: mascot chuyển động, html không có is-window-hidden', async () => {
   expect(await hidden()).toBe(false);

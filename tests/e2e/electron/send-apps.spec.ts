@@ -110,7 +110,7 @@ test('kết nối không giải mã được: báo riêng với API key, link t�
 });
 
 test('cửa sổ nhỏ nhất 360×560: nút Gửi ở bước xác nhận và nút gửi vẫn bấm được', async ({}, info) => {
-  const { page } = run; await connect(page); await run.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].setContentSize(360, 560); }); await expect.poll(() => page.evaluate(() => innerWidth)).toBe(360);
+  const { page } = run; await connect(page); await run.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.setContentSize(360, 560); }); await expect.poll(() => page.evaluate(() => innerWidth)).toBe(360);
   await openParts(page); await to(page, /Slack/).click(); const b = (await panel(page).boundingBox())!; const h = await page.evaluate(() => innerHeight); expect(b.y).toBeGreaterThanOrEqual(0); expect(b.y + b.height).toBeLessThanOrEqual(h); expect(b.x + b.width).toBeLessThanOrEqual(360);
   await to(page, 'Send').scrollIntoViewIfNeeded(); await expect(to(page, 'Send')).toBeInViewport({ ratio: 1 }); await page.screenshot({ path: info.outputPath('small.png') }); await to(page, 'Send').click(); await expect(toast(page)).toContainText('Sent to Slack'); expect(fake.slack).toHaveLength(1);
 });

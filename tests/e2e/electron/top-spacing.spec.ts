@@ -18,7 +18,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await run?.close(); });
 
 async function sizeWindow(width: number, height: number) {
-  await run.app.evaluate(({ BrowserWindow }, [w, h]) => { BrowserWindow.getAllWindows().find(x => x.isVisible())!.setSize(w, h); }, [width, height]);
+  await run.app.evaluate(({ BrowserWindow }, [w, h]) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.setSize(w, h); }, [width, height]);
   await expect.poll(() => page.evaluate(() => window.outerWidth)).toBe(width);
 }
 
@@ -43,7 +43,7 @@ async function walk(label: string) {
 
 test('Electron: thanh tiêu đề chuẩn, vùng nội dung nằm dưới nó', async () => {
   test.skip(process.platform !== 'darwin', 'nút đèn giao thông chỉ có trên macOS');
-  const b = await run.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.isVisible())!; return { win: w.getBounds(), content: w.getContentBounds() }; });
+  const b = await run.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!; return { win: w.getBounds(), content: w.getContentBounds() }; });
   // Thanh tiêu đề của hệ điều hành chiếm phần trên: nội dung bắt đầu thấp hơn mép trên cửa sổ
   expect(b.content.y).toBeGreaterThan(b.win.y);
 });

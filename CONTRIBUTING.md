@@ -45,6 +45,7 @@ Do not commit `resources/`, `release/`, `dist/`, `dist-electron/`, models, or do
 | `npm run typecheck:electron` | `tsc -p electron --noEmit` with TypeScript 7 |
 | `npm run typecheck:strict` | Counts renderer `tsc --strict` errors per folder against `scripts/ts-strict-baseline.json`; fails when any count grows. After fixing errors, `-- --update` records the lower count |
 | `npm run lint:sync-io` | Counts blocking `fs` and `child_process` calls (`readFileSync`, `execSync` and others) in each `electron/` file against `scripts/main-sync-io-baseline.json` (#245). `npm test` runs the same check. Fails when a count grows or shrinks. After you remove calls, run `-- --update` |
+| `npm run lint:e2e` | Counts fixed waits (`waitForTimeout`, `setTimeout` in a `Promise`) in each `tests/e2e/` file against `scripts/e2e-waits-baseline.json`. `npm test` runs the same check. Fails only when a count grows. After you remove calls, run `-- --update`. When you rename or split a file, move its number to the new name |
 | `npm test` | Vitest unit tests in `tests/unit/` (jsdom) |
 | `npm run test:e2e` | All Playwright specs in `tests/e2e/` (builds, then serves on port 4173) |
 | `npm run test:e2e -- <path/to/spec>` | One spec |
@@ -55,6 +56,8 @@ Do not commit `resources/`, `release/`, `dist/`, `dist-electron/`, models, or do
 Before every push, run `npm run typecheck && npm test`. Also run the e2e specs for the screens you changed.
 
 CI runs typecheck, unit tests, the web e2e suite, and the Electron suite. Pull requests run the Electron specs on Linux. Only the specs in the `MACOS` list of `tests/e2e/groups.ts` run on macOS. Pushes to `main` run the full Electron suite on macOS. Tests tagged `@perf` run only in `perf.yml`, every night and on release tags. Some evidence specs skip themselves when their inputs are missing. The table of inputs is in [docs/phat-trien.md](docs/phat-trien.md#kiểm-thử).
+
+In e2e specs, find Electron windows by URL, not by index. Put millisecond limits and timeouts under 5 seconds only in tests tagged `@perf`, and count work in the pull request test (`tests/e2e/work.ts`). `tests/unit/e2e-timing.test.ts` checks these rules.
 
 Every behaviour change needs a test that fails on the old code. When you fix a bug, look for the same mistake in other places (same API, same pattern). Fix those places, or list them in the PR.
 

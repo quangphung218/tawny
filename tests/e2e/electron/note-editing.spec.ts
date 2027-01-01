@@ -19,7 +19,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await run?.close(); });
 
 async function sizeWindow(width: number, height: number) {
-  await run.app.evaluate(({ BrowserWindow }, [w, h]) => { BrowserWindow.getAllWindows().find(x => x.isVisible())!.setSize(w, h); }, [width, height]);
+  await run.app.evaluate(({ BrowserWindow }, [w, h]) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.setSize(w, h); }, [width, height]);
   await expect.poll(() => page.evaluate(() => window.outerWidth)).toBe(width);
 }
 async function openNote(id: string) {

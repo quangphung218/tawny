@@ -89,13 +89,15 @@ async function save(id: string, name: string, turnOn: string[] = []) {
   await expect.poll(() => app.evaluate(() => (globalThis as any).__saved)).toBe('completed'); const ms = Date.now() - from; return { pages: readPdf(path.join(tmp, name)).pages, ms };
 }
 
-test('PDF mặc định của cuộc họp hai giờ (#350): 15 việc, 12 người vừa 2 trang, không hàng nào bị chia; không có lời thoại, nhãn, ghi chú tay; dưới 3 giây', async () => {
-  const { pages, ms } = await save('n-share-big', BIG_FILE); console.log(`PDF 2h: ${Math.round(ms)} ms`); expect(pages.length).toBe(2); paper(pages, `${LONG}, 24/12/2026`);
+test('PDF mặc định của cuộc họp hai giờ (#350): 15 việc, 12 người vừa 2 trang, không hàng nào bị chia; không có lời thoại, nhãn, ghi chú tay', async () => {
+  const { pages } = await save('n-share-big', BIG_FILE); expect(pages.length).toBe(2); paper(pages, `${LONG}, 24/12/2026`);
   const texts = pages.map(p => flat(p.text)); const all = texts.join('');
   for (let i = 1; i <= 15; i++) expect(texts.filter(x => x.includes(flat(`Đầu việc ${i}:`)) && x.includes(flat(`cuối việc ${i}.`))).length, `việc ${i}`).toBe(1);
   for (const x of ['Đã chốt', 'Ai làm gì', 'Tóm tắt', 'Chi tiết', 'Còn để ngỏ', 'Chưa có hạn', ...big.enhanced.decisions, ...PEOPLE]) expect(all, x).toContain(flat(x));
   for (const x of ['mở đầu', 'Ghi chú riêng', 'riêng', 'Lời thoại']) expect(all, x).not.toContain(flat(x));
-  expect(ms).toBeLessThan(3000);
+});
+test('PDF mặc định của cuộc họp hai giờ (#350): dưới 3 giây', { tag: '@perf' }, async () => {
+  const { ms } = await save('n-share-big', BIG_FILE); console.log(`PDF 2h: ${Math.round(ms)} ms`); expect(ms).toBeLessThan(3000);
 });
 
 /** Trang (từ 0) chứa đoạn chữ, -1 khi không có */

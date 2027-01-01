@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
+import { countWork } from './work';
 
 /* #154 phần 1: ô đặt tên người nói gợi ý người dự trong lịch, rồi tên ở ghi chú khác. */
 const STORE_KEY = 'tawny-v1';
@@ -94,7 +95,15 @@ test('cửa sổ 360×560: danh sách nằm trọn trong cửa sổ, không bị
   }
 });
 
-test('kho 5.000 ghi chú: mở hộp Người nói không chậm thấy được', async ({ page }) => {
+test('kho 5.000 ghi chú: mở hộp Người nói chỉ đọc mỗi ghi chú một lượt', async ({ page }) => {
+  await openNote(page, 5000); await page.locator('[data-action="open-note-menu"]:visible').first().click();
+  const work = await countWork(page); await page.locator('[role="menu"] [data-action="open-speakers"]').click(); await expect(page.locator('#spk-spk2')).toBeVisible();
+  const n = await work.take(); console.log(`open speakers, 5000 notes: ${n} calls`);
+  // Đo được khoảng 12 lời gọi hàm mỗi ghi chú
+  expect(n).toBeGreaterThan(5000); expect(n).toBeLessThan(5000 * 20);
+});
+
+test('kho 5.000 ghi chú: mở hộp Người nói không chậm thấy được', { tag: '@perf' }, async ({ page }) => {
   await openNote(page, 5000);
   await page.locator('[data-action="open-note-menu"]:visible').first().click();
   const ms = await page.evaluate(() => {

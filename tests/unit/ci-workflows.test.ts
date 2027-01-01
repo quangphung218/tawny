@@ -166,6 +166,22 @@ describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', ()
     expect(ci.jobs['e2e-web'].name).toBe('e2e-web (${{ matrix.shard }}/3)');
     expect(ci.jobs['e2e-web'].strategy.matrix.shard).toEqual([1, 2, 3]);
   });
+  it('check xanh chỉ khi static và mọi shard của unit xanh; job bị bỏ qua hay bị huỷ cũng là đỏ', () => {
+    const job = ci.jobs.check;
+    expect([...job.needs].sort()).toEqual(['static', 'unit']); expect(job.if).toBe('always()'); expect(job.steps).toHaveLength(1);
+    expect(job.steps[0].env).toEqual({ STATIC: '${{ needs.static.result }}', UNIT: '${{ needs.unit.result }}' });
+    const green = (STATIC: string, UNIT: string) => spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', job.steps[0].run], { env: { PATH: process.env.PATH, STATIC, UNIT } }).status === 0;
+    expect(green('success', 'success')).toBe(true);
+    for (const bad of ['failure', 'cancelled', 'skipped', '']) { expect(green(bad, 'success'), `static ${bad}`).toBe(false); expect(green('success', bad), `unit ${bad}`).toBe(false); }
+  });
+  it('unit chạy đủ bộ: số shard trong --shard bằng số shard của ma trận; không job nào được đỏ mà vẫn tính là xanh', () => {
+    const runs = (j: string) => ci.jobs[j].steps.map((s: any) => s.run || '').join('\n');
+    expect(runs('unit')).toMatch(new RegExp(`^npm test -- --shard=\\$\\{\\{ matrix\\.shard \\}\\}/${ci.jobs.unit.strategy.matrix.shard.length}$`, 'm'));
+    expect(ci.jobs.unit.strategy.matrix.shard).toEqual(ci.jobs.unit.strategy.matrix.shard.map((_: number, i: number) => i + 1));
+    expect(runs('static')).toContain('npm test -- tests/unit/e2e- tests/unit/ci-workflows.test.ts');
+    for (const c of ['typecheck', 'typecheck:strict', 'typecheck:electron']) expect(runs('static')).toMatch(new RegExp(`^npm run ${c}$`, 'm'));
+    for (const j of ['static', 'unit']) { expect(ci.jobs[j].if, j).toBeUndefined(); expect(JSON.stringify(ci.jobs[j]), j).not.toContain('continue-on-error'); }
+  });
   it('e2e-web và e2e-electron chạy Linux; số shard trong E2E_SHARD bằng số shard của ma trận', () => {
     for (const j of ['e2e-web', 'e2e-electron']) {
       expect(ci.jobs[j]['runs-on'], j).toMatch(/^ubuntu-/);
@@ -218,11 +234,15 @@ describe('perf.yml: test @perf chạy hằng đêm và khi có tag release, đ�
     expect(perf.jobs.report.if).toBe('always()');
   });
 
-  /* Chạy đúng script của bước với một `gh` giả: trả số issue đang mở cho lệnh list, ghi lại các lệnh khác. */
+  /* Chạy đúng script của bước với một `gh` giả: trả số issue đang mở cho lệnh list, ghi lại các lệnh khác. Như gh thật, lệnh list chỉ thấy issue
+     do bot mở khi --author là github-actions[bot]; app/github-actions (tên gh in ra) không khớp issue nào. */
   const run = (result: string, open: string) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'tawny-perf-'));
     try {
-      writeFileSync(path.join(dir, 'gh'), '#!/bin/bash\nif [ "$2" = list ]; then echo "$FAKE_OPEN"; else echo "$2 $3" >> "$FAKE_LOG"; fi\n');
+      writeFileSync(path.join(dir, 'gh'), `#!/bin/bash
+if [ "$2" != list ]; then echo "$2 $3" >> "$FAKE_LOG"; exit; fi
+while [ $# -gt 0 ]; do if [ "$1" = --author ] && [ "$2" = 'github-actions[bot]' ]; then echo "$FAKE_OPEN"; fi; shift; done
+`);
       chmodSync(path.join(dir, 'gh'), 0o755); writeFileSync(path.join(dir, 'log'), '');
       const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', perf.jobs.report.steps[0].run], {
         encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: path.join(dir, 'log'), FAKE_OPEN: open, RESULT: result, TITLE: 't', RUN_URL: 'u',
