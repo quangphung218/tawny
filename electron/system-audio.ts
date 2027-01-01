@@ -217,6 +217,9 @@ export function setupSystemAudio(isAppUrl: (url: string) => boolean) {
     return result;
   });
 
+  // scripts/check-packaged-launch.mjs hỏi: bản đóng gói có chạy được pcm-relay.js trong app.asar không. Không chạy helper nên macOS không hỏi quyền
+  if (process.argv.includes('--check-relay')) void openRelay(new MessageChannelMain().port1).then(r => { console.log(`pcm-relay: ${r ? 'ok' : 'failed'}`); r?.socket.destroy(); r?.close(); });
+
   ipcMain.handle('tawny:sysaudio-stop', async e => { allowed(e); await stopFor(e.sender.id); });
   // Renderer crash: webContents vẫn còn (không có 'destroyed') nên helper sẽ thu tiếp âm thanh của máy cho tới lần ghi sau. Dừng ngay.
   app.on('render-process-gone', (_e, wc) => { void stopFor(wc.id); });

@@ -4,7 +4,7 @@
    PCM tới thẳng từ tiến trình pcm-relay (electron/pcm-relay.ts), không qua luồng chính của trang.
    ===================================================================== */
 
-/** Mẫu nhỏ hơn mức này là im lặng (-46 dB) */
+/** Mẫu có biên độ từ mức này trở xuống (-46 dB) là im lặng, và bị bỏ khi đang trễ. Giọng nhỏ có biên độ khoảng 0,01: nâng mức này thì mất giọng đó */
 const QUIET = 0.005;
 const QUIET_BLOCK = 128;
 /** Đang trễ thì phát nhanh hơn chừng này lần: trễ 1,5 giây mà nguồn có tiếng liên tục thì khớp lại sau khoảng 30 giây, lời vẫn nghe rõ */
@@ -23,6 +23,8 @@ export class SampleRing {
       this.buf[(this.r + this.n) % cap] = data[i]; this.n++;
     }
   }
+  /** Bỏ `count` mẫu mới nhất */
+  cut(count: number) { this.n -= Math.min(this.n, Math.max(0, Math.round(count))); }
   /** Bỏ `count` mẫu cũ nhất */
   drop(count: number) { const k = Math.min(this.n, Math.max(0, Math.floor(count))); this.r = (this.r + k) % this.buf.length; this.n -= k; }
   /** Bỏ các khối im lặng ở đầu cho tới khi chỉ còn `keep` mẫu. Gặp tiếng thì dừng: không bao giờ bỏ tiếng. */
@@ -54,32 +56,70 @@ export class SampleRing {
 }
 
 /** Hàng chờ giữa helper và đồ thị âm thanh. Thiếu mẫu thì ra im lặng, nên file ghi luôn đúng độ dài.
-    Dồn quá `high` giây là đang trễ. Trước khi ghi (chưa gọi live): bỏ phần cũ, còn `low`. Đó là tiếng trong lúc đếm ngược.
+    Dồn quá `high` giây là đang trễ. Trước khi ghi (chưa gọi live) và lúc bắt đầu ghi: bỏ phần cũ, còn `low`. Đó là tiếng trong lúc đếm ngược.
     Đang ghi: không bỏ tiếng. Mẩu tới trễ vẫn được phát; để khớp lại với micro thì bỏ mẫu im lặng và phát nhanh hơn một chút (CATCH_UP). Chứa tối đa `seconds` giây; quá mức đó thì
-    phần cũ nhất mất, và khoảng đó trong file đã là im lặng đúng độ dài. Mọi số tính bằng giây. */
+    phần cũ nhất mất, và khoảng đó trong file đã là im lặng đúng độ dài. Tạm dừng (hold): giữ phần thu trước đó, ghi tiếp thì phát; tiếng thu trong lúc tạm dừng bị bỏ.
+    Dừng ghi (drain): phát nốt phần thu trước đó. Mọi số tính bằng giây, trừ giờ hệ thống (mili giây). */
 export class SysAudioQueue {
-  readonly ring: SampleRing; private since = Infinity; private behind = false;
-  private low: number; private high: number;
-  constructor(rate: number, { seconds = 5, low = 0.15, high = 0.5 } = {}) {
-    this.ring = new SampleRing(rate * seconds); this.low = Math.round(rate * low); this.high = Math.round(rate * high);
+  readonly ring: SampleRing; private began = false; private held = false; private draining = false; private behind = false; private silent = 0;
+  /** Các khoảng giờ không được ghi (trước khi ghi, lúc tạm dừng). Khoảng cuối chưa đóng thì kết thúc là Infinity */
+  private gaps: [from: number, to: number][] = []; private last = -Infinity;
+  /** Còn nhiều tiếng chưa vào file hơn lúc bình thường (0,25 giây): dừng ghi phải chờ drain */
+  late = false;
+  private low: number; private high: number; private wait: number;
+  constructor(private rate: number, { seconds = 5, low = 0.15, high = 0.5, wait = 0.3 } = {}) {
+    this.ring = new SampleRing(rate * seconds); this.low = Math.round(rate * low); this.high = Math.round(rate * high); this.wait = Math.round(rate * wait);
   }
   /** Bắt đầu ghi, hay ghi tiếp sau khi tạm dừng. now: giờ hệ thống, cùng đồng hồ với `at` của từng mẩu */
-  live(now: number) { this.since = now; if (this.ring.size > this.low) this.ring.drop(this.ring.size - this.low); }
+  live(now: number) {
+    if (!this.began) {
+      this.began = true; this.ring.drop(this.ring.size - this.low);
+      // Nhận tiếp từ ngay sau mẩu đã có, để tiếng ở đầu file không đứt quãng. Mẩu cũ hơn `low` tới trễ từ lúc đếm ngược thì bỏ
+      this.gaps = [[-Infinity, Math.max(this.last, now - this.low * 1000 / this.rate)]];
+    }
+    else if (this.held) this.gaps.at(-1)![1] = now;
+    this.held = false;
+  }
+  /** Tạm dừng từ giờ `now` */
+  hold(now: number) {
+    if (this.held) return;
+    // Mẩu thu sau `now` có thể đã tới trước tin này
+    this.held = true; this.ring.cut((this.last - now) * this.rate / 1000); this.gaps.push([now, Infinity]);
+  }
+  /** Dừng ghi ở giờ `now`, hay ở lúc tạm dừng nếu đang tạm dừng */
+  drain(now: number) { this.hold(now); this.draining = true; }
+  /** Phần chờ đã ra hết, kèm một đoạn im lặng để mẫu cuối đi hết đồ thị âm thanh tới recorder */
+  get drained() { return this.draining && this.silent >= this.low; }
   push(pcm: Float32Array, at: number) {
-    this.ring.push(pcm);
-    // Mẩu đọc được trước khi ghi mà giờ mới tới đây cũng là phần dồn
-    if (at < this.since && this.ring.size > this.high) this.ring.drop(this.ring.size - this.low);
+    const n = pcm.length; const index = (t: number) => Math.min(n, Math.max(0, Math.round(n - (at - t) * this.rate / 1000))); let i = 0;
+    // Mẩu tới theo thứ tự thu: đã thấy mẩu sau một mốc thì không so giờ với mốc đó nữa, nên giờ hệ thống lùi không làm mất tiếng hay lọt tiếng
+    const back = at < this.last; this.last = at;
+    // Giờ lùi trong lúc tạm dừng: không biết mẩu này thu trước hay sau mốc nên bỏ
+    if (this.held && back) this.gaps.at(-1)![0] = -Infinity;
+    for (const [from, to] of this.gaps) { const k = index(from); if (k > i) this.ring.push(pcm.subarray(i, k)); i = Math.max(i, index(to)); }
+    if (i < n) this.ring.push(pcm.subarray(i));
+    this.gaps = this.gaps.filter(g => g[1] === Infinity || (g[1] > at && !back));
+    if (this.began) this.late ||= this.ring.size > this.wait;
+    // Chưa ghi (đếm ngược), hay ghi thử (sound-test.ts, không gọi live): không để trễ dồn lên
+    else if (this.ring.size > this.high) this.ring.drop(this.ring.size - this.low);
   }
   pull(out: Float32Array, step = 1) {
-    if (this.since !== Infinity) {
-      if (this.ring.size > this.high) this.behind = true;
-      if (this.behind) this.ring.dropQuiet(this.low);
-      if (this.ring.size < this.low + QUIET_BLOCK) this.behind = false;
+    if (this.held && !this.draining) { out.fill(0); return; }
+    if (this.began) {
+      if (this.draining || this.ring.size > this.high) this.behind = true;
+      if (this.behind) this.ring.dropQuiet(this.draining ? 0 : this.low);
+      if (this.ring.size < this.low + QUIET_BLOCK) { this.behind = this.draining; this.late = false; }
     }
     this.ring.pull(out, this.behind ? step * CATCH_UP : step);
+    // Nội suy giữ lại một mẫu
+    if (this.draining && this.ring.size < 2) this.silent += out.length * step;
   }
 }
 
+/** Tin trang gửi worklet; at: giờ hệ thống lúc người dùng bấm */
+export type SysAudioCommand = { do: 'live' | 'hold' | 'drain'; at: number };
+/** Tin worklet gửi trang */
+export type SysAudioNews = { late: boolean } | { drained: true };
 /** Tuỳ chọn của processor */
 export interface SysAudioWorkletOptions { sourceRate: number; contextRate: number }
 export const SYSAUDIO_WORKLET = 'tawny-sysaudio';
@@ -87,7 +127,7 @@ export const SYSAUDIO_WORKLET = 'tawny-sysaudio';
 const scope = globalThis as any;
 if (typeof scope.registerProcessor === 'function' && typeof scope.AudioWorkletProcessor === 'function') {
   class SysAudioProcessor extends scope.AudioWorkletProcessor {
-    private queue: SysAudioQueue; private step: number; private pcm: MessagePort | null = null; private done = false;
+    private queue: SysAudioQueue; private step: number; private pcm: MessagePort | null = null; private done = false; private told = false;
     constructor(opts: { processorOptions: SysAudioWorkletOptions }) {
       super();
       const o = opts.processorOptions;
@@ -95,17 +135,20 @@ if (typeof scope.registerProcessor === 'function' && typeof scope.AudioWorkletPr
       this.step = o.sourceRate / o.contextRate;
       (this as any).port.onmessage = (e: MessageEvent) => {
         if (e.data === 'stop') { this.done = true; this.pcm?.close(); this.pcm = null; return; }
-        if (e.data === 'live') { this.queue.live(Date.now()); return; }
+        if (e.data.do) { const c = e.data as SysAudioCommand; this.queue[c.do](c.at); return; }
         if (!e.data.pcm) return;
         this.pcm = e.data.pcm as MessagePort;
-        this.pcm.onmessage = m => this.queue.push(new Float32Array(m.data.pcm), m.data.at);
+        this.pcm.onmessage = m => { this.queue.push(new Float32Array(m.data.pcm), m.data.at); this.tellLate(); };
       };
     }
     process(_in: Float32Array[][], outputs: Float32Array[][]) {
       const out = outputs[0] && outputs[0][0];
       if (out) this.queue.pull(out, this.step);
+      this.tellLate(); if (this.queue.drained && !this.done) { this.done = true; this.tell({ drained: true }); }
       return !this.done;
     }
+    private tell(m: SysAudioNews) { (this as any).port.postMessage(m); }
+    private tellLate() { if (this.queue.late !== this.told) this.tell({ late: this.told = this.queue.late }); }
   }
   scope.registerProcessor(SYSAUDIO_WORKLET, SysAudioProcessor);
 }

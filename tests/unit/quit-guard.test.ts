@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startQuitGuard } from '../../electron/quit-guard';
+import { hasPs } from './helpers/ps';
 
 /* Hạn chót thoát app ngoài tiến trình chính (#137, electron/quit-guard.ts). Script, app giả và các tiến trình con đều là tiến trình thật: app giả
    đứng trong Atomics.wait, nên hẹn giờ của nó không chạy, như luồng chính của Electron đứng trong lời gọi sang GPU process. */
@@ -60,8 +61,9 @@ async function runApp(opts: { seconds: number; holdSeconds?: number; hold?: bool
   return { app, log, kids, exited, since: Date.now() };
 }
 
+// Script gọi ps để tìm tiến trình của app, nên các ca chạy script cũng cần ps
 describe.skipIf(process.platform === 'win32').concurrent('startQuitGuard', () => {
-  it('luồng chính đứng: dừng app, ghi bước đang dừng, dừng hết tiến trình của app, không đụng script cài bản mới', async ({ expect }) => {
+  it.runIf(hasPs)('luồng chính đứng: dừng app, ghi bước đang dừng, dừng hết tiến trình của app, không đụng script cài bản mới', async ({ expect }) => {
     const r = await runApp({ seconds: 2 });
     const before = table();
     const family = [r.kids.same, r.kids.stopped, r.kids.nested, r.kids.owned, ...before.filter(p => [r.kids.nested, r.kids.owned].includes(p.ppid)).map(p => p.pid)];
@@ -76,7 +78,7 @@ describe.skipIf(process.platform === 'win32').concurrent('startQuitGuard', () =>
     await expect.poll(() => guards(r.log), { timeout: 5_000 }).toEqual([]);
   });
 
-  it('app tự thoát trước hạn: script tự thoát, không ghi log', async ({ expect }) => {
+  it.runIf(hasPs)('app tự thoát trước hạn: script tự thoát, không ghi log', async ({ expect }) => {
     const r = await runApp({ seconds: 2, exit: true });
     await r.exited;
     await expect.poll(() => guards(r.log), { timeout: 5_000 }).toEqual([]);
@@ -85,7 +87,7 @@ describe.skipIf(process.platform === 'win32').concurrent('startQuitGuard', () =>
     expect(alive(r.kids.updater)).toBe(true);
   });
 
-  it('lần thoát bị huỷ (Ở lại): script dừng, app chạy tiếp quá hạn', async ({ expect }) => {
+  it.runIf(hasPs)('lần thoát bị huỷ (Ở lại): script dừng, app chạy tiếp quá hạn', async ({ expect }) => {
     const r = await runApp({ seconds: 1, stop: true });
     await expect.poll(() => guards(r.log), { timeout: 5_000 }).toEqual([]);
     await new Promise(x => setTimeout(x, 3_000));
@@ -94,7 +96,7 @@ describe.skipIf(process.platform === 'win32').concurrent('startQuitGuard', () =>
     expect(existsSync(r.log)).toBe(false);
   });
 
-  it('đang ghi ghi chú xuống đĩa: chờ thêm, tối đa holdSeconds', async ({ expect }) => {
+  it.runIf(hasPs)('đang ghi ghi chú xuống đĩa: chờ thêm, tối đa holdSeconds', async ({ expect }) => {
     const r = await runApp({ seconds: 1, hold: true, holdSeconds: 4 });
     const { signal, at } = await r.exited;
     expect(signal).toBe('SIGKILL');

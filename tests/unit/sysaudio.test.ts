@@ -8,10 +8,10 @@ import { rec, replaceState, state } from '../../src/core/state';
 import { blankNote } from '../../src/data/query';
 import { fresh } from '../../src/data/store';
 import type { SysAudioPort, SysAudioResult } from '../../src/platform/bridge';
-import { media, QUALITY, recStop, recTogglePause, startCapture } from '../../src/recording/capture';
+import { media, QUALITY, recStop, recTogglePause, startCapture, stopSettled } from '../../src/recording/capture';
 import { sysProbe } from '../../src/recording/sys-perm';
 import { getMic, listMics } from '../../src/recording/devices';
-import { startSysAudio, tryDisplayMedia } from '../../src/recording/sysaudio';
+import { DRAIN_MS, startSysAudio, tryDisplayMedia } from '../../src/recording/sysaudio';
 import { SampleRing, SysAudioQueue } from '../../src/recording/sysaudio-worklet';
 import { toWav16k } from '../../src/transcript/whisper';
 
@@ -38,7 +38,7 @@ function fakeApi(result: SysAudioResult | Error, portWhen: 'before' | 'after' | 
 /* ---------- AudioContext có ChannelMerger và AudioWorklet ---------- */
 class FakeWorkletNode {
   static instances: FakeWorkletNode[] = [];
-  port = { postMessage: vi.fn(), close: vi.fn() };
+  port = { postMessage: vi.fn(), close: vi.fn(), onmessage: null as null | ((e: { data: unknown }) => void) };
   connected: any[] = [];
   disconnect = vi.fn();
   constructor(public ctx: any, public name: string, public opts: any) { FakeWorkletNode.instances.push(this); }
@@ -127,14 +127,22 @@ describe('SysAudioQueue: mẩu tới trễ trong lúc ghi', () => {
   const RATE = 1280; const Q = 128; const CHUNK = RATE / 10;
   type Src = (n: number) => number;
   const loud: Src = n => n + 1;
-  /** Chạy từ giây 0. live: giây bắt đầu ghi. stall: trong [from, to) không mẩu nào tới worklet, rồi tới cùng lúc. Trả đầu ra từ lúc ghi, mỗi khung 0,1 giây */
-  function run({ secs, live = 1, stall = [0, 0], src = loud, again = 0 }: { secs: number; live?: number; stall?: number[]; src?: Src; again?: number }) {
-    const q = new SysAudioQueue(RATE); const out: number[] = []; let wait: [Float32Array, number][] = [];
-    for (let t = 0; t < secs * 10; t++) {
-      const at = (t + 1) / 10; wait.push([Float32Array.from({ length: CHUNK }, (_, i) => src(t * CHUNK + i)), at * 1000]);
+  /** Chạy từ giây 0. live: giây bắt đầu ghi. stall: trong [from, to) không mẩu nào tới worklet, rồi tới cùng lúc. freeze: luồng âm thanh đứng, worklet không phát.
+      pause: tạm dừng trong [from, to), recorder không ghi đầu ra lúc đó. stop: dừng ghi ở giây này rồi phát nốt. back: từ giây này giờ hệ thống lùi 10 giây.
+      Trả đầu ra từ lúc ghi, mỗi khung 0,1 giây */
+  function run({ secs, live = 1, stall = [0, 0], freeze = [0, 0], src = loud, pause = [Infinity, Infinity], stop = Infinity, back = Infinity }: { secs: number; live?: number; stall?: number[]; freeze?: number[]; src?: Src; pause?: number[]; stop?: number; back?: number }) {
+    const q = new SysAudioQueue(RATE); const out: number[] = []; let wait: [Float32Array, number][] = []; let paused = false;
+    const clock = (s: number) => Math.round((s >= back ? s - 10 : s) * 1000);
+    for (let t = 0; t < secs * 10 && !q.drained; t++) {
+      const from = t / 10; const at = (t + 1) / 10;
+      if (from === live) q.live(clock(from));
+      if (from === pause[0]) { q.hold(clock(from)); paused = true; }
+      if (from === pause[1]) { q.live(clock(from)); paused = false; }
+      if (from === stop) { q.drain(clock(from)); paused = false; }
+      wait.push([Float32Array.from({ length: CHUNK }, (_, i) => src(t * CHUNK + i)), clock(at)]);
       if (!(at > stall[0]! && at < stall[1]!)) { for (const [pcm, ms] of wait) q.push(pcm, ms); wait = []; }
-      if (t === live * 10 || (again && t === again * 10)) q.live(t * 100);
-      const f = new Float32Array(Q); q.pull(f); if (t >= live * 10) out.push(...f);
+      if (from >= freeze[0]! && from < freeze[1]!) continue;
+      const f = new Float32Array(Q); q.pull(f); if (from >= live && !paused) out.push(...f);
     }
     return { out, q };
   }
@@ -162,8 +170,69 @@ describe('SysAudioQueue: mẩu tới trễ trong lúc ghi', () => {
   it('phần dồn lúc đếm ngược không vào bản ghi, kể cả khi tới worklet sau lúc bắt đầu', () => {
     for (const stall of [[0, 3.95], [0, 4.25]]) { const { out } = run({ secs: 6, live: 4, stall }); const first = out.find(x => x > 0)!; expect(first).toBeGreaterThan(3.4 * RATE); expect(lag(out, 4)).toBeLessThan(0.55); }
   });
-  it('ghi tiếp sau khi tạm dừng lúc đang trễ: bỏ tiếng thu lúc tạm dừng', () => {
-    const { out } = run({ secs: 6, stall: [3, 4.5], again: 5 }); expect(out.slice(4 * RATE).find(x => x > 0)).toBeGreaterThan(4.7 * RATE);
+  /** Nội suy ở chỗ nối hai đoạn ra một mẫu có giá trị nằm giữa: lệch tới 2 mẫu ở mỗi chỗ nối là bình thường */
+  const edge = (n: number) => (n <= 2 ? 0 : n);
+  /** Mẫu thu trong [from, to) giây có trong đầu ra */
+  const within = (out: number[], from: number, to: number) => edge(out.filter(x => x > from * RATE + 1 && x < to * RATE).length);
+  /** Thiếu bao nhiêu mẫu của đoạn [from, to) giây. Lúc phát nhanh, đầu ra có ít mẫu hơn 5% nên đếm chỗ hở, không đếm số mẫu */
+  const lostIn = (out: number[], from: number, to: number) => edge(missing([from * RATE, ...out.filter(x => x > from * RATE && x <= to * RATE), to * RATE]));
+
+  it.each([
+    ['luồng âm thanh đứng 3 giây rồi tạm dừng', { freeze: [3, 6], pause: [7, 8.5] }],
+    ['mẩu thu trước lúc tạm dừng tới worklet trong lúc tạm dừng', { stall: [3, 7.5], pause: [7, 8.5] }],
+    ['mẩu thu trước lúc tạm dừng tới worklet sau khi ghi tiếp', { stall: [5, 8.95], pause: [7, 8.5] }],
+    ['không trễ', { pause: [7, 8.5] }],
+  ])('tạm dừng, %s: giữ đủ tiếng trước đó, không có tiếng thu lúc tạm dừng', (_name, o) => {
+    const { out } = run({ secs: 20, ...o }); expect(lostIn(out, 1, 7)).toBe(0); expect(within(out, 7, 8.5)).toBe(0); expect(lostIn(out, 8.5, 15)).toBe(0);
+  });
+  it.each([10, 50, 90])('bắt đầu ghi %s ms sau mẩu gần nhất: tiếng ở đầu file liền mạch', ms => {
+    const q = new SysAudioQueue(RATE); const out: number[] = [];
+    for (let t = 0; t < 30; t++) { q.push(Float32Array.from({ length: CHUNK }, (_, i) => t * CHUNK + i + 1), (t + 1) * 100); if (t === 9) q.live(1000 + ms); const f = new Float32Array(Q); q.pull(f); if (t >= 9) out.push(...f); }
+    expect(missing(out)).toBe(0);
+  });
+  it('ghi thử không gọi live: trễ thì bỏ phần cũ, không dồn tới 5 giây', () => {
+    const q = new SysAudioQueue(RATE); for (let t = 0; t < 40; t++) q.push(new Float32Array(CHUNK).fill(1), (t + 1) * 100); expect(q.ring.size / RATE).toBeLessThanOrEqual(0.5); expect(q.late).toBe(false);
+  });
+  it('tạm dừng hai lần lúc đang trễ: giữ đủ ba đoạn được ghi, bỏ hai đoạn tạm dừng', () => {
+    const q = new SysAudioQueue(RATE); q.live(0); const out: number[] = [];
+    // Mọi mẩu tới sau cả hai lần tạm dừng [1, 2) và [2,5, 3,5)
+    q.hold(1000); q.live(2000); q.hold(2500); q.live(3500);
+    for (let t = 0; t < 45; t++) q.push(Float32Array.from({ length: CHUNK }, (_, i) => t * CHUNK + i + 1), (t + 1) * 100);
+    for (let i = 0; i < 40; i++) { const f = new Float32Array(Q); q.pull(f); out.push(...f); }
+    expect([lostIn(out, 0, 1), lostIn(out, 2, 2.5), lostIn(out, 3.5, 4.5)]).toEqual([0, 0, 0]); expect(within(out, 1, 2) + within(out, 2.5, 3.5)).toBe(0);
+  });
+  it('mẩu thu sau lúc tạm dừng tới worklet trước tin tạm dừng: vẫn bị bỏ', () => {
+    const q = new SysAudioQueue(RATE); q.live(0); for (let t = 0; t < 10; t++) q.push(Float32Array.from({ length: CHUNK }, (_, i) => t * CHUNK + i + 1), (t + 1) * 100);
+    q.hold(850); q.live(2000); const f = new Float32Array(RATE * 2); q.pull(f); expect(Math.max(...f)).toBeCloseTo(0.85 * RATE, -1);
+  });
+
+  it('dừng ghi lúc đang trễ: phát nốt tiếng thu trước đó rồi báo xong, không có tiếng thu sau đó', () => {
+    for (const o of [{ freeze: [3, 6], stop: 7 }, { stall: [3, 6.95], stop: 7 }]) {
+      const { out, q } = run({ secs: 20, ...o }); expect(q.drained).toBe(true); expect(lostIn(out, 1, 7)).toBe(0); expect(Math.max(...out)).toBeLessThanOrEqual(7 * RATE + 1);
+      // Trễ tối đa khoảng 4,5 giây, cộng đoạn im lặng cuối
+      expect(out.length / RATE).toBeLessThan(6 + 5);
+    }
+  });
+  it('dừng ghi trong lúc tạm dừng: phát nốt phần thu trước lúc tạm dừng', () => {
+    const { out, q } = run({ secs: 20, freeze: [3, 6], pause: [7, Infinity], stop: 8.5 }); expect(q.drained).toBe(true); expect(lostIn(out, 1, 7)).toBe(0); expect(within(out, 7, 20)).toBe(0);
+  });
+  it('late: chỉ bật khi trễ, tắt khi đã khớp lại', () => {
+    const late = (o: Parameters<typeof run>[0]) => run(o).q.late; expect(late({ secs: 10 })).toBe(false);
+    expect(late({ secs: 6, freeze: [3, 5] })).toBe(true); expect(late({ secs: 10, freeze: [3, 5], src: n => (n > 6 * RATE ? 0 : n + 1) })).toBe(false);
+    // Luồng âm thanh còn đứng: pull không chạy, push phải tự báo
+    expect(late({ secs: 5, freeze: [3, 9] })).toBe(true);
+  });
+
+  it('nguồn nhỏ tiếng (biên độ 0,01): đang trễ vẫn không bị bỏ như im lặng', () => {
+    const src: Src = n => 0.01 * Math.sin(2 * Math.PI * n / 16); const sound = (out: number[]) => out.reduce((s, x) => s + x * x, 0);
+    const { out } = run({ secs: 20, freeze: [3, 6], stop: 7, src }); const whole = run({ secs: 7, src });
+    // Phát nhanh 5% nên phần phát nốt ngắn hơn một chút
+    expect(sound(out) / sound(whole.out)).toBeGreaterThan(0.9);
+  });
+  // Ghi từ giây 1, luồng âm thanh đứng trong giây 4–6, tạm dừng trong giây 7–8,5
+  it.each([1.05, 1.5, 5, 7.05, 7.5, 8.55, 9])('giờ hệ thống lùi 10 giây ở giây %s, đang trễ: không mất tiếng, không lọt tiếng lúc tạm dừng', back => {
+    const { out } = run({ secs: 20, back, freeze: [4, 6], pause: [7, 8.5] });
+    expect(lostIn(out, 1.2, 7)).toBe(0); expect(within(out, 7, 8.5)).toBe(0); expect(lostIn(out, 8.7, 15)).toBe(0);
   });
 });
 
@@ -225,14 +294,15 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     // Port mang PCM được chuyển hẳn vào worklet: trang không đụng tới PCM nên trang đứng thì không mất tiếng
     expect(node.port.postMessage.mock.calls[0]).toEqual([{ pcm: port.pcm }, [port.pcm]]);
     // Recorder bắt đầu thì worklet bỏ phần dồn lúc đếm ngược và giữ mọi mẫu từ đây
-    expect(node.port.postMessage.mock.calls[1]).toEqual(['live']);
+    expect(node.port.postMessage.mock.calls[1]).toEqual([{ do: 'live', at: Date.now() }]);
     expect(node.port.postMessage).toHaveBeenCalledTimes(2);
   });
 
-  it('ghi tiếp sau khi tạm dừng: worklet bỏ phần dồn lúc tạm dừng', async () => {
+  it('tạm dừng và ghi tiếp: worklet nhận giờ của từng lần bấm', async () => {
     const { api } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true);
     await start(newNote()); const sent = FakeWorkletNode.instances[0].port.postMessage; sent.mockClear();
-    recTogglePause(); expect(sent).not.toHaveBeenCalled(); recTogglePause(); expect(sent.mock.calls).toEqual([['live']]);
+    recTogglePause(); const at = Date.now(); expect(sent.mock.calls).toEqual([[{ do: 'hold', at }]]);
+    await vi.advanceTimersByTimeAsync(1500); recTogglePause(); expect(sent.mock.calls[1]).toEqual([{ do: 'live', at: at + 1500 }]);
   });
 
   it('helper chết giữa chừng: báo, vẫn ghi tiếp', async () => {
@@ -254,6 +324,53 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
     expect(node.disconnect).toHaveBeenCalled();
     expect(media.sys).toBeNull();
     expect(n.audio.channels).toBe('mic+system');
+  });
+
+  describe('dừng ghi lúc tiếng của người khác đang trễ', () => {
+    /** Ghi 10 giây, rồi worklet báo đang trễ */
+    async function late() {
+      const { api, port } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true); const n = newNote(); await start(n); await vi.advanceTimersByTimeAsync(10_000);
+      const node = FakeWorkletNode.instances[0]; const say = (data: unknown) => node.port.onmessage!({ data }); say({ late: true });
+      const sent = () => node.port.postMessage.mock.calls.map(c => c[0].do ?? c[0]); return { api, port, n, say, sent, mic: media.stream as FakeStream, rec: recorder() };
+    }
+    const end = (o: Parameters<typeof recStop>[1] = {}) => recStop('user', { silentReview: true, ...o });
+
+    it('recorder chạy tiếp tới khi worklet phát hết; micro và helper dừng ngay, giao diện báo đã dừng', async () => {
+      const clock = vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
+      const x = await late(); const tap = FakeWorkletNode.instances.find(i => i.name === 'tawny-live-tap')!; end(); expect(x.sent().at(-1)).toBe('drain'); expect(x.rec.state).toBe('recording');
+      expect(x.mic.track.readyState).toBe('ended'); expect(x.api.stop).toHaveBeenCalled(); expect(rec.active).toBe(false); expect(document.querySelector('[data-action="rec-stop"]')).toBeNull();
+      await vi.advanceTimersByTimeAsync(3000); expect(x.rec.state).toBe('recording'); expect(x.n.audio).toBeFalsy();
+      // Lời thoại trực tiếp cũng nghe phần phát nốt
+      expect(tap.port.postMessage).not.toHaveBeenCalledWith('stop'); x.say({ drained: true }); await vi.advanceTimersByTimeAsync(0); expect(tap.port.postMessage).toHaveBeenCalledWith('stop'); clock.mockRestore();
+      // File dài thêm đúng phần phát nốt; phút của ghi chú tính theo lúc bấm dừng
+      expect(x.rec.state).toBe('inactive'); expect(x.n.audio).toMatchObject({ duration: 13, channels: 'mic+system' }); expect(x.n.duration).toBe(1); expect(media.stopping).toBeNull();
+    });
+    it('worklet không trả lời: hết DRAIN_MS thì dừng và lưu', async () => {
+      const x = await late(); end(); await vi.advanceTimersByTimeAsync(DRAIN_MS - 1); expect(x.rec.state).toBe('recording'); await vi.advanceTimersByTimeAsync(1); expect(x.rec.state).toBe('inactive'); expect(x.n.audio).toBeTruthy();
+    });
+    it('đang tạm dừng: nhả micro rồi mới ghi tiếp để nhận phần chờ', async () => {
+      const x = await late(); recTogglePause(); const resume = vi.spyOn(x.rec, 'resume').mockImplementation(() => { expect(x.mic.track.readyState).toBe('ended'); x.rec.state = 'recording'; });
+      end(); expect(resume).toHaveBeenCalledTimes(1); expect(x.sent().slice(-2)).toEqual(['hold', 'drain']); x.say({ drained: true }); await vi.advanceTimersByTimeAsync(0); expect(x.n.audio).toBeTruthy();
+    });
+    it.each([
+      ['đã khớp lại', (x: any) => x.say({ late: false }), {}], ['xoá bản ghi', () => {}, { discard: true }],
+      ['recorder đã tự dừng', (x: any) => { x.rec.state = 'inactive'; }, {}], ['AudioContext không chạy', () => { ctx().state = 'suspended'; }, {}],
+    ] as const)('%s: dừng ngay, không chờ', async (_name, before, o) => {
+      const x = await late(); before(x); end(o); expect(x.sent()).not.toContain('drain'); expect(x.rec.state).toBe('inactive'); await vi.advanceTimersByTimeAsync(0); expect(media.stopping).toBeNull(); expect(!!x.n.audio).toBe(!('discard' in o));
+    });
+    it('máy sắp ngủ: lưu ngay', async () => { const x = await late(); recStop('sleep', { silentReview: true }); expect(x.rec.state).toBe('inactive'); });
+    it('recorder lỗi trong lúc chờ: vẫn lưu phần đã có', async () => {
+      const x = await late(); end(); x.rec.state = 'inactive'; x.say({ drained: true }); await vi.advanceTimersByTimeAsync(0); expect(x.n.audio).toBeTruthy();
+    });
+    it('ghi lần mới ngay sau khi dừng: chờ bản trước lưu xong', async () => {
+      const x = await late(); end(); let ready = false; void stopSettled().then(() => { ready = true; }); await vi.advanceTimersByTimeAsync(2000); expect(ready).toBe(false);
+      x.say({ drained: true }); await vi.advanceTimersByTimeAsync(0); expect(ready).toBe(true); expect(x.n.audio).toBeTruthy();
+    });
+    it('tắt app trong lúc chờ: hỏi trước khi đóng, và mẩu lưu tạm có đủ tới lúc bấm dừng', async () => {
+      const x = await late(); await vi.advanceTimersByTimeAsync(3000); end(); const ask = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+      await vi.advanceTimersByTimeAsync(0); expect(ask()).toBe(true); expect((db.get('pending-meta') as any).secs).toEqual([5, 10, 13]);
+      x.say({ drained: true }); await vi.advanceTimersByTimeAsync(10); expect(x.n.audio).toBeTruthy(); expect(ask()).toBe(false);
+    });
   });
 
   it('context không chạy được ở tần số của helper: worklet tự lấy mẫu lại', async () => {
