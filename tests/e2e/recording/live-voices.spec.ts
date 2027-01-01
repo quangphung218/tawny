@@ -31,7 +31,8 @@ test('chữ tới muộn: vùng lớn giữ câu cuối với màu và tên củ
 test('hai bên nói qua lại 0,5 giây một lần trong 10 giây: nhãn đổi nhiều nhất 1,2 giây một lần; màu và tên của vùng lớn chỉ đổi cùng chữ (check 4)', async ({ page }) => {
   test.setTimeout(90_000); const v = await startTwo(page); v.me.push(...Array.from({ length: 40 }, (_, i) => `Mình nói câu ${i}.`)); v.them.push('Mở đầu.', ...Array.from({ length: 40 }, (_, i) => `They say ${i}.`)); await talk(page, v, 'sys'); await expect.poll(async () => (await stage(page)).name).toBe('Others');
   await page.evaluate(() => {
-    const w = window as any; w.__who = []; w.__seen = []; const el = document.querySelector<HTMLElement>('.editor.rl')!; const label = document.querySelector<HTMLElement>('#rl-label')!;
+    // Nhãn để trống sau 1,2 giây im; có tiếng lại thì tên cũ (Others) hiện lại trước, đó không phải một lần đổi tên
+    const w = window as any; w.__who = [[-Infinity, 'them']]; w.__seen = []; const el = document.querySelector<HTMLElement>('.editor.rl')!; const label = document.querySelector<HTMLElement>('#rl-label')!;
     new MutationObserver(() => { const x = label.dataset.who; if (x && w.__who.at(-1)?.[1] !== x) w.__who.push([performance.now(), x]); }).observe(label, { attributes: true, attributeFilter: ['data-who'] });
     const note = () => { const s = [el.dataset.voice, document.querySelector('.rl-who')!.textContent, document.querySelector('.rl-say')!.textContent]; if (JSON.stringify(w.__seen.at(-1)?.[1]) !== JSON.stringify(s)) w.__seen.push([performance.now(), s]); };
     // Chữ lớn được ghi lại mà không đổi: người dùng không thấy, nhưng vùng đang chọn và nhóm hoàn tác mất
@@ -41,7 +42,7 @@ test('hai bên nói qua lại 0,5 giây một lần trong 10 giây: nhãn đổi
   for (let i = 0; i < 20; i++) { await page.evaluate(k => { const w = window as any; w.__loud('mic', k % 2 === 0); w.__loud('sys', k % 2 === 1); }, i); await page.waitForTimeout(500); }
   await loud(page, 'mic', false); await loud(page, 'sys', false); await page.waitForTimeout(1500); await stay(page);
   const { who, seen } = await page.evaluate(() => ({ who: (window as any).__who as [number, string][], seen: (window as any).__seen as [number, [string, string, string]][] }));
-  expect(who.length).toBeGreaterThan(3); expect(Math.min(...who.slice(1).map((x, i) => x[0] - who[i]![0]))).toBeGreaterThan(1100);
+  expect(who.length).toBeGreaterThan(4); expect(Math.min(...who.slice(1).map((x, i) => x[0] - who[i]![0]))).toBeGreaterThan(1100);
   expect(seen.length).toBeGreaterThan(3); for (const [, [voice, name, text]] of seen) expect([voice, name]).toEqual(text.startsWith('Mình') ? ['me', 'You'] : ['them', 'Others']);
   expect(await page.evaluate(() => (window as any).__same)).toBe(0);
   // Mỗi lần đổi là một câu mới, đứng ít nhất 1,5 giây
