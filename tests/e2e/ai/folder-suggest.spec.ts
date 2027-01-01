@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { LLM_READY, enhancedTab, fakeServers, noteOf, openApp, openNote, seedNotes, STORE_KEY, toastWith } from './helpers';
+import { LLM_READY, expectMinutesOpen, fakeServers, noteOf, openApp, openNote, seedNotes, STORE_KEY, toastWith } from './helpers';
 
 // P9 dải gợi ý thư mục ở .meta-row: model trả thu_muc cùng bản tóm tắt, Nhận/Bỏ ngay tại chỗ, không hộp thoại.
 
@@ -14,7 +14,7 @@ async function summarize(page: Page, folder: string) {
   await openNote(page, ID);
   await expect(strip(page)).toHaveCount(0);
   await page.locator('[data-action="enhance"]').click();
-  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
+  await expectMinutesOpen(page);
   await expect(page.locator('#modal-root')).toBeEmpty();
 }
 
