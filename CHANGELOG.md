@@ -4,6 +4,25 @@ All notable changes to Tawny are recorded here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.5.1] - 2027-01-02
+
+Tawny 0.5.1 for macOS, Windows and Linux: recordings keep all the sound when the computer is busy, and no file replaces a recording without a question.
+
+### Changed
+
+- Possible decisions from the quick summary do not count as decisions on Home and the person page (#431).
+- Tawny now uses Electron 45 (#420).
+
+### Fixed
+
+- The sound of the other people stays complete when Tawny stops for up to 5 seconds on a busy Mac (#430).
+- **Pause** and **Stop** keep the last seconds of the other side's sound when that sound arrives late (#435).
+- While Tawny saves a recording, the note says so and accepts no other file. The quit question gives the correct reason (#436).
+- A file that finishes importing after a recording goes to a separate note and does not replace the recording (#436).
+- **Recover** does not replace a file that is already in the note (#437).
+- **Review recording** waits until you stop typing (#437).
+- Tawny quits when the graphics process does not answer. macOS and Linux (#433).
+
 ## [0.5.0] - 2027-01-01
 
 Tawny 0.5.0 for macOS, Windows and Linux: the original sentence below each decision, better search, and correct text after meetings with more than one language.
@@ -299,7 +318,8 @@ First public release of **Tawny**: record a meeting, transcribe it on your compu
 - Renderer messages are checked by sender; the renderer never receives API keys.
 - File and model names are escaped in notifications.
 
-[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/quangphung218/tawny/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/quangphung218/tawny/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/quangphung218/tawny/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/quangphung218/tawny/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/quangphung218/tawny/compare/v0.3.4...v0.4.0
