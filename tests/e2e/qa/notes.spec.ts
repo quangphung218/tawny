@@ -41,7 +41,7 @@ test('NT-02 gõ dở ở ghi chú A rồi bấm ngay sang ghi chú B: A còn đ�
   // Không rời ô, bấm thẳng sang ghi chú mẫu khác ở danh sách Gần đây của thanh bên/Trang chủ
   await q.go('#/note/n-1on1-minh');
   await expect(p.locator('#note-title-input')).toHaveValue('1:1 với Minh');
-  await p.locator('.pane-notes [data-value="mine"]').click(); // ghi chú có lời thoại hay biên bản: ô ghi chú ở tab thứ hai (#351)
+  await p.locator('.mt-tabs [data-value="mine"]').click(); // ghi chú có lời thoại hay biên bản: ô ghi chú ở tab thứ hai (#351)
   await expect(p.locator('#notes-area')).not.toHaveValue(/Dòng gõ dở của A/);
   await q.go('#/note/' + a);
   await expect(p.locator('#notes-area')).toHaveValue(/Dòng gõ dở của A$/);
