@@ -627,11 +627,11 @@ function tSourceInfo(n) {
     : n.tsource === 'model-sample' ? [icon('sparkles', 'icon icon-sm'), sttLabel(), t('editor.src.sample'), 'badge-later'] : [icon('notes', 'icon icon-sm'), t('editor.src.builtIn'), '', 'badge-later']; // "Dữ liệu mẫu có sẵn" đã nói là mẫu (#186)
   return { icon: src[0], label: src[1], where: src[2], cls: src[3], live };
 }
-/** Bản ghi thiếu giọng người khác vì chưa có quyền hay máy không thu được (#284) */
 /** Ghi chú cuộc họp: dấu là ngôi sao không chữ trên dải, nên cuộc họp khác bắt đầu giữa chừng có một dòng riêng (#398) */
 function nextMarksHtml(n) {
   return (n.marks || []).filter(x => x.next).map(x => `<div class="t-only-you" data-next-mark>${icon('info', 'icon icon-sm')}<span>${esc(x.label)}</span>${markTimeHtml(n, x)}</div>`).join('');
 }
+/** Bản ghi thiếu giọng người khác vì chưa có quyền hay máy không thu được (#284) */
 function onlyYouHtml(n) { return n.audio && n.audio.micOnly ? `<div class="t-only-you" data-audio-only-you>${icon('info', 'icon icon-sm')}<span>${t('recording.other.noteLine')}</span></div>` : ''; }
 function tSourceHtml(n) {
   const s = tSourceInfo(n); if (!s) return '';

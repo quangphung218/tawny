@@ -113,6 +113,16 @@ describe('trả lời câu hỏi có tên B', () => {
     await wait(MIN); mic(Z); await wait(MIN); mic(Z, C); await wait(MIN); mic(); await wait(1500); mic(Z); await wait(MIN); expect(asked()).toBe('không'); expect(note('a').marks).toEqual([]);
     mic(); await wait(3 * SEC); expect(asked()).toBe('hỏi');
   });
+  it('ghé B rồi về A, vài phút sau vào B thật: mốc giờ là lần vào thật', async () => {
+    at('14:30:05'); cal('a', '14:00', '14:30', Z); cal('b', '14:30', '15:00', 'Google Meet'); mic(Z); comp.app = { id: 'a', name: Z }; await recordA();
+    mic(Z, C); await wait(7 * SEC); expect(asked()).toBe('hỏi: Họp B'); mic(Z); await wait(4 * MIN); expect(asked()).toBe('không'); const t = rec.seconds;
+    mic(Z, C); await wait(7 * SEC); expect(asked()).toBe('hỏi: Họp B'); await wait(MIN); expect(note('a').marks).toEqual([{ t, label: '“Họp B” may start here', next: 'b' }]);
+  });
+  // Họp trực tiếp ghi bằng ghi chú tạo tay: lúc ghi không app họp nào giữ micro
+  for (const [name, from, join, want] of [['vào B lúc B đã bắt đầu', '14:00', '14:30:10', 'hỏi: Họp B'], ['vào B sớm 3 phút', '14:00', '14:27', 'hỏi: Họp B'], ['ghi ngay trước giờ B là ghi chính B', '14:25', '14:30:10', 'không'], ['app không có cuộc họp nào trong lịch', '13:00', '13:30', 'không']] as const) it(`ghi chú tạo tay, chưa có app họp: ${name}`, async () => {
+    at(from); cal('a', from, '15:00').calendar = false; cal('b', '14:30', '15:00', Z); mic(); await recordA(); at(join); mic(Z); await wait(4 * MIN);
+    expect(asked()).toBe(want); expect((note('a').marks || []).map((m: any) => m.next)).toEqual(want === 'không' ? [] : ['b']);
+  });
   it('app thứ hai tắt micro khi chưa trả lời, vẫn ở Zoom: câu hỏi tự mất', async () => {
     at('14:30:05'); cal('a', '14:00', '14:30', Z); cal('b', '14:30', '15:00', 'Google Meet'); mic(Z); comp.app = { id: 'a', name: Z }; await recordA();
     mic(Z, C); await wait(6 * SEC); expect(asked()).toBe('hỏi: Họp B'); mic(Z); await wait(100); expect(asked()).toBe('không'); expect(det.next).toBeNull();
