@@ -56,10 +56,10 @@ export async function waitBooted(page: Page) {
 
 /** File nạp trước app bằng `-r` trên Linux. keyring-hook.cjs: safeStorage dùng keyring tạm của scripts/e2e-linux.sh (script đó đặt E2E_LINUX_INNER).
     mac-bridge-hook.cjs: spec dùng tawny-helper giả thì mở các API của helper mà preload.ts chỉ mở trên macOS. */
-function linuxHooks(env: Record<string, string> = {}): string[] {
-  if (process.platform !== 'linux') return [];
+export function linuxHooks(env: Record<string, string> = {}, platform: string = process.platform, inner = process.env.E2E_LINUX_INNER): string[] {
+  if (platform !== 'linux') return [];
   const hooks: string[] = [];
-  if (process.env.E2E_LINUX_INNER) hooks.push('keyring-hook.cjs');
+  if (inner) hooks.push('keyring-hook.cjs');
   if (env.TAWNY_HELPER && env.TAWNY_HELPER !== 'off') hooks.push('mac-bridge-hook.cjs');
   return hooks.flatMap(f => ['-r', path.join(import.meta.dirname, f)]);
 }

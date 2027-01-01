@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { merge, readLog } from '../../scripts/e2e-durations.mjs';
 import seconds from '../e2e/durations.json';
+import { linuxHooks } from '../e2e/electron/launch';
 import { DIR, electronGroup, linuxSpecs, MACOS, MACOS_GREP, planShards, shardMatch, specFiles } from '../e2e/groups';
 
 /* Chia spec e2e cho CI (tests/e2e/groups.ts): không spec nào bị bỏ sót hay chạy hai lần, và spec chỉ chạy được trên macOS không lọt
@@ -46,6 +47,23 @@ describe('nhóm macOS', () => {
     const skips = ELECTRON.filter(f => /test\.skip\([^\n]*process\.platform(?! === 'win32')/.test(read(f)));
     expect(skips.length).toBeGreaterThan(5);
     expect(skips.filter(f => !MACOS.some(m => m.spec === f))).toEqual([]);
+  });
+});
+
+describe('file nạp trước app trên Linux (launch.ts linuxHooks)', () => {
+  const names = (env: Record<string, string>, platform: string, inner: string) => linuxHooks(env, platform, inner).filter(a => a !== '-r').map(f => path.basename(f));
+  it('keyring thật của người dùng không bị dùng: keyring-hook.cjs chỉ nạp trong scripts/e2e-linux.sh, nơi keyring là bản tạm', () => {
+    expect(names({}, 'linux', '')).toEqual([]);
+    expect(names({}, 'linux', '1')).toEqual(['keyring-hook.cjs']);
+    const script = readFileSync(path.join(DIR, '../../scripts/e2e-linux.sh'), 'utf8');
+    expect(script).toContain('export E2E_LINUX_INNER=1');
+    expect(script.indexOf('XDG_DATA_HOME=$(mktemp -d)')).toBeGreaterThan(0);
+    expect(script.indexOf('XDG_DATA_HOME=$(mktemp -d)')).toBeLessThan(script.indexOf('gnome-keyring-daemon --unlock'));
+  });
+  it('mac-bridge-hook.cjs chỉ nạp khi có helper giả; macOS không nạp file nào', () => {
+    expect(names({ TAWNY_HELPER: '/x/fake-helper.mjs' }, 'linux', '')).toEqual(['mac-bridge-hook.cjs']);
+    expect(names({ TAWNY_HELPER: 'off' }, 'linux', '')).toEqual([]);
+    expect(names({ TAWNY_HELPER: '/x/fake-helper.mjs' }, 'darwin', '1')).toEqual([]);
   });
 });
 
