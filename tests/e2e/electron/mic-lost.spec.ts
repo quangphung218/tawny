@@ -17,7 +17,7 @@ let run: Launched | null = null;
 async function open(source: 'mic' | 'mic-tab') {
   const bin = path.join(tmp, 'whisper-server'); const model = path.join(tmp, 'ggml-test.bin'); const state = path.join(tmp, 'sysaudio');
   writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${path.join(import.meta.dirname, 'fake-whisper-server.mjs')}" "$@"\n`, { mode: 0o755 }); writeFileSync(model, 'fake model'); writeFileSync(state, 'granted'); writeFileSync(PIDS, '');
-  run = await launchApp({ defaultSource: true, args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: path.join(import.meta.dirname, 'fake-helper.mjs'), FAKE_SYSAUDIO_FILE: state, FAKE_HELPER_PIDS: PIDS, TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_TRACKS: '1', FAKE_WHISPER_MS_PER_S: '50' } });
+  run = await launchApp({ defaultSource: true, args: FAKE_MEDIA_ARGS, env: { TAWNY_HELPER: path.join(import.meta.dirname, 'fake-helper.mjs'), FAKE_SYSAUDIO_FILE: state, FAKE_HELPER_PIDS: PIDS, TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_TRACKS: '1', FAKE_WHISPER_VARY: '1', FAKE_WHISPER_SPAN: '1', FAKE_WHISPER_MS_PER_S: '50' } });
   const { app, page } = run;
   await app.evaluate(({ dialog, session }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media')); session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media'); dialog.showMessageBoxSync = () => 1;
@@ -58,6 +58,8 @@ const levels = (page: Page, id: string) => page.evaluate(async id => {
 }, id);
 /** Khoảng im dài nhất của một kênh trong file: [giây đầu, giây sau cuối). Đồng hồ ghi đếm nhịp setInterval nên máy bận thì chậm hơn file */
 const quiet = (ch: number[]): [number, number] => { let best: [number, number] = [0, 0]; for (let i = 0, a = 0; i <= ch.length; i++) if (i === ch.length || ch[i]! >= 0.01) { if (i - a > best[1] - best[0]) best = [a, i]; a = i + 1; } return best; };
+/** Khoảng dài nhất (giây) trong [from, to] mà các dòng này không phủ */
+const uncovered = (lines: [string, string, number, number][], from: number, to: number) => { let at = from, max = 0; for (const l of [...lines].sort((a, b) => a[2] - b[2])) { max = Math.max(max, Math.min(l[2], to) - at); at = Math.max(at, l[3]); } return Math.max(max, to - at); };
 const saved = async (page: Page, id: string) => { await expect.poll(async () => (await noteOf(page, id)).audio?.size || 0, { timeout: 15_000 }).toBeGreaterThan(0); return noteOf(page, id); };
 
 test.afterEach(async () => { await run?.close().catch(() => {}); run = null; });
@@ -86,7 +88,9 @@ test('hai nguồn: mất micro thì ghi tiếp người khác, cửa sổ nổi 
 
   await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 30_000 }).toBe('whisper-local');
   const lines = (await noteOf(page, id)).transcript as [string, string, number, number][]; const of = (w: string) => lines.filter(l => l[0] === w);
-  expect(of('spk2').some(l => l[2] < off)).toBe(true); expect(of('spk2').some(l => l[2] >= off + 1), JSON.stringify(lines)).toBe(true);
+  // App bỏ câu trùng nguyên văn câu ngay trước của cùng người (câu whisper bịa hay lặp), nên server giả trả mỗi request một câu khác, dài bằng âm thanh đã gửi:
+  // người khác nói liền từ đầu tới cuối thì các dòng của họ phủ cả bản ghi, kể cả lúc không có micro
+  expect(uncovered(of('spk2'), 1, them!.length - 1), JSON.stringify(lines)).toBeLessThan(2);
   // Micro giả kêu bíp mỗi giây từ đầu bản ghi
   expect(of('me')[0]![2], JSON.stringify(lines)).toBeLessThan(3); expect(of('me').filter(l => l[2] > off + 1 && l[2] < on - 1)).toEqual([]);
   const at = lines.map(l => l[2]); expect(at).toEqual([...at].sort((a, b) => a - b)); expect(Math.max(...lines.map(l => l[3]))).toBeLessThanOrEqual(n.audio.duration + 1);

@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { openSide } from './side-tab';
+import { reopen } from './strip/meeting';
 
 /* #153: sửa dòng lời thoại, đổi người nói từng dòng, hộp Người nói không cần file ghi âm, tìm và thay, học từ vựng.
    Dữ liệu mẫu English, ghi chú "Product team standup" (5 dòng, không có file ghi âm). */
@@ -19,7 +20,7 @@ async function openNote(page: Page) {
   await page.goto('/#/home');
   await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY);
   await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)!); s.settings.onboarded = true; localStorage.setItem(k, JSON.stringify(s)); }, STORE_KEY);
-  await page.goto('/#/note/' + NOTE); await page.reload();
+  await reopen(page, '#/note/' + NOTE);
   await openSide(page); await page.locator('#transcript-list .t-line').first().waitFor();
 }
 const stored = (page: Page) => page.evaluate(([k, id]) => JSON.parse(localStorage.getItem(k)!).notes.find((n: any) => n.id === id), [STORE_KEY, NOTE] as const);

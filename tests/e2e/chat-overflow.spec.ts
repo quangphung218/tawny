@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeServers, pickFakeModel } from './ai/helpers';
 import { openSide } from './side-tab';
+import { reopen } from './strip/meeting';
 
 // Khung Hỏi đáp của màn ghi chú không được giãn rộng hơn cột chứa nó: trước đây hàng câu hỏi gợi ý không xuống dòng
 // ép cột ngầm của .chat-panel (và .editor/.editor-grid ở khổ hẹp) rộng theo tổng chiều dài chip, đẩy nút Gửi ra ngoài màn.
@@ -24,8 +25,7 @@ async function openNote(page: Page, noteId: string) {
     localStorage.setItem(k, JSON.stringify(s));
   }, STORE_KEY);
   await pickFakeModel(page);
-  await page.goto(`/#/note/${noteId}`);
-  await page.reload();
+  await reopen(page, `#/note/${noteId}`);
   await expect(page.locator('#note-title-input')).toBeVisible();
 }
 

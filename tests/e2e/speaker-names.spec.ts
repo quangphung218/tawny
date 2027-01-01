@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
+import { reopen } from './strip/meeting';
 import { countWork } from './work';
 
 /* #154 phần 1: ô đặt tên người nói gợi ý người dự trong lịch, rồi tên ở ghi chú khác. */
@@ -25,7 +26,7 @@ async function openNote(page: Page, extra = 0) {
     for (let i = 0; i < count; i++) s.notes.push({ ...base, id: 'n-x' + i, title: 'Note ' + i, attendees: ['me'], transcript: [], speakers: { spk2: 'Person ' + i } });
     localStorage.setItem(k, JSON.stringify(s));
   }, [STORE_KEY, NOTE, extra] as const);
-  await page.goto('/#/note/' + NOTE); await page.reload();
+  await reopen(page, '#/note/' + NOTE);
   await page.locator('#transcript-list .t-line').first().waitFor({ state: 'attached' });
 }
 async function openSpeakers(page: Page) {
