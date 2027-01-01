@@ -1,0 +1,79 @@
+# Temporary: measures CI options on real runners. Removed before the PR is ready.
+name: Experiment
+on:
+  push:
+    branches: [quangphung218/tawny-ci-fast]
+permissions:
+  contents: read
+concurrency:
+  group: experiment
+  cancel-in-progress: true
+env:
+  TZ: Asia/Ho_Chi_Minh
+jobs:
+  unit:
+    name: unit ${{ matrix.v.name }} r${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2]
+        v:
+          - { name: base, args: "" }
+          - { name: w4, args: "--maxWorkers=4" }
+          - { name: threads, args: "--maxWorkers=4 --pool=threads" }
+          - { name: vmthreads, args: "--maxWorkers=4 --pool=vmThreads" }
+          - { name: noisolate, args: "--maxWorkers=4 --pool=threads --no-isolate" }
+          - { name: nodeenv, args: "--maxWorkers=4 --environment=node" }
+          - { name: happydom, args: "--maxWorkers=4 --environment=happy-dom", add: "happy-dom@21.0.4" }
+          - { name: vitest5, args: "--maxWorkers=4", add: "vitest@5.1.2" }
+          - { name: vitest5threads, args: "--maxWorkers=4 --pool=threads", add: "vitest@5.1.2" }
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - if: matrix.v.add
+        run: npm i --no-save ${{ matrix.v.add }}
+      - run: npx vitest run ${{ matrix.v.args }} --reporter=json --outputFile=out.json --reporter=dot > log.txt 2>&1 || true; tail -c 3000 log.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-${{ matrix.v.name }}-${{ matrix.rep }}
+          path: |
+            out.json
+            log.txt
+  electron:
+    name: electron ${{ matrix.wm }} ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        wm: [none, openbox]
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: command -v xvfb-run || { sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb; }
+      - if: matrix.wm == 'openbox'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends openbox
+      - run: |
+          WM=${{ matrix.wm }} xvfb-run -a -s "-screen 0 1920x1200x24" bash -c '[ "$WM" = none ] || { openbox & sleep 1; }; npm run test:e2e:electron -- --workers=2 --shard=${{ matrix.shard }}/5'
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: electron-${{ matrix.wm }}-${{ matrix.shard }}
+          path: test-results/
