@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { BASELINE, countWaits, e2eFiles, firstWindows, fixedWaits, lowerBaseline, moreWaits, msLimits } from '../../scripts/e2e-hygiene.mjs';
 
 /* Ba lớp lỗi làm spec e2e đỏ dù sản phẩm đúng (#414, #415). Cách quét: scripts/e2e-hygiene.mjs. Quy tắc viết test: docs/phat-trien.md "Test e2e trên CI".
-   Chỗ thừa trong LIMITS hay PENDING (test đã sửa, đã xoá) không làm test này đỏ: PR khác sửa spec thì không phải sửa file này. */
+   Chỗ thừa trong LIMITS (test đã sửa, đã xoá) không làm test này đỏ: PR khác sửa spec thì không phải sửa file này. */
 
 interface Allowed { spec: string; /** Đoạn đầu tên test; '' là mọi test của spec */ test: string; /** Số ngưỡng được giữ trong test đó */ max: number; reason: string }
 /** Ngưỡng mili giây được giữ ngoài @perf: hạn rộng gấp nhiều lần thời gian thường, chỉ đỏ khi app đứng; hoặc con số không tăng theo tốc độ máy. */
 const LIMITS: Allowed[] = [
   { spec: 'electron/cli-llm.spec.ts', test: 'Huỷ khi CLI đang chạy', max: 1, reason: 'hạn 5 giây là lời hứa của app: nhóm tiến trình không thoát thì bị SIGKILL; đỏ nghĩa là không có SIGKILL' },
   { spec: 'electron/lost-sound.spec.ts', test: 'mất 1,5 giây âm thanh', max: 2, reason: 'so vị trí của tiếng trong bản ghi với lúc phát, không phải thời gian chạy; lỗi làm lệch 1,5 giây, ngưỡng 0,5 giây' },
+  { spec: 'electron/live-model.spec.ts', test: 'LIVE-03', max: 3, reason: 'test tính chỗ cắt đoạn từ lúc bấm ghi, rồi so vị trí của dòng trong bản ghi với chỗ cắt đó' },
   { spec: 'electron/meeting-detect.spec.ts', test: 'vào B bằng trình duyệt khi còn ở Zoom', max: 1, reason: 'hạn 10 giây của #398; 4 giây là test tự chờ, hẹn giờ của app lo phần còn lại, CI đo 6,3–6,4 giây' },
   { spec: 'electron/mic-silence.spec.ts', test: 'micro gửi im lặng khi đang ghi', max: 1, reason: 'hạn 3 giây; app báo sau 0,6 giây (ZERO_MS), đo bằng đồng hồ trong trang' },
   { spec: 'recording/mic-silence.spec.ts', test: '', max: 1, reason: 'hạn 3 giây; app báo sau 0,6 giây (ZERO_MS), đo bằng đồng hồ trong trang' },
@@ -19,14 +20,6 @@ const LIMITS: Allowed[] = [
   { spec: 'recording/live-screen.spec.ts', test: '', max: 2, reason: 'nhãn người nói: luật là 0,3 giây (unit test của voices.ts), 1,5 giây chỉ chặn trường hợp nhãn không đổi; sóng: số khung mỗi giây, máy chậm vẽ ít khung hơn' },
   { spec: 'strip/stop-motion.spec.ts', test: '', max: 1, reason: 'chuyển động dài 1,2 giây; 3 giây chỉ chặn trường hợp cờ is-landing không được gỡ' },
 ];
-/** Chỗ mà PR #415 đang sửa. Xoá mục này khi #415 đã merge. */
-const PENDING: Allowed[] = [
-  { spec: 'electron/search-perf.spec.ts', test: '⌘K với 1.010 ghi chú', max: 2, reason: '#415' },
-  { spec: 'electron/search-perf.spec.ts', test: '⌘K với 300 ghi chú', max: 1, reason: '#415' },
-  { spec: 'home.spec.ts', test: '500 ghi chú và một cuộc họp 2 giờ', max: 1, reason: '#415' },
-  { spec: 'list-windowing.spec.ts', test: '', max: 4, reason: '#415' },
-];
-const PENDING_WINDOWS: Record<string, number> = { 'electron/quit-deadline.spec.ts': 1 };
 
 const files = e2eFiles();
 const limits = (code: string, more: Record<string, string> = {}) => msLimits({ 'a.spec.ts': code, ...more }).filter((x: any) => x.file === 'a.spec.ts').map((x: any) => x.line);
@@ -34,7 +27,7 @@ const limits = (code: string, more: Record<string, string> = {}) => msLimits({ '
 describe('spec e2e: cửa sổ tìm theo URL, không theo thứ tự', () => {
   it('không spec nào lấy cửa sổ đầu tiên của getAllWindows() hay app.windows()', () => {
     expect(Object.keys(files).length).toBeGreaterThan(100);
-    const bad = Object.entries(files).flatMap(([f, code]) => { const at = firstWindows(code, f); return at.length > (PENDING_WINDOWS[f] || 0) ? at.map((l: number) => `tests/e2e/${f}:${l}`) : []; });
+    const bad = Object.entries(files).flatMap(([f, code]) => firstWindows(code, f).map((l: number) => `tests/e2e/${f}:${l}`));
     expect(bad, 'Cửa sổ nổi có thể đứng trước cửa sổ chính. Dùng .find(w => w.webContents.getURL().includes(\'/index.html\'))').toEqual([]);
   });
   it('bắt mọi cách viết', () => {
@@ -68,7 +61,7 @@ describe('spec e2e: cửa sổ tìm theo URL, không theo thứ tự', () => {
 
 describe('spec e2e: ngưỡng mili giây chỉ nằm trong test @perf', () => {
   it('mọi ngưỡng ngoài @perf đều có trong LIMITS kèm lý do', () => {
-    const allowed = [...LIMITS, ...PENDING].map(a => ({ ...a, left: a.max }));
+    const allowed = LIMITS.map(a => ({ ...a, left: a.max }));
     const bad = msLimits(files).filter((x: any) => { if (x.perf) return false; const a = allowed.find(y => y.spec === x.file && x.test.startsWith(y.test) && y.left > 0); if (a) a.left--; return !a; });
     expect(bad.map((x: any) => `tests/e2e/${x.file}:${x.line} ${x.test}`), 'Máy chậm thì đỏ. Gắn { tag: \'@perf\' } và thêm một test đếm việc (tests/e2e/work.ts), hoặc thêm vào LIMITS kèm lý do').toEqual([]);
     for (const a of LIMITS) expect(a.reason.length, a.test).toBeGreaterThan(40);
