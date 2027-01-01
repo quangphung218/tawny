@@ -135,7 +135,7 @@ Tawny splits a long meeting into parts. It summarises each part, then merges the
 
 Before you begin, install these tools:
 
-- Node.js 20+.
+- Node.js 22.12+ or 24+.
 - For the desktop app on macOS: Xcode Command Line Tools (`xcode-select --install`) and cmake (`brew install cmake`).
 
 ```bash

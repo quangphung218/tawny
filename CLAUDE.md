@@ -13,14 +13,14 @@ Vite + TypeScript cho renderer, đã đóng gói Electron cho macOS arm64 (`dist
 
 ## Lệnh
 
-Cần Node 20+. Cài lần đầu: `npm install` và `npx playwright install chromium`.
+Cần Node 22.12+ hoặc 24. Cài lần đầu: `npm install` và `npx playwright install chromium`.
 
 Phát triển:
 
 - `npm run dev`: bản web (Vite, cổng 5173), không có whisper và nhà cung cấp trên mạng
 - `npm run whisper:dev`: chuẩn bị whisper.cpp + model cho desktop lúc dev (chạy một lần trước `electron:dev`)
 - `npm run electron:dev`: biên dịch `electron/`, chạy Vite rồi mở Electron
-- `npm run build`: bản web ra `dist/`; `npm run electron:build`: `vite build` + `tsc -p electron` ra `dist-electron/`
+- `npm run build`: bản web ra `dist/`; `npm run electron:build`: sinh lại `THIRD_PARTY_NOTICES.md`, `vite build` + `tsc -p electron` ra `dist-electron/`
 - `npm run dist:mac`: đóng gói `release/mac-arm64/Tawny.app` + `.dmg` (bundle whisper, build `tawny-helper`, tải model tách người nói, ký ad-hoc, tự kiểm app). Chạy lâu, chỉ chạy khi việc cần.
 - `npm run diarize:fetch`, `npm run diarize:measure`: tải và đo model tách người nói
 

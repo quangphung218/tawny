@@ -22,7 +22,7 @@ Trang này dành cho người phát triển: cài đặt, chạy, đóng gói v�
 ## Yêu cầu
 
 - macOS trên chip Apple (M1 trở lên). whisper.cpp lúc dev và bản đóng gói đều dùng GPU qua Metal. Thu âm thanh của máy qua `tawny-helper` cần macOS 14.2 trở lên.
-- Node.js 20 trở lên (`engines` trong `package.json`).
+- Node.js 22.12 trở lên của dòng 22, hoặc 24 (`engines` trong `package.json`).
 - Xcode Command Line Tools: `xcode-select --install`. Có sẵn `git`, trình biên dịch, `swiftc` (build `tawny-helper`) và Metal.
 - cmake để build whisper.cpp: `brew install cmake`.
 - `curl` (có sẵn trên macOS), cần cho `scripts/fetch-whisper.sh`.

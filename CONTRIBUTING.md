@@ -12,7 +12,7 @@ Thanks for helping. This page is for people who change the code or the docs of T
 
 Before you begin, install these tools:
 
-- Node.js 20 or later.
+- Node.js 22.12 or later 22.x, or 24.
 - For the desktop app on macOS: Xcode Command Line Tools (`xcode-select --install`) and cmake (`brew install cmake`).
 
 Then run these commands:

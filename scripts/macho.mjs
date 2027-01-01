@@ -1,6 +1,6 @@
 // Phiên bản macOS thấp nhất của các binary đi kèm app, dùng chung cho build-native.mjs, whisper-bundle.mjs và whisper-dev.mjs.
 // macOS không chạy binary có minos lớn hơn phiên bản của máy.
-// Đích thấp nhất mà Electron 44 chạy được (https://www.electronjs.org/docs/latest/breaking-changes, 44.0: bỏ macOS 12).
+// Đích thấp nhất mà Electron 45 chạy được (https://www.electronjs.org/docs/latest/breaking-changes, từ 44.0: bỏ macOS 12).
 /** Khớp CMAKE_OSX_DEPLOYMENT_TARGET trong fetch-whisper.sh */
 export const MIN_MACOS = '13.0';
 
