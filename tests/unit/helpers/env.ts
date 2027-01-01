@@ -38,6 +38,19 @@ export const FROZEN = new Date('2026-10-02T13:45:00');
 export function freezeTime(uptime = false) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', ...(uptime ? ['performance' as const] : [])] });
   vi.setSystemTime(FROZEN);
+  keepIntervalOrder();
+}
+/* fake-timers 15 (Vitest 5) xếp lại interval sau mỗi lần chạy, nên ở giây thứ 5 interval 5 giây tạo sau lại chạy trước interval
+   1 giây tạo trước. Chromium thật chạy interval tạo trước trước (đo trên Electron 45, 15/15 lượt). Giữ thứ tự tạo như Chromium và
+   Vitest 3: số thứ tự của interval không đổi sau lần đầu. vi.useRealTimers() gỡ luôn hàm bọc này. */
+function keepIntervalOrder() {
+  const fake = globalThis.setInterval as any;
+  globalThis.setInterval = ((...a: unknown[]) => {
+    const id = fake(...a); const timer: { order: number } | undefined = fake.clock?.timers?.get(Number(id));
+    if (typeof timer?.order !== 'number') throw new Error('fake-timers changed: keepIntervalOrder in tests/unit/helpers/env.ts cannot find the timer');
+    const { order } = timer; Object.defineProperty(timer, 'order', { get: () => order, set: () => {} });
+    return id;
+  }) as any;
 }
 
 export const modalTitle = () => document.querySelector('#modal-title')?.textContent ?? null;

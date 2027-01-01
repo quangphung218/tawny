@@ -1,7 +1,11 @@
 // Writes THIRD_PARTY_NOTICES.md: every third-party component the packaged app ships, with licence, source and copyright,
 // plus the licence texts those licences ask us to pass on.
 //   npm run notices            regenerate THIRD_PARTY_NOTICES.md
-//   npm run notices -- --check exit 1 if THIRD_PARTY_NOTICES.md is out of date (tests/unit/third-party-notices.test.ts does the same)
+//   npm run notices -- --check exit 1 if THIRD_PARTY_NOTICES.md is out of date
+// `npm run electron:build` runs it before electron-builder packs the file, and scripts/check-packaged-launch.mjs compares the packed
+// copy with a fresh one: every release carries the exact versions. tests/unit/third-party-notices.test.ts compares the committed copy
+// without the versions of npm packages and Electron, so a Dependabot PR that only changes versions stays green. A new package, a
+// removed one or a changed licence text still makes the test fail.
 // Two parts:
 //   - npm packages: the main-process tree of `dependencies` and the renderer tree of what src/ imports (Vite bundles it), read
 //     from package-lock.json (productionPackages), and their LICENSE files in node_modules.
@@ -260,6 +264,13 @@ function apacheText() {
   if (!t.includes('Apache License') || end < 0) throw new Error('LICENSE is not the Apache-2.0 text');
   return t.slice(0, end + 'END OF TERMS AND CONDITIONS'.length).trim();
 }
+
+/** The notices without the versions that package-lock.json sets: npm packages and Electron. The hand-kept binaries and models keep theirs. */
+export const withoutLockedVersions = text => text
+  .replace(/^(\| npm: `[^`\n]+` \| )[^|\n]+( \|)/gm, '$1*$2')
+  .replace(/^(### (?:@[^/@\s]+\/)?[^/@\s]+@)\d\S*$/gm, '$1*')
+  .replace(/^(\| Electron \([^|\n]+\| )[^|\n]+( \|)/m, '$1*$2')
+  .replace(/^(### Electron \([^\n]+\n\n- Version: )\S+$/m, '$1*');
 
 const fence = text => '```text\n' + text + '\n```';
 

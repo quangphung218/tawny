@@ -3,7 +3,7 @@
 // npm run dist:mac (dist:linux, dist:win) và job package-smoke của CI gọi sau electron-builder. Linux không màn hình: chạy
 // dưới xvfb-run. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1, in mã thoát, log và (macOS) crash
 // report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua TAWNY_USER_DATA), không đụng dữ
-// liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78), LICENSE, THIRD_PARTY_NOTICES.md (#94) và
+// liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78), LICENSE, THIRD_PARTY_NOTICES.md (#94, đúng phiên bản đang cài) và
 // app.asar (#141): dưới MAX_ASAR_BYTES, node_modules chỉ có cây `dependencies` (gói renderer do Vite gộp ở devDependencies).
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import { FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
 import { executableOf, resourcesDir } from './app-layout.mjs';
 import { asarProblems } from './shipped-packages.mjs';
+import { renderNotices } from './third-party-notices.mjs';
 import { APP_PATH } from './whisper-bundle.mjs';
 
 export const DEFAULT_SECONDS = 10;
@@ -47,6 +48,14 @@ export function licenseProblems(app, platform = process.platform) {
   const dir = resourcesDir(app, platform);
   return LICENSE_FILES.filter(f => { try { return !statSync(path.join(dir, f)).size; } catch { return true; } })
     .map(f => `thiếu ${path.join(dir, f)} (extraResources trong electron-builder.yml)`);
+}
+
+/** THIRD_PARTY_NOTICES.md trong bản đóng gói đúng từng phiên bản đang cài: bản commit được phép cũ số phiên bản (PR Dependabot),
+    npm run electron:build sinh lại trước khi đóng gói. Thiếu file thì licenseProblems đã báo. */
+export function noticesProblems(app, platform = process.platform, want = renderNotices()) {
+  const file = path.join(resourcesDir(app, platform), 'THIRD_PARTY_NOTICES.md');
+  let got; try { got = readFileSync(file, 'utf8'); } catch { return []; }
+  return got && got !== want ? [`${file} khác bản sinh từ package-lock.json (chạy npm run electron:build trước electron-builder)`] : [];
 }
 
 /** Tóm tắt crash report .ips (dòng đầu là JSON tiêu đề, phần sau là JSON chi tiết): loại lỗi và vài frame của thread chết. */
@@ -162,7 +171,7 @@ export function appAsarProblems(app, platform = process.platform, opts = {}) {
 
 /** Mọi kiểm tra của bản đóng gói: fuse (#78), giấy phép (#94), app.asar (#141) rồi mở thử. `launch` thay được trong test. */
 export async function checkApp(app, { seconds = DEFAULT_SECONDS, launch = checkLaunch } = {}) {
-  const problems = existsSync(app) ? [...await checkFuses(app), ...licenseProblems(app), ...appAsarProblems(app)] : [];
+  const problems = existsSync(app) ? [...await checkFuses(app), ...licenseProblems(app), ...noticesProblems(app), ...appAsarProblems(app)] : [];
   problems.push(...await launch(app, { seconds }));
   return problems;
 }

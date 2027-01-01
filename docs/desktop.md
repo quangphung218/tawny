@@ -509,6 +509,7 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
 
   - Nút Chụp màn hình và Quay màn hình mở hộp chọn trong app. Hộp có ảnh thu nhỏ từ `desktopCapturer.getSources({ types: ['screen', 'window'] })` (`tawny:capture-sources`).
   - Khi chọn, renderer gửi id qua `tawny:capture-choose` rồi mới gọi `getDisplayMedia`. Nếu bấm Esc hay Huỷ, app không chụp gì và không báo lỗi.
+  - Từ Electron 45, `getDisplayMedia` xin quyền `display-capture`. `electron/permission.ts` chỉ cho trang của app dùng quyền này.
   - `setDisplayMediaRequestHandler` trả nguồn đã chọn cho yêu cầu chỉ có hình. Yêu cầu có âm thanh (đường âm thanh của máy dự phòng) vẫn lấy màn hình chính kèm loopback và không hỏi.
   - App nhớ nguồn đã chọn tới khi trạng thái ghi đổi (bắt đầu hay dừng ghi).
 - **Tự chụp slide** (#266, `src/media/auto-shot.ts`, `src/media/slide-watch.ts`), mặc định tắt, chỉ bản desktop:
