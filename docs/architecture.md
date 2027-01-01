@@ -61,7 +61,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Notes on disk (#160) | `tawny:notes-load` (sync), `tawny:notes-write`, `tawny:notes-write-sync`, `tawny:notes-import` (sync), `tawny:notes-premigrate-is`, `tawny:notes-drop-premigrate` | Read the note store at launch (each transcript arrives as the raw JSON text of its file, and the renderer parses it once, #290), write one batch of changed notes, move notes out of `tawny-v1` once. |
 | Full disk (#405) | `tawny:disk-free`, `tawny:unsaved`, `tawny:download-failed` | Main reads the free space and reports a failed download. The renderer tells main when notes or audio are not on the disk; main then asks before it quits, and does not restart for an update (`electron/disk.ts`). |
 | Microphone | `tawny:ask-microphone` | macOS permission prompt. |
-| System audio | `tawny:sysaudio-probe`, `-start`, `-stop`, `tawny:open-sysaudio-settings` | PCM from `tawny-helper audio-tap` arrives over a `MessagePort` in ~100 ms chunks and is played into an `AudioWorkletNode`. |
+| System audio | `tawny:sysaudio-probe`, `-start`, `-stop`, `tawny:open-sysaudio-settings` | PCM from `tawny-helper audio-tap` goes to a utility process (`electron/pcm-relay.ts`). That process sends ~100 ms chunks over a `MessagePort` directly to the `AudioWorklet`. The main process and the page do not touch the PCM. |
 | Calendar | `tawny:calendar` (`status`, `fetch`) | Runs `tawny-helper events`. |
 | Reminders (#156) | `tawny:reminders` (`status`, `ask`, `read`, `apply`) | Runs `tawny-helper reminders`, one call at a time. Main accepts only keys that Tawny generates, never an Apple reminder id. |
 | Meeting detection | `tawny:meeting-detect` | Runs `tawny-helper mic-users --watch`. |

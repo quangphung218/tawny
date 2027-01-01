@@ -43,12 +43,12 @@ export type SysAudioKind = 'missing' | 'permission' | 'unsupported' | 'nodata' |
 export type SysAudioResult = { ok: true; sampleRate: number } | { ok: false; kind: SysAudioKind };
 /** Kết quả thử quyền (#284). prompt: chưa hỏi, không đọc được, hoặc helper cũ không báo. Bị từ chối là kind permission. */
 export type SysAudioProbe = { ok: true; permission?: 'granted' | 'prompt' } | { ok: false; kind: SysAudioKind };
-/** Tin trên port: mẩu PCM float32 mono ~100 ms, hoặc helper chết giữa chừng. */
-export type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
+/** Một phiên thu. PCM không đi qua đối tượng này: preload gửi MessagePort mang PCM sang trang bằng window.postMessage({ tawnySysAudio: key }). */
 export interface SysAudioPort {
   sampleRate: number;
-  /** Đăng ký nhận tin; tin đến trước đó nằm chờ, không mất */
-  onMessage(cb: (m: SysAudioMessage) => void): void;
+  key: number;
+  /** Helper dừng giữa chừng. Đã dừng trước khi đăng ký thì gọi ngay */
+  onEnded(cb: () => void): void;
   close(): void;
 }
 

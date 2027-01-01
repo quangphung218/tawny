@@ -1012,7 +1012,7 @@ Khoá `Info.plist` nằm trong `mac.extendInfo` của `electron-builder.yml`. En
 
 Nguồn thu "Micro và âm thanh máy" (`recording.source = 'mic-tab'`) là mặc định trên macOS và Windows (#284). Bản web và Linux mặc định Chỉ micro. App thử lần lượt ba cách (`openSystemSound` trong `src/recording/sysaudio.ts`):
 
-1. `tawny-helper audio-tap` (Core Audio tap). Renderer gọi `tawny:sysaudio-start` và tiến trình chính chạy helper. Tiến trình chính chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePortMain`. Renderer phát PCM qua `AudioWorkletNode` (`src/recording/sysaudio.ts`).
+1. `tawny-helper audio-tap` (Core Audio tap). Renderer gọi `tawny:sysaudio-start` và tiến trình chính chạy helper. PCM đi thẳng tới `AudioWorklet`, xem [Đường đi của PCM](#đường-đi-của-pcm).
 2. `getDisplayMedia`, khi helper không thu được. Các lý do như sau:
 
    - Không có helper (`missing`).
@@ -1022,6 +1022,23 @@ Nguồn thu "Micro và âm thanh máy" (`recording.source = 'mic-tab'`) là mặ
 
    Tiến trình chính (`setDisplayMediaRequestHandler` trong `electron/main.ts`) trả màn hình đầu tiên kèm `audio: 'loopback'`, không có hộp chọn. Cách này cần quyền Ghi màn hình.
 3. Chỉ micro, khi getDisplayMedia cũng không thu được. App báo "Không thu được âm thanh của máy. Mình chỉ ghi từ micro.". Nếu helper báo thiếu quyền (`permission`), app vào thẳng bước này và không hiện thông báo. Màn đang ghi hiện "Chỉ ghi giọng bạn" và nút Bật. Quyền nằm ở Cài đặt hệ thống › Quyền riêng tư và bảo mật › Ghi màn hình và âm thanh hệ thống.
+
+#### Đường đi của PCM
+
+Tiến trình chính và trang không đọc PCM. Nhờ vậy, khi một trong hai bên đứng vài giây, tiếng của người khác vẫn vào bản ghi.
+
+1. Tiến trình chính mở một `utilityProcess` (`electron/pcm-relay.ts`) và nối tới nó bằng Unix socket (`openRelay`).
+2. Tiến trình chính chạy helper với stdout là socket đó. Helper vẫn là tiến trình con của tiến trình chính, nên quyền của macOS không đổi.
+3. Relay chia PCM thành mẩu khoảng 100 ms và gửi qua `MessagePort`. Preload và trang chỉ chuyển port vào worklet.
+4. `SysAudioQueue` (`src/recording/sysaudio-worklet.ts`) phát PCM vào đồ thị âm thanh. Khi thiếu mẫu, worklet phát im lặng.
+
+Quy tắc của `SysAudioQueue`:
+
+- Trước khi ghi và lúc ghi tiếp sau khi tạm dừng, worklet bỏ phần dồn và chỉ giữ 0,15 giây.
+- Lúc đang ghi, worklet không bỏ tiếng. Khi trễ quá 0,5 giây, worklet bỏ mẫu im lặng và phát nhanh hơn 5% cho tới khi khớp với micro.
+- Hàng chờ chứa tối đa 5 giây (khoảng 1 MB). Quá mức đó, phần cũ nhất mất. Khoảng đó trong file là im lặng đúng độ dài.
+
+Helper dừng giữa chừng thì tiến trình chính gửi `tawny:sysaudio-ended`. Relay thoát giữa chừng thì tiến trình chính dừng helper.
 
 `src/recording/sys-perm.ts` giữ trạng thái quyền. macOS không có API công khai để đọc quyền này, nên app gọi `tawny:sysaudio-probe`. App nhớ kết quả 30 giây và đọc lại khi cửa sổ có focus. Hai hàng "Âm thanh máy" trong Cài đặt (mục Ghi âm, và Nâng cao › Quyền của app) dùng chung trạng thái:
 

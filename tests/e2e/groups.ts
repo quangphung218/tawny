@@ -16,6 +16,7 @@ export interface MacOnly { spec: string; tests?: string[]; reason: string; front
 const STAYS = 'closing the main window keeps the app running on macOS only; on Linux the app quits (main.ts window-all-closed)';
 
 export const MACOS: MacOnly[] = [
+  { spec: 'electron/busy-sound.spec.ts', reason: 'checks the recorded system audio against the macOS helper pipe and Core Audio timing' },
   { spec: 'electron/companion.spec.ts', tests: ['đang ghi: rời cửa sổ chính thì lời thoại hiện trong 1 giây', 'đang ghi: rời cửa sổ chính thì lời thoại hiện, không lấy focus', 'cửa sổ chính bị cửa sổ khác che kín'], reason: STAYS, front: true },
   { spec: 'electron/diarize-native.spec.ts', reason: 'needs the macOS diarization binary and model (npm run diarize:fetch); skips itself on CI' },
   { spec: 'electron/import-stream.spec.ts', reason: 'decodes the file in tawny-helper (AVFoundation); decode is available on macOS only' },

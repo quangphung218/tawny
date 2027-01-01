@@ -10,7 +10,19 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const FAKE = path.join(ROOT, 'tests/e2e/electron/fake-helper.mjs');
 
 const ipc = vi.hoisted(() => ({ handlers: new Map<string, (...a: any[]) => any>(), appOn: new Map<string, (...a: any[]) => any>() }));
-vi.mock('electron', () => {
+/** utilityProcess giả: chạy servePcm (phần đọc socket của pcm-relay.ts) ngay trong tiến trình test. fail: không mở được */
+const relays = vi.hoisted(() => ({ fail: false, live: new Set<any>() }));
+vi.mock('electron', async () => {
+  const { EventEmitter } = await import('node:events'); const { servePcm } = await import('../../electron/pcm-chunks');
+  const fork = () => {
+    const child: any = new EventEmitter(); relays.live.add(child);
+    child.kill = () => { if (relays.live.delete(child)) setImmediate(() => child.emit('exit', 0)); return true; };
+    child.postMessage = (file: string, [port]: any[]) => {
+      if (relays.fail) { child.kill(); return; }
+      void servePcm(file, m => port.postMessage(m), () => child.emit('message', 'data'), () => child.emit('message', 'end')).then(() => child.emit('message', 'ready'));
+    };
+    return child;
+  };
   class MessageChannelMain {
     port1 = { postMessage: vi.fn(), close: vi.fn() };
     port2 = { close: vi.fn() };
@@ -18,12 +30,17 @@ vi.mock('electron', () => {
   return {
     app: { getAppPath: () => '/khong-co', on: (ev: string, fn: (...a: any[]) => any) => ipc.appOn.set(ev, fn) },
     ipcMain: { handle: (ch: string, fn: (...a: any[]) => any) => ipc.handlers.set(ch, fn) },
-    MessageChannelMain,
+    MessageChannelMain, utilityProcess: { fork },
   };
 });
 
-const { findHelper, killSystemAudioNow, probeHelper, setupSystemAudio, startTap } = await import('../../electron/system-audio');
-type Msg = import('../../electron/system-audio').SysAudioMessage;
+const { findHelper, killSystemAudioNow, openRelay, probeHelper, setupSystemAudio, startTap } = await import('../../electron/system-audio');
+type Msg = { pcm: ArrayBuffer; at: number } | { ended: true };
+/** startTap với relay giả; PCM và tin "helper dừng" vào cùng một danh sách */
+async function tap(bin: string, msgs: Msg[] = [], opts: Parameters<typeof startTap>[3] = {}) {
+  const relay = await openRelay({ postMessage: (m: Msg) => msgs.push(m) } as any);
+  return startTap(bin, relay!, () => msgs.push({ ended: true }), opts);
+}
 
 let dir = '';
 let pidsFile = '';
@@ -43,6 +60,8 @@ afterEach(async () => {
   killSystemAudioNow();
   // Không để tiến trình mồ côi sau mỗi ca
   for (const pid of pids()) await waitFor(() => !alive(pid));
+  // Mọi đường kết thúc đều đóng relay
+  await waitFor(() => relays.live.size === 0); relays.fail = false;
   vi.unstubAllEnvs();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -115,7 +134,7 @@ describe('probeHelper', () => {
 describe('startTap', () => {
   it('có dữ liệu thì trả ok kèm sampleRate, mỗi mẩu ~100 ms float32 sóng sin; stop thì helper thoát', async () => {
     const msgs: Msg[] = [];
-    const { result, session } = await startTap(FAKE, m => msgs.push(m));
+    const { result, session } = await tap(FAKE, msgs);
     expect(result).toEqual({ ok: true, sampleRate: 48000 });
     await waitFor(() => msgs.length >= 3);
     for (const m of msgs) {
@@ -137,26 +156,26 @@ describe('startTap', () => {
 
   it('helper báo thiếu quyền thì trả kind permission', async () => {
     vi.stubEnv('FAKE_HELPER_MODE', 'permission');
-    const { result, session } = await startTap(FAKE, () => {});
+    const { result, session } = await tap(FAKE);
     expect(result).toEqual({ ok: false, kind: 'permission' });
     expect(session).toBeNull();
   });
 
   it('không spawn được hay thoát mà chưa in PCM hoặc dòng JSON nào: unsupported', async () => {
     for (const bin of [path.join(dir, 'khong-co'), brokenHelper('not-exec'), brokenHelper('dyld')]) {
-      const { result, session } = await startTap(bin, () => {});
+      const { result, session } = await tap(bin);
       expect(result).toEqual({ ok: false, kind: 'unsupported' });
       expect(session).toBeNull();
     }
   });
 
   it('đã báo started rồi thoát trước khi có PCM: error', async () => {
-    expect((await startTap(brokenHelper('started-then-die'), () => {})).result).toEqual({ ok: false, kind: 'error' });
+    expect((await tap(brokenHelper('started-then-die'))).result).toEqual({ ok: false, kind: 'error' });
   });
 
   it('2 giây không có dữ liệu thì trả nodata và tắt helper', async () => {
     vi.stubEnv('FAKE_HELPER_MODE', 'nodata');
-    const { result } = await startTap(FAKE, () => {}, { noDataMs: 500 });
+    const { result } = await tap(FAKE, [], { noDataMs: 500 });
     expect(result).toEqual({ ok: false, kind: 'nodata' });
     const [pid] = pids();
     await waitFor(() => !alive(pid));
@@ -165,7 +184,7 @@ describe('startTap', () => {
   it('signal abort lúc chưa có dữ liệu: trả kết quả ngay và tắt helper (#284: phiên xin quyền chờ tới 60 giây)', async () => {
     vi.stubEnv('FAKE_HELPER_MODE', 'nodata');
     const ctl = new AbortController();
-    const p = startTap(FAKE, () => {}, { noDataMs: 60_000, signal: ctl.signal });
+    const p = tap(FAKE, [], { noDataMs: 60_000, signal: ctl.signal });
     await waitFor(() => pids().length === 1);
     ctl.abort();
     expect((await p).result).toEqual({ ok: false, kind: 'nodata' });
@@ -175,16 +194,28 @@ describe('startTap', () => {
   it('helper chết giữa chừng thì báo ended', async () => {
     vi.stubEnv('FAKE_HELPER_MODE', 'die-after-2s');
     const msgs: Msg[] = [];
-    const { result } = await startTap(FAKE, m => msgs.push(m));
+    const { result } = await tap(FAKE, msgs);
     expect(result.ok).toBe(true);
     await waitFor(() => msgs.some(m => 'ended' in m), 4000);
-    expect(msgs.at(-1)).toEqual({ ended: true });
+    expect(msgs.filter(m => 'ended' in m)).toHaveLength(1);
     expect(alive(pids()[0])).toBe(false);
   });
 
+  it('relay thoát giữa chừng: dừng helper và báo ended một lần', async () => {
+    const msgs: Msg[] = []; expect((await tap(FAKE, msgs)).result.ok).toBe(true);
+    for (const r of relays.live) r.kill();
+    await waitFor(() => msgs.some(m => 'ended' in m)); expect(msgs.filter(m => 'ended' in m)).toHaveLength(1); expect(alive(pids()[0])).toBe(false);
+  });
+
+  it('tiến trình chính không nhận byte PCM nào: stdout của helper là socket của relay', async () => {
+    const relay = (await openRelay({ postMessage() {} } as any))!; const got = vi.fn(); relay.socket.on('data', got);
+    const { session } = await startTap(FAKE, relay, () => {}); await new Promise(r => setTimeout(r, 300));
+    expect(relay.socket.destroyed).toBe(true); expect(got).not.toHaveBeenCalled(); await session!.stop();
+  });
+
   it('killSystemAudioNow (app thoát) tắt mọi helper đang chạy', async () => {
-    const a = await startTap(FAKE, () => {});
-    const b = await startTap(FAKE, () => {});
+    const a = await tap(FAKE);
+    const b = await tap(FAKE);
     expect(a.result.ok && b.result.ok).toBe(true);
     killSystemAudioNow();
     for (const pid of pids()) await waitFor(() => !alive(pid));
@@ -192,7 +223,7 @@ describe('startTap', () => {
 });
 
 describe('IPC tawny:sysaudio-*', () => {
-  const sender = () => ({ id: 1, isDestroyed: () => false, once: vi.fn(), postMessage: vi.fn() });
+  const sender = () => ({ id: 1, isDestroyed: () => false, once: vi.fn(), postMessage: vi.fn(), send: vi.fn() });
   const event = (url: string, s = sender()) => ({ senderFrame: { url }, sender: s });
   beforeAll(() => { setupSystemAudio(url => url.startsWith('app://tawny')); });
 
@@ -214,7 +245,7 @@ describe('IPC tawny:sysaudio-*', () => {
     vi.stubEnv('TAWNY_HELPER', FAKE);
     const s = sender();
     expect(await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', s))).toEqual({ ok: true, sampleRate: 48000 });
-    expect(s.postMessage).toHaveBeenCalledWith('tawny:sysaudio-port', { sampleRate: 48000 }, [expect.anything()]);
+    expect(s.postMessage).toHaveBeenCalledWith('tawny:sysaudio-port', { sampleRate: 48000, key: expect.any(Number) }, [expect.anything()]);
     const [pid] = pids();
     expect(alive(pid)).toBe(true);
     await ipc.handlers.get('tawny:sysaudio-stop')!(event('app://tawny/index.html', s));
@@ -230,6 +261,25 @@ describe('IPC tawny:sysaudio-*', () => {
     await ipc.handlers.get('tawny:sysaudio-stop')!(event('app://tawny/index.html', s));
     await waitFor(() => res !== null && !alive(pid));
     await p; expect(res).toEqual({ ok: false, kind: 'nodata' });
+  });
+
+  it('relay không mở được: error, không chạy helper', async () => {
+    vi.stubEnv('TAWNY_HELPER', FAKE); relays.fail = true;
+    expect(await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html'))).toEqual({ ok: false, kind: 'error' }); expect(pids()).toEqual([]);
+  });
+
+  it('dừng trong lúc relay đang mở: không chạy helper', async () => {
+    vi.stubEnv('TAWNY_HELPER', FAKE); const s = sender();
+    const p = ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', s));
+    // IPC dừng tới ở một tin sau, khi start đã bắt đầu mở relay
+    await new Promise<void>(r => process.nextTick(r)); await ipc.handlers.get('tawny:sysaudio-stop')!(event('app://tawny/index.html', s));
+    expect(await p).toEqual({ ok: false, kind: 'nodata' }); expect(pids()).toEqual([]); expect(s.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('helper dừng giữa chừng: báo trang đúng một lần, kèm key của phiên', async () => {
+    vi.stubEnv('TAWNY_HELPER', FAKE); vi.stubEnv('FAKE_HELPER_MODE', 'die-after-2s'); const s = sender();
+    await ipc.handlers.get('tawny:sysaudio-start')!(event('app://tawny/index.html', s));
+    await waitFor(() => s.send.mock.calls.length > 0, 4000); expect(s.send.mock.calls).toEqual([['tawny:sysaudio-ended', s.postMessage.mock.calls[0]![1].key]]);
   });
 
   it('start lần nữa thì dừng helper cũ, chỉ còn một helper', async () => {

@@ -1,7 +1,14 @@
 /* =====================================================================
    AudioWorklet phát âm thanh của máy (PCM float32 mono từ tawny-helper) vào đồ thị âm thanh.
    Nạp bằng `?worker&url` (src/recording/sysaudio.ts) để Vite biên dịch TypeScript khi build.
+   PCM tới thẳng từ tiến trình pcm-relay (electron/pcm-relay.ts), không qua luồng chính của trang.
    ===================================================================== */
+
+/** Mẫu nhỏ hơn mức này là im lặng (-46 dB) */
+const QUIET = 0.005;
+const QUIET_BLOCK = 128;
+/** Đang trễ thì phát nhanh hơn chừng này lần: trễ 1,5 giây mà nguồn có tiếng liên tục thì khớp lại sau khoảng 30 giây, lời vẫn nghe rõ */
+const CATCH_UP = 1.05;
 
 /** Ring buffer mẫu float32. Đầy thì bỏ mẫu cũ nhất; thiếu dữ liệu thì phần còn lại của khung ra im lặng. */
 export class SampleRing {
@@ -18,6 +25,14 @@ export class SampleRing {
   }
   /** Bỏ `count` mẫu cũ nhất */
   drop(count: number) { const k = Math.min(this.n, Math.max(0, Math.floor(count))); this.r = (this.r + k) % this.buf.length; this.n -= k; }
+  /** Bỏ các khối im lặng ở đầu cho tới khi chỉ còn `keep` mẫu. Gặp tiếng thì dừng: không bao giờ bỏ tiếng. */
+  dropQuiet(keep: number) {
+    const cap = this.buf.length;
+    while (this.n - QUIET_BLOCK >= keep) {
+      for (let i = 0; i < QUIET_BLOCK; i++) if (Math.abs(this.buf[(this.r + i) % cap]) > QUIET) return;
+      this.drop(QUIET_BLOCK);
+    }
+  }
   /** Đổ mẫu vào `out`; `step` = tần số nguồn / tần số context (khác 1 thì nội suy tuyến tính). Trả số mẫu có dữ liệu thật. */
   pull(out: Float32Array, step = 1) {
     const cap = this.buf.length; let i = 0;
@@ -38,30 +53,57 @@ export class SampleRing {
   }
 }
 
-/** Tuỳ chọn của processor: nguồn gửi mẩu ~100 ms nên giữ trễ trong khoảng [low, high] giây, chứa tối đa ~1 giây. */
-export interface SysAudioWorkletOptions { sourceRate: number; contextRate: number; seconds?: number; low?: number; high?: number }
+/** Hàng chờ giữa helper và đồ thị âm thanh. Thiếu mẫu thì ra im lặng, nên file ghi luôn đúng độ dài.
+    Dồn quá `high` giây là đang trễ. Trước khi ghi (chưa gọi live): bỏ phần cũ, còn `low`. Đó là tiếng trong lúc đếm ngược.
+    Đang ghi: không bỏ tiếng. Mẩu tới trễ vẫn được phát; để khớp lại với micro thì bỏ mẫu im lặng và phát nhanh hơn một chút (CATCH_UP). Chứa tối đa `seconds` giây; quá mức đó thì
+    phần cũ nhất mất, và khoảng đó trong file đã là im lặng đúng độ dài. Mọi số tính bằng giây. */
+export class SysAudioQueue {
+  readonly ring: SampleRing; private since = Infinity; private behind = false;
+  private low: number; private high: number;
+  constructor(rate: number, { seconds = 5, low = 0.15, high = 0.5 } = {}) {
+    this.ring = new SampleRing(rate * seconds); this.low = Math.round(rate * low); this.high = Math.round(rate * high);
+  }
+  /** Bắt đầu ghi, hay ghi tiếp sau khi tạm dừng. now: giờ hệ thống, cùng đồng hồ với `at` của từng mẩu */
+  live(now: number) { this.since = now; if (this.ring.size > this.low) this.ring.drop(this.ring.size - this.low); }
+  push(pcm: Float32Array, at: number) {
+    this.ring.push(pcm);
+    // Mẩu đọc được trước khi ghi mà giờ mới tới đây cũng là phần dồn
+    if (at < this.since && this.ring.size > this.high) this.ring.drop(this.ring.size - this.low);
+  }
+  pull(out: Float32Array, step = 1) {
+    if (this.since !== Infinity) {
+      if (this.ring.size > this.high) this.behind = true;
+      if (this.behind) this.ring.dropQuiet(this.low);
+      if (this.ring.size < this.low + QUIET_BLOCK) this.behind = false;
+    }
+    this.ring.pull(out, this.behind ? step * CATCH_UP : step);
+  }
+}
+
+/** Tuỳ chọn của processor */
+export interface SysAudioWorkletOptions { sourceRate: number; contextRate: number }
 export const SYSAUDIO_WORKLET = 'tawny-sysaudio';
 
 const scope = globalThis as any;
 if (typeof scope.registerProcessor === 'function' && typeof scope.AudioWorkletProcessor === 'function') {
   class SysAudioProcessor extends scope.AudioWorkletProcessor {
-    private ring: SampleRing; private step: number; private low: number; private high: number; private done = false;
+    private queue: SysAudioQueue; private step: number; private pcm: MessagePort | null = null; private done = false;
     constructor(opts: { processorOptions: SysAudioWorkletOptions }) {
       super();
       const o = opts.processorOptions;
-      this.ring = new SampleRing(o.sourceRate * (o.seconds ?? 1));
+      this.queue = new SysAudioQueue(o.sourceRate);
       this.step = o.sourceRate / o.contextRate;
-      this.low = Math.round(o.sourceRate * (o.low ?? 0.15)); this.high = Math.round(o.sourceRate * (o.high ?? 0.5));
       (this as any).port.onmessage = (e: MessageEvent) => {
-        if (e.data === 'stop') { this.done = true; return; }
-        if (e.data instanceof ArrayBuffer) this.ring.push(new Float32Array(e.data));
+        if (e.data === 'stop') { this.done = true; this.pcm?.close(); this.pcm = null; return; }
+        if (e.data === 'live') { this.queue.live(Date.now()); return; }
+        if (!e.data.pcm) return;
+        this.pcm = e.data.pcm as MessagePort;
+        this.pcm.onmessage = m => this.queue.push(new Float32Array(m.data.pcm), m.data.at);
       };
     }
     process(_in: Float32Array[][], outputs: Float32Array[][]) {
-      // Dữ liệu dồn lại (ví dụ trong lúc đếm ngược) thì bỏ phần cũ để âm thanh máy không trễ so với micro
-      if (this.ring.size > this.high) this.ring.drop(this.ring.size - this.low);
       const out = outputs[0] && outputs[0][0];
-      if (out) this.ring.pull(out, this.step);
+      if (out) this.queue.pull(out, this.step);
       return !this.done;
     }
   }

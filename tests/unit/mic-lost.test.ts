@@ -1,4 +1,5 @@
 import { freezeTime, mem, mountApp, modalTitle, toasts } from './helpers/env';
+import { fakeSysPort, type FakeSysPort } from './helpers/sysaudio';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAudioContext, FakeMediaRecorder, fakeStream, installMedia, type FakeStream, type MediaEnv } from './helpers/media';
 import { privCfg } from '../../src/config/privacy';
@@ -10,7 +11,7 @@ import { det, meet, onDeviceChange } from '../../src/detect';
 import { comp, companionDone, FRONT_MS, setFront, trayCompanion } from '../../src/detect/companion';
 import { onClick } from '../../src/events/click';
 import { closeModal } from '../../src/overlays/modal';
-import type { PopupAction, PopupView, SysAudioMessage, SysAudioProbe } from '../../src/platform/bridge';
+import type { PopupAction, PopupView, SysAudioProbe } from '../../src/platform/bridge';
 import { media, recStart, recStop, recTogglePause } from '../../src/recording/capture';
 import { listMics, micDevice, perm } from '../../src/recording/devices';
 import { sysProbe } from '../../src/recording/sys-perm';
@@ -45,8 +46,9 @@ const tick = (ms = 20) => vi.advanceTimersByTimeAsync(ms);
 const GRANTED: SysAudioProbe = { ok: true, permission: 'granted' }; const PROMPT: SysAudioProbe = { ok: true, permission: 'prompt' };
 
 /** Tin helper gửi trước khi đồ thị âm thanh nghe port: nằm chờ ở port */
-let queued: SysAudioMessage[] = [];
-let env: MediaEnv; let api: any; let emit: (m: SysAudioMessage) => void; let probe: SysAudioProbe;
+/** Helper dừng trước khi trang đăng ký nhận tin */
+let early = false;
+let env: MediaEnv; let api: any; let port: FakeSysPort; let probe: SysAudioProbe;
 let view: PopupView | null = null; let act: (a: PopupAction) => void = () => {};
 const bar = () => (view?.kind === 'bar' ? view : null); const after = () => (view?.kind === 'after' ? view : null);
 const gone = () => $('#view [data-mic-gone]');
@@ -72,9 +74,9 @@ beforeEach(async () => {
   vi.stubGlobal('AudioContext', Ctx); vi.stubGlobal('AudioWorkletNode', Worklet);
   api = {
     probe: vi.fn(async () => probe), stop: vi.fn(async () => {}),
-    start: vi.fn(async (onPort: any) => { onPort({ sampleRate: 48000, onMessage: (f: any) => { emit = f; queued.splice(0).forEach(f); }, close: vi.fn() }); return { ok: true, sampleRate: 48000 }; }),
+    start: vi.fn(async (onPort: any) => { port = fakeSysPort(); const on = port.onEnded; port.onEnded = f => { if (early) port.end(); on(f); }; onPort(port); return { ok: true, sampleRate: 48000 }; }),
   };
-  view = null; queued = [];
+  view = null; early = false;
   (window as any).tawny = { platform: 'darwin', askMicrophone: async () => true, whisper: null, openSysAudioSettings: vi.fn(async () => true), sysAudio: api, notify: vi.fn(),
     popup: { show: (v: PopupView) => { view = v; }, hide: () => { view = null; }, live() {}, lines() {}, notify() {}, openMain() {}, onAction: (cb: typeof act) => { act = cb; } } };
   await listMics(); perm.known = new Set(perm.devices.map((d: any) => d.deviceId));
@@ -143,7 +145,7 @@ describe('micro cắm lại', () => {
   });
   it('đã đóng thông báo rồi cắm lại: vẫn nối, nhãn chỉ ghi người khác mất', async () => { await record(); await unplug(); click('[data-action="mic-gone-close"]'); await plug(); expect(rec.micGone).toBe(''); expect($('#view [data-only-others]')).toBeNull(); });
   it('nối lại rồi mất lần nữa: báo lại; cắm lại lần nữa vẫn nối', async () => { await record(); await unplug(); await plug(); await unplug(); expect(rec).toMatchObject({ active: true, micGone: 'warn' }); await plug(); expect(rec.micGone).toBe(''); });
-  it('nối lại rồi âm thanh máy dừng: ghi tiếp micro như thường', async () => { await record(); await unplug(); await plug(); emit({ ended: true }); expect(rec).toMatchObject({ active: true, other: 'ended', micGone: '' }); });
+  it('nối lại rồi âm thanh máy dừng: ghi tiếp micro như thường', async () => { await record(); await unplug(); await plug(); port.end(); expect(rec).toMatchObject({ active: true, other: 'ended', micGone: '' }); });
   it('cắm micro khác: không chuyển sang, thông báo còn', async () => {
     await record(); await unplug(); const calls = env.getUserMedia.mock.calls.length; await plug('khac');
     expect(env.getUserMedia).toHaveBeenCalledTimes(calls); expect(rec.micGone).toBe('warn');
@@ -204,13 +206,13 @@ describe('không còn nguồn nào: dừng và nói lý do', () => {
     await tick(10 * 60_000); expect(after()).toMatchObject({ state: st });
   };
   it('mất micro rồi âm thanh của máy dừng: lưu, cửa sổ nổi nói mất cả hai, hộp ở cửa sổ chính cũng nói', async () => {
-    const n = await record(); await away(); await unplug(); await tick(5000); emit({ ended: true });
+    const n = await record(); await away(); await unplug(); await tick(5000); port.end();
     expect(modalTitle()).toBe('Recording stopped'); expect($('#modal-root')!.textContent).toContain('sound of the other people stopped'); await lostView(n, 'lost-both');
   });
   it('chỉ ghi micro: GA-20, cửa sổ nổi nói micro bị ngắt, không phải "đang viết"', async () => {
     recCfg().source = 'mic'; const n = await record(); await away(); await tick(5000); await unplug(); expect(modalTitle()).toBe('Microphone disconnected'); await lostView(n, 'lost-mic');
   });
-  it('âm thanh của máy đã dừng từ trước (ended): như chỉ ghi micro', async () => { const n = await record(); await away(); emit({ ended: true }); await unplug(); await lostView(n, 'lost-mic'); });
+  it('âm thanh của máy đã dừng từ trước (ended): như chỉ ghi micro', async () => { const n = await record(); await away(); port.end(); await unplug(); await lostView(n, 'lost-mic'); });
   it('chưa nghe thấy người khác lần nào (wait): dừng; vừa có tiếng mà chưa tới lần đo thì ghi tiếp', async () => {
     probe = PROMPT; recCfg().sysAskedOn = '2026-10-02'; const n = await record(); expect(rec.other).toBe('wait'); await away(); await unplug(); await lostView(n, 'lost-mic');
     act('later'); await plug(); setFront('front'); await record(); expect(rec.other).toBe('wait'); Worklet.last!.sound.level = 0.1; await unplug(); expect(rec).toMatchObject({ active: true, other: 'on', micGone: 'warn' });
@@ -253,7 +255,7 @@ describe('mất micro trong lúc chuẩn bị và đếm ngược', () => {
     expect(rec.active).toBe(false); expect(modalTitle()).toBe('No microphone found'); expect(FakeMediaRecorder.instances.slice(recorders).every(r => r.state === 'inactive')).toBe(true); expect(media.ctx).toBeNull(); expect(media.stream).toBeNull();
   });
   it('mất cả micro và âm thanh của máy: không bắt đầu ghi, helper được trả', async () => {
-    const { done } = await begin(); queued.push({ ended: true }); await unplug('usb', mic()); await done(); expect(rec.active).toBe(false); expect(modalTitle()).toBe('No microphone found'); expect(api.stop).toHaveBeenCalledTimes(1);
+    const { done } = await begin(); early = true; await unplug('usb', mic()); await done(); expect(rec.active).toBe(false); expect(modalTitle()).toBe('No microphone found'); expect(api.stop).toHaveBeenCalledTimes(1);
   });
 });
 

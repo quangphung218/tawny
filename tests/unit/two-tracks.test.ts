@@ -9,7 +9,8 @@ import { fresh } from '../../src/data/store';
 import { meet } from '../../src/detect';
 import { onClick } from '../../src/events/click';
 import { closeModal } from '../../src/overlays/modal';
-import type { SysAudioMessage, SysAudioProbe } from '../../src/platform/bridge';
+import { fakeSysPort, type FakeSysPort } from './helpers/sysaudio';
+import type { SysAudioProbe } from '../../src/platform/bridge';
 import { media, recStart, recStop, recTogglePause } from '../../src/recording/capture';
 import { listMics } from '../../src/recording/devices';
 import { OTHER_QUIET_MS, OTHER_RMS, otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep } from '../../src/recording/other-silence';
@@ -63,13 +64,13 @@ const click = (sel: string) => { const b = $(sel); expect(b, sel).not.toBeNull()
 const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 const GRANTED: SysAudioProbe = { ok: true, permission: 'granted' }; const PROMPT: SysAudioProbe = { ok: true, permission: 'prompt' }; const DENIED: SysAudioProbe = { ok: false, kind: 'permission' };
 
-let env: MediaEnv; let api: any; let emit: (m: SysAudioMessage) => void; let perm: SysAudioProbe;
+let env: MediaEnv; let api: any; let port: FakeSysPort; let perm: SysAudioProbe;
 function desktop(platform = 'darwin') {
   api = {
     probe: vi.fn(async () => perm),
     start: vi.fn(async (onPort: any) => {
       if ('kind' in perm) return { ok: false, kind: perm.kind };
-      onPort({ sampleRate: 48000, onMessage: (f: any) => { emit = f; }, close: vi.fn() });
+      port = fakeSysPort(); onPort(port);
       return { ok: true, sampleRate: 48000 };
     }),
     stop: vi.fn(async () => {}),
@@ -162,7 +163,7 @@ describe('có quyền: hai thanh mức âm', () => {
 
   it('helper dừng giữa chừng: "Only your voice" tới hết bản ghi, vẫn ghi, giữ 2 kênh đã có, không ghi micOnly', async () => {
     const n = await record(); await tick(3000);
-    emit({ ended: true });
+    port.end();
     expect(rec.other).toBe('ended'); expect(solo()).toBe('Only your voice is recorded'); expect(chips()).toEqual(['You']);
     expect(FakeMediaRecorder.instances.at(-1)!.state).toBe('recording');
     await tick(90_000); expect(solo()).toBe('Only your voice is recorded'); expect($('[data-other-warn]')).toBeNull();
@@ -297,8 +298,7 @@ describe('helper không thu được, helper mất trước khi ghi, trộn lỗ
   });
   it('helper dừng lúc đang đếm ngược: bản ghi báo chỉ giọng bạn từ đầu', async () => {
     recCfg().countdown = true;
-    const onMessage = (f: any) => { f({ ended: true }); };
-    api.start.mockImplementation(async (onPort: any) => { onPort({ sampleRate: 48000, onMessage, close: vi.fn() }); return { ok: true, sampleRate: 48000 }; });
+    api.start.mockImplementation(async (onPort: any) => { port = fakeSysPort(); port.end(); onPort(port); return { ok: true, sampleRate: 48000 }; });
     const n = await record(); await tick(4000);
     expect(rec.active).toBe(true); expect(rec.other).toBe('off'); expect(solo()).toBe('Only your voice is recorded');
     recStop('user', { silentReview: true }); await tick(10); expect(n.audio.micOnly).toBe(true);
