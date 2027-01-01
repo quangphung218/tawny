@@ -75,8 +75,11 @@ describe('tawny:share-pdf', () => {
   });
   it('cửa sổ chính đóng khi đang in: cửa sổ in đóng ngay, không chờ hết hạn', async () => {
     h.print = () => new Promise(() => {});
-    const r = call('<p>'); await Promise.resolve(); closeSharePdf();
+    // Báo trước khi huỷ: quit.log ghi đúng bước khi Chromium đứng lúc huỷ cửa sổ (#137)
+    const before: boolean[] = [];
+    const r = call('<p>'); await Promise.resolve(); closeSharePdf(() => { before.push(h.wins[0].destroyed); });
     await expect(r).rejects.toThrow('PDF window closed');
+    expect(before).toEqual([false]);
     expect(h.wins.map(w => w.destroyed)).toEqual([true]);
   });
 });

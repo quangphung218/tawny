@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { launchApp, readStore, STORE_KEY, removeTempDir, relaunchApp, todayAt, waitBooted } from './launch';
+import { chromiumStall, launchApp, readStore, STORE_KEY, removeTempDir, relaunchApp, todayAt, waitBooted } from './launch';
 import { reloadMain, timersSet, waitingTimers, watchTimers } from './main-process';
 
 /* #137: thoát app luôn xong trong hạn chót (electron/main.ts QUIT_LIMIT_MS, electron/window-life.ts createQuitDeadline).
@@ -12,6 +12,8 @@ import { reloadMain, timersSet, waitingTimers, watchTimers } from './main-proces
    (helper, whisper-server, tách người nói được tắt ở đó). */
 const LIMIT_MS = 10_000;
 const quitLog = (userData: string) => path.join(userData, 'logs', 'quit.log');
+/** Bước chỉ có khi JavaScript của app chặn luồng chính lúc đóng cửa sổ. GPU process dừng thì app có thể đứng ở nhiều bước khác, kể cả beforeunload khi máy bận */
+const APP_LISTENER = /at: main window closed; main thread blocked/;
 const RESCUE = 'storage-rescue.json';
 
 /** app.close() trong hạn chót + 5 giây; quá thì kill để test báo đỏ thay vì treo */
@@ -203,7 +205,10 @@ test('GPU process không trả lời: ⌘Q vẫn thoát trong 15 giây, có quit
     await stopGpu(run.app);
     const r = await closeWithin(run.app);
     expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
-    expect(readFileSync(quitLog(userData), 'utf8')).toMatch(/quit stalled \d+ ms at: .+; main thread blocked, killing the app/);
+    // Đứng trong Chromium: mọi spec khác coi lần thoát này là cảnh báo, không phải lỗi của app
+    const stalled = readFileSync(quitLog(userData), 'utf8');
+    expect(stalled).toMatch(/quit stalled \d+ ms at: .+; main thread blocked, killing the app/);
+    expect(stalled).not.toMatch(APP_LISTENER);
     await expect.poll(() => procs().filter(p => pids.includes(p.pid))).toEqual([]);
     await expect.poll(() => guards(userData)).toBe(0);
     rmSync(quitLog(userData));
@@ -251,7 +256,9 @@ test('GPU process không trả lời khi có cửa sổ nổi: cửa sổ chính
     await run.app.evaluate(() => { (globalThis as any).__answer = 1; });
     const r = await closeWithin(run.app);
     expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
-    expect(readFileSync(quitLog(userData), 'utf8')).toMatch(/main thread blocked, killing the app/);
+    const stalled = readFileSync(quitLog(userData), 'utf8');
+    expect(stalled).toMatch(/main thread blocked, killing the app/);
+    expect(stalled).not.toMatch(APP_LISTENER);
     const b = await relaunchApp(userData);
     expect(await firstTitle(b.page)).toBe('Gõ khi có cửa sổ nổi');
     expect((await closeWithin(b.app)).ok).toBe(true);
@@ -284,6 +291,39 @@ test('luồng chính đứng sau khi mọi cửa sổ đã đóng: vẫn thoát 
     expect(readFileSync(quitLog(run.userData), 'utf8')).toMatch(/at: Chromium shutdown \(after quit\); main thread blocked/);
     await expect.poll(() => procs().filter(p => pids.includes(p.pid))).toEqual([]);
   } finally { removeTempDir(run.userData); }
+});
+
+/* Agent chạy ở nhóm tiến trình riêng (electron/child-groups.ts). Agent ở đây không in gì: agent in stdout đều đặn tự thoát khi pipe đóng, nên test vẫn xanh
+   khi script buộc thoát không dừng nó. */
+test('agent im lặng đang chạy, luồng chính đứng trong listener closed của app: thoát trong 15 giây, agent cũng dừng', async () => {
+  test.setTimeout(90_000);
+  const run = await launchApp(); let agent = 0;
+  const alive = () => procs().filter(p => p.pid === agent && p.command.includes('sleep 300'));
+  try {
+    const work = path.join(run.userData, 'agent-work'), cli = path.join(work, 'quiet-agent'), pidFile = path.join(work, 'pid');
+    mkdirSync(work);
+    writeFileSync(cli, `#!/bin/sh\n[ "$1" = --version ] && exit 0\necho $$ > '${pidFile}'\nexec sleep 300\n`, { mode: 0o755 });
+    await run.app.evaluate(({ dialog }, dir) => {
+      dialog.showMessageBox = (async () => ({ response: 1, checkboxChecked: false })) as typeof dialog.showMessageBox;
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog;
+    }, work);
+    await run.page.evaluate(async template => {
+      const { agents } = (window as any).tawny;
+      const { id } = await agents.save({ name: 'Quiet', template }); await agents.warn();
+      void agents.run(1, { agent: id, cwd: await agents.pickDir(), prompt: 'x' }, () => {});
+    }, `'${cli}' {prompt}`);
+    await expect.poll(() => { agent = existsSync(pidFile) ? Number(readFileSync(pidFile, 'utf8')) : 0; return alive().length; }).toBe(1);
+    await run.app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.on('closed', () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120_000); });
+    });
+    const r = await closeWithin(run.app);
+    expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
+    await expect.poll(alive).toEqual([]);
+    // Đứng trong JavaScript của app: noForcedQuit (launch.ts) không bỏ qua
+    const log = readFileSync(quitLog(run.userData), 'utf8');
+    expect(log).toMatch(/at: main window closed; main thread blocked/);
+    expect(chromiumStall(log)).toBeNull();
+  } finally { if (agent && alive().length) process.kill(agent, 'SIGKILL'); removeTempDir(run.userData); }
 });
 
 test('lần lưu cuối lâu hơn hạn chót (ổ đĩa rất chậm): ghi xong mới buộc thoát, ghi chú vừa gõ còn', async () => {

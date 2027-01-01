@@ -51,7 +51,7 @@ export async function htmlToPdf(html: string, limit = PDF_LIMIT_MS): Promise<Uin
   }
 }
 /** Cửa sổ chính đóng thì đóng luôn cửa sổ đang in: còn một cửa sổ thì Windows, Linux không báo window-all-closed và app chưa thoát */
-export function closeSharePdf() { for (const w of open) if (!w.isDestroyed()) w.destroy(); }
+export function closeSharePdf(destroying?: () => void) { for (const w of open) if (!w.isDestroyed()) { destroying?.(); w.destroy(); } }
 
 export function setupSharePdf(isAppUrl: (url: string) => boolean) {
   ipcMain.handle('tawny:share-pdf', (e, html: unknown) => {
