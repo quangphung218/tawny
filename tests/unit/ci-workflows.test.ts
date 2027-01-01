@@ -185,6 +185,12 @@ describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', ()
     expect(front.if).toBe("github.event_name == 'pull_request' && !cancelled()"); expect(front.env.E2E_GROUP).toBe('macos-front');
     expect(front.run).toContain(' --workers=1 ');
   });
+  it('binary của Electron có sẵn trước khi test chạy: hai worker cùng tải lần đầu thì một worker gặp bản cài dở', () => {
+    for (const j of ['e2e-electron', 'e2e-electron-macos']) {
+      const runs = ci.jobs[j].steps.map((s: any) => s.run || ''); const at = runs.findIndex((r: string) => r.includes('node node_modules/electron/install.js'));
+      expect(at, j).toBeGreaterThan(-1); expect(at, j).toBeLessThan(runs.findIndex((r: string) => /test:e2e/.test(r)));
+    }
+  });
   it('ci.yml bỏ qua @perf ở PR và main (release cần lượt main xanh), mọi job e2e dùng chung bộ lọc đó', () => {
     expect(ci.env.PERF_FILTER).toBe('--grep-invert=@perf');
     for (const j of ['e2e-web', 'e2e-electron', 'e2e-electron-macos']) for (const s of steps(j)) expect(s.run, j).toMatch(/ \$PERF_FILTER$/);

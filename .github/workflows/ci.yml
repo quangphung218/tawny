@@ -225,6 +225,8 @@ jobs:
           path: ~/Library/Caches/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
+      # The electron package downloads its binary on first use. Two workers that start at the same time find a half installed copy.
+      - run: node node_modules/electron/install.js
       - if: github.event_name != 'pull_request'
         run: npm run test:e2e:electron -- --retries=1 $PERF_FILTER
       # Pull requests run the MACOS list in two steps. The specs marked `front` need the main window in front of other apps, and an
