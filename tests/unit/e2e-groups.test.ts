@@ -1,0 +1,63 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import seconds from '../e2e/durations.json';
+import { DIR, linuxSpecs, MACOS, MACOS_GREP, planShards, shardMatch, specFiles } from '../e2e/groups';
+
+/* Chia spec e2e cho CI (tests/e2e/groups.ts): không spec nào bị bỏ sót hay chạy hai lần, và spec chỉ chạy được trên macOS không lọt
+   sang Linux, nơi test.skip làm nó im lặng. */
+const WEB = specFiles('web'); const ELECTRON = specFiles('electron');
+const read = (f: string) => readFileSync(path.join(DIR, f), 'utf8');
+/** Chuỗi Playwright đem so với grep */
+const line = (spec: string, title: string) => `chromium ${spec} ${title}`;
+const sum = (files: string[], s: Record<string, number>) => files.reduce((n, f) => n + (s[f] ?? 0), 0);
+
+describe('nhóm macOS', () => {
+  it('mỗi mục trỏ tới một spec có thật, một spec một mục, có lý do', () => {
+    expect(ELECTRON.length).toBeGreaterThan(50);
+    expect(MACOS.filter(m => !ELECTRON.includes(m.spec)).map(m => m.spec)).toEqual([]);
+    expect(new Set(MACOS.map(m => m.spec)).size).toBe(MACOS.length);
+    for (const m of MACOS) expect(m.reason.length, m.spec).toBeGreaterThan(20);
+  });
+  it('mỗi đoạn tên trong tests khớp đúng một test của spec đó (đổi tên test thì sửa groups.ts)', () => {
+    for (const m of MACOS) for (const t of m.tests || []) expect(read(m.spec).split(`test('${t}`).length - 1, `${m.spec}: ${t}`).toBe(1);
+  });
+  it('biểu thức grep: cả file khi không ghi tests; chỉ test được nêu khi có ghi; không khớp spec cùng đuôi tên', () => {
+    expect(MACOS_GREP.test(line('electron/two-tracks.spec.ts', 'bất kỳ'))).toBe(true);
+    expect(MACOS_GREP.test(line('electron/auto-shot.spec.ts', 'AS-01 bật từ menu'))).toBe(true);
+    expect(MACOS_GREP.test(line('electron/auto-shot.spec.ts', 'nhóm AS-01 bật từ menu'))).toBe(true);
+    expect(MACOS_GREP.test(line('electron/auto-shot.spec.ts', 'AS-02 bật ở Cài đặt'))).toBe(false);
+    expect(MACOS_GREP.test(line('electron/smoke.spec.ts', 'AS-01 '))).toBe(false);
+    expect(MACOS_GREP.test(line('recording/mic-silence.spec.ts', 'x'))).toBe(false);
+  });
+  it('spec Electron có test.skip ngoài macOS (hay theo bảng nền tảng) đều nằm trong danh sách: trên Linux không test nào bỏ qua im lặng', () => {
+    const skips = ELECTRON.filter(f => /test\.skip\([^\n]*process\.platform(?! === 'win32')/.test(read(f)));
+    expect(skips.length).toBeGreaterThan(10);
+    expect(skips.filter(f => !MACOS.some(m => m.spec === f))).toEqual([]);
+  });
+});
+
+describe('shard', () => {
+  for (const [name, files, s, total] of [['web', WEB, seconds.web, 3], ['electron Linux', linuxSpecs(), seconds.electron, 3]] as const) {
+    it(`${name}: mỗi spec ở đúng một shard; shard dài nhất dưới 1,5 lần shard ngắn nhất theo số đo`, () => {
+      const plan = planShards([...files], s, total);
+      expect(plan.flat().sort()).toEqual([...files]);
+      const t = plan.map(p => sum(p, s));
+      expect(Math.max(...t) / Math.min(...t), t.join(' / ')).toBeLessThan(1.5);
+    });
+  }
+  it('durations.json chỉ có spec còn tồn tại', () => {
+    expect(Object.keys(seconds.web).filter(f => !WEB.includes(f))).toEqual([]);
+    expect(Object.keys(seconds.electron).filter(f => !ELECTRON.includes(f))).toEqual([]);
+  });
+  it('spec chưa có số đo vẫn được chia, tính bằng trung bình', () => {
+    expect(planShards(['a', 'b', 'new'], { a: 10, b: 10 }, 3).map(x => x.length)).toEqual([1, 1, 1]);
+    expect(planShards(['new'], {}, 1)).toEqual([['new']]);
+  });
+  it('E2E_SHARD sai hay shard rỗng thì báo lỗi, không chạy cả bộ', () => {
+    expect(shardMatch(['a', 'b'], {}, '')).toEqual(['**/tests/e2e/a', '**/tests/e2e/b']);
+    for (const bad of ['0/3', '4/3', '1', 'x/3', '1/0']) expect(() => shardMatch(['a'], {}, bad), bad).toThrow(/E2E_SHARD/);
+    expect(() => shardMatch(['a'], {}, '2/2')).toThrow(/no spec/);
+  });
+});

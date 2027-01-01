@@ -183,9 +183,11 @@ jobs:
       - name: Display, window manager, keyring and notifications for Electron
         timeout-minutes: 10
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox dbus gnome-keyring dunst
-      # Ubuntu 24.04 blocks the user namespaces of the Chromium sandbox; the setuid helper of Electron works without them
+      # Ubuntu 24.04 blocks the user namespaces of the Chromium sandbox; the setuid helper of Electron works without them.
+      # The electron package downloads its binary on first use, so install.js comes first.
       - name: Chromium sandbox
         run: |
+          node node_modules/electron/install.js
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - run: bash scripts/e2e-linux.sh npm run test:e2e:electron -- --workers=2 --retries=1 $PERF_FILTER

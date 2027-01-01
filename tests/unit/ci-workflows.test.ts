@@ -135,10 +135,12 @@ describe('#241: Dependabot', () => {
   });
 });
 
-describe('#247: e2e-electron chạy mọi PR trừ PR chỉ đổi docs', () => {
-  it('e2e-electron dùng cùng điều kiện với e2e-web; không còn bộ lọc electron', () => {
-    expect(ci.jobs['e2e-electron'].needs).toBe('changes');
-    expect(ci.jobs['e2e-electron'].if).toBe(ci.jobs['e2e-web'].if);
+describe('#247: spec Electron chạy mọi PR trừ PR chỉ đổi docs', () => {
+  it('e2e-electron và e2e-electron-macos dùng cùng điều kiện với e2e-web; không còn bộ lọc electron', () => {
+    for (const j of ['e2e-electron', 'e2e-electron-macos']) {
+      expect(ci.jobs[j].needs, j).toBe('changes');
+      expect(ci.jobs[j].if, j).toBe(ci.jobs['e2e-web'].if);
+    }
     expect(ci.jobs['e2e-web'].if).toBe("needs.changes.outputs.e2e == 'true'");
     expect(Object.keys(ci.jobs.changes.outputs).sort()).toEqual(['e2e', 'package']);
     expect(ci.jobs.changes.steps.map((s: any) => s.id).filter(Boolean)).toEqual(['code', 'spec', 'package']);
@@ -152,6 +154,75 @@ describe('#247: e2e-electron chạy mọi PR trừ PR chỉ đổi docs', () => 
     expect((yaml.load(code.with.filters) as any).code).toEqual(['**', '!docs/**', '!**/*.md']);
     const spec = ci.jobs.changes.steps.find((s: any) => s.id === 'spec');
     expect((yaml.load(spec.with.filters) as any).spec).toEqual(['docs/spec/**']);
+  });
+});
+
+describe('CI của PR không chờ máy macOS, main vẫn chạy đủ bộ', () => {
+  const step = (job: string) => ci.jobs[job].steps.find((s: any) => /test:e2e/.test(s.run || ''));
+  it('tên các check bắt buộc của ruleset main giữ nguyên', () => {
+    expect(Object.keys(ci.jobs)).toEqual(expect.arrayContaining(['check', 'secrets']));
+    for (const j of ['check', 'secrets']) expect(ci.jobs[j].name, j).toBeUndefined();
+    expect(ci.jobs['e2e-web'].name).toBe('e2e-web (${{ matrix.shard }}/3)');
+    expect(ci.jobs['e2e-web'].strategy.matrix.shard).toEqual([1, 2, 3]);
+  });
+  it('e2e-web và e2e-electron chạy Linux; số shard trong E2E_SHARD bằng số shard của ma trận', () => {
+    for (const j of ['e2e-web', 'e2e-electron']) {
+      expect(ci.jobs[j]['runs-on'], j).toMatch(/^ubuntu-/);
+      expect(step(j).env.E2E_SHARD, j).toBe(`\${{ matrix.shard }}/${ci.jobs[j].strategy.matrix.shard.length}`);
+    }
+    expect(step('e2e-electron').env.E2E_GROUP).toBe('linux');
+    expect(step('e2e-electron').run).toContain('scripts/e2e-linux.sh');
+  });
+  it('một job macOS: PR chỉ chạy nhóm macos, push main chạy đủ bộ', () => {
+    const job = ci.jobs['e2e-electron-macos'];
+    expect(job['runs-on']).toMatch(/^macos-/);
+    expect(job.strategy).toBeUndefined();
+    expect(step('e2e-electron-macos').env).toEqual({ E2E_GROUP: "${{ github.event_name == 'pull_request' && 'macos' || 'all' }}" });
+  });
+  it('chỉ PR bỏ qua @perf, và mọi job e2e dùng chung bộ lọc đó', () => {
+    expect(ci.env.PERF_FILTER).toBe("${{ github.event_name == 'pull_request' && '--grep-invert=@perf' || '' }}");
+    for (const j of ['e2e-web', 'e2e-electron', 'e2e-electron-macos']) expect(step(j).run, j).toMatch(/ \$PERF_FILTER$/);
+  });
+});
+
+describe('perf.yml: test @perf chạy hằng đêm và khi có tag release, đỏ thì có issue', () => {
+  const perf = parsed['perf.yml'];
+  it('lịch hằng đêm và tag v*; chạy đúng tag @perf', () => {
+    expect(perf.on.schedule).toHaveLength(1);
+    expect(perf.on.push).toEqual({ tags: ['v*'] });
+    expect(perf.jobs.perf.steps.map((s: any) => s.run || '').join('\n')).toContain('--grep=@perf');
+  });
+  it('có ít nhất một test gắn @perf', () => {
+    const dir = path.join(ROOT, 'tests/e2e');
+    const specs = readdirSync(dir, { recursive: true }).map(String).filter(f => f.endsWith('.spec.ts') && !f.startsWith('qa'));
+    expect(specs.filter(f => /@perf\b/.test(readFileSync(path.join(dir, f), 'utf8'))).length).toBeGreaterThan(0);
+  });
+  it('chỉ job report có quyền ghi, chỉ ghi issue, và job đó không checkout hay chạy mã của repo', () => {
+    expect(perf.permissions).toEqual({});
+    expect(perf.jobs.perf.permissions).toEqual({ contents: 'read' });
+    expect(perf.jobs.report.permissions).toEqual({ issues: 'write' });
+    expect(usesFromYaml({ jobs: { report: perf.jobs.report } })).toEqual([]);
+    expect(perf.jobs.report.needs).toBe('perf');
+    expect(perf.jobs.report.if).toBe('always()');
+  });
+
+  /* Chạy đúng script của bước với một `gh` giả: trả số issue đang mở cho lệnh list, ghi lại các lệnh khác. */
+  const run = (result: string, open: string) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'tawny-perf-'));
+    try {
+      writeFileSync(path.join(dir, 'gh'), '#!/bin/bash\nif [ "$2" = list ]; then echo "$FAKE_OPEN"; else echo "$2 $3" >> "$FAKE_LOG"; fi\n');
+      chmodSync(path.join(dir, 'gh'), 0o755); writeFileSync(path.join(dir, 'log'), '');
+      const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', perf.jobs.report.steps[0].run], {
+        encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, FAKE_LOG: path.join(dir, 'log'), FAKE_OPEN: open, RESULT: result, TITLE: 't', RUN_URL: 'u',
+          GITHUB_REPOSITORY: 'o/r', GITHUB_REF_NAME: 'main', GITHUB_SHA: 'a' } });
+      expect(r.status, r.stderr).toBe(0);
+      return readFileSync(path.join(dir, 'log'), 'utf8').trim();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  it('đỏ, bị huỷ hay không có máy: mở issue, đã có issue thì thêm bình luận; xanh thì đóng', () => {
+    for (const r of ['failure', 'cancelled', 'skipped']) { expect(run(r, ''), r).toBe('create --repo'); expect(run(r, '7'), r).toBe('comment 7'); }
+    expect(run('success', '7')).toBe('close 7');
+    expect(run('success', '')).toBe('');
   });
 });
 
