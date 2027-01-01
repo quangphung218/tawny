@@ -73,6 +73,8 @@ function askReplace(n, then) {
 }
 
 /* ---------- Cấu hình ghi âm ---------- */
+/** Lưu file lâu hơn chừng này thì giao diện báo đang lưu */
+const SAVING_MS = 300;
 export const QUALITY = {
   eco: { get label() { return t('recording.quality.eco'); }, bps: 32000, get hint() { return t('recording.quality.ecoHint'); }, get size() { return t('recording.quality.ecoSize'); } },
   standard: { get label() { return t('recording.quality.standard'); }, bps: 64000, get hint() { return t('recording.quality.standardHint'); }, get size() { return t('recording.quality.standardSize'); } },
@@ -660,8 +662,7 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
     const done = () => saveStopped().finally(() => { savingDone(); if (media.stopping === stopping) media.stopping = null; settle(); });
     // Recorder đã tự dừng (micro bị rút, lỗi encoder) thì không còn sự kiện stop: lưu ngay các chunk đã có
     const end = () => { if (recorder.state === 'inactive') { recorder.onstop = null; done(); } else { recorder.onstop = done; recorder.stop(); } };
-    if (drained) void drained.then(end); else end();
-    // Vẽ ngay: giao diện báo đang lưu, không đợi file lưu xong
-    render();
+    // Chờ phát nốt: vẽ ngay, giao diện báo đang lưu. Không chờ thì thường lưu xong ngay, và chuyển động dừng ghi (strip-motion.ts) cần lần vẽ đầu là màn cuối: chỉ vẽ khi lưu lâu
+    if (drained) { void drained.then(end); render(); } else { end(); setTimeout(() => { if (recSaving()) render(); }, SAVING_MS); }
   } else { stopSysAudio(media.sys); media.sys = null; if (mode === 'real') guardsOff(); else guardsPause(); finish(); }
 }

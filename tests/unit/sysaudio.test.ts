@@ -484,10 +484,11 @@ describe('startCapture desktop, nguồn Micro và âm thanh của máy', () => {
       it('mẩu lưu tạm lúc bấm dừng còn dấu chỉ có micro', async () => {
         const x = await late(); await vi.advanceTimersByTimeAsync(3000); rec.other = 'wait'; end(); await vi.advanceTimersByTimeAsync(0); expect(db.get('pending-meta')).toMatchObject({ micOnly: true }); x.say({ drained: true }); await vi.advanceTimersByTimeAsync(10);
       });
-      it('không trễ, file lưu chậm: nút Dừng hết ngay, khung Lời thoại báo đang lưu', async () => {
-        const { api } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true); const n = newNote(); await start(n); location.hash = '#/note/' + n.id; render(); let go!: () => void; const real = AudioDB.putDurable;
+      it('không trễ, file lưu chậm: sau 0,3 giây nút Dừng hết, khung Lời thoại báo đang lưu; lưu nhanh thì không vẽ xen màn đó', async () => {
+        const { api } = fakeApi({ ok: true, sampleRate: 48000 }); desktop(api); displayMedia(true); const n = newNote(); await start(n); location.hash = '#/note/' + n.id; await vi.advanceTimersByTimeAsync(10); /* hashchange của jsdom tự vẽ một lần */ let go!: () => void; const real = AudioDB.putDurable;
         vi.spyOn(AudioDB, 'putDurable').mockImplementationOnce(async (id: string, b: Blob) => { await new Promise<void>(r => { go = r; }); return real(id, b); });
-        expect(document.querySelector('[data-action="rec-stop"]')).toBeTruthy(); end(); expect(document.querySelector('[data-action="rec-stop"]')).toBeNull(); expect(document.querySelector('[data-rec-saving]')).toBeTruthy(); await vi.advanceTimersByTimeAsync(0);
+        expect(document.querySelector('[data-action="rec-stop"]')).toBeTruthy(); end(); await vi.advanceTimersByTimeAsync(250); expect(document.querySelector('[data-rec-saving]'), 'chuyển động dừng ghi cần lần vẽ đầu là màn cuối').toBeNull();
+        await vi.advanceTimersByTimeAsync(100); expect(document.querySelector('[data-action="rec-stop"]')).toBeNull(); expect(document.querySelector('[data-rec-saving]')).toBeTruthy();
         go(); await vi.advanceTimersByTimeAsync(10); expect(document.querySelector('[data-rec-saving]')).toBeNull(); expect(n.audio).toBeTruthy();
       });
       it('ghi chú đã nhận file khác: bản ghi sang ghi chú riêng, file kia còn nguyên', async () => {

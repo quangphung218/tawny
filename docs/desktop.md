@@ -1059,7 +1059,7 @@ File dài thêm đúng thời gian chờ. App không chờ khi xoá bản ghi v�
 
 Từ lúc bấm dừng tới lúc file đã lưu, ghi chú ở trạng thái đang lưu bản ghi. `recSaving(id)` trong `src/data/unsaved.ts` là nơi duy nhất trả lời câu này. Trong lúc đó:
 
-- Khung Lời thoại báo "Đang lưu bản ghi…". Nút Ghi âm và nút tải file không hiện.
+- Khung Lời thoại báo "Đang lưu bản ghi…". Nút Ghi âm và nút tải file không hiện. Khi tiếng không trễ, câu này chỉ hiện nếu sau 0,3 giây file vẫn chưa lưu xong.
 - Ghi chú không nhận file nhập, không ghi lại và không tóm tắt. App báo chờ vài giây.
 - Nếu người dùng thoát, hộp hỏi nói app đang lưu bản ghi. Nút Khởi động lại để cập nhật và nút khôi phục bản sao lưu cũng báo chờ.
 - Nếu ghi chú bị xoá, bản ghi vào ghi chú đó trong thùng rác và hộp Xem lại không mở.
