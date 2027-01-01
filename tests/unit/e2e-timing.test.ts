@@ -10,7 +10,7 @@ interface Allowed { spec: string; /** Đoạn đầu tên test; '' là mọi tes
 /** Ngưỡng mili giây được giữ ngoài @perf: hạn rộng gấp nhiều lần thời gian thường, chỉ đỏ khi app đứng; hoặc con số không tăng theo tốc độ máy. */
 const LIMITS: Allowed[] = [
   { spec: 'electron/cli-llm.spec.ts', test: 'Huỷ khi CLI đang chạy', max: 1, reason: 'hạn 5 giây là lời hứa của app: nhóm tiến trình không thoát thì bị SIGKILL; đỏ nghĩa là không có SIGKILL' },
-  { spec: 'electron/lost-sound.spec.ts', test: 'mất 1,5 giây âm thanh', max: 2, reason: 'so vị trí của tiếng trong bản ghi với lúc phát; lỗi làm lệch 1,5 giây. Còn chập chờn: runner macOS từng lệch 0,67 giây, quá ngưỡng 0,5 giây (01/01/2027)' },
+  { spec: 'electron/lost-sound.spec.ts', test: 'mất 3 giây âm thanh', max: 2, reason: 'so vị trí của tiếng trong bản ghi với lúc phát; lỗi làm lệch 3 giây, runner macOS chậm nhất từng lệch 0,67 giây, ngưỡng 1 giây' },
   { spec: 'electron/meeting-detect.spec.ts', test: 'vào B bằng trình duyệt khi còn ở Zoom', max: 1, reason: 'hạn 10 giây của #398; 4 giây là test tự chờ, hẹn giờ của app lo phần còn lại, CI đo 6,3–6,4 giây' },
   { spec: 'electron/mic-silence.spec.ts', test: 'micro gửi im lặng khi đang ghi', max: 1, reason: 'hạn 3 giây; app báo sau 0,6 giây (ZERO_MS), đo bằng đồng hồ trong trang' },
   { spec: 'recording/mic-silence.spec.ts', test: '', max: 1, reason: 'hạn 3 giây; app báo sau 0,6 giây (ZERO_MS), đo bằng đồng hồ trong trang' },

@@ -29,14 +29,16 @@ function exitOnStop() {
     ghi ra stdout theo kiểu chờ. App không đọc thì lần ghi đứng lại và macOS bỏ qua các mẫu của lúc đó; số mẫu bị bỏ cộng dồn vào $FAKE_SKIPPED_FILE. */
 function audioSteps() {
   const write = buf => { for (let o = 0; o < buf.length;) { try { o += writeSync(1, buf, o); } catch (e) { if (e.code !== 'EAGAIN') process.exit(0); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2); } } };
+  const due = () => Math.floor((performance.now() - t0) * RATE / 1000);
   const t0 = performance.now(); let n = 0; let skipped = 0; let a = 0; let b = 0;
   setInterval(() => {
-    const due = Math.floor((performance.now() - t0) * RATE / 1000);
-    // Trễ quá 60 ms: lần ghi trước đã đứng
-    if (due - n > RATE * 0.06) { skipped += due - n - RATE / 50; n = due - RATE / 50; if (process.env.FAKE_SKIPPED_FILE) writeFileSync(process.env.FAKE_SKIPPED_FILE, String(skipped)); }
-    const buf = Buffer.alloc(Math.max(0, due - n) * 4);
-    for (let i = 0; n < due; i++, n++) { const k = Math.floor(n / (RATE / 10)) % 100; a += 2 * Math.PI * 300 * 1.17 ** (k % 10) / RATE; b += 2 * Math.PI * 1800 * 1.17 ** Math.floor(k / 10) / RATE; buf.writeFloatLE(0.25 * (Math.sin(a) + Math.sin(b)), i * 4); }
-    write(buf);
+    // Mỗi lần ghi 20 ms. Nhịp tới trễ vì máy bận thì ghi bù đủ; chỉ lúc đang chờ ghi mới mất mẫu
+    while (due() - n >= RATE / 50) {
+      const buf = Buffer.alloc(RATE / 50 * 4);
+      for (let i = 0; i < RATE / 50; i++, n++) { const k = Math.floor(n / (RATE / 10)) % 100; a += 2 * Math.PI * 300 * 1.17 ** (k % 10) / RATE; b += 2 * Math.PI * 1800 * 1.17 ** Math.floor(k / 10) / RATE; buf.writeFloatLE(0.25 * (Math.sin(a) + Math.sin(b)), i * 4); }
+      const from = performance.now(); write(buf); const waited = Math.floor((performance.now() - from) * RATE / 1000);
+      if (waited > RATE * 0.06) { skipped += waited; n += waited; if (process.env.FAKE_SKIPPED_FILE) writeFileSync(process.env.FAKE_SKIPPED_FILE, String(skipped)); }
+    }
   }, 20);
 }
 

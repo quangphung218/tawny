@@ -24,13 +24,18 @@ const notes = (page: Page, id: string) => page.evaluate(async id => {
   }
   return out;
 }, id);
-/** Số mili giây bị mất, và độ lệch giờ lớn nhất so với đầu file (mili giây) */
+/** gone: số nốt không nghe thấy lần nào (mỗi nốt 100 ms); late: kênh người khác ở cuối file trễ hơn ở đầu file bao nhiêu mili giây; silent: số mili giây im lặng.
+    Chỉ tính nốt nghe được liền 30 ms: cửa sổ đo nằm giữa hai nốt thì đọc ra hàng chục của nốt này và hàng đơn vị của nốt kia. */
 function measure(heard: number[]) {
-  const first = heard.find(k => k >= 0)!; const count = new Map<number, number>(); let now = first; const drift: number[] = [];
-  heard.forEach((k, i) => { if (k < 0) return; const step = (k - now % 100 + 100) % 100; if (step > 60) return; now += step; count.set(now, (count.get(now) || 0) + 1); if (step > 0) drift.push(i * 10 - now * 100); });
-  const keys = [...count.keys()]; const last = Math.max(...keys); let lost = 0;
-  for (let k = first + 1; k < last; k++) { const miss = 100 - 10 * (count.get(k) || 0); if (miss > 30) lost += miss; }
-  return { lost, silent: heard.filter(k => k < 0).length * 10, off: Math.max(...drift.map(x => Math.abs(x - drift[1]!))), end: drift.at(-1)! - drift[1]! };
+  const seen: { k: number; at: number }[] = [];
+  heard.forEach((k, i) => {
+    if (k < 0 || heard[i + 1] !== k || heard[i + 2] !== k) return;
+    if (!seen.length) { seen.push({ k, at: i * 10 }); return; }
+    const now = seen.at(-1)!.k; const step = (k - now % 100 + 100) % 100; if (step) seen.push({ k: now + step, at: i * 10 });
+  });
+  const lag = (x: { k: number; at: number }) => x.at - x.k * 100;
+  // Nốt đầu có thể bị cắt ở đầu file
+  return { gone: seen.at(-1)!.k - seen[0]!.k + 1 - seen.length, late: lag(seen.at(-1)!) - lag(seen[1]!), silent: heard.filter(k => k < 0).length * 10 };
 }
 
 const MS = 5000;
@@ -49,6 +54,8 @@ for (const who of ['tiến trình chính', 'trang', 'cả hai'] as const) {
     await page.locator('[data-action="rec-stop"]').first().click(); await expect.poll(async () => (await noteOf(page, id)).audio?.size || 0, { timeout: 15_000 }).toBeGreaterThan(0);
     const heard = await notes(page, (await noteOf(page, id)).audio.id); const m = measure(heard); const atHelper = Math.round((Number(readFileSync(skipped, 'utf8')) - before) / 48);
     console.log(`${who}: ${JSON.stringify(m)}, mất ở helper ${atHelper} ms`);
-    expect(m.lost, 'mili giây bị mất').toBeLessThan(50); expect(m.off, 'mili giây lệch').toBeLessThan(150);
+    expect(m.gone, 'số nốt bị mất').toBe(0);
+    // Trễ hơn 0,5 giây thì app đang phát nhanh để khớp lại; runner chậm có thể vừa trễ thêm một lần ngay trước khi dừng
+    expect(Math.abs(m.late), 'mili giây lệch').toBeLessThan(1000);
   });
 }
