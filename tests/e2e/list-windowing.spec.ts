@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /* #72: kho nặng (1.000 ghi chú × 40 transcript segments + một cuộc họp 2 giờ 1.800 đoạn, 400 dòng ghi chú tay).
-   Màn Ghi chú chỉ vẽ trang đầu, lời thoại chỉ render một cửa sổ dòng. Đo long task bằng PerformanceObserver như issue.
+   Màn Ghi chú chỉ vẽ trang đầu, lời thoại chỉ render một cửa sổ dòng: các ca thường đếm số dòng và số node. Long task (PerformanceObserver, như issue)
+   tuỳ tốc độ máy nên nằm ở các ca @perf cuối file, chạy lịch đêm và trước khi phát hành.
    Không bật reduced motion: cuộn mượt tới dòng ngoài cửa sổ là chỗ dễ hỏng nhất (cửa sổ dời giữa chừng). */
 const STORE_KEY = 'tawny-v1';
 const LONG = 'n-perf-long';
@@ -45,6 +46,7 @@ async function longTasksDuring(page: Page, hash: string, ready: string) {
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 100)))));
   return page.evaluate(() => (window as any).__lt as number[]);
 }
+async function goTo(page: Page, hash: string, ready: string) { await page.evaluate(h => { location.hash = h; }, hash); await page.locator(ready).first().waitFor(); }
 const activeIndex = (page: Page) => page.evaluate(() => { const a = document.activeElement as HTMLElement; return a && a.classList.contains('t-line') ? Number(a.dataset.i) : -1; });
 /** Dòng i đang nằm trong vùng thấy được của khung lời thoại (khung có thể nằm dưới mép màn hình 720 px nên không dùng toBeInViewport). */
 const inBody = (page: Page, i: number) => page.evaluate(i => {
@@ -52,15 +54,13 @@ const inBody = (page: Page, i: number) => page.evaluate(i => {
   if (!l) return false; const r = l.getBoundingClientRect(); return r.bottom > b.top && r.top < b.bottom;
 }, i);
 
-// Đo long task: các ca chạy lần lượt trong một worker để không tranh CPU với nhau
+// Kho nặng và các ca @perf: chạy lần lượt trong một worker để không tranh CPU với nhau
 test.describe.configure({ mode: 'default' });
 
-test('mở Ghi chú với 1.010 ghi chú: không long task > 50 ms, #view dưới 3.000 node; Xem thêm hiện thêm một trang', async ({ page }) => {
+test('mở Ghi chú với 1.010 ghi chú: 100 dòng đầu, #view dưới 3.000 node; Xem thêm hiện thêm một trang', async ({ page }) => {
   await openHeavy(page);
-  const lt = await longTasksDuring(page, '#/notes', '#view .note-row');
+  await goTo(page, '#/notes', '#view .note-row');
   const nodes = await page.locator('#view *').count();
-  console.log(`notes: longtasks=${JSON.stringify(lt)} nodes=${nodes}`);
-  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(50);
   expect(nodes).toBeLessThan(3000);
   await expect(page.locator('#view .note-row')).toHaveCount(100);
   await expect(page.locator('#notes-shown')).toHaveText(/Showing 100 of 10\d\d notes/);
@@ -92,12 +92,10 @@ for (const [w, q] of [[1280, ''], [390, ''], [1280, 'thống nhất']] as const)
   expect(Math.abs(await rowTop(href) - before)).toBeLessThanOrEqual(2);
 });
 
-test('mở cuộc họp 2 giờ: không long task > 100 ms, số dòng lời thoại trong DOM không tăng theo số đoạn', async ({ page }) => {
+test('mở cuộc họp 2 giờ: số dòng lời thoại trong DOM không tăng theo số đoạn', async ({ page }) => {
   await openHeavy(page);
-  const lt = await longTasksDuring(page, '#/note/' + LONG, '#transcript-list .t-line');
+  await goTo(page, '#/note/' + LONG, '#transcript-list .t-line');
   const lines = await page.locator('#transcript-list .t-line').count();
-  console.log(`long note: longtasks=${JSON.stringify(lt)} t-line=${lines}`);
-  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(100);
   expect(lines).toBeLessThanOrEqual(200);
   // #351: ghi chú cuộc họp mở lời thoại ở đầu
   const first = page.locator('#transcript-list .t-line[data-i="0"]');
@@ -206,16 +204,13 @@ for (const [w, h] of [[390, 844], [1024, 768], [1180, 800]] as const) {
 const openTotal = (page: Page) => page.evaluate(k => (JSON.parse(localStorage.getItem(k) as string).notes as any[])
   .reduce((c, n) => c + (n.enhanced ? n.enhanced.actions.filter((a: any) => !a.done).length : 0), 0), STORE_KEY);
 
-test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N việc nữa", không long task > 50 ms, #view dưới 3.000 node', async ({ page }) => {
+test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N việc nữa", #view dưới 3.000 node', async ({ page }) => {
   await openHeavy(page, 3);
   const total = await openTotal(page);
   expect(total).toBeGreaterThanOrEqual(3000);
-  await page.evaluate(() => { location.hash = '#/notes'; });
-  await page.locator('#view .note-row').first().waitFor();
-  const lt = await longTasksDuring(page, '#/home', '#view .action-list li');
+  await goTo(page, '#/notes', '#view .note-row');
+  await goTo(page, '#/home', '#view .action-list li');
   const nodes = await page.locator('#view *').count();
-  console.log(`home: longtasks=${JSON.stringify(lt)} nodes=${nodes}`);
-  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(50);
   expect(nodes).toBeLessThan(3000);
   await expect(page.locator('#view .action-list li')).toHaveCount(5);
   // Việc của cuộc họp mới nhất lên đầu (cùng thứ tự với màn Việc cần làm)
@@ -241,13 +236,11 @@ test('Trang chủ với 3.000+ việc đang mở: 5 việc đầu, link "+ N vi�
   await expect(page.locator('#tasks-title')).toBeVisible();
 });
 
-test('Việc cần làm với 3.000+ việc: không long task > 100 ms, dưới 5.000 node; Xem thêm tới hết; tick và xoá có Hoàn tác', async ({ page }) => {
+test('Việc cần làm với 3.000+ việc: 100 dòng đầu, dưới 5.000 node; Xem thêm tới hết; tick và xoá có Hoàn tác', async ({ page }) => {
   await openHeavy(page, 3);
   const total = await openTotal(page);
-  const lt = await longTasksDuring(page, '#/tasks', '#view .task-row');
+  await goTo(page, '#/tasks', '#view .task-row');
   const nodes = await page.locator('#view *').count();
-  console.log(`tasks: longtasks=${JSON.stringify(lt)} nodes=${nodes}`);
-  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(100);
   expect(nodes).toBeLessThan(5000);
   const rows = page.locator('#view .task-row');
   await expect(rows).toHaveCount(100);
@@ -283,4 +276,18 @@ test('Việc cần làm với 3.000+ việc: không long task > 100 ms, dưới 
   await expect(rows).toHaveCount(100);
   const all = await page.locator('#view [data-action="tasks-status"][data-value="all"] .chip-count').textContent();
   await expect(page.locator('#tasks-shown')).toHaveText(`Showing 100 of ${all} tasks`);
+});
+
+/* Long task khi mở từng màn, theo ngưỡng của issue. actions: xem openHeavy; from: màn đứng trước khi đo. */
+for (const { name, actions, from, hash, ready, max } of [
+  { name: 'Ghi chú với 1.010 ghi chú', actions: 0, from: '', hash: '#/notes', ready: '#view .note-row', max: 50 },
+  { name: 'cuộc họp 2 giờ', actions: 0, from: '', hash: '#/note/' + LONG, ready: '#transcript-list .t-line', max: 100 },
+  { name: 'Trang chủ với 3.000+ việc đang mở', actions: 3, from: '#/notes', hash: '#/home', ready: '#view .action-list li', max: 50 },
+  { name: 'Việc cần làm với 3.000+ việc', actions: 3, from: '', hash: '#/tasks', ready: '#view .task-row', max: 100 },
+]) test(`@perf mở ${name}: không long task > ${max} ms`, async ({ page }) => {
+  await openHeavy(page, actions);
+  if (from) await goTo(page, from, '#view .note-row');
+  const lt = await longTasksDuring(page, hash, ready);
+  console.log(`${hash}: longtasks=${JSON.stringify(lt)}`);
+  expect(Math.max(0, ...lt)).toBeLessThanOrEqual(max);
 });

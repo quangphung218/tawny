@@ -4,14 +4,16 @@ import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, noteOf, recordFor, recordFromHome } from '../recording/helpers';
 import { launchApp, type Launched, removeTempDir } from './launch';
+import { fireTimers, waitingTimers, watchTimers } from './main-process';
 
 /* #88: whisper-server đóng gói không chạy lúc mở app; lần đầu cần lời thoại thì chạy nó, rảnh quá giờ thì tiến trình thoát, lần sau chạy lại.
    Từ #61 lần đầu cần là lúc bắt đầu ghi (chép trực tiếp); Tạo lại lời thoại từ file vẫn báo "Getting ready…" khi server chưa chạy.
-   Giờ rảnh rút còn 3 giây (TAWNY_WHISPER_IDLE_MS), server giả nạp "model" 800 ms. */
+   Hẹn tắt vì rảnh đặt dài một giờ (TAWNY_WHISPER_IDLE_MS) và chỉ chạy khi test cho chạy (fireTimers): máy chậm thì server không tắt giữa hai bước.
+   Server giả nạp "model" 800 ms. */
 
 test.describe.configure({ mode: 'serial' });
 
-const IDLE_MS = 3000;
+const IDLE_MS = 3_600_000;
 let run: Launched;
 let app: ElectronApplication;
 let page: Page;
@@ -28,6 +30,7 @@ test.beforeAll(async () => {
   writeFileSync(model, 'fake model');
   run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_LOAD_MS: '800', TAWNY_WHISPER_IDLE_MS: String(IDLE_MS), FAKE_SERVER_STAY: '1' } });
   ({ app, page } = run);
+  await watchTimers(app, 'whisper-demand', IDLE_MS);
   await app.evaluate(({ session }) => {
     session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
     session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
@@ -83,7 +86,10 @@ test('lần ghi đầu: bắt đầu ghi thì chạy whisper-server để chép 
 test('rảnh quá giờ: tiến trình thoát; Tạo lại lời thoại từ file chạy lại server (Getting ready…) và vẫn ra lời thoại', async () => {
   test.setTimeout(60_000);
   const [first] = pids();
-  await expect.poll(() => alive(first), { timeout: IDLE_MS + 5000 }).toBe(false);
+  // Không còn request nào: server còn chạy và đang đếm giờ rảnh. Hết giờ thì tiến trình thoát
+  await expect.poll(() => waitingTimers(app)).toBe(1); expect(alive(first)).toBe(true);
+  await fireTimers(app);
+  await expect.poll(() => alive(first)).toBe(false);
   // Tắt vì rảnh thì không tự chạy lại
   await page.waitForTimeout(1000);
   expect(pids()).toHaveLength(1);
