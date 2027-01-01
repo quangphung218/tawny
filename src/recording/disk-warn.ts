@@ -2,7 +2,7 @@ import { $, esc, icon } from '../core/dom';
 import { rec } from '../core/state';
 import { toast } from '../core/toast';
 import type { Note } from '../data/types';
-import { anyUnsaved, diskWarn, noteUnsaved, onUnsaved } from '../data/unsaved';
+import { anyUnsaved, diskWarn, noteUnsaved, onUnsaved, recSaving } from '../data/unsaved';
 import { bridge } from '../platform/bridge';
 import { render } from '../router';
 import { placeGrid } from '../screens/note-strip';
@@ -18,14 +18,15 @@ export function diskWarnHtml(where: 'pane' | 'bar') {
 export function noteUnsavedHtml(n: Note) {
   return `<div class="t-only-you note-unsaved" id="note-unsaved" role="status" data-note="${esc(n.id)}"${noteUnsaved(n.id) ? '' : ' hidden'}>${icon('alert', 'icon icon-sm')}<span class="od-fill">${t('editor.unsaved')}</span></div>`;
 }
+const tellMain = () => bridge()?.unsaved?.(anyUnsaved(), recSaving());
 /** File tải về bị lỗi giữa chừng (bản desktop): không thì người dùng tưởng đã có file */
 export function initDownloads() {
   // Trang vừa nạp lại sau crash: tiến trình chính còn nhớ trạng thái của trang cũ
-  bridge()?.unsaved?.(anyUnsaved());
+  tellMain();
   bridge()?.onDownloadFailed?.(name => toast(t('core.download.failed', { name: esc(name) }), 'error', 8000));
 }
 onUnsaved(() => {
   const el = $('#note-unsaved') as HTMLElement | null; if (el) { el.hidden = !noteUnsaved(el.dataset.note || ''); placeGrid(); }
   if (rec.active) render();
-  bridge()?.unsaved?.(anyUnsaved());
+  tellMain();
 });

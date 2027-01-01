@@ -149,7 +149,7 @@ export interface VoiceChange { id: string; to?: string; back?: boolean; redo?: b
 export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'verifying' | 'ready' | 'error';
 /** electron/update-policy.ts UpdateState: progress là % nguyên lúc downloading; error là lý do lỗi tải hay cài */
 export interface UpdateState { auto: boolean; mode: 'install' | 'notify'; status: UpdateStatus; current: string; version?: string; progress?: number; error?: 'network' | 'verify' | 'disk' | 'install' | 'signature' }
-export type UpdateRestart = 'restarting' | 'recording' | 'unsaved' | 'not-ready';
+export type UpdateRestart = 'restarting' | 'recording' | 'saving' | 'unsaved' | 'not-ready';
 
 /** Lệnh từ menu ứng dụng (electron/app-menu.ts MENU_ACTIONS) */
 export type MenuAction =
@@ -245,8 +245,8 @@ export interface TawnyBridge {
   flushStorage?(): void;
   /** Số byte còn trống của ổ đĩa chứa dữ liệu; null khi không đọc được (#405) */
   diskFree?(): Promise<number | null>;
-  /** Báo còn thứ chưa lưu được: tiến trình chính hỏi trước khi thoát */
-  unsaved?(on: boolean): void;
+  /** Báo còn thứ chưa lưu được, và bản ghi vừa dừng đang được lưu: tiến trình chính hỏi trước khi thoát */
+  unsaved?(on: boolean, saving: boolean): void;
   /** File tải về bị lỗi giữa chừng (đĩa đầy); gọi lại thì thay hàm nghe cũ */
   onDownloadFailed?(cb: (name: string) => void): void;
   /** Kho ghi chú dạng file của bản desktop (#160, electron/notes-store.ts, src/data/notes-store.ts) */

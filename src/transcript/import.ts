@@ -10,6 +10,7 @@ import type { Note } from '../data/types';
 import { noteWritten } from '../data/notes-store';
 import { saveResult, saved } from '../data/save';
 import { trashed } from '../data/trash';
+import { recSaving } from '../data/unsaved';
 import { stay } from '../core/stay';
 import { confirmModal } from '../overlays/modal';
 import { genericScript } from '../recording/live';
@@ -28,6 +29,11 @@ import { scrubStorage } from '../data/compact';
 
 /* ---------- Tải file ghi âm có sẵn ---------- */
 let importTarget = null;
+/** Ghi chú đang ghi, hay bản ghi vừa dừng của nó đang được lưu: báo và trả true, file nhập sẽ thay hay bị bản ghi đó thay */
+function recBusy(n: Note): boolean {
+  const on = rec.active && rec.noteId === n.id; if (!on && !recSaving(n.id)) return false;
+  toast(t(on ? 'transcript.drop.recording' : 'recording.savingWait'), 'error', 4500); return true;
+}
 export function importFailText() { return isDesktop() ? t('transcript.import.failDesktop') : t('transcript.import.failWeb'); }
 /** Ô chọn file nhận âm thanh, video (#164) và file lời thoại */
 export const IMPORT_ACCEPT = 'audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac,video/mp4,video/quicktime,.mp4,.mov,.m4v,.vtt,.srt,.txt';
@@ -131,7 +137,7 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     if (gone()) return null;
   }
   // Ghi chú đang ghi: nhập file sẽ xoá mốc và thay file đang ghi dở (nút Tải file lên ẩn khi đang ghi; file chọn trước lúc bắt đầu ghi cũng chặn ở đây)
-  if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
+  if (n && recBusy(n)) return null;
   // Thay bản ghi đã có: lời thoại cũ không còn trong kho, viết lại Local Storage (#136)
   const replacing = !!n && filled(n);
   const run = async (): Promise<string | null> => {
@@ -152,7 +158,8 @@ export async function importAudio(file, opts: { target?: string | null; batch?: 
     if (whisperRunning(n.id)) await whisperCancel(n.id);
     const id = uid('a');
     try { await AudioDB.put(id, blob); } catch (e) { toast(importFailText(), 'error', 4500); return null; }
-    if (gone()) { void AudioDB.del(id).catch(() => {}); return null; }
+    // Bắt đầu ghi vào ghi chú này trong lúc tách tiếng, lưu file hay hỏi Thay file: không đụng bản ghi
+    if (gone() || recBusy(n)) { void AudioDB.del(id).catch(() => {}); return null; }
     // File mới đã nằm trong kho rồi mới bỏ file cũ: kho đầy thì ghi chú giữ nguyên bản ghi đang có
     const script = genericScript(); const step = duration ? Math.max(4, Math.floor(duration / script.length)) : 20; const real = usesWhisper();
     const dropOld = replaceContent(n, { audio: { id, mime, size: blob.size, duration, createdAt: Date.now(), imported: true, name: file.name }, lines: real ? [] : script.map((l, i) => [l[0], l[1], i * step]) }); stampLang(n); delete n.trackLang;
@@ -235,10 +242,10 @@ export async function importTranscriptFile(file, opts: { target?: string | null;
   if (!parsed.lines.length) { toast(t('transcript.import.emptyTranscript', { file: esc(file.name) }), 'error', 5000); return null; }
   const target = 'target' in opts ? opts.target : importTarget;
   let n: any = target ? noteById(target) : null;
-  if (n && rec.active && rec.noteId === n.id) { toast(t('transcript.drop.recording'), 'error', 4500); return null; }
+  if (n && recBusy(n)) return null;
   const replacing = !!(n && (n.audio || n.transcript.length));
   const run = (): string | null => {
-    if (n && noteById(n.id) !== n) return null; // vào thùng rác trong lúc hỏi (#316)
+    if (n && (noteById(n.id) !== n || recBusy(n))) return null; // vào thùng rác (#316) hay bắt đầu ghi trong lúc hỏi
     if (!n) { n = blankNote(file.name.replace(/\.[^.]+$/, '').slice(0, 80) || t('transcript.import.defaultTitle')); state.notes.unshift(n); }
     // File ghi âm cũ không còn khớp lời thoại mới: bỏ (như khi nhập file ghi âm thay bản cũ)
     const dropOld = replaceContent(n, { audio: null, lines: parsed.lines }); dropTranslation(n); n.speakers = parsed.speakers; n.tsource = 'file'; n.transcriptFile = { name: file.name, at: Date.now() };

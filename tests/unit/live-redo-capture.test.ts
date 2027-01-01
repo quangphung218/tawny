@@ -50,8 +50,8 @@ describe('dừng ghi', () => {
     expect(h.redo).not.toHaveBeenCalled(); closeModal(true); expect(h.redo.mock.calls).toEqual([again]);
   });
   it('file ghi âm không lưu được: không chép lại từ file cũ của ghi chú', async () => {
-    n.audio = { id: 'a-cu', mime: 'audio/webm', size: 1, duration: 5, createdAt: 1 }; h.full = true;
-    await startCapture(n, await getMic()); recStop('user', { silentReview: true }); await wait(() => h.finished > 0 && !media.stopping && n.tsource === 'whisper-local');
+    h.full = true; await startCapture(n, await getMic());
+    n.audio = { id: 'a-cu', mime: 'audio/webm', size: 1, duration: 5, createdAt: 1 }; recStop('user', { silentReview: true }); await wait(() => h.finished > 0 && !media.stopping && n.tsource === 'whisper-local');
     expect(needsRedo(n)).toBe(false); expect(n.whisperQueue).toBeUndefined(); expect(h.redo).not.toHaveBeenCalled();
   });
   it('ghi đè bản ghi cũ: khoảng đã xoá và lựa chọn xoá file của bản cũ không áp cho bản mới', async () => {

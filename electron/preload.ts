@@ -207,7 +207,7 @@ contextBridge.exposeInMainWorld('tawny', {
   flushStorage: (): void => { ipcRenderer.send('tawny:flush-storage'); },
   // Ổ đĩa đầy (#405, electron/disk.ts)
   diskFree: (): Promise<number | null> => ipcRenderer.invoke('tawny:disk-free'),
-  unsaved: (on: boolean): void => { ipcRenderer.send('tawny:unsaved', on === true); },
+  unsaved: (on: boolean, saving: boolean): void => { ipcRenderer.send('tawny:unsaved', on === true, saving === true); },
   onDownloadFailed(cb: (name: string) => void) { downloadListener = cb; },
   // Âm thanh của máy qua tawny-helper (Core Audio tap). start trả { ok, sampleRate } hoặc { ok:false, kind }; port tới qua onPort.
   ...(IS_MAC ? { sysAudio: {

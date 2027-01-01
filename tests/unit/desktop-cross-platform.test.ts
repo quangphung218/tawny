@@ -190,4 +190,8 @@ describe('Cài đặt › Updates', () => {
     expect(api.restart).toHaveBeenCalledTimes(1);
     expect(document.body.textContent).toContain(t('updates.recordingBlocked'));
   });
+  it('bấm Restart khi bản ghi vừa dừng đang được lưu: báo chờ, không nhắc ổ đĩa', async () => {
+    desktop('win32', { updates: { ...updates(), restart: vi.fn(async () => 'saving') } }); await updatesRestart();
+    expect(document.body.textContent).toContain(t('recording.savingWait')); expect(document.body.textContent).not.toContain(t('updates.unsavedBlocked'));
+  });
 });

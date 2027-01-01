@@ -66,16 +66,18 @@ export class SysAudioQueue {
   private gaps: [from: number, to: number][] = []; private last = -Infinity;
   /** Còn nhiều tiếng chưa vào file hơn lúc bình thường (0,25 giây): dừng ghi phải chờ drain */
   late = false;
-  private low: number; private high: number; private wait: number;
-  constructor(private rate: number, { seconds = 5, low = 0.15, high = 0.5, wait = 0.3 } = {}) {
+  private low: number; private high: number; private wait: number; private clock: () => number;
+  /** clock: giờ hệ thống lúc gọi (mili giây) */
+  constructor(private rate: number, { seconds = 5, low = 0.15, high = 0.5, wait = 0.3, clock = () => Date.now() } = {}) {
+    this.clock = clock;
     this.ring = new SampleRing(rate * seconds); this.low = Math.round(rate * low); this.high = Math.round(rate * high); this.wait = Math.round(rate * wait);
   }
   /** Bắt đầu ghi, hay ghi tiếp sau khi tạm dừng. now: giờ hệ thống, cùng đồng hồ với `at` của từng mẩu */
   live(now: number) {
     if (!this.began) {
       this.began = true; this.ring.drop(this.ring.size - this.low);
-      // Nhận tiếp từ ngay sau mẩu đã có, để tiếng ở đầu file không đứt quãng. Mẩu cũ hơn `low` tới trễ từ lúc đếm ngược thì bỏ
-      this.gaps = [[-Infinity, Math.max(this.last, now - this.low * 1000 / this.rate)]];
+      // Mẩu cũ hơn `low` tới trễ từ lúc đếm ngược thì bỏ. Không so với giờ của mẩu gần nhất: đó là giờ đọc, mẩu đó đọc trễ thì mẩu kế tiếp mất đúng chừng ấy
+      this.gaps = [[-Infinity, now - this.low * 1000 / this.rate]];
     }
     else if (this.held) this.gaps.at(-1)![1] = now;
     this.held = false;
@@ -83,8 +85,8 @@ export class SysAudioQueue {
   /** Tạm dừng từ giờ `now` */
   hold(now: number) {
     if (this.held) return;
-    // Mẩu thu sau `now` có thể đã tới trước tin này
-    this.held = true; this.ring.cut((this.last - now) * this.rate / 1000); this.gaps.push([now, Infinity]);
+    // Mẩu thu sau `now` có thể đã tới trước tin này. Mẩu gần nhất có giờ ở tương lai là giờ hệ thống vừa lùi: không biết phần nào thu sau `now` nên giữ cả
+    this.held = true; if (this.last <= this.clock()) this.ring.cut((this.last - now) * this.rate / 1000); this.gaps.push([now, Infinity]);
   }
   /** Dừng ghi ở giờ `now`, hay ở lúc tạm dừng nếu đang tạm dừng */
   drain(now: number) { this.hold(now); this.draining = true; }

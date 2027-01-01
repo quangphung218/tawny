@@ -54,8 +54,8 @@ async function record(skipped: string) {
   return { app, page, id };
 }
 const timer = (page: Page) => page.locator('[data-rec-timer]').first().textContent().then(t => Number(t!.split(':')[1]));
-async function stopAndMeasure(page: Page, id: string) {
-  await page.locator('[data-action="rec-stop"]').first().click(); await expect.poll(async () => (await noteOf(page, id)).audio?.size || 0, { timeout: 15_000 }).toBeGreaterThan(0);
+async function stopAndMeasure(page: Page, id: string, saving?: () => Promise<void>) {
+  await page.locator('[data-action="rec-stop"]').first().click(); await saving?.(); await expect.poll(async () => (await noteOf(page, id)).audio?.size || 0, { timeout: 15_000 }).toBeGreaterThan(0);
   return measure(await notes(page, (await noteOf(page, id)).audio.id));
 }
 
@@ -93,7 +93,14 @@ test('tạm dừng lúc tiếng đang trễ: file chỉ thiếu phần thu trong
 test('dừng ghi lúc tiếng đang trễ: file có đủ tiếng tới lúc bấm dừng, không có tiếng sau đó', async () => {
   test.setTimeout(90_000); const { app, page, id } = await record(path.join(tmp, 'skipped-stop')); await fallBehind(app, page);
   await page.evaluate(() => { document.addEventListener('click', e => { if ((e.target as Element).closest('[data-action="rec-stop"]')) (window as any).__ms = Date.now() - (window as any).__from; }, true); });
-  const m = await stopAndMeasure(page, id); const ms: number = await page.evaluate(() => (window as any).__ms); console.log(`bấm dừng sau ${ms} ms: ${JSON.stringify(m)}`);
+  // Đang phát nốt: ghi chú báo đang lưu, thoát thì hỏi đúng lý do. Chọn Ở lại thì bản ghi lưu tiếp
+  await app.evaluate(({ dialog }) => { const g = globalThis as any; g.__said = []; dialog.showMessageBoxSync = ((_w: unknown, o: { message: string }) => { g.__said.push(o.message); return 0; }) as unknown as typeof dialog.showMessageBoxSync; });
+  const m = await stopAndMeasure(page, id, async () => {
+    await expect(page.locator('[data-rec-saving]')).toBeVisible(); await app.evaluate(({ app: a }) => { a.quit(); });
+    await expect.poll(() => app.evaluate(() => (globalThis as any).__said)).toEqual(['Tawny is saving your recording']);
+  });
+  await app.evaluate(({ dialog }) => { dialog.showMessageBoxSync = () => 1; });
+  const ms: number = await page.evaluate(() => (window as any).__ms); console.log(`bấm dừng sau ${ms} ms: ${JSON.stringify(m)}`);
   expect(m.gone, 'số nốt bị mất').toBe(0); expect(Math.abs(m.span - ms), 'mili giây tiếng thiếu hay thừa ở cuối').toBeLessThan(500);
   // Phần phát nốt nằm sau lúc bấm dừng nên thời lượng dài hơn. m.length không dùng được: giải mã bỏ qua khoảng 3 giây mà tiến trình âm thanh đứng
   expect((await noteOf(page, id)).audio.duration * 1000).toBeGreaterThan(ms + 1000);

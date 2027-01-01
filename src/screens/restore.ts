@@ -5,6 +5,7 @@ import { applyTheme } from '../core/theme';
 import { toast } from '../core/toast';
 import { readBackup, restoreBackup, restoreMedia } from '../data/backup';
 import { saved } from '../data/save';
+import { recSaving } from '../data/unsaved';
 import { applySavedShortcut } from '../desktop/shortcut';
 import { sendingNow } from '../export/send-to';
 import { t } from '../i18n';
@@ -14,10 +15,11 @@ import { go, render } from '../router';
 
 /* ---------- Cài đặt › Dữ liệu › Khôi phục (#91): chọn file sao lưu, kiểm, hỏi trước khi thay dữ liệu ---------- */
 
-/** Đang ghi âm hay đang xử lý (lời thoại, tóm tắt, tách người nói) thì không khôi phục: tác vụ đó sẽ ghi vào dữ liệu vừa khôi phục.
+/** Đang ghi âm, đang lưu bản ghi hay đang xử lý (lời thoại, tóm tắt, tách người nói) thì không khôi phục: tác vụ đó sẽ ghi vào dữ liệu vừa khôi phục.
     Trả câu báo người dùng, rỗng là khôi phục được. */
 export function restoreBlocked(): string {
   if (rec.active || rec.starting) return t('restore.busyRec');
+  if (recSaving()) return t('recording.savingWait');
   if (proc.noteId) return t('restore.busyProc');
   if (sendingNow()) return t('send.fail.running');
   return '';

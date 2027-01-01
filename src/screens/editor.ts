@@ -23,6 +23,7 @@ import { folderOf, noteById, personName, templateOf, uid, whoName } from '../dat
 import { pickTemplate } from '../docs/templates';
 import { detects, langDiffers, noteLang, trackLang, trackLangAuto, usedTrackLang } from '../data/meeting-lang';
 import { save } from '../data/save';
+import { recSaving } from '../data/unsaved';
 import { dueTail, isDay, withoutDueTail } from '../ai/due';
 import { ownerName, outsideOwner, personKeys, unassigned } from '../data/people';
 import { isSpeakerId } from '../data/speaker-names';
@@ -245,8 +246,9 @@ function restToolsHtml(n, canEnhance, otherRec) {
   // Ghi chú cuộc họp đã có biên bản: chỉ còn Gửi biên bản và ⋯, Ghi âm mới nằm trong ⋯. Đang viết hay viết lỗi thì Tóm tắt nhường cho nút trong tờ biên bản (#351)
   // Tóm tắt nhanh: nút chính là Chọn AI để viết, ngay trong tờ biên bản (#394)
   const meet = isMeeting(n); const st = meet ? sumState(n) : ''; const noAi = isLocalSummary(n.enhanced);
-  const key = [empty, !!n.enhanced, canEnhance, otherRec, hasRecording, waits, noText, !!st, noAi].map(Number).join('');
-  return `<div class="toolbar" role="toolbar" aria-label="${t('editor.toolbar')}" data-tools="${esc(key)}">${meet && n.enhanced ? '' : recBtn}${st ? '' : sumBtn}
+  const saving = recSaving(n.id); // bản ghi vừa dừng đang được lưu: không mời ghi
+  const key = [saving, empty, !!n.enhanced, canEnhance, otherRec, hasRecording, waits, noText, !!st, noAi].map(Number).join('');
+  return `<div class="toolbar" role="toolbar" aria-label="${t('editor.toolbar')}" data-tools="${esc(key)}">${saving || (meet && n.enhanced) ? '' : recBtn}${st ? '' : sumBtn}
     ${n.enhanced ? `<button class="btn ${noText || noAi ? '' : 'btn-primary'}" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('send', 'icon icon-sm')}<span>${t('editor.send.button')}</span></button>`
     : `<button class="btn btn-ghost" data-action="open-share" data-note="${esc(n.id)}" aria-haspopup="menu">${icon('download', 'icon icon-sm')}<span class="btn-text">${t('editor.export')}</span></button>`}
     <button class="btn btn-icon btn-ghost" data-action="open-note-menu" data-note="${esc(n.id)}" aria-label="${t('editor.moreOptions')}" aria-haspopup="menu">${icon('dots', 'icon icon-sm')}</button></div>`;
@@ -356,6 +358,8 @@ export function transcriptPaneHtml(n) {
   const body = lines ? `<div class="transcript" data-part="transcript" id="transcript-list" role="list" aria-label="${t('editor.t.listLabel')}" data-tr="${esc(rowView(n))}" ${windowAttrs(n, w!)}>${lines}</div>`
     // Đang chép lời bằng whisper (#223): báo đang tạo và tiến độ, không báo "Chưa có lời thoại". Tiến độ cập nhật tại chỗ (data-wprogress), không vẽ lại
     : n.tsource === 'whisper-pending' && whisperRunning(n.id) ? `<div class="listen-state">${mascot('processing')}<strong data-wprogress="${esc(n.id)}" aria-live="polite">${whisperProgressText(n.id)}</strong><span class="small">${t('editor.t.creatingHint')}</span><button class="btn btn-sm" data-action="whisper-cancel" data-note="${esc(n.id)}">${t('common.cancel')}</button></div>`
+    // Vừa dừng ghi, bản ghi đang được lưu: không mời ghi âm hay tải file
+    : recSaving(n.id) ? `<div class="listen-state" role="status" data-rec-saving>${mascot('processing')}<strong>${t('editor.t.saving')}</strong></div>`
     // Chờ model chép lời hay chờ tới lượt (#321): báo tiến độ, không mời ghi âm
     : wait ? waitHtml(n, wait)
     // whisper đã chép file ghi âm này mà không nghe thấy lời nào (#236): nói đúng như vậy và mời chép lại, không mời ghi âm
@@ -560,7 +564,7 @@ export function noteMenu(noteId, btn: HTMLElement) {
 /** Ghi âm mới, tạo lại lời thoại, đổi ngôn ngữ, tải và xoá file ghi âm: trước #351 nằm ở thanh công cụ và trình phát */
 function audioItems(n): MenuItem[] {
   const data = { note: n.id }; const out: MenuItem[] = []; const a = n.audio;
-  if (n.enhanced) out.push({ label: t('editor.rec.again'), icon: 'mic', action: 'rec-start', data, disabled: rec.active, hint: rec.active ? t('editor.rec.otherActive') : '' });
+  if (n.enhanced && !recSaving(n.id)) out.push({ label: t('editor.rec.again'), icon: 'mic', action: 'rec-start', data, disabled: rec.active, hint: rec.active ? t('editor.rec.otherActive') : '' });
   if (canPlay(n)) {
     if (!waitState(n) && !whisperRunning(n.id)) out.push({ label: n.tsource === 'whisper-local' ? t('editor.audio.retranscribe') : t('editor.audio.transcribe'), icon: 'sparkles', action: 'whisper-run', data });
     const l = trackLangs(n); if (l) { for (const x of l.others) out.push({ label: t(REDO[x]), icon: 'globe', action: 'whisper-run', data: { ...data, lang: x } }); if (l.redetect) out.push({ label: t('editor.lang.redoAuto'), icon: 'refresh', action: 'whisper-run', data: { ...data, detect: '1' } }); }
@@ -624,6 +628,7 @@ function tSourceInfo(n) {
     : n.tsource === 'file' ? [icon('download', 'icon icon-sm'), t('editor.src.file', { file: esc((n.transcriptFile && n.transcriptFile.name) || '') }), '', 'badge-done']
     // #281: không ghi tên bộ chép lời và tên model
     : n.tsource === 'whisper-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.whisperLocal'), '', 'badge-done']
+    : recSaving(n.id) ? [icon('clock', 'icon icon-sm'), t('editor.t.saving'), '', 'badge-soon']
     : n.tsource === 'whisper-pending' ? [icon('clock', 'icon icon-sm'), t(({ waiting: 'editor.src.whisperPending', busy: 'transcript.whisper.creating' } as const)[textState(n) as 'waiting' | 'busy'] || 'editor.src.whisperPart'), '', 'badge-soon']
     : n.tsource === 'browser-local' ? [icon('mic', 'icon icon-sm'), t('editor.src.browserLocal'), '', 'badge-done']
     : n.tsource === 'browser' ? [icon('globe', 'icon icon-sm'), t('editor.src.browser'), '', 'badge-raw']

@@ -28,6 +28,10 @@ export const en = {
   'closeRec.message': 'Tawny is recording',
   'closeRec.detail': 'Closing the window now will stop the recording.',
 
+  // Quitting in the seconds after Stop, while the recording is being saved
+  'closeSaving.message': 'Tawny is saving your recording',
+  'closeSaving.detail': 'Wait a few seconds, then close Tawny. If you close now, you may lose the end of the recording.',
+
   // Quitting while something is not on the disk
   'closeUnsaved.message': 'Some of your notes are not saved yet',
   'closeUnsaved.detail': 'Tawny can’t write to the disk. If you close now, you lose the notes or the recording that are not saved. Free up disk space and wait for Tawny to save them.',

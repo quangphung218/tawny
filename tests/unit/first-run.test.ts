@@ -19,6 +19,7 @@ import { onClick } from '../../src/events/click';
 import { render } from '../../src/router';
 import { procStart } from '../../src/processing';
 import { recStop } from '../../src/recording/capture';
+import { setRecSaving } from '../../src/data/unsaved';
 import { clearableSample, clearSample, dropSampleAudio, firstRunDone, firstRunStep, isSampleNote, markFirstRun, restoreSample, sampleNotes } from '../../src/screens/first-run';
 
 /** Bấm một nút có data-action như người dùng (đi qua bộ lắng nghe click duy nhất). */
@@ -85,6 +86,10 @@ describe('first-run: clearSample và hoàn tác', () => {
     const removed = clearSample();
     expect(removed).toHaveLength(makeNotes().length - 2);
     expect(state.notes.map(n => n.id)).toEqual([a.id, b.id]);
+  });
+
+  it('không xoá ghi chú mẫu có bản ghi đang được lưu', () => {
+    const [a] = state.notes; setRecSaving(a.id); expect(clearableSample()).not.toContain(a); clearSample(); expect(state.notes).toEqual([a]); setRecSaving('');
   });
 
   it('hoàn tác không nhân đôi ghi chú đã có lại', () => {

@@ -12,6 +12,7 @@ import { ownerFor } from '../data/people';
 import { attendeesOf } from '../data/attendees';
 import { noteById, whoName } from '../data/query';
 import { save, saveResult } from '../data/save';
+import { recSaving } from '../data/unsaved';
 import { closeModal, openModal } from '../overlays/modal';
 import { notifyDone } from '../desktop/notify';
 import { procEnd, procSet, procStart } from '../processing';
@@ -56,6 +57,7 @@ export function needLLMModel(): boolean {
    opts.quiet (#157, ghi chú từ thư mục nhập tự động): không mở hộp thoại, không đổi tab của ghi chú đang mở; lỗi báo bằng toast. */
 export function enhance(noteId, opts: Record<string, any> = {}): boolean {
   const n = noteById(noteId); if (!n) return false;
+  if (recSaving(noteId)) { toast(t('recording.savingWait'), 'info', 4000); return false; } // lời thoại chưa đủ
   if (!(n.raw.trim() || n.transcript.length)) { toast(t('ai.sum.nothing'), 'error'); return false; }
   if (!aiCfg().llm.model) {
     if (opts.auto && !hasAiSummary(n)) return enhanceLocal(n, opts);

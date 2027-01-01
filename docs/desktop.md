@@ -741,7 +741,7 @@ Renderer tự dừng ghi (như bấm Dừng ghi) và báo lý do bằng toast. A
 | `tawny:popup-size`, `tawny:popup-hover`, `tawny:popup-drag`, `tawny:popup-act` | popup → chính | khung tờ giấy; rê chuột; kéo; nút đã bấm | `window.tawnyPopup.resize`, `hover`, `drag`, `act` |
 | `tawny:popup-action` | chính → cửa sổ chính | nút ở trên, thêm `'timeout'` (thẻ hay kết quả tự ẩn) và `'fallback'` (thông báo macOS không hiện được) | `window.tawny.popup.onAction` |
 | `tawny:disk-free` | cửa sổ chính → chính | số byte còn trống ở ổ chứa `userData`, `null` khi không đọc được (#405) | `window.tawny.diskFree` |
-| `tawny:unsaved` | cửa sổ chính → chính | `true` khi còn ghi chú hay file ghi âm chưa lưu được. Tiến trình chính dùng cho hộp hỏi lúc thoát và nút Khởi động lại để cập nhật. | `window.tawny.unsaved` |
+| `tawny:unsaved` | cửa sổ chính → chính | Hai giá trị `true`/`false`: còn ghi chú hay file ghi âm chưa lưu được; bản ghi vừa dừng đang được lưu. Tiến trình chính dùng cho hộp hỏi lúc thoát và nút Khởi động lại để cập nhật. | `window.tawny.unsaved` |
 | `tawny:download-failed` | chính → cửa sổ chính | tên file tải về bị lỗi giữa chừng | `window.tawny.onDownloadFailed` |
 | `tawny:power` | chính → cửa sổ chính | `'suspend'`, `'resume'` | `window.tawny.power.onEvent` |
 | `tawny:md-folder` | cửa sổ chính → chính | `pick`, `state`, `sync` (ghi chú kèm hash; lượt hai kèm nội dung các file chính trả về trong `need`; ghi async, không chặn tiến trình chính, #216; tối đa 8 file cùng lúc, rename theo thứ tự ghi chú, #291), `wipe`, `stop` (tắt: lần ghi đang chạy dừng) | `window.tawny.mdFolder` |
@@ -1043,7 +1043,7 @@ Tiến trình chính và trang không đọc PCM. Nhờ vậy, khi một trong h
 
 Quy tắc của `SysAudioQueue`:
 
-- Lúc bắt đầu ghi, worklet bỏ phần dồn trong lúc đếm ngược và chỉ giữ 0,15 giây.
+- Lúc bắt đầu ghi, worklet bỏ phần dồn trong lúc đếm ngược và chỉ giữ 0,15 giây. Mẩu có giờ đọc cũ hơn 0,15 giây cũng bị bỏ.
 - Lúc tạm dừng, worklet giữ tiếng thu trước đó và không phát. Khi ghi tiếp, worklet phát phần này trước. Worklet bỏ tiếng thu trong lúc tạm dừng, theo giờ đọc của từng mẩu.
 - Lúc đang ghi, worklet không bỏ tiếng. Khi trễ quá 0,5 giây, worklet bỏ mẫu im lặng và phát nhanh hơn 5% cho tới khi khớp với micro.
 - Hàng chờ chứa tối đa 5 giây (khoảng 1 MB). Quá mức đó, phần cũ nhất mất. Khoảng đó trong file là im lặng đúng độ dài.
@@ -1055,7 +1055,18 @@ Khi dừng ghi, `recStop` xem worklet có báo trễ không (`late`, từ 0,3 gi
 3. Worklet phát nốt phần thu trước lúc dừng. Recorder và lời thoại trực tiếp vẫn nhận phần này.
 4. Khi worklet phát hết, recorder dừng và app lưu file. App chờ tối đa 6 giây (`DRAIN_MS`), rồi dừng và lưu phần đã có.
 
-File dài thêm đúng thời gian chờ. Nếu người dùng thoát app trong lúc chờ, app hỏi trước khi đóng. App không chờ khi xoá bản ghi và khi máy sắp ngủ.
+File dài thêm đúng thời gian chờ. App không chờ khi xoá bản ghi và khi máy sắp ngủ.
+
+Từ lúc bấm dừng tới lúc file đã lưu, ghi chú ở trạng thái đang lưu bản ghi. `recSaving(id)` trong `src/data/unsaved.ts` là nơi duy nhất trả lời câu này. Trong lúc đó:
+
+- Khung Lời thoại báo "Đang lưu bản ghi…". Nút Ghi âm và nút tải file không hiện.
+- Ghi chú không nhận file nhập, không ghi lại và không tóm tắt. App báo chờ vài giây.
+- Nếu người dùng thoát, hộp hỏi nói app đang lưu bản ghi. Nút Khởi động lại để cập nhật và nút khôi phục bản sao lưu cũng báo chờ.
+- Nếu ghi chú bị xoá, bản ghi vào ghi chú đó trong thùng rác và hộp Xem lại không mở.
+
+Bản ghi không thay file khác mà chưa hỏi. Nếu file nhập xong trong lúc đếm ngược, app hỏi trước khi ghi. Nếu lúc lưu ghi chú đã có file khác, bản ghi vào một ghi chú mới cùng tên.
+
+Nếu giờ hệ thống lùi ngay trước lúc tạm dừng hay dừng, mẩu cuối có giờ ở tương lai. Lúc đó worklet giữ cả hàng chờ. Giới hạn: nếu giờ lùi ít hơn tuổi của mẩu cuối thì worklet không nhận ra.
 
 Giới hạn khi tạm dừng và dừng ghi: phần chưa tới worklet hoặc dưới 0,3 giây trong hàng chờ có thể mất lúc dừng ghi. Giờ của mẩu là lúc relay đọc. Nếu relay đứng đúng lúc ghi tiếp, tối đa khoảng 0,2 giây tiếng thu lúc tạm dừng có thể vào file.
 

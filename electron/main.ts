@@ -45,7 +45,7 @@ import { wipeUserData } from './wipe.js';
 import { CSP } from './csp.js';
 import { createCompactor, readRescue } from './storage-compact.js';
 import { createNotesStore } from './notes-store.js';
-import { closeQuestion, forgetUnsaved, hasUnsaved, setupDisk } from './disk.js';
+import { closeQuestion, forgetUnsaved, hasUnsaved, isSaving, setupDisk } from './disk.js';
 
 /* Vỏ desktop của Tawny (docs/spec/quyen-va-chinh-sach.md mục 3, ban-giao-dev.md mục 9) */
 
@@ -630,7 +630,7 @@ if (primary) app.whenReady().then(async () => {
   setupMenu();
   setupCrashNotice();
   // Cập nhật qua GitHub Releases (electron/updater.ts): kiểm sau 30 giây rồi mỗi 6 giờ; đang ghi âm thì không khởi động lại
-  setupUpdater({ isAppUrl, recording: trayRecording, unsaved: hasUnsaved, window: () => mainWindow });
+  setupUpdater({ isAppUrl, recording: trayRecording, unsaved: hasUnsaved, saving: isSaving, window: () => mainWindow });
   // Âm thanh của máy qua tawny-helper; app thoát thì tắt helper
   setupSystemAudio(isAppUrl);
   app.on('will-quit', killSystemAudioNow);

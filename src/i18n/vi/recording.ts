@@ -25,6 +25,7 @@ const vi: AreaShape<'recording'> = {
   'quality.highHint': 'Khoảng 56 MB mỗi giờ, cho phòng ồn',
   'quality.highSize': '~56 MB mỗi giờ',
   'countdown.label': 'Sắp bắt đầu ghi',
+  'savingWait': 'Tawny đang lưu bản ghi. Hãy thử lại sau vài giây.',
   'busyOther': 'Đang ghi cuộc họp khác. Dừng ghi trước đã.',
   'preparing': 'Đang chuẩn bị ghi. Chờ một chút nhé.',
   'permAskDesktop': 'macOS sẽ hỏi quyền micro. Chọn OK nhé.',

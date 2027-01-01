@@ -10,6 +10,7 @@ import { folders } from '../data/folders';
 import { t } from '../i18n';
 import { isSampleNote, makeNotes, SAMPLE_FOLDERS } from '../data/sample';
 import { save, whenSaved } from '../data/save';
+import { recSaving } from '../data/unsaved';
 import type { Folder, Note } from '../data/types';
 import { proc } from '../processing';
 import { dropGoneAudio } from '../recording/files';
@@ -27,7 +28,7 @@ export { isSampleNote };
 export function sampleNotes() { return state.notes.filter(n => isSampleNote(n.id)); }
 
 // Ghi chú đang ghi hoặc đang xử lý nền: xoá giữa chừng thì lần ghi/xử lý ghi vào ghi chú không còn
-const busy = (id: string) => (rec.active && rec.noteId === id) || proc.noteId === id;
+const busy = (id: string) => (rec.active && rec.noteId === id) || recSaving(id) || proc.noteId === id;
 /** Ghi chú mẫu xoá được ngay lúc này (bỏ ghi chú mẫu đang ghi hoặc đang xử lý). */
 export function clearableSample() { return sampleNotes().filter(n => !busy(n.id)); }
 /** Xoá các ghi chú mẫu xoá được. Trả về bản sao (giữ audio) kèm vị trí cũ để hoàn tác bằng restoreSample().

@@ -104,7 +104,7 @@ export function createMacInstaller(o: {
   };
 }
 
-export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording: () => boolean; unsaved: () => boolean; window: () => BrowserWindow | null }) {
+export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording: () => boolean; unsaved: () => boolean; saving: () => boolean; window: () => BrowserWindow | null }) {
   const feed = testFeed();
   const mac = process.platform === 'darwin' ? macSelfUpdate(feed) : null;
   const mode = updateMode(process.platform, { APPIMAGE: appImagePath() }, !!mac?.ok);
@@ -177,6 +177,7 @@ export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording:
       releaseUrl: v => releaseUrl(REPO.owner, REPO.repo, v),
       recording: o.recording,
       unsaved: o.unsaved,
+      saving: o.saving,
       readAuto: () => readAuto(),
       writeAuto,
       emit: send,

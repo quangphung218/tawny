@@ -9,15 +9,18 @@ export async function freeBytes(dir: string): Promise<number | null> {
   try { const s = await statfs(dir); return Number(s.bavail) * Number(s.bsize); } catch { return null; }
 }
 
-let unsaved = false;
+let unsaved = false; let saving = false;
 /** Còn thứ chưa lưu: không khởi động lại để cập nhật */
 export const hasUnsaved = () => unsaved;
+/** Bản ghi vừa dừng đang được lưu */
+export const isSaving = () => saving;
 /** Renderer đã mất thì trạng thái nó báo cũng hết */
-export const forgetUnsaved = () => { unsaved = false; };
-/** Hộp hỏi lúc đóng: đang ghi, chưa lưu được, hay cả hai */
-export function closeQuestion(recording: boolean, notSaved = unsaved): { message: MainKey; detail: MainKey[] } {
-  if (!recording) return { message: 'closeUnsaved.message', detail: ['closeUnsaved.detail'] };
-  return { message: 'closeRec.message', detail: notSaved ? ['closeRec.detail', 'closeUnsaved.detail'] : ['closeRec.detail'] };
+export const forgetUnsaved = () => { unsaved = saving = false; };
+/** Hộp hỏi lúc đóng: đang lưu bản ghi vừa dừng, đang ghi, hay chưa lưu được. Đang lưu xét trước: `recording` tới trễ tối đa 1 giây sau khi dừng */
+export function closeQuestion(recording: boolean, notSaved = unsaved, savingRec = saving): { message: MainKey; detail: MainKey[] } {
+  const now = savingRec ? 'closeSaving' : recording ? 'closeRec' : '';
+  if (!now) return { message: 'closeUnsaved.message', detail: ['closeUnsaved.detail'] };
+  return { message: `${now}.message`, detail: notSaved ? [`${now}.detail`, 'closeUnsaved.detail'] : [`${now}.detail`] };
 }
 
 export function setupDisk(o: { dir: string; session: Session; allowed: (url: string) => boolean }) {
@@ -25,7 +28,7 @@ export function setupDisk(o: { dir: string; session: Session; allowed: (url: str
     if (!o.allowed(e.senderFrame?.url || '')) throw new Error('Not allowed');
     return freeBytes(o.dir);
   });
-  ipcMain.on('tawny:unsaved', (e, on: unknown) => { if (o.allowed(e.senderFrame?.url || '')) unsaved = on === true; });
+  ipcMain.on('tawny:unsaved', (e, on: unknown, rec: unknown) => { if (o.allowed(e.senderFrame?.url || '')) { unsaved = on === true; saving = rec === true; } });
   // 'cancelled' là người dùng bấm Huỷ ở hộp Lưu
   o.session.on('will-download', (_e, item, page) => {
     item.once('done', (_x, state) => { if (state === 'interrupted' && !page.isDestroyed()) page.send('tawny:download-failed', item.getFilename()); });
