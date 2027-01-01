@@ -62,6 +62,9 @@ describe('shard', () => {
     expect(Object.keys(seconds.web).filter(f => !WEB.includes(f))).toEqual([]);
     expect(Object.keys(seconds.electron).filter(f => !ELECTRON.includes(f))).toEqual([]);
   });
+  it('spec dài nhất được đặt trước, mỗi lần vào shard đang ngắn nhất', () => {
+    expect(planShards(['a', 'b', 'c'], { a: 1, b: 1, c: 2 }, 2).map(x => [...x].sort())).toEqual([['c'], ['a', 'b']]);
+  });
   it('spec chưa có số đo vẫn được chia, tính bằng trung bình', () => {
     expect(planShards(['a', 'b', 'new'], { a: 10, b: 10 }, 3).map(x => x.length)).toEqual([1, 1, 1]);
     expect(planShards(['new'], {}, 1)).toEqual([['new']]);

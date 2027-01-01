@@ -181,7 +181,7 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 | `npm run typecheck:electron` | `tsc -p electron --noEmit` bằng TypeScript 7 |
 | `npm run typecheck:strict` | Đếm lỗi `tsc --strict` của renderer theo thư mục, so với mốc `scripts/ts-strict-baseline.json` (#100): tăng thì thoát 1 (CI chạy trong job `check`), thư mục không có trong mốc phải sạch. Sửa bớt lỗi thì `-- --update` để ghi mốc mới |
 | `npm run lint:sync-io` | Đếm lời gọi `fs`/`child_process` đồng bộ trong từng file `electron/`, so với mốc `scripts/main-sync-io-baseline.json` (#245). `npm test` cũng kiểm. Số tăng hay giảm đều thoát 1. Bớt lời gọi thì chạy `-- --update` để ghi mốc mới |
-| `npm test` | Test đơn vị (Vitest, jsdom) trong `tests/unit/` |
+| `npm test` | Test đơn vị (Vitest) trong `tests/unit/`. Mặc định chạy với jsdom; file không cần DOM khai báo `// @vitest-environment node` ở dòng đầu |
 | `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
 | `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua một proxy không kết nối được (`playwright.offline.config.ts`) |
 | `npm run test:e2e:web`, `npm run test:e2e:electron` | Chỉ spec web, hay chỉ spec Electron. Hai biến `E2E_SHARD`, `E2E_GROUP` chọn một phần: xem [Test e2e trên CI](#test-e2e-trên-ci) |
@@ -192,6 +192,21 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 - Playwright tự `npm run build` rồi chạy `vite preview` ở cổng `4173` trước khi test.
 - Test e2e không gọi model hay mạng thật. Ollama và API của nhà cung cấp được giả bằng `page.route`. Các ca cần tóm tắt nạp sẵn trạng thái "đã kết nối Ollama và chọn model" (`LLM_READY` trong `tests/e2e/recording/helpers.ts`).
 - Spec Electron (`tests/e2e/electron/`) mở app với thư mục dữ liệu tạm (`TAWNY_USER_DATA`), Keychain giả và `TAWNY_WHISPER_BIN=off`. `whisper.spec.ts` dùng whisper-server giả (`fake-whisper-server.mjs`).
+
+### Cấu hình Vitest
+
+`vitest.config.ts` giữ Vitest 3.2.7, `jsdom`, `forks` và `isolate`. Ngày 01/01/2027, mỗi lựa chọn khác được đo trên runner CI. Hai cấu hình được so chạy xen kẽ trên cùng một runner.
+
+| Lựa chọn | Kết quả | Dùng |
+| --- | --- | --- |
+| Môi trường `node` cho 58 file không cần DOM | 32–35 giây còn 23 giây cho 58 file này | Có |
+| `happy-dom` thay `jsdom` | Nhanh hơn 12–18 % trên nửa số file. Chưa tính 9 file đỏ | Không: dưới mức 20 % |
+| Vitest 5.1.2 | Nhanh hơn 4–9 %. 11 test đỏ | Không: dưới mức 20 % |
+| `--pool=threads` | Chậm hơn 5–7 % | Không |
+| 4 worker thay mức mặc định | Nhanh hơn 5–6 % | Không |
+| `--no-isolate`, `vmThreads` | 876 và 21 test đỏ | Không |
+
+Khi thêm file test không dùng `document` hay `window`, đặt `// @vitest-environment node` ở dòng đầu.
 
 ### Test e2e trên CI
 

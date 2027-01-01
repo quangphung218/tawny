@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-// Test đơn vị (npm test). Các lựa chọn khác đã đo trên runner CI: xem "Kiểm thử" trong docs/phat-trien.md.
+// Test đơn vị (npm test). Các lựa chọn khác đã đo trên runner CI: xem "Cấu hình Vitest" trong docs/phat-trien.md.
 export default defineConfig({
   test: {
     environment: 'jsdom',

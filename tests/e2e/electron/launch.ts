@@ -58,7 +58,7 @@ export async function waitBooted(page: Page) {
     mac-bridge-hook.cjs: spec dùng tawny-helper giả thì mở các API của helper mà preload.ts chỉ mở trên macOS. */
 function linuxHooks(env: Record<string, string> = {}): string[] {
   if (process.platform !== 'linux') return [];
-  const hooks = [];
+  const hooks: string[] = [];
   if (process.env.E2E_LINUX_INNER) hooks.push('keyring-hook.cjs');
   if (env.TAWNY_HELPER && env.TAWNY_HELPER !== 'off') hooks.push('mac-bridge-hook.cjs');
   return hooks.flatMap(f => ['-r', path.join(import.meta.dirname, f)]);
