@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
 /* Thông báo xử lý xong (electron/notify.ts, #76): khi nào báo, dữ liệu renderer gửi. */

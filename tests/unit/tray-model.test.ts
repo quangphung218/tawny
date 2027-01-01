@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
 /* Icon menubar: mô hình thuần trayModel (electron/tray.ts) cho từng trạng thái ghi. */

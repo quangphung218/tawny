@@ -19,11 +19,14 @@ env:
   # Fixed test clocks (new Date('2026-10-02T13:45:00') in tests/e2e) are written in the dev machine's local time;
   # parity.spec.ts and first-run.spec.ts also pin the page to Asia/Ho_Chi_Minh. Keep Node and the browser on the same zone.
   TZ: Asia/Ho_Chi_Minh
+  # Tests tagged @perf measure milliseconds, which depend on the speed of the runner. perf.yml runs them every night and on release
+  # tags. Pushes to main skip them too: a slow runner must not make the run red, because release.yml needs a green run on main.
+  PERF_FILTER: --grep-invert=@perf
 
 jobs:
-  # Docs-only PRs (docs/** except the prototype docs/spec/**, *.md) skip e2e-web and e2e-electron. Pushes to main always run
-  # everything. e2e-electron runs on every other PR too (#247): renderer-only changes in src/ can break the desktop app, and
-  # macOS runners are free on this public repo. package-smoke keeps its own filter (3 OSes, the most expensive job).
+  # Docs-only PRs (docs/** except the prototype docs/spec/**, *.md) skip the e2e jobs. Pushes to main always run everything.
+  # The Electron specs run on every other PR too (#247): renderer-only changes in src/ can break the desktop app.
+  # package-smoke keeps its own filter (3 OSes, the most expensive job).
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -96,11 +99,9 @@ jobs:
       - run: npm run typecheck:strict
       - run: npm run typecheck:electron
       - run: npm test
-        env:
-          VITEST_MAX_WORKERS: 2
 
-  # Three shards: one runner (2 workers) takes ~14 min for the 380 web tests and two shards left one at ~10 min
-  # (parity.spec.ts, 60 screenshot pairs, lands in one shard); the issue asks for under 10.
+  # Three shards of whole spec files, balanced by the seconds measured on CI (tests/e2e/durations.json, tests/e2e/groups.ts).
+  # The ruleset of main requires the three check names: keep them when you change this job.
   e2e-web:
     name: e2e-web (${{ matrix.shard }}/3)
     needs: changes
@@ -140,7 +141,9 @@ jobs:
         run: npx playwright install-deps chromium
       # --retries=1: a test that passes on retry is reported as "flaky" in the log; red twice still fails the job.
       # GA-08/GA-17 (meter level) are skipped on CI until #103: they stayed red even with a retry.
-      - run: npm run test:e2e:web -- --shard=${{ matrix.shard }}/3 --retries=1
+      - run: npm run test:e2e:web -- --retries=1 $PERF_FILTER
+        env:
+          E2E_SHARD: ${{ matrix.shard }}/3
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -150,14 +153,65 @@ jobs:
             test-results/
           retention-days: 7
 
-  # Electron specs need macOS; specs that need whisper.cpp or diarization models skip themselves.
+  # Electron specs that do not need macOS: everything except the MACOS list in tests/e2e/groups.ts. Linux runners start at once;
+  # GitHub cancelled 83 of 353 macOS jobs because it had no machine for 15 minutes.
   e2e-electron:
-    # Same condition as e2e-web (#247). Not a required check (#242): a cancelled or missing macOS runner would block merges.
+    name: e2e-electron (${{ matrix.shard }}/3)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Display, window manager, keyring and notifications for Electron
+        timeout-minutes: 10
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb openbox dbus gnome-keyring libsecret-1-0 libglib2.0-bin dunst
+      # Ubuntu 24.04 blocks the user namespaces of the Chromium sandbox; the setuid helper of Electron works without them.
+      # The electron package downloads its binary on first use, so install.js comes first.
+      - name: Chromium sandbox
+        run: |
+          node node_modules/electron/install.js
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - run: bash scripts/e2e-linux.sh npm run test:e2e:electron -- --workers=2 --retries=1 $PERF_FILTER
+        env:
+          E2E_GROUP: linux
+          E2E_SHARD: ${{ matrix.shard }}/3
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-electron-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # macOS. Pull requests: only the specs and tests of the MACOS list, which cannot run on Linux. Pushes to main: every Electron
+  # spec; release.yml accepts a tag only when this run is green, so each release has passed the full suite on macOS.
+  # The full suite takes up to 38 minutes: globalTimeout in playwright.config.ts (55 minutes) stops it before the job timeout.
+  # One job: more macOS jobs would wait longer for a machine. Not a required check (#242): a cancelled or missing macOS runner
+  # would block merges. Specs that need whisper.cpp or diarization models skip themselves.
+  e2e-electron-macos:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     # macos-14 is refused on this repo ("The configuration 'macos-14-arm64-us-xl' is not supported")
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,14 +225,28 @@ jobs:
           path: ~/Library/Caches/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - run: npm run test:e2e:electron -- --retries=1
+      # The electron package downloads its binary on first use. Two workers that start at the same time find a half installed copy.
+      - run: node node_modules/electron/install.js
+      - if: github.event_name != 'pull_request'
+        run: npm run test:e2e:electron -- --retries=1 $PERF_FILTER
+      # Pull requests run the MACOS list in two steps. The specs marked `front` need the main window in front of other apps, and an
+      # app opened by a second worker takes the focus: they run alone. The second step also runs when the first one is red.
+      - if: github.event_name == 'pull_request'
+        run: npm run test:e2e:electron -- --workers=2 --retries=1 $PERF_FILTER
+        env:
+          E2E_GROUP: macos-rest
+      - if: github.event_name == 'pull_request' && !cancelled()
+        run: npm run test:e2e:electron -- --workers=1 --retries=1 --output=test-results-front $PERF_FILTER
+        env:
+          E2E_GROUP: macos-front
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-front
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-electron
+          name: playwright-report-electron-macos
           path: |
-            playwright-report/
-            test-results/
+            playwright-report*/
+            test-results*/
           retention-days: 7
 
   # Build the app unpacked (electron-builder --dir) on the three desktop OSes and launch it: catches a main process that
@@ -192,7 +260,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-14 is refused on this repo (see e2e-electron); macos-15 is Apple Silicon too
+        # macos-14 is refused on this repo (see e2e-electron-macos); macos-15 is Apple Silicon too
         os: [macos-15, ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

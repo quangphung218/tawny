@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { createSlideWatch, FRAME_H, FRAME_W, PHOTO_MAX, toGray } from '../../src/media/slide-watch';
 import { blank, face, gallery, hold, pointer, rng, set, slide, text, W_SHARE, withStrip, type Img } from './helpers/slides';

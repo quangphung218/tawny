@@ -1,5 +1,5 @@
 import { expect, test, type ElectronApplication } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched } from './launch';
+import { launchApp, STORE_KEY, type Launched, TO_END } from './launch';
 
 /* #71: ô tiêu đề và ô ghi chú tay lưu cả kho theo lưu gộp (400 ms sau phím cuối). Renderer crash (hết bộ nhớ, lỗi GPU) hay
    "Tải lại" khi treo trong quãng chờ đó thì JS không chạy để lưu. Mỗi phím ghi khoá nháp nhỏ (data/save.ts DRAFT_KEY);
@@ -29,11 +29,11 @@ test('gõ tiêu đề và ghi chú tay rồi renderer crash ngay (chưa tới l�
   const { app, page } = run;
   await page.evaluate(id => { location.hash = '#/note/' + id; }, NOTE);
   const title = page.locator('#note-title-input');
-  await title.click(); await page.keyboard.press('Meta+ArrowDown'); // End không dời con trỏ trên macOS; cửa sổ nhỏ thì cú bấm rơi vào giữa chữ
+  await title.click(); await page.keyboard.press(TO_END); // End không dời con trỏ trên macOS; cửa sổ nhỏ thì cú bấm rơi vào giữa chữ
   await page.keyboard.type(' TIEUDECRASH');
   await page.locator('.mt-tabs [data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
   const area = page.locator('#notes-area');
-  await area.click(); await page.keyboard.press('Meta+ArrowDown');
+  await area.click(); await page.keyboard.press(TO_END);
   await page.keyboard.type(' GHICHUCRASH');
   // focusout của ô tiêu đề đã lưu ngay; ô ghi chú tay vẫn đang chờ lưu gộp
   await crash(app);
@@ -49,7 +49,7 @@ test('gõ tiêu đề rồi crash khi focus vẫn ở ô tiêu đề: tải lạ
   const { app, page } = run;
   await page.evaluate(id => { location.hash = '#/note/' + id; }, NOTE);
   const title = page.locator('#note-title-input');
-  await title.click(); await page.keyboard.press('Meta+ArrowDown'); // End không dời con trỏ trên macOS; cửa sổ nhỏ thì cú bấm rơi vào giữa chữ
+  await title.click(); await page.keyboard.press(TO_END); // End không dời con trỏ trên macOS; cửa sổ nhỏ thì cú bấm rơi vào giữa chữ
   await page.keyboard.type(' CHIMOTIEUDE');
   await crash(app);
   await expect.poll(() => app.evaluate(() => (globalThis as any).__loads as number), { timeout: 10_000 }).toBe(1);

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from '../../electron/window-life';
 

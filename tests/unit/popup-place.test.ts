@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { MAX_BOTTOM, PAD, PANEL_H, SHEET_W, TOP, findDisplay, nearestCorner, panelHeight, parsePlace, placeOf, windowBounds, type Corner, type DisplayInfo } from '../../electron/popup-place';
 

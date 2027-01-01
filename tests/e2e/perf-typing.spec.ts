@@ -7,7 +7,7 @@ const STORE_KEY = 'tawny-v1';
 const NOTE = 'n-standup-0210';
 const KEYS = 30;
 
-test('gõ 30 phím vào #notes-area với kho 3,2 M ký tự: median ≤ 2 ms, không phím nào quá 8 ms, chữ vẫn được lưu', async ({ page }) => {
+test('gõ 30 phím vào #notes-area với kho 3,2 M ký tự: median ≤ 2 ms, không phím nào quá 8 ms, chữ vẫn được lưu', { tag: '@perf' }, async ({ page }) => {
   test.setTimeout(60_000);
   // SpeechRecognition.available({ processLocally }) làm renderer Chromium headless crash (xem parity.spec.ts).
   await page.addInitScript(() => {

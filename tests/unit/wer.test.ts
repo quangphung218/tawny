@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { noisy, normWords, readWav, viNumber, wer, writeWav } from '../wer/wer-lib';
 
