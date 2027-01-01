@@ -56,7 +56,7 @@ export class SampleRing {
 }
 
 /** Hàng chờ giữa helper và đồ thị âm thanh. Thiếu mẫu thì ra im lặng, nên file ghi luôn đúng độ dài.
-    Dồn quá `high` giây là đang trễ. Lúc bắt đầu ghi (live lần đầu): bỏ phần cũ, còn `low`. Đó là tiếng trong lúc đếm ngược.
+    Dồn quá `high` giây là đang trễ. Trước khi ghi (chưa gọi live) và lúc bắt đầu ghi: bỏ phần cũ, còn `low`. Đó là tiếng trong lúc đếm ngược.
     Đang ghi: không bỏ tiếng. Mẩu tới trễ vẫn được phát; để khớp lại với micro thì bỏ mẫu im lặng và phát nhanh hơn một chút (CATCH_UP). Chứa tối đa `seconds` giây; quá mức đó thì
     phần cũ nhất mất, và khoảng đó trong file đã là im lặng đúng độ dài. Tạm dừng (hold): giữ phần thu trước đó, ghi tiếp thì phát; tiếng thu trong lúc tạm dừng bị bỏ.
     Dừng ghi (drain): phát nốt phần thu trước đó. Mọi số tính bằng giây, trừ giờ hệ thống (mili giây). */
@@ -95,7 +95,9 @@ export class SysAudioQueue {
     for (const [from, to] of this.gaps) { const k = index(from); if (k > i) this.ring.push(pcm.subarray(i, k)); i = Math.max(i, index(to)); }
     if (i < n) this.ring.push(pcm.subarray(i));
     this.gaps = this.gaps.filter(g => g[1] === Infinity || (g[1] > at && !back));
-    if (this.began && this.ring.size > this.wait) this.late = true;
+    if (this.began) this.late ||= this.ring.size > this.wait;
+    // Chưa ghi (đếm ngược), hay ghi thử (sound-test.ts, không gọi live): không để trễ dồn lên
+    else if (this.ring.size > this.high) this.ring.drop(this.ring.size - this.low);
   }
   pull(out: Float32Array, step = 1) {
     if (this.held && !this.draining) { out.fill(0); return; }

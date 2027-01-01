@@ -185,6 +185,9 @@ describe('SysAudioQueue: mẩu tới trễ trong lúc ghi', () => {
   ])('tạm dừng, %s: giữ đủ tiếng trước đó, không có tiếng thu lúc tạm dừng', (_name, o) => {
     const { out } = run({ secs: 20, ...o }); expect(lostIn(out, 1, 7)).toBe(0); expect(within(out, 7, 8.5)).toBe(0); expect(lostIn(out, 8.5, 15)).toBe(0);
   });
+  it('ghi thử không gọi live: trễ thì bỏ phần cũ, không dồn tới 5 giây', () => {
+    const q = new SysAudioQueue(RATE); for (let t = 0; t < 40; t++) q.push(new Float32Array(CHUNK).fill(1), (t + 1) * 100); expect(q.ring.size / RATE).toBeLessThanOrEqual(0.5); expect(q.late).toBe(false);
+  });
   it('tạm dừng hai lần lúc đang trễ: giữ đủ ba đoạn được ghi, bỏ hai đoạn tạm dừng', () => {
     const q = new SysAudioQueue(RATE); q.live(0); const out: number[] = [];
     // Mọi mẩu tới sau cả hai lần tạm dừng [1, 2) và [2,5, 3,5)
