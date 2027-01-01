@@ -217,13 +217,16 @@ export function quitLog(userData: string): string {
   const f = path.join(userData, 'logs', 'quit.log');
   return existsSync(f) ? readFileSync(f, 'utf8') : '';
 }
+/** Dòng quit.log báo luồng chính đứng trong Chromium: GPU process không trả lời lúc huỷ cửa sổ, hay bước dọn cuối sau sự kiện quit. null khi app đứng ở bước
+    khác, kể cả "main window closed": lúc đó JavaScript của app (listener closed) đang chạy. Tên các bước: electron/main.ts */
+export const chromiumStall = (log: string) => /^.*at: (?:destroying another window|main window closed \(listeners done\)|Chromium shutdown \(after quit\)); main thread blocked.*$/m.exec(log);
 /** Mọi lần đóng app trong test thoát bình thường, không đi đường quá hạn chót. expect.soft: lỗi vẫn làm test đỏ (in nội dung
     quit.log, tức bước đang dừng) kể cả khi gọi trong `run?.close().catch(() => {})` của afterEach, afterAll.
-    Luồng chính đứng trong Chromium sau khi cửa sổ chính đã đóng (GPU process không trả lời, máy CI quá tải) thì chỉ ghi cảnh báo, như closeApp vẫn làm
+    Luồng chính đứng trong Chromium sau khi cửa sổ chính đã đóng (chromiumStall; GPU process không trả lời, máy CI quá tải) thì chỉ ghi cảnh báo, như closeApp vẫn làm
     khi app không thoát: không bước nào của app gây ra nó. Đứng ở bước khác thì vẫn đỏ. Dòng sau dòng "main thread blocked" là do script đang dừng app. */
 export function noForcedQuit(userData: string) {
   let log = quitLog(userData);
-  const blocked = /^.*at: (?:main window closed|Chromium shutdown \(after quit\)); main thread blocked.*$/m.exec(log);
+  const blocked = chromiumStall(log);
   if (blocked) {
     log = log.slice(0, blocked.index);
     console.warn(`${blocked[0]} (#137)`);

@@ -276,10 +276,10 @@ export function hidePopup() {
 /** Tin chỉ nhận từ đúng trang popup */
 export function isPopupSender(wc: WebContents) { return !!win && !win.isDestroyed() && wc === win.webContents; }
 
-/** Cửa sổ chính đóng hẳn: huỷ popup để app thoát được khi đóng cửa sổ cuối (Windows, Linux) */
-export function destroyPopup() {
+/** Cửa sổ chính đóng hẳn: huỷ popup để app thoát được khi đóng cửa sổ cuối (Windows, Linux). destroying: gọi ngay trước khi Chromium huỷ cửa sổ */
+export function destroyPopup(destroying?: () => void) {
   stopTimers(); view = null; lines = []; waitingSize = false; setCardShown(false);
   if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null; }
-  if (win && !win.isDestroyed()) win.destroy();
+  if (win && !win.isDestroyed()) { destroying?.(); win.destroy(); }
   win = null;
 }

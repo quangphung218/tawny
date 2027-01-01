@@ -431,7 +431,8 @@ const quitDeadline = createQuitDeadline({
   guard: stage => startQuitGuard({ seconds: QUIT_GUARD_S, log: quitLogFile(), stage, groups: ownGroups() }),
 });
 app.on('before-quit', () => { quitting = true; quitDeadline.arm('before-quit'); });
-app.on('will-quit', () => quitDeadline.stage('will-quit'));
+let willQuit = false;
+app.on('will-quit', () => { willQuit = true; quitDeadline.stage('will-quit'); });
 /** Đang đóng cửa sổ chính trước các cửa sổ khác: đóng xong thì gọi lại app.quit() */
 let quitAfterMain = false;
 /** app.quit() đóng mọi cửa sổ, và cửa sổ không có beforeunload (cửa sổ nổi, cửa sổ in PDF) đóng trước cửa sổ chính. GPU process không trả lời thì
@@ -490,7 +491,20 @@ function createWindow() {
     if (win.isFullScreen()) { win.once('leave-full-screen', hide); win.setFullScreen(false); }
     else hide();
   });
-  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); closeSharePdf(); } if (quitAfterMain) { quitAfterMain = false; app.quit(); } });
+  /* quit.log phân biệt JavaScript của app với lời gọi của Chromium lúc đóng cửa sổ: "main window closed" là app đứng trong một listener closed;
+     "destroying another window" và "main window closed (listeners done)" là đứng trong Chromium (GPU process không trả lời, #137).
+     Microtask chạy sau mọi listener closed, kể cả listener gắn sau dòng này, và trước khi Chromium huỷ cửa sổ. */
+  win.on('closed', () => {
+    quitDeadline.stage('main window closed');
+    queueMicrotask(() => { if (!willQuit) quitDeadline.stage('main window closed (listeners done)'); });
+    if (mainWindow === win) {
+      mainWindow = null;
+      const destroying = () => quitDeadline.stage('destroying another window');
+      destroyPopup(destroying); closeSharePdf(destroying);
+      quitDeadline.stage('main window closed');
+    }
+    if (quitAfterMain) { quitAfterMain = false; app.quit(); }
+  });
 
   // Không mở cửa sổ mới, không điều hướng ra ngoài app. Link http(s) mở bằng trình duyệt.
   win.webContents.setWindowOpenHandler(({ url }) => {
