@@ -56,7 +56,7 @@ test.beforeAll(async () => {
   const model = path.join(tmp, 'ggml-test.bin');
   writeFileSync(model, 'fake model');
 
-  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_CALLS: CALLS } });
+  run = await launchApp({ args: FAKE_MEDIA_ARGS, env: { TAWNY_WHISPER_BIN: bin, TAWNY_WHISPER_MODEL: model, FAKE_WHISPER_PIDS: PIDS, FAKE_WHISPER_CALLS: CALLS, FAKE_SERVER_STAY: '1' } });
   ({ app, page } = run);
   // Micro giả của Chromium: cho phép không cần hộp xin quyền của macOS
   await app.evaluate(({ session }) => {

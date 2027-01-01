@@ -18,6 +18,7 @@ import { rec, state, ui } from '../core/state';
 import { toast } from '../core/toast';
 import { highlight, rangesIn, type SearchQuery } from '../data/search';
 import { folders } from '../data/folders';
+import { attendeesOf } from '../data/attendees';
 import { folderOf, noteById, personName, templateOf, uid, whoName } from '../data/query';
 import { pickTemplate } from '../docs/templates';
 import { detects, langDiffers, noteLang, trackLang, trackLangAuto, usedTrackLang } from '../data/meeting-lang';
@@ -84,7 +85,7 @@ export function renderEditor(arg) {
   const canEnhance = n.raw.trim().length > 0 || n.transcript.length > 0;
   const tab = (ui.noteTab === 'enhanced' && !n.enhanced) || (ui.noteTab === 'doc' && !n.doc) ? 'mine' : ui.noteTab;
   const f = folderOf(n.folder);
-  const people = n.attendees.map(personName).join(', ');
+  const ids = attendeesOf(n); const people = ids.map(id => whoName(n, id)).join(', ');
   const when = [fmtDate(n.date), n.start, noteMinutes(n) ? t('common.minutes', { count: noteMinutes(n) }) : ''].filter(Boolean).join(', ');
   return `<section class="screen" aria-labelledby="note-title-input">
     <div class="editor">
@@ -94,7 +95,7 @@ export function renderEditor(arg) {
         <label class="sr-only" for="note-title-input">${t('editor.titleLabel')}</label>
         <textarea class="title-input" data-part="head" id="note-title-input" rows="1" data-bind="title" data-note="${esc(n.id)}" placeholder="${t('editor.titlePlaceholder')}">${esc(n.title)}</textarea>
         <div class="meta-row small">
-          <span class="meta-who" data-part="people">${avatars(n.attendees, 5)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: n.attendees.length })}<span class="sr-only">: ${esc(people)}</span></span></span>
+          <span class="meta-who" data-part="people">${avatars(ids, 5, n)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: ids.length })}<span class="sr-only">: ${esc(people)}</span></span></span>
           <span class="meta-folder" data-part="folder"><label class="sr-only" for="folder-select">${t('editor.folder')}</label><select class="input select-inline" id="folder-select" data-bind="folder" data-note="${esc(n.id)}"><option value="" ${f ? '' : 'selected'}>${t('editor.noFolder')}</option>${folders().map(x => `<option value="${esc(x.id)}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></span>
           ${folderSuggestHtml(n)}
           <span class="meta-when" data-part="head">${esc(when)}</span>
@@ -158,7 +159,7 @@ function renderMeeting(n) {
 }
 /** Dòng dưới tên: ngày giờ, độ dài, thư mục, nhãn, số người. Bấm vào thư mục hay nhãn để sửa. */
 function metaRowHtml(n) {
-  const f = folderOf(n.folder); const people = n.attendees.map(personName).join(', '); const mins = noteMinutes(n);
+  const f = folderOf(n.folder); const ids = attendeesOf(n); const people = ids.map(id => voiceName(n, id)).join(', '); const mins = noteMinutes(n);
   const when = [fmtDate(n.date), n.start].filter(Boolean).join(', ') + (mins ? ` · ${t('common.minutes', { count: mins })}` : '');
   // File chữ (#164) ghi tên file; có lời thoại mà không có file ghi âm thì nói rõ, vì dải không có nút phát
   const src = n.tsource === 'file' && n.transcriptFile ? t('editor.src.file', { file: esc(n.transcriptFile.name) }) : (!n.audio || audioGone(n)) && n.transcript.length ? t('editor.strip.noAudio') : '';
@@ -168,7 +169,7 @@ function metaRowHtml(n) {
           <span class="meta-folder" data-part="folder"><label class="sr-only" for="folder-select">${t('editor.folder')}</label><select class="input select-inline" id="folder-select" data-bind="folder" data-note="${esc(n.id)}"><option value="" ${f ? '' : 'selected'}>${t('editor.noFolder')}</option>${folders().map(x => `<option value="${esc(x.id)}" ${x.id === n.folder ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></span>
           ${folderSuggestHtml(n)}
           ${tagClusterHtml(n)}
-          <span class="meta-who" data-part="people"><span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: n.attendees.length })}<span class="sr-only">: ${esc(people)}</span></span></span>
+          <span class="meta-who" data-part="people"><span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: ids.length })}<span class="sr-only">: ${esc(people)}</span></span></span>
           ${st}
         </div>`;
 }

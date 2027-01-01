@@ -115,7 +115,7 @@ function itemHtml(e: Entry, b: Box): string {
   return `<li style="left:${esc(px(b.x))};width:${esc(px(d ? w : b.w))}"><a class="day-item ${esc(kind)}" href="#/note/${esc(e.id)}" title="${esc(hint)}" aria-label="${esc(label)}">${d ? `<svg width="${esc(Math.ceil(w))}" height="${esc(WAVE.height)}" aria-hidden="true"><path d="${esc(d)}"/></svg>` : ''}</a></li>`;
 }
 /** Đổi mỗi khi màn phải vẽ lại: sang ngày, cuộc họp bắt đầu hay kết thúc, đổi cuộc họp kế tiếp */
-const signature = () => { const now = homeNow(); return [todayISO(), now.kind, now.note?.id, ...dayEntries().map(e => `${e.id}:${e.state}`)].join('|'); };
+const signature = () => { const now = homeNow(); return [todayISO(), now.kind, now.note?.id, ...dayEntries().map(e => `${e.id}:${e.state}:${meetingStatus(e.note)}`)].join('|'); };
 let drawn = '';
 
 /** Vẽ đường chấm. walk: cú đi tới chỗ mới (chỉ khi sang phút); còn lại cú ở ngay chỗ đúng. HTML không đổi thì không đụng trang. */

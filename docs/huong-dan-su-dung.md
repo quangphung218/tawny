@@ -550,6 +550,10 @@ Khi tạo lời thoại, hộp tiến trình hiện phần đang chép và thờ
 
 Trong ghi chú chưa có lời thoại, khung Lời thoại cũng có nút **Tải file lên**. Nếu ghi chú đã có file ghi âm, app hỏi "Thay bằng file tải lên?". Bấm **Thay file** để thay cả file và lời thoại cũ.
 
+Tawny kiểm file trước. Nếu file rỗng hoặc chưa đủ, app báo và không tạo ghi chú. File ghi âm và lời thoại đang có giữ nguyên. Hãy chép lại file từ điện thoại rồi tải lên.
+
+Một số file cần đọc lâu hơn. Nếu lúc đó bạn đang gõ hoặc sang màn khác, Tawny giữ nguyên màn đó. Tawny tạo ghi chú và lời thoại ở chế độ nền.
+
 **Video cuộc họp** của Zoom, Teams hay Meet (`.mp4`, `.mov`) nhập giống file ghi âm. Bản desktop nhận video tới 4 GB, bản web tới 1 GB. Tawny chỉ giữ phần tiếng (file WAV, khoảng 115 MB mỗi giờ) rồi tạo lời thoại. Nếu video không có tiếng, app báo và không tạo ghi chú.
 
 **Lời thoại có sẵn**: tải lên hay thả file `.vtt` (Zoom, Teams, Meet), `.srt` hoặc `.txt`. Mỗi đoạn phụ đề thành một dòng lời thoại kèm mốc bắt đầu và kết thúc. Tên người nói lấy từ thẻ giọng của Teams (`<v Tên>`) hoặc tiền tố `Tên: câu` (Zoom, và file `.srt` do Tawny xuất). Với file `.txt`, mỗi dòng chữ là một dòng lời thoại, không có mốc. Sau đó app tự tóm tắt như sau khi ghi.
@@ -633,7 +637,7 @@ Mở một ghi chú, rồi bấm tab **Lời thoại** cạnh tab **Biên bản*
 Nếu ghi với nguồn **Micro và âm thanh máy**, lời thoại tự chia người nói:
 
 - Tiếng từ micro mang tên bạn. Tên lấy ở **Cài đặt** › **Chung**. Nếu tên để trống, app dùng "Tôi".
-- Tiếng từ loa (người trong Zoom, Meet, Teams) là "Người bên kia".
+- Tiếng từ loa (người trong Zoom, Meet, Teams) là "Người bên kia". Nếu lịch đã có danh sách người dự, nhãn này không tính là một người dự.
 
 Nếu cuộc họp online có nhiều người bên kia, bật **Cài đặt** › **Model AI** › **Tách người nói**. Tính năng này mặc định tắt. Khi bật:
 

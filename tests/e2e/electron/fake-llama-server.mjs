@@ -4,6 +4,7 @@
    $FAKE_LLAMA_LOG=<file>: mỗi dòng một JSON: {ev:'start',pid,args}, {ev:'ask',pid,prompt,text}, {ev:'abort',text}.
    $FAKE_LLAMA_LOAD_MS: /health trả 503 chừng ấy mili giây đầu. $FAKE_LLAMA_MS: thời gian dịch một câu.
    $FAKE_LLAMA_HOLD=<file>: file đó còn thì chưa trả lời. $FAKE_LLAMA_DIE=<file>: có file đó thì tiến trình thoát ngay khi nhận câu, và xoá file. */
+import './exit-with-parent.mjs';
 import { appendFileSync, existsSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 

@@ -1,7 +1,8 @@
 import { esc, icon, $ } from '../core/dom';
 import { fmtDate } from '../core/format';
 import { ui } from '../core/state';
-import { folderOf, personName } from '../data/query';
+import { attendeesOf } from '../data/attendees';
+import { folderOf, whoName } from '../data/query';
 import { highlight, noteHit, type SearchQuery } from '../data/search';
 import { daysLeft, trashed, trashedById, TRASH_DAYS, TRASH_SOON } from '../data/trash';
 import type { TrashedNote } from '../data/types';
@@ -63,7 +64,7 @@ export function renderTrashed(arg: string) {
   // Đã khôi phục, đã xoá hẳn, hay địa chỉ không có id: về danh sách
   if (!n) { ui.notesFilter = 'trash'; location.replace('#/notes'); return undefined; }
   const tab = (ui.noteTab === 'enhanced' && !n.enhanced) || (ui.noteTab === 'doc' && !n.doc) ? 'mine' : ui.noteTab;
-  const f = folderOf(n.folder); const people = n.attendees.map(personName).join(', ');
+  const f = folderOf(n.folder); const ids = attendeesOf(n); const people = ids.map(id => whoName(n, id)).join(', ');
   const when = [fmtDate(n.date), n.start, noteMinutes(n) ? t('common.minutes', { count: noteMinutes(n) }) : ''].filter(Boolean).join(', ');
   const tabBtn = (id: string, ic: string, label: string, extra = '') => `<button class="tab" role="tab" aria-selected="${tab === id}" tabindex="${tab === id ? 0 : -1}" data-action="note-tab" data-value="${esc(id)}" ${extra}>${icon(ic, 'icon icon-sm')}${label}</button>`;
   const names = { mine: t('editor.tab.mine'), enhanced: t('editor.tab.minutes'), analysis: t('editor.tab.analysis'), doc: t('docs.tab') };
@@ -76,7 +77,7 @@ export function renderTrashed(arg: string) {
         <div class="note-crumb"><a class="btn btn-sm btn-ghost note-back" href="#/notes" data-action="trash-back">${icon('back', 'icon icon-sm')}${t('notes.trash.filter')}</a></div>
         <h1 class="title-input" id="note-h1">${esc(n.title || t('editor.titlePlaceholder'))}</h1>
         <div class="meta-row small">
-          ${avatars(n.attendees, 5)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: n.attendees.length })}<span class="sr-only">: ${esc(people)}</span></span>
+          ${avatars(ids, 5, n)}<span class="meta-people" title="${esc(people)}">${t('editor.meta.people', { count: ids.length })}<span class="sr-only">: ${esc(people)}</span></span>
           ${f ? `<span class="meta-folder">${esc(f.name)}</span>` : ''}
           <span class="meta-when">${esc(when)}</span>
           ${(n.tags || []).length ? `<span class="od-cluster" style="--od-gap:6px">${n.tags.map(tg => `<span class="tag">${esc(tg)}</span>`).join('')}</span>` : ''}

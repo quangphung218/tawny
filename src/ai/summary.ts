@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { folders } from '../data/folders';
 import type { Note } from '../data/types';
 import { ownerFor } from '../data/people';
+import { attendeesOf } from '../data/attendees';
 import { noteById, whoName } from '../data/query';
 import { save, saveResult } from '../data/save';
 import { closeModal, openModal } from '../overlays/modal';
@@ -116,7 +117,7 @@ export function meetingContext(n, max = 24000, reserve?: number) {
 export function parseJSONLoose(s) { if (!s) return null; try { return JSON.parse(s); } catch (e) { /* thử tìm khối JSON */ } const a = s.indexOf('{'); const b = s.lastIndexOf('}'); if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } } return null; }
 /** Phần đầu ngữ cảnh gửi model: tên cuộc họp, ngày, người dự, ghi chú tay; nhãn theo ngôn ngữ cuộc họp */
 export function meetingHead(n, l: Locale) {
-  return p(l, 'prompts.context', { title: n.title, date: fmtDate(n.date) + (n.start ? ' ' + n.start : ''), people: n.attendees.map(id => whoName(n, id)).join(', '), raw: n.raw.trim() || p(l, 'prompts.empty') });
+  return p(l, 'prompts.context', { title: n.title, date: fmtDate(n.date) + (n.start ? ' ' + n.start : ''), people: attendeesOf(n).map(id => whoName(n, id)).join(', '), raw: n.raw.trim() || p(l, 'prompts.empty') });
 }
 /** Cấu trúc JSON model phải trả, mô tả trường theo ngôn ngữ cuộc họp (khoá giữ nguyên, toEnhanced đọc) */
 export const sumSchema = (l: Locale) => p(l, 'prompts.schema');

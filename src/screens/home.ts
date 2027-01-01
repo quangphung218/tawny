@@ -5,9 +5,11 @@ import { dayOffsetISO, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon } from '../core/dom';
 import { fmtDate, fmtDayShort, fmtTimer } from '../core/format';
 import { rec, state } from '../core/state';
+import { attendeesOf } from '../data/attendees';
 import { allPeople, ownerName, personKeys, personPath } from '../data/people';
 import { allActions, dateGroup, folderOf, greetName, greeting, inToday, isLongEvent, meetingStatus, minutesOf, minutesPastStart, noteById, sortedNotes, whoName } from '../data/query';
 import type { ActionItem, Note } from '../data/types';
+import { isSampleNote } from '../data/sample';
 import { LAST_TIME_MAX, openFromLast } from '../data/last-time';
 import { isBlankNote } from '../docs/templates';
 import { mascot } from '../shell/widgets';
@@ -108,7 +110,7 @@ const newRec = () => `<button type="button" class="btn btn-primary" data-action=
 function meta(n: Note, live: boolean) {
   // Cửa sổ hẹp chỉ hiện giờ bắt đầu (.span-end ẩn)
   const span = live || !n.start ? '' : `${esc(n.start)}${n.end ? `<span class="span-end"> ${esc(t('home.range', { to: n.end }))}</span>` : ''}`;
-  const ids = n.attendees.filter(id => id !== 'me'); let who = '';
+  const ids = attendeesOf(n).filter(id => id !== 'me'); let who = '';
   if (ids.length) {
     const key = personKeys(); const known = new Set(allPeople().map(p => p.key));
     const names = ids.slice(0, HOME_NAMES).map(id => { const name = String(whoName(n, id)); const k = key(name); return known.has(k) ? `<a href="#/${esc(personPath(k))}">${esc(name)}</a>` : `<span>${esc(name)}</span>`; });
@@ -149,10 +151,11 @@ function firstUse() {
 
 /* ---------- Vừa họp xong ---------- */
 /** Cuộc họp đã xong hoặc ghi chú đã có, mới nhất trước, gồm cả cuộc ghi xong trước giờ kết thúc. Không tính cuộc đang ghi, đang diễn ra và chưa tới giờ,
-    và ghi chú trống: cuộc họp không ghi, không có chữ nào hay ghi chú tự tạo chưa gõ gì (vẫn có trên đường chấm). */
+    và ghi chú trống: cuộc họp không ghi, không có chữ nào hay ghi chú tự tạo chưa gõ gì (vẫn có trên đường chấm).
+    Cuộc họp mẫu có sẵn lời thoại dù chưa tới giờ (#392): chỉ tính là đã ghi khi người dùng ghi hay nhập file vào nó. */
 export function finished(): Note[] {
-  const day = todayISO();
-  return sortedNotes().filter(n => recorded(n) || n.date <= day && !isBlankNote(n) && !['live', 'ongoing', 'soon', 'later'].includes(meetingStatus(n)));
+  const day = todayISO(); const held = (n: Note) => recorded(n) && (!isSampleNote(n.id) || !!(n.audio || n.tsource));
+  return sortedNotes().filter(n => held(n) || n.date <= day && !isBlankNote(n) && !['live', 'ongoing', 'soon', 'later'].includes(meetingStatus(n)));
 }
 const STAMP = /^\s*\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/;
 /** Dòng kết quả của một cuộc họp: quyết định đầu tiên, không có thì câu đầu của tóm tắt, rồi điểm chính, rồi việc đầu tiên. '' khi chưa có biên bản. */

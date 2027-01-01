@@ -506,6 +506,10 @@ If the app turns on the microphone again in 2 minutes, the question goes away. I
 
 Tawny makes a new note with the name of the file and transcribes it. A note without a transcript also has **Upload file** in its Transcript panel. If the note already has audio, the app asks before it replaces the audio.
 
+Tawny checks the file first. If the file is empty or not complete, Tawny shows a message and makes no note. The audio and the transcript of an open note do not change. Copy the file from your phone again, then upload it.
+
+Some files take longer to read. If you type or go to another screen during this time, Tawny stays on that screen. Tawny then makes the note and the transcript in the background.
+
 While Tawny transcribes, the progress dialog shows the current part and the time left, for example "Part 37 of 141 · about 4 min left":
 
 - To hide the dialog, click **Run in background**, press Esc, or click ×. The transcript continues, and the progress shows in the bar at the bottom of the window. You can open other notes or record while you wait.
@@ -594,7 +598,7 @@ Open a note, then click the **Transcript** tab next to the **Minutes** tab. The 
 If you record with **Microphone and system audio**, Tawny splits the speakers automatically:
 
 - The microphone is you: the name in **Settings › General**, or "Me".
-- The system audio is "Other side".
+- The system audio is "Other side". If the calendar event lists the attendees, "Other side" does not count as an attendee.
 
 A call can have several people on the other side. To split them, turn on **Settings › AI models › Speaker separation** (off by default). After transcription, the bottom bar shows "Separating speakers". Then the other side becomes "Other side 1", "Other side 2", and so on.
 

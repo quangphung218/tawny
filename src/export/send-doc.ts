@@ -1,5 +1,6 @@
 import { dueTail, isDay, withoutDueTail } from '../ai/due';
 import { fmtTimer } from '../core/format';
+import { attendeesOf } from '../data/attendees';
 import { folderOf } from '../data/query';
 import type { Note } from '../data/types';
 import { MEDIA_RE } from '../media/store';
@@ -39,7 +40,7 @@ export function sendDoc(n: Note, o: ShareOptions): SendDoc {
   if (o.notes && n.raw.trim()) add('text', page('exporter.myNotes'), text(n.raw.trim().replace(MEDIA_RE, (_m, cap: string) => `[${(!o.redact && cap) || page('media.caption.default')}]`)).split(/\n{2,}/).filter(x => x.trim()));
   if (o.transcript && n.transcript.length) sections.push({ kind: 'lines', title: page('exporter.transcript'), lines: n.transcript.map((l, i) => ({ time: fmtTimer(lineTime(l, i)), who: who(l[0]), text: text(line(l)) })) });
 
-  const people = (n.attendees || []).map(who); const folder = o.filed && n.folder ? folderOf(n.folder) : null;
+  const people = attendeesOf(n).map(who); const folder = o.filed && n.folder ? folderOf(n.folder) : null;
   const tags = (o.redact || !o.filed ? [] : n.tags || []).filter(x => String(x || '').trim());
   const at = (day: string, time: string) => (/^\d{2}:\d{2}$/.test(time || '') ? `${day}T${time}:00` : '');
   const start = at(n.date, n.start); const end = start && (n.endDate || n.end >= n.start) ? at(n.endDate || n.date, n.end) : '';

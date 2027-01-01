@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { QaApp, WHISPER_TEXT, fakeWhisperEnv, knownBug } from './harness';
+import { QaApp, WHISPER_TEXT, fakeWhisperEnv } from './harness';
 
 /* Tải file ghi âm có sẵn lên (hướng dẫn sử dụng, mục "Tải file ghi âm có sẵn lên"): đúng loại, sai loại, file hỏng. */
 
@@ -42,13 +42,11 @@ test('IM-02 chọn nhầm file PDF: báo không phải file âm thanh, không t�
   expect((await q.store()).notes.length).toBe(before);
 });
 
-test('IM-03 file .mp3 hỏng (không giải mã được): báo không đọc được file, lời lẽ của app desktop, không nhắc "trình duyệt"', async () => {
-  knownBug('QA-008');
+test('IM-03 file .mp3 hỏng (không giải mã được): báo file hỏng và cách làm tiếp, không tạo ghi chú, không nhắc "trình duyệt" (#403)', async () => {
   q = await QaApp.open({ env: fakeWhisperEnv('ok') });
   const p = q.page;
+  const count = () => p.evaluate(() => (window as any).tawny.notes.load().notes.length as number); const before = await count();
   await upload(p, fileIn(q, 'ghi-am-loi.mp3', 'đây không phải âm thanh'.repeat(200)));
-  const modal = p.locator('#modal-root .modal');
-  await expect(modal.locator('#modal-title')).toHaveText('Không đọc được file ghi âm', { timeout: 20_000 });
-  await expect(modal).not.toContainText(/trình duyệt/i);
-  await expect(modal).not.toContainText('Mở Cài đặt › Model AI');
+  await expect(p.locator('#toast-root .toast')).toHaveText('Tawny không đọc được file này. File rỗng hoặc chưa đủ. Hãy chép lại từ điện thoại.', { timeout: 20_000 });
+  await expect(p.locator('#modal-root .modal')).toHaveCount(0); expect(await count()).toBe(before);
 });

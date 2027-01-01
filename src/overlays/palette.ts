@@ -6,6 +6,7 @@ import { rec, state, ui } from '../core/state';
 import { detectSim } from '../detect';
 import { resolvedTheme, toggleTheme } from '../core/theme';
 import { t } from '../i18n';
+import { attendeesOf } from '../data/attendees';
 import { openActions, sortedNotes } from '../data/query';
 import { allPeople, personPath } from '../data/people';
 import { hasTerm, matchText } from '../core/fold';
@@ -53,7 +54,7 @@ export function paletteItems(q: string) {
   const notes = hits.slice(0, NOTES_MAX)
     .map(({ note: n, hit }) => { const when = `${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''}`; const snip = hit && hit.field !== 'title' ? snippetParts(hit, 20, 60) : null;
       return { group: t('overlays.palette.groupNotes'), icon: n.calendar ? 'calendar' : 'notes', title: n.title,
-        sub: `${when} · ` + (snip ? `${t(('notes.hit.' + hit.field) as any)}${hit.t != null ? ' ' + fmtTimer(hit.t) : ''} · ${snip.pre}${snip.match}${snip.post}` : t('overlays.palette.people', { count: n.attendees.length })),
+        sub: `${when} · ` + (snip ? `${t(('notes.hit.' + hit.field) as any)}${hit.t != null ? ' ' + fmtTimer(hit.t) : ''} · ${snip.pre}${snip.match}${snip.post}` : t('overlays.palette.people', { count: attendeesOf(n).length })),
         run: () => go('note/' + n.id + (sq ? '?q=' + encodeURIComponent(sq.text) : '')) }; });
   const all = sq && hits.length > notes.length ? [{ group: t('overlays.palette.groupNotes'), icon: 'search', title: t('overlays.palette.all', { count: hits.length }), sub: '', run: () => allResults(q.trim()) }] : [];
   const tasks = openActions().filter(x => has(x.action.text + ' ' + x.note.title)).slice(0, ql ? 5 : 3)

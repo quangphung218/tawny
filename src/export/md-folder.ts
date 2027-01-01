@@ -1,6 +1,7 @@
 import { state } from '../core/state';
 import { toast } from '../core/toast';
 import { MediaDB, type MediaRecord } from '../data/media-db';
+import { attendeesOf } from '../data/attendees';
 import { folderOf, whoName } from '../data/query';
 import { isSampleNote } from '../data/sample';
 import { save } from '../data/save';
@@ -64,7 +65,7 @@ export function frontMatter(n: Note): string {
   const f = n.folder ? folderOf(n.folder) : null;
   const lines = ['---', `tawny_id: ${y(n.id)}`, `title: ${y(n.title)}`, `date: ${y(n.date)}`];
   if (n.start) lines.push(`start: ${y(n.start)}`);
-  lines.push(`attendees: [${(n.attendees || []).map(id => y(whoName(n, id))).join(', ')}]`);
+  lines.push(`attendees: [${attendeesOf(n).map(id => y(whoName(n, id))).join(', ')}]`);
   lines.push(`tags: [${(n.tags || []).map(y).join(', ')}]`);
   if (f) lines.push(`folder: ${y(f.name)}`);
   lines.push(`source: ${y(sourceOf(n))}`, '---');

@@ -1,7 +1,8 @@
 import { $, $$, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
 import { highlight, noteHit, snippetParts, type Hit, type SearchQuery } from '../data/search';
-import { folderOf, meetingStatus, myName } from '../data/query';
+import { attendeesOf } from '../data/attendees';
+import { folderOf, meetingStatus, myName, whoName } from '../data/query';
 import { PEOPLE } from '../data/sample';
 import { t } from '../i18n';
 import { textState } from '../transcript/wait';
@@ -15,8 +16,13 @@ export function searchHitHtml(hit: Hit) {
 export function mascot(mode = 'idle', cls = '') { const t = $('#tpl-mascot').content.firstElementChild.cloneNode(true); t.classList.add('mascot--' + mode); if (cls) t.classList.add(cls); return t.outerHTML; }
 /* Chữ viết tắt: chữ đầu của 2 từ cuối ("Quang Phùng" → "QP", "Nguyễn Văn An" → "VA"); NFC để chữ có dấu gõ kiểu tổ hợp không bị tách */
 export function initials(name) { return String(name).normalize('NFC').trim().split(/\s+/).filter(Boolean).slice(-2).map(w => Array.from(w)[0]).join('').toLocaleUpperCase('vi'); }
-export function avatar(id, size = '') { const p = id === 'me' ? { ...PEOPLE.me, name: myName(), short: initials(myName()) } : PEOPLE[id] || { short: '?', color: '#ECE5F2', name: id }; return `<span class="avatar ${esc(size)}" style="background:${esc(p.color)}" title="${esc(p.name)}" aria-label="${esc(p.name)}">${esc(p.short)}</span>`; }
-export function avatars(ids, max = 4) { const list = ids.slice(0, max).map(id => avatar(id)).join(''); const more = ids.length > max ? `<span class="avatar" style="background:#EAE5F1">+${ids.length - max}</span>` : ''; return `<span class="avatar-stack">${list}${more}</span>`; }
+/** n: tên theo ghi chú, như trong lời thoại (người nói đã đặt tên, "Người bên kia") */
+export function avatar(id, size = '', n?) {
+  const p = id === 'me' ? { ...PEOPLE.me, name: myName(), short: initials(myName()) } : PEOPLE[id] || { short: '?', color: '#ECE5F2', name: id };
+  const own = n ? String(whoName(n, id)) : p.name; const short = own === p.name ? p.short : initials(own);
+  return `<span class="avatar ${esc(size)}" style="background:${esc(p.color)}" title="${esc(own)}" aria-label="${esc(own)}">${esc(short)}</span>`;
+}
+export function avatars(ids, max = 4, n?) { const list = ids.slice(0, max).map(id => avatar(id, '', n)).join(''); const more = ids.length > max ? `<span class="avatar" style="background:#EAE5F1">+${ids.length - max}</span>` : ''; return `<span class="avatar-stack">${list}${more}</span>`; }
 /* status: trạng thái nơi gọi đã tự tính (thẻ ghi chú tự ghi ở Trang chủ) để nhãn khớp nút; bỏ trống thì theo meetingStatus */
 export function statusBadge(n, status?: string) {
   const s0 = status || meetingStatus(n);
@@ -38,7 +44,7 @@ export function noteRow(n, q?: SearchQuery | null | number) {
   const snippet = hit && hit.field !== 'title';
   return `<a class="list-row note-row${snippet ? ' has-hit' : ''}" href="${esc(href)}">
     <span class="row-icon" style="background:${esc(f ? f.color : '#EAE5F1')}" aria-hidden="true">${icon(n.calendar ? 'calendar' : 'notes', 'icon icon-sm')}</span>
-    <span class="od-field od-fill"><strong class="od-truncate">${hit && hit.field === 'title' ? highlight(n.title, sq) : esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: n.attendees.length })}</span>${snippet ? searchHitHtml(hit) : ''}</span>
+    <span class="od-field od-fill"><strong class="od-truncate">${hit && hit.field === 'title' ? highlight(n.title, sq) : esc(n.title)}</strong><span class="od-truncate">${fmtDate(n.date)}${n.start ? ' · ' + n.start : ''} · ${f ? esc(f.name) : t('shell.noFolder')} · ${t('shell.people', { count: attendeesOf(n).length })}</span>${snippet ? searchHitHtml(hit) : ''}</span>
     <span class="od-fixed">${statusBadge(n)}</span>
   </a>`;
 }

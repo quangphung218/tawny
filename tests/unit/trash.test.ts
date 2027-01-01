@@ -368,7 +368,8 @@ describe('việc đang chạy khi ghi chú vào thùng rác', () => {
   it('nhập file ghi âm vào ghi chú, ghi chú vào thùng rác lúc file đang lưu: ghi chú không đổi, không để lại file', async () => {
     const n = full('A', { audio: undefined, transcript: [] } as any); db.clear(); const put = AudioDB.put; let go!: () => void; const wait = new Promise<void>(r => { go = r; });
     const spy = vi.spyOn(AudioDB, 'put').mockImplementation(async (id: string, b: Blob) => { await wait; return put.call(AudioDB, id, b); });
-    const p = importAudio(new File(['x'], 'a.mp3', { type: 'audio/mpeg' }), { target: n.id }); await tick(31000); expect(spy).toHaveBeenCalled();
+    vi.stubGlobal('Audio', class { duration = 30; onloadedmetadata: any = null; set src(_v: string) { queueMicrotask(() => this.onloadedmetadata?.()); } }); // file đọc được (#403)
+    const p = importAudio(new File(['x'], 'a.mp3', { type: 'audio/mpeg' }), { target: n.id }); await tick(10); expect(spy).toHaveBeenCalled();
     const was = snap(n); bin(n); go(); expect(await p).toBeNull(); await tick(); expect(snap(n)).toEqual(was); expect(db.size).toBe(0); expect(state.notes).toEqual([]); spy.mockRestore();
   });
   it('nhập lời thoại, ghi chú vào thùng rác lúc hộp hỏi ghi đè còn mở: đồng ý cũng không ghi vào ghi chú', async () => {

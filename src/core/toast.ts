@@ -20,7 +20,10 @@ export function toast(msg: string, type = 'success', ms = 3200, undo?: () => voi
     el.querySelector('[data-toast-close]').addEventListener('click', () => { const hadFocus = el.contains(document.activeElement); leave(); if (hadFocus) focusBack(null); });
   }
   const drop = () => el.remove();
-  if (!undo) { setTimeout(leave, ms); return drop; }
+  // Đang chờ hộp thoại đóng (overlays/toast-place.ts): hiện ra rồi mới đếm đủ giờ
+  let waited = false;
+  const over = () => { if (el.classList.contains('is-waiting')) { waited = true; setTimeout(over, 300); } else if (waited) { waited = false; setTimeout(over, ms); } else leave(); };
+  if (!undo) { setTimeout(over, ms); return drop; }
   /* Thông báo có Hoàn tác: hiện UNDO_TOAST_MS, tạm dừng đếm khi chuột đang nằm trên hoặc focus đang ở trong thông báo */
   let left = UNDO_TOAST_MS, started = Date.now(), timer = setTimeout(leave, left);
   const pause = () => { if (!timer) return; clearTimeout(timer); timer = null; left -= Date.now() - started; };

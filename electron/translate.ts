@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { app, ipcMain, type WebContents } from 'electron';
 import { childEnv, devEnv } from './launch-guard.js';
+import { trackServer } from './server-pids.js';
 import { cleanAnswer, parseAsk, requestBody, type TranslateAsk } from './translate-text.js';
 import { stopProc } from './whisper.js';
 import { HOST, portFree } from './whisper-port.js';
@@ -63,8 +64,9 @@ async function launch(mine: number): Promise<boolean> {
   const ok = await mkdir(path.dirname(file), { recursive: true }).then(() => writeFile(file, '')).then(() => true, () => false);
   if (!want.size || quitting || mine !== turn) return false;
   const key = randomBytes(24).toString('hex');
-  const proc = spawn(bin, llamaArgs(model, port, threadsFor(os.availableParallelism())), { cwd: path.dirname(bin), env: childEnv({ LLAMA_API_KEY: key }), stdio: ['ignore', ok ? 'pipe' : 'ignore', ok ? 'pipe' : 'ignore'], windowsHide: true });
-  const s: Server = { proc, base: `http://${HOST}:${port}`, key, model }; server = s;
+  const args = llamaArgs(model, port, threadsFor(os.availableParallelism()));
+  const proc = spawn(bin, args, { cwd: path.dirname(bin), env: childEnv({ LLAMA_API_KEY: key }), stdio: ['ignore', ok ? 'pipe' : 'ignore', ok ? 'pipe' : 'ignore'], windowsHide: true });
+  const s: Server = { proc, base: `http://${HOST}:${port}`, key, model }; server = s; trackServer(proc, bin, args);
   if (ok) { const log = createWriteStream(file, { flags: 'a' }); log.on('error', () => {}); proc.stdout?.pipe(log, { end: false }); proc.stderr?.pipe(log, { end: false }); proc.once('close', () => log.end()); }
   proc.on('error', err => console.error(`[tawny] llama-server: ${err.message}`));
   proc.on('exit', (code, signal) => {

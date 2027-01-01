@@ -4,6 +4,7 @@
    FAKE_SYSAUDIO_FILE: file chứa granted|prompt|permission|silent|tone, đọc lại mỗi lần chạy và trong lúc thu, để test đổi quyền hay tắt tiếng giữa chừng (#284);
    ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi.
    decode (#224): FAKE_DECODE_MODE (hoặc nội dung file $FAKE_DECODE_MODE_FILE)=slow|crash|unsupported|no-audio, FAKE_DECODE_SECONDS (mặc định 65), FAKE_DECODE_MS (slow: tổng thời gian). */
+import './exit-with-parent.mjs';
 import { appendFileSync, closeSync, openSync, readFileSync, statSync, writeFileSync, writeSync } from 'node:fs';
 
 const MODE = process.env.FAKE_HELPER_MODE || '';

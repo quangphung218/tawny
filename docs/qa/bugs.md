@@ -17,7 +17,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 | QA-005 | 🟡 | whisper đi kèm app báo lỗi khi tạo lời thoại: hộp lỗi đầy thuật ngữ và nói sai lý do ("chưa chạy") | `summary.spec.ts` › TT-Q06 |
 | QA-006 | 🟡 | Sửa câu thông báo ghi âm rồi rời Cài đặt mà chưa bấm Lưu: mất chữ, không hỏi | `vietnamese.spec.ts` › VI-02 |
 | QA-007 | 🔵 | Tiêu đề chỉ có emoji hay chữ không Latin: file xuất tên `md.md` | `export.spec.ts` › EX-04 |
-| QA-008 | 🔵 | File ghi âm hỏng: hộp lỗi nói "Trình duyệt" và có nút Mở Model AI không liên quan | `import.spec.ts` › IM-03 |
+| QA-008 | 🔵 | File ghi âm hỏng: hộp lỗi nói "Trình duyệt" và có nút Mở Model AI không liên quan. **Đã sửa** (#403) | `import.spec.ts` › IM-03 |
 
 ## QA-001 🔴 Tắt ngang vài giây sau khi gõ là mất ghi chú, có lần mất sạch dữ liệu
 
@@ -91,6 +91,7 @@ Mức: 🔴 mất dữ liệu hoặc chặn luồng chính · 🟠 sai kết qu�
 - **Thực tế**: nội dung "Trình duyệt không chuyển được file này sang WAV…" trong app desktop; chân hộp có nút Mở Model AI, không liên quan tới file hỏng. 2/2 lượt.
 - **Bằng chứng**: [evidence/QA-008-file-hong.png](evidence/QA-008-file-hong.png).
 - **Gợi ý sửa**: `src/transcript/whisper.ts:155`: dùng "Tawny" khi `isDesktop()`; `fail()` chỉ thêm nút Mở Model AI cho lỗi kết nối.
+- **Đã sửa** (#403): `importAudio` (`src/transcript/import.ts`) kiểm file trước khi tạo ghi chú. File hỏng chỉ có một thông báo. IM-03 bỏ `knownBug`.
 
 ## Lỗi đã biết, test bắt lại (không lập mã mới)
 

@@ -1,5 +1,6 @@
 import { esc } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
+import { attendeesOf } from '../data/attendees';
 import { ownerName, unassigned } from '../data/people';
 import { folderOf, whoName } from '../data/query';
 import type { ActionItem } from '../data/types';
@@ -12,10 +13,10 @@ import { t } from '../i18n';
    ===================================================================== */
 /** Ngày giờ của cuộc họp: "Thứ Hai, 6/10 · 09:30"; withYear: "Thứ Hai, 6/10/2026 · 09:30" */
 export const when = (n, withYear = false) => `${fmtDate(n.date, true, withYear)}${n.start ? ' · ' + n.start : ''}`;
-const people = n => (n.attendees || []).map(id => whoName(n, id)).join(', ');
+const people = n => attendeesOf(n).map(id => whoName(n, id)).join(', ');
 const list = (arr): string[] => (arr || []).filter(x => String(x || '').trim());
 /** Dòng đầu của bản Markdown: "Thứ Hai, 6/10 · 09:30 · Người dự: …" (một dòng, Markdown không gộp) */
-const byline = n => `${when(n)}${n.attendees && n.attendees.length ? ` · ${t('exporter.attendees')} ${people(n)}` : ''}`;
+const byline = n => `${when(n)}${people(n) ? ` · ${t('exporter.attendees')} ${people(n)}` : ''}`;
 /** Giữ xuống dòng của chữ người dùng gõ trong Markdown: dòng chữ liền trước một dòng chữ khác (không phải mục danh sách
     hay tiêu đề) thêm hai dấu cách cuối dòng, để trình xem không gộp thành một đoạn */
 const keepLines = (s: string) => s.split('\n').map((l, i, a) => (l.trim() && a[i + 1]?.trim() && !/^\s*([-*+]|\d+[.)])\s|^\s*#/.test(a[i + 1]) ? l.replace(/\s*$/, '  ') : l)).join('\n');
@@ -81,7 +82,7 @@ function summarySectionsHtml(n, head: (title: string) => string): string {
 
 /** Bản tóm tắt dạng HTML đơn giản (h3, ul, b) để dán vào Slack, email; mọi chữ đều được escape. */
 export function summaryHtml(n) {
-  const html = `<h3>${esc(n.title)}</h3><p>${esc(when(n))}${n.attendees && n.attendees.length ? `<br><b>${t('exporter.attendees')}</b> ${esc(people(n))}` : ''}</p>`;
+  const html = `<h3>${esc(n.title)}</h3><p>${esc(when(n))}${people(n) ? `<br><b>${t('exporter.attendees')}</b> ${esc(people(n))}` : ''}</p>`;
   if (!n.enhanced) return html + `<p><i>${t('exporter.notSummarized')}</i></p>`;
   return html + summarySectionsHtml(n, title => `<p><b>${title}</b></p>`);
 }

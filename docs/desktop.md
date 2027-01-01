@@ -225,6 +225,7 @@ Icon menubar vẽ từ `assets/icon/tray.svg` (không ghi) và `assets/icon/tray
   File im lặng thì không có đoạn nào.
 - **Log của server**: log nằm ở `<userData>/logs/whisper-server.log`. Electron đặt `userData` theo `productName` trong `package.json` (`Tawny`). Nếu không có `productName`, Electron dùng `name`. Trên máy mới, đường dẫn là `~/Library/Application Support/Tawny/logs/whisper-server.log` (Linux `~/.config/Tawny`, Windows `%APPDATA%\Tawny`). Hộp lỗi whisper trong app lấy đường dẫn này từ tiến trình chính (`window.tawny.whisper.log`).
 - **Khởi động lại**: nếu server dừng bất thường khi app đang chạy, app tự khởi động lại server một lần trên cùng cổng. Khi thoát app (⌘Q), app tắt server bằng SIGTERM, sau 2 giây bằng SIGKILL.
+- **Server của lần chạy trước (#400)**: nếu app bị tắt đột ngột, server vẫn chạy. App ghi mỗi server đã mở vào `<userData>/servers.json`. Lần mở sau, app đọc file này và dừng các server còn chạy. App chỉ dừng tiến trình khớp pid, giờ bắt đầu, đường dẫn binary và tham số. Server do bạn tự chạy không bị dừng. Bản Windows chưa có bước này.
 - **Báo cho giao diện**: preload báo địa chỉ server và đường dẫn log cho giao diện (`window.tawny.whisper.endpoint`, `window.tawny.whisper.log`).
 - **Chạy nền**: trên macOS, app chạy nền khi đóng cửa sổ, có icon menubar và popup nổi. Xem [Menubar, popup và chạy nền](#menubar-popup-và-chạy-nền).
 
