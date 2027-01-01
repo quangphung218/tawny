@@ -59,7 +59,7 @@
     "@fontsource/baloo-2": "^5.3.1",
     "@fontsource/quicksand": "^5.3.1",
     "@playwright/test": "^1.66.1",
-    "@types/node": "^22.0.0",
+    "@types/node": "^24.19.5",
     "@types/pngjs": "^6.0.5",
     "@typescript/typescript6": "^6.0.2",
     "axe-core": "^4.14.1",
