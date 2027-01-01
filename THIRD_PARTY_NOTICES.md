@@ -10,7 +10,7 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 
 | Component | Version | Licence | Where in the app |
 | --- | --- | --- | --- |
-| Electron (includes Chromium, Node.js and their third-party code) | 44.12.0 | MIT | the whole application bundle (Electron Framework) |
+| Electron (includes Chromium, Node.js and their third-party code) | 45.8.2 | MIT | the whole application bundle (Electron Framework) |
 | whisper.cpp / ggml (`whisper-server`) | v1.7.6 | MIT | Contents/Resources/whisper/bin/whisper-server |
 | Whisper speech recognition models, ggml format | ggml conversion on huggingface.co/ggerganov/whisper.cpp | MIT | not in the installer: downloaded in the app into <app data>/models/whisper/ |
 | Silero VAD, ggml format | v5.1.2 | MIT | Contents/Resources/whisper/vad/ggml-silero-v5.1.2.bin |
@@ -148,7 +148,7 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | npm: `strictdom` | 1.0.1 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `stylis` | 4.4.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `tiny-typed-emitter` | 2.1.0 | MIT | main process (`app.asar/node_modules`) |
-| npm: `tinyexec` | 1.4.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `tinyexec` | 1.6.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `ts-dedent` | 2.3.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `universalify` | 2.0.1 | MIT | main process (`app.asar/node_modules`) |
 | npm: `uuid` | 14.0.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
@@ -157,7 +157,7 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 
 ### Electron (includes Chromium, Node.js and their third-party code)
 
-- Version: 44.12.0
+- Version: 45.8.2
 - Licence: MIT
 - Source: https://github.com/electron/electron
 - Licence checked at: node_modules/electron/dist/LICENSE
@@ -4653,7 +4653,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### tinyexec@1.4.0
+### tinyexec@1.6.0
 
 - Licence: MIT
 - Source: https://github.com/tinylibs/tinyexec

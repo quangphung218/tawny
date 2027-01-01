@@ -29,6 +29,6 @@ updates:
       # mermaid 12 pulls in elkjs (EPL-2.0 OR GPL-3.0); the owner chose to stay on mermaid 11 (PR #256, 2026-12-14).
       - dependency-name: mermaid
         versions: ['>=12']
-      # Electron 44 runs Node 24: newer types allow APIs the runtime lacks (PR #258). '>=25' keeps 24.x patches (Dependabot reads '>24' as Ruby '> 24.0.0').
+      # Electron 45 runs Node 24: newer types allow APIs the runtime lacks (PR #258). '>=25' keeps 24.x patches (Dependabot reads '>24' as Ruby '> 24.0.0').
       - dependency-name: '@types/node'
         versions: ['>=25']

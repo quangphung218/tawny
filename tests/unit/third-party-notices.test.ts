@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bundled, productionPackages, renderNotices } from '../../scripts/third-party-notices.mjs';
+import { bundled, productionPackages, renderNotices, withoutLockedVersions } from '../../scripts/third-party-notices.mjs';
 
 /* Licence files for going public (#60, #94): the project's own LICENSE, and THIRD_PARTY_NOTICES.md kept in step with
    package-lock.json and with what the fetch scripts download. */
@@ -46,17 +46,48 @@ describe('LICENSE', () => {
 });
 
 describe('THIRD_PARTY_NOTICES.md', () => {
-  it('is what npm run notices writes now (re-run it after changing dependencies or fetch scripts)', () => {
-    expect(notices).toBe(renderNotices());
+  it('is what npm run notices writes now, apart from locked versions (re-run it after adding a dependency or changing fetch scripts)', () => {
+    expect(withoutLockedVersions(notices)).toBe(withoutLockedVersions(renderNotices()));
+  });
+
+  it('a version bump of an npm package or Electron does not count; a package, a licence or a hand-kept version does', () => {
+    const now = renderNotices(); const same = (t: string) => withoutLockedVersions(t) === withoutLockedVersions(now);
+    const edit = (from: string | RegExp, to: string) => { const t = now.replace(from, to); expect(t, String(from)).not.toBe(now); return t; };
+    const electron = JSON.parse(read('package-lock.json')).packages['node_modules/electron'].version as string;
+    expect(same(now.replaceAll(electron, '99.0.0'))).toBe(true);
+    for (const p of productionPackages()) {
+      const bumped = edit(`### ${p.name}@${p.version}`, `### ${p.name}@99.1.0-beta.2`).replace(`| npm: \`${p.name}\` | ${p.version} |`, `| npm: \`${p.name}\` | 99.1.0-beta.2 |`);
+      expect(same(bumped), p.name).toBe(true);
+    }
+    const first = productionPackages()[0]!;
+    expect(same(edit(`### ${first.name}@`, '### other-package@'))).toBe(false);
+    expect(same(edit(`| ${first.version} | ${first.license} |`, `| ${first.version} | GPL-3.0 |`))).toBe(false);
+    expect(same(edit('Copyright (c) Electron contributors', 'Copyright (c) Someone'))).toBe(false);
+    for (const c of bundled().filter(c => !c.name.startsWith('Electron'))) expect(same(edit(`| ${c.name} | ${c.version} |`, `| ${c.name} | v0 |`)), c.name).toBe(false);
+  });
+
+  it('every path to a package writes the notices first: electron:build runs npm run notices, and dist:* and the workflows run electron:build before electron-builder', () => {
+    const scripts: Record<string, string> = JSON.parse(read('package.json')).scripts;
+    expect(scripts['electron:build']).toMatch(/^npm run notices && /);
+    const paths = [...Object.keys(scripts).filter(k => k.startsWith('dist:')).map(k => [k, scripts[k]!] as const), ...['ci.yml', 'release.yml'].map(f => [f, read(`.github/workflows/${f}`).replace(/^\s*#.*$/gm, '')] as const)];
+    expect(paths.length).toBe(5);
+    for (const [name, text] of paths) {
+      const pack = text.search(/electron-builder (?:--|\$)/); const build = text.indexOf('npm run electron:build');
+      expect(pack, name).toBeGreaterThan(0); expect(build, name).toBeGreaterThan(0); expect(build, name).toBeLessThan(pack);
+    }
   });
 
   it('lists every production package of package-lock.json with its version and licence', () => {
     const lock = JSON.parse(read('package-lock.json'));
     const pkgs = productionPackages(lock);
     expect(pkgs.map(p => p.name)).toEqual(expect.arrayContaining(Object.keys(JSON.parse(read('package.json')).dependencies)));
+    // The packed file (check-packaged-launch.mjs compares it with this text) has the versions; the committed copy has every package and licence
+    const packed = renderNotices();
     for (const p of pkgs) {
-      expect(notices).toContain(`### ${p.name}@${p.version}`);
-      expect(notices).toContain(`| npm: \`${p.name}\` | ${p.version} | ${p.license} |`);
+      expect(packed).toContain(`### ${p.name}@${p.version}`);
+      expect(packed).toContain(`| npm: \`${p.name}\` | ${p.version} | ${p.license} |`);
+      expect(withoutLockedVersions(notices)).toContain(`### ${p.name}@*`);
+      expect(withoutLockedVersions(notices)).toContain(`| npm: \`${p.name}\` | * | ${p.license} |`);
     }
   });
 

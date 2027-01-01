@@ -31,8 +31,8 @@ async function open() {
   await app.evaluate(({ desktopCapturer, dialog, globalShortcut, nativeImage, session, systemPreferences }) => {
     const g = globalThis as any;
     g.__calls = [] as string[][]; g.__keys = new Map<string, () => void>();
-    session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));
-    session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+    session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => (permission === 'media' ? cb(true) : g.__appPermissions.request(wc, permission, cb, details)));
+    session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) => permission === 'media' || g.__appPermissions.check(wc, permission, origin, details));
     dialog.showMessageBoxSync = () => 1;
     (systemPreferences as any).getMediaAccessStatus = () => 'granted';
     const reg = globalShortcut.register.bind(globalShortcut);
