@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { hasPs } from './helpers/ps';
 
 /* #400: server của lần chạy trước (electron/server-pids.ts). Tiến trình ở đây là thật: ps và kill không giả. */
 const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-pids-')); let dir = ''; let k = 0;
@@ -24,9 +25,6 @@ function bin(name = 'whisper-server') {
 const start = async (f: string, a: string[]) => { const p = spawn(f, a, { stdio: 'ignore' }); all.push(p); await new Promise(r => setTimeout(r, 300)); return p; };
 const fresh = () => { dir = path.join(tmp, String(k++)); mkdirSync(dir); };
 const dead = (p: ChildProcess) => vi.waitFor(() => expect(alive(p)).toBe(false), { timeout: 3000 });
-
-/** Có nơi cấm chạy ps (ps là setuid, sandbox của macOS chặn): các ca so tiến trình thật bỏ qua ở đó. Trên GitHub Actions thì luôn chạy, không có ps là đỏ */
-const hasPs = !!process.env.GITHUB_ACTIONS || (() => { try { execFileSync('/bin/ps', ['-p', String(process.pid)], { stdio: 'ignore' }); return true; } catch { return false; } })();
 
 describe.runIf(process.platform !== 'win32')('server của lần chạy trước', () => {
   afterEach(() => { for (const p of all.splice(0)) p.kill('SIGKILL'); });
