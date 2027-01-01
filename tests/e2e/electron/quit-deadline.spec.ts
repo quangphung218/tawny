@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -165,5 +166,109 @@ test('đang viết lại Local Storage mà renderer không trả lời: buộc t
     await expect.poll(() => existsSync(path.join(userData, RESCUE))).toBe(false);
     expect((await closeWithin(b.app)).ok).toBe(true);
     expect(existsSync(quitLog(userData))).toBe(false);
+  } finally { removeTempDir(userData); }
+});
+
+/* ---------- Luồng chính đứng (#137, electron/quit-guard.ts) ----------
+   Hẹn giờ của hạn chót không chạy được. Script ngoài app buộc thoát sau 12 giây. */
+/** Dừng GPU process của chính app này, như khi driver đồ hoạ không trả lời. Đóng cửa sổ thì tiến trình chính chờ nó mãi (macOS) */
+async function stopGpu(app: ElectronApplication): Promise<number> {
+  const pid = await app.evaluate(({ app: a }) => a.getAppMetrics().find(m => m.type === 'GPU')!.pid);
+  process.kill(pid, 'SIGSTOP');
+  return pid;
+}
+const procs = () => execFileSync('ps', ['-A', '-ww', '-o', 'pid=,ppid=,pgid=,stat=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n')
+  .map(l => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(l)).filter(m => !!m).map(m => ({ pid: +m[1], pgid: +m[3], stat: m[4], command: m[5] })).filter(p => !p.stat.startsWith('Z'));
+/** Mọi tiến trình của app (Playwright mở app thành nhóm tiến trình riêng) */
+const family = (app: ElectronApplication) => procs().filter(p => p.pgid === app.process().pid).map(p => p.pid);
+/** Script buộc thoát đang chạy cho app này */
+const guards = (userData: string) => procs().filter(p => p.command.includes('tawny-quit-guard') && p.command.includes(path.basename(userData))).length;
+/** Mở ghi chú đầu tiên, đổi tên, không chờ lưu: lần lưu cuối xảy ra lúc đóng trang */
+async function rename(page: Page, title: string) {
+  const id = (await readStore(page)).notes[0].id;
+  await page.evaluate(x => { location.hash = '#/note/' + x; }, id);
+  await page.locator('#note-title-input').fill(title);
+}
+const firstTitle = async (page: Page) => (await readStore(page)).notes[0].title;
+
+test('GPU process không trả lời: ⌘Q vẫn thoát trong 15 giây, có quit.log, ghi chú vừa gõ còn đủ, không tiến trình nào ở lại', async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp();
+  const { userData } = run; let pids: number[] = [];
+  try {
+    const before = await readStore(run.page);
+    pids = family(run.app);
+    expect(pids.length).toBeGreaterThan(2);
+    await rename(run.page, 'Gõ ngay trước khi thoát');
+    await stopGpu(run.app);
+    const r = await closeWithin(run.app);
+    expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
+    expect(readFileSync(quitLog(userData), 'utf8')).toMatch(/quit stalled \d+ ms at: .+; main thread blocked, killing the app/);
+    await expect.poll(() => procs().filter(p => pids.includes(p.pid))).toEqual([]);
+    await expect.poll(() => guards(userData)).toBe(0);
+    rmSync(quitLog(userData));
+    const b = await relaunchApp(userData);
+    expect(await firstTitle(b.page)).toBe('Gõ ngay trước khi thoát');
+    const s = await readStore(b.page);
+    expect(s.notes.map((n: any) => n.id)).toEqual(before.notes.map((n: any) => n.id));
+    expect(s.settings.onboarded).toBe(true);
+    expect((await closeWithin(b.app)).ok).toBe(true);
+    expect(existsSync(quitLog(userData))).toBe(false);
+  } finally { for (const p of pids) try { process.kill(p, 'SIGKILL'); } catch { /* đã thoát */ } removeTempDir(userData); }
+});
+
+test('GPU process không trả lời, trang chặn đóng: Ở lại thì script dừng và app chạy tiếp; Vẫn đóng thì thoát trong 15 giây', async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp(); let gpu = 0;
+  try {
+    await blockUnload(run.app, run.page, 0);
+    gpu = await stopGpu(run.app);
+    await run.app.evaluate(({ app }) => { app.quit(); });
+    await expect.poll(() => run.app.evaluate(() => (globalThis as any).__asks)).toBe(1);
+    await expect.poll(() => guards(run.userData)).toBe(0);
+    expect(run.app.process().exitCode).toBeNull();
+    await run.app.evaluate(() => { (globalThis as any).__answer = 1; });
+    const r = await closeWithin(run.app);
+    expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
+    expect(readFileSync(quitLog(run.userData), 'utf8')).toMatch(/main thread blocked, killing the app/);
+  } finally { if (gpu) try { process.kill(gpu, 'SIGKILL'); } catch { /* đã thoát */ } removeTempDir(run.userData); }
+});
+
+test('luồng chính đứng sau khi mọi cửa sổ đã đóng: vẫn thoát trong 15 giây, quit.log ghi bước sau quit', async () => {
+  test.setTimeout(90_000);
+  const run = await launchApp();
+  try {
+    // Như lúc Chromium chờ thread pool ở bước dọn cuối: không còn cửa sổ, hẹn giờ không chạy
+    await run.app.evaluate(({ app }) => { app.on('quit', () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120_000); }); });
+    const pids = family(run.app);
+    const r = await closeWithin(run.app);
+    expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
+    expect(readFileSync(quitLog(run.userData), 'utf8')).toMatch(/at: Chromium shutdown \(after quit\); main thread blocked/);
+    await expect.poll(() => procs().filter(p => pids.includes(p.pid))).toEqual([]);
+  } finally { removeTempDir(run.userData); }
+});
+
+test('lần lưu cuối lâu hơn hạn chót (ổ đĩa rất chậm): ghi xong mới buộc thoát, ghi chú vừa gõ còn', async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp();
+  const { userData } = run;
+  try {
+    const slow = path.join(userData, 'slow-mark');
+    await rename(run.page, 'Chưa kịp lưu');
+    // Lần fsync kế tiếp mất 15 giây, dài hơn hạn của script
+    await run.app.evaluate((_e, mark) => {
+      const mod = (n: string) => (process as any).getBuiltinModule(n); const fs = mod('fs'); const sync = fs.fsyncSync;
+      fs.fsyncSync = (fd: number) => { fs.fsyncSync = sync; mod('module').syncBuiltinESMExports(); fs.writeFileSync(mark, 'slow'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15_000); sync(fd); };
+      mod('module').syncBuiltinESMExports();
+    }, slow);
+    await run.page.locator('#note-title-input').fill('Lưu lúc ổ đĩa chậm');
+    const r = await closeWithin(run.app, 40_000);
+    expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
+    expect(existsSync(slow)).toBe(true);
+    expect(readFileSync(quitLog(userData), 'utf8')).not.toMatch(/main thread blocked/);
+    rmSync(quitLog(userData));
+    const b = await relaunchApp(userData);
+    expect(await firstTitle(b.page)).toBe('Lưu lúc ổ đĩa chậm');
+    expect((await closeWithin(b.app)).ok).toBe(true);
   } finally { removeTempDir(userData); }
 });

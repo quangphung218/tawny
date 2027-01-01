@@ -37,6 +37,8 @@ import { answerDisplayMedia, createCaptureChoice, setupCapturePicker } from './c
 import { captureShot, CARD_DISMISS_ACCELERATOR, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
 import { setupUpdater } from './updater.js';
+import { ownGroups } from './child-groups.js';
+import { startQuitGuard } from './quit-guard.js';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
 import { eraseVoices, hearSpeakers, setupVoices } from './voices.js';
 import { wipeUserData } from './wipe.js';
@@ -283,11 +285,11 @@ function setupSecrets() {
   ipcMain.on('tawny:notes-load', e => { e.returnValue = isAppUrl(e.senderFrame?.url || '') ? notes.load() : { kind: 'error', message: 'Not allowed' }; });
   ipcMain.handle('tawny:notes-write', (e, b: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) throw new Error('Not allowed');
-    notes.write(b); return true;
+    quitDeadline.saving(() => notes.write(b)); return true;
   });
   ipcMain.on('tawny:notes-write-sync', (e, b: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
-    try { notes.write(b); e.returnValue = true; } catch { e.returnValue = false; }
+    try { quitDeadline.saving(() => notes.write(b)); e.returnValue = true; } catch { e.returnValue = false; }
   });
   ipcMain.on('tawny:notes-import', (e, list: unknown, raw: unknown, trash: unknown) => {
     if (!isAppUrl(e.senderFrame?.url || '')) { e.returnValue = false; return; }
@@ -413,21 +415,24 @@ let quitting = false;
    bước will-quit không xong thì ghi bước đang dừng vào userData/logs/quit.log rồi buộc thoát. Hạn đủ cho các bước chờ có sẵn:
    viết lại Local Storage (tối đa 5 giây) và tắt whisper-server (SIGTERM, 2 giây rồi SIGKILL). */
 const QUIT_LIMIT_MS = 10_000;
-const QUIT_LOG = 'quit.log';
+/** Luồng chính đứng thì hạn trên không chạy: script ngoài app buộc thoát sau số giây này (electron/quit-guard.ts). Dài hơn hạn trên để app.exit kịp xong */
+const QUIT_GUARD_S = 12;
+const quitLogFile = () => path.join(app.getPath('userData'), 'logs', 'quit.log');
 const quitDeadline = createQuitDeadline({
   ms: QUIT_LIMIT_MS,
   log(stage, ms) {
     const line = `${new Date().toISOString()} quit stalled ${ms} ms at: ${stage}; forcing exit`;
     console.error(`[tawny] ${line}`);
-    const dir = path.join(app.getPath('userData'), 'logs');
-    mkdirSync(dir, { recursive: true });
-    appendFileSync(path.join(dir, QUIT_LOG), line + '\n');
+    mkdirSync(path.dirname(quitLogFile()), { recursive: true });
+    appendFileSync(quitLogFile(), line + '\n');
   },
   flush: () => session.defaultSession.flushStorageData(),
   exit: () => app.exit(0),
+  guard: stage => startQuitGuard({ seconds: QUIT_GUARD_S, log: quitLogFile(), stage, groups: ownGroups() }),
 });
 app.on('before-quit', () => { quitting = true; quitDeadline.arm('before-quit'); });
 app.on('will-quit', () => quitDeadline.stage('will-quit'));
+app.on('quit', () => quitDeadline.stage('Chromium shutdown (after quit)'));
 
 /** Hiện lại cửa sổ chính đang ẩn (Dock, menubar); chưa có cửa sổ thì tạo mới. */
 export function showMainWindow() {

@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { ownGroup } from './child-groups.js';
 
 /* Chạy agent CLI trên máy (#55): Claude Code, Codex CLI, Gemini CLI, Aider hay lệnh người dùng tự thêm.
    File này không import electron để unit test chạy thật với tiến trình con (tests/unit/agent-runner.test.ts);
@@ -214,7 +215,7 @@ export function startAgent(o: StartOpts): RunHandle {
     // vẫn còn trong nhóm sau 'close' (#213)
     const end = (r: RunEnd) => { if (ended) return; ended = true; exited = true; if (!stopKind) clearTimeout(killTimer); clearTimeout(timeout); resolve(r); };
     try {
-      child = spawn(o.argv[0], o.argv[1], { cwd: o.cwd, env: o.env, detached: process.platform !== 'win32', stdio: [o.stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+      child = ownGroup(spawn(o.argv[0], o.argv[1], { cwd: o.cwd, env: o.env, detached: process.platform !== 'win32', stdio: [o.stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'] }));
     } catch (e) { end({ code: null, signal: null, kind: 'error', message: (e as Error).message }); return; }
     child.stdout!.setEncoding('utf8'); child.stderr!.setEncoding('utf8');
     child.stdout!.on('data', (d: string) => o.onOut(d, 'out'));

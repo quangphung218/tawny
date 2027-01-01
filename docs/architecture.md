@@ -95,7 +95,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 | Encrypted API keys, Slack webhooks, Notion token | `<userData>/secrets.json`, encrypted with Electron `safeStorage` (Keychain on macOS) | `electron/main.ts` |
 | Local servers that the app started (#400): pid, start time, path, arguments. At launch, main stops the servers of a run that ended suddenly | `<userData>/servers.json` | `electron/server-pids.ts` |
 | whisper port of the last run | `<userData>/whisper.json` | `electron/whisper-port.ts` |
-| Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log` | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts` |
+| Logs | `<userData>/logs/whisper-server.log`, `diarize.log`, `agent.log`, `quit.log` (only after a forced quit) | `electron/whisper.ts`, `electron/diarize.ts`, `electron/agents.ts`, `electron/main.ts`, `electron/quit-guard.ts` |
 | Local agents: custom commands, approved folders, first-run consent | `<userData>/agents.json` (0600, not in localStorage so backups never carry it) | `electron/agents.ts` |
 | Voice samples of named people (#154): embeddings, names, note ids | `<userData>/voices.json` (0600, exists only while the switch is on, not in backups) | `electron/voice-store.ts` |
 | Snapshot of every `localStorage` key while Local Storage is rewritten after a delete (removed when the rewrite finishes; read back on the next launch if the app stopped half-way) | `<userData>/storage-rescue.json` (0600) | `electron/storage-compact.ts`, `src/data/compact.ts` |
@@ -108,7 +108,7 @@ All channels are named `tawny:*`. The main process checks the sender of every me
 - **Keys:** the renderer sends a key once, when it connects. Main stores the key encrypted and is the only process that uses it. Results and errors never echo the key or the raw provider reply.
 - **Local servers:** the main-process HTTP proxy only reaches `localhost`/`127.0.0.1` and refuses redirects. whisper-server listens on `127.0.0.1` behind a random request path per launch, because whisper.cpp answers any origin and has a `/load` endpoint.
 - **Packaged app hardening:** Electron fuses turn off `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `--inspect`, and enforce a hash-checked `app.asar` (`electron-builder.yml`, checked by `scripts/check-packaged-launch.mjs`). `electron/launch-guard.ts` drops development switches and `TAWNY_*` variables.
-- **Child processes:** the helper and diarisation run with fixed arguments chosen by main; the helper exits when main's stdin closes.
+- **Child processes:** the helper and diarisation run with fixed arguments chosen by main; the helper exits when main's stdin closes. During a quit on macOS and Linux, a bash script (`electron/quit-guard.ts`) runs outside the app. If the main thread is blocked for 12 seconds, the script stops the app and its processes (#137).
 - **Cloud providers** receive meeting content only when the user chooses one of their models. There is no app-wide block (#275).
 
 ## Build and packaging

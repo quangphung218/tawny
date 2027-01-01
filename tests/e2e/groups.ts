@@ -27,6 +27,7 @@ export const MACOS: MacOnly[] = [
   { spec: 'electron/menubar-popup.spec.ts', reason: `menu bar icon and Dock; ${STAYS}`, front: true },
   { spec: 'electron/mic-lost.spec.ts', reason: `closes the main window while recording and reads the companion window; ${STAYS}` },
   { spec: 'electron/mic-silence.spec.ts', reason: 'opens the microphone and sound panes of System Settings; Linux has no common pane' },
+  { spec: 'electron/quit-deadline.spec.ts', tests: ['GPU process không trả lời: ⌘Q', 'GPU process không trả lời, trang chặn đóng'], reason: 'the wait for the GPU process while a window closes is in the macOS window code of Chromium' },
   { spec: 'electron/screen-text.spec.ts', tests: ['helper thật: ba ảnh', 'helper thật: đọc đúng'], reason: 'needs the real tawny-helper (Apple Vision); skips itself on CI' },
   { spec: 'electron/share-pdf.spec.ts', reason: 'reads the PDF back with PDFKit (osascript)' },
   { spec: 'electron/top-spacing.spec.ts', tests: ['Electron: thanh tiêu đề chuẩn'], reason: 'measures the macOS title bar' },

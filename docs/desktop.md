@@ -484,6 +484,12 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
   - Thư mục Markdown (#216): `before-quit` gọi `flushMdFolder()`. Lần ghi đang chạy dừng, chỉ mục được lưu, mọi file tạm đang ghi (tối đa 8, #291) bị xoá. Bước này chạy đồng bộ, mất vài ms. `will-quit` gọi lại một lần, vì file tạm có `open` còn chờ lúc `before-quit` chỉ hiện ra sau đó.
   - Hạn 10 giây đủ để chờ viết lại Local Storage (5 giây) và tắt whisper-server (2 giây).
   - Hộp "Ở lại / Vẫn đóng" dừng hạn chót. Nếu chọn Vẫn đóng, hạn chót đếm lại đủ 10 giây. Quy tắc này chỉ áp dụng khi app đang thoát thật. Quy tắc không áp dụng khi tải lại trang hay đóng cửa sổ ngoài macOS.
+- Hạn chót thứ hai nằm ngoài app (`electron/quit-guard.ts`, #137), chỉ có trên macOS và Linux. Hẹn giờ 10 giây không chạy khi luồng chính đứng trong Chromium.
+  - Đã đo hai chỗ đứng trên macOS. Chỗ thứ nhất: đóng cửa sổ khi GPU process không trả lời. Chỗ thứ hai: Chromium chờ thread pool sau khi vòng lặp chính kết thúc.
+  - Lúc hạn 10 giây bắt đầu đếm, app chạy một script bash thành tiến trình riêng. App thoát thì script tự thoát. Hộp "Ở lại / Vẫn đóng" dừng script, như với hạn 10 giây.
+  - Quá 12 giây mà app còn chạy, script ghi `quit.log` và gửi SIGTERM cho các tiến trình con của app. Nửa giây sau, script gửi SIGKILL cho app và các tiến trình còn lại.
+  - Trong lúc app ghi ghi chú xuống đĩa, script không đếm. Script chờ thêm tối đa 60 giây.
+  - Script chỉ dừng tiến trình cùng nhóm với app và các nhóm ghi ở `electron/child-groups.ts`. Nếu `spawn` có `detached: true` và tiến trình phải dừng cùng app, gọi `ownGroup()`. Script cài bản mới không gọi, nên chạy tiếp và cài được.
 - Bấm icon trên Dock (`activate`) hay Mở Tawny trên menubar gọi `showMainWindow()`. Hàm này hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.
 - Cửa sổ chính đặt `backgroundThrottling: false`. Nhờ vậy Chromium không hãm hẹn giờ (đồng hồ ghi, tự dừng 3 giây, đếm im lặng) khi cửa sổ ẩn. Mức âm cho phần đếm im lặng đo trong `rec.timer` mỗi giây (`src/recording/capture.ts`), không dựa vào `requestAnimationFrame`.
 - Trên Windows và Linux, đóng cửa sổ cuối là thoát app như cũ.
