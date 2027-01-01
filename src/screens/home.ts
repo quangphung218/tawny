@@ -1,6 +1,6 @@
 import { calendarLinked } from '../config/defaults';
 import { isDesktop, macOnlyHidden } from '../config/platform';
-import { sentences } from '../ai/local-summary';
+import { isLocalSummary, maybeDecision, realDecisions, sentences } from '../ai/local-summary';
 import { dayOffsetISO, nowMinutes, todayISO } from '../core/clock';
 import { esc, icon } from '../core/dom';
 import { fmtDate, fmtDayShort, fmtTimer } from '../core/format';
@@ -158,11 +158,14 @@ export function finished(): Note[] {
   return sortedNotes().filter(n => held(n) || n.date <= day && !isBlankNote(n) && !['live', 'ongoing', 'soon', 'later'].includes(meetingStatus(n)));
 }
 const STAMP = /^\s*\[\d{1,2}:\d{2}(?::\d{2})?\]\s*/;
-/** Dòng kết quả của một cuộc họp: quyết định đầu tiên, không có thì câu đầu của tóm tắt, rồi điểm chính, rồi việc đầu tiên. '' khi chưa có biên bản. */
+/** Dòng kết quả của một cuộc họp: quyết định đầu tiên, không có thì câu đầu của tóm tắt, rồi điểm chính, rồi việc đầu tiên. '' khi chưa có biên bản.
+    Tóm tắt nhanh: câu có thể là quyết định không hiện, kể cả khi nằm trong tóm tắt hay việc cần làm, vì ở đây không có chữ nào nói là chưa chắc.
+    Tóm tắt từ ghi chú không có dấu câu là hai câu nối liền, không tách lại được: bỏ cả đoạn, lấy điểm chính. */
 export function outcome(n: Note): string {
   const e = n.enhanced; if (!e) return '';
-  const first = (xs?: string[]) => (xs || []).map(x => String(x || '').replace(STAMP, '').trim()).find(Boolean) || '';
-  return first(e.decisions) || sentences(e.summary || '')[0] || first(e.points) || first((e.actions || []).map(a => a.text));
+  const quick = isLocalSummary(e);
+  const first = (xs?: string[]) => (xs || []).map(x => String(x || '').replace(STAMP, '').trim()).find(x => x && !(quick && maybeDecision(x))) || '';
+  return first(realDecisions(e)) || first(sentences(e.summary || '')) || first(e.points) || first((e.actions || []).map(a => a.text));
 }
 function results() {
   const list = finished().slice(0, HOME_RESULTS); const day = todayISO();

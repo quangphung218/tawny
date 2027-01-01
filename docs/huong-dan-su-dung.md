@@ -235,7 +235,7 @@ Trang chủ hiện cuộc họp kế tiếp trước tiên. Màu của vùng tr�
 - Con cú đứng ở giờ hiện tại. Khi mọi cuộc họp hôm nay đã xong, cú ngủ.
 - Bấm vào sóng hoặc khung để mở ghi chú. Rê chuột lên để xem tên cuộc họp.
 
-**Vừa họp xong** hiện quyết định đầu tiên của mỗi cuộc họp đã xong. Nếu quyết định dài, rê chuột lên để đọc đủ. Cuộc họp có ghi âm, lời thoại hoặc ghi chú mà chưa tóm tắt thì hiện **Chưa có biên bản**. Cuộc họp không có nội dung chỉ hiện trên đường chấm.
+**Vừa họp xong** hiện quyết định đầu tiên của mỗi cuộc họp đã xong. Cuộc họp chỉ có tóm tắt nhanh thì hiện một câu không thuộc **Các câu có thể là quyết định**. Nếu mọi câu đều có thể là quyết định, Trang chủ hiện **Chưa có biên bản**. Nếu quyết định dài, rê chuột lên để đọc đủ. Cuộc họp có ghi âm, lời thoại hoặc ghi chú mà chưa tóm tắt thì hiện **Chưa có biên bản**. Cuộc họp không có nội dung chỉ hiện trên đường chấm.
 
 ## Ghi âm cuộc họp
 

@@ -45,6 +45,12 @@ test('tên người nói trong lời thoại mở trang của người đó; m�
   }
 });
 
+test('câu có thể là quyết định của tóm tắt nhanh không đếm, không hiện; cuộc họp vẫn có (#412)', async ({ page }) => {
+  await open(page, PAGE, { prep: PREP + `s.notes[0].enhanced.by = { provider: 'local', model: '', at: 1 };` });
+  await expect(page.locator('.person-text')).toHaveText(['Move the release to October 12']); await expect(page.locator('#person-decisions + .chip-count')).toHaveText('1');
+  await expect(page.locator('.note-row')).toHaveCount(2); await expect(page.locator('.task-row')).toHaveCount(2);
+});
+
 test('⌘K: gõ tên không dấu, Enter ở hàng Người mở trang', async ({ page }) => {
   await open(page, '#/home');
   await page.keyboard.press('ControlOrMeta+k'); await page.keyboard.type('pham lan');

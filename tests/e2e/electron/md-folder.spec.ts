@@ -20,6 +20,9 @@ let tmp = '', dir = '';
 const DAY = () => page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
 const mds = () => (existsSync(dir) ? readdirSync(dir).filter(n => n.endsWith('.md')).sort() : []);
 const SYNC = { timeout: 10_000 };
+/** Chờ thư mục tới trạng thái mong đợi. App hẹn đồng bộ 5 giây sau lần lưu (SYNC_DELAY_MS, tests/unit/md-folder.test.ts kiểm con số này). Mỗi lần
+    đọc, đồng hồ của trang chạy tới sau lúc hẹn, nên cả hạn 10 giây dành cho phần ghi file: trước đây máy bận chỉ còn 5 giây cho phần đó. */
+const synced = <T>(get: () => T) => expect.poll(async () => { await page.clock.runFor(5_000); return get(); }, SYNC);
 
 test.beforeAll(async () => {
   test.setTimeout(180_000);
@@ -27,6 +30,8 @@ test.beforeAll(async () => {
   dir = path.join(tmp, 'Obsidian vault'); mkdirSync(dir);
   run = await launchApp();
   ({ app, page } = run);
+  // Chỉ cài đồng hồ khi mọi cửa sổ đã tải xong; đồng hồ vẫn chạy theo giờ thật giữa các lần runFor
+  await Promise.all(app.windows().map(w => w.waitForLoadState())); await page.clock.install();
   await app.evaluate(({ dialog }, d) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir);
 });
 test.afterAll(async () => { await run?.close(); removeTempDir(tmp); });
@@ -49,37 +54,37 @@ test('bật ở Cài đặt › Dữ liệu: chọn thư mục; ghi chú mẫu k
 test('tạo, sửa, đổi tên, xoá: file theo kịp trong 10 giây; ghi chú không đổi giữ mtime', async () => {
   const day = await DAY();
   await newNote('Họp tuần: kế hoạch/Q1');
-  await expect.poll(mds, SYNC).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
+  await synced(mds).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
   const first = path.join(dir, `${day} Họp tuần- kế hoạch-Q1.md`);
   const text = readFileSync(first, 'utf8');
   expect(text).toMatch(/^---\ntawny_id: "n-[a-z0-9]+"\ntitle: "Họp tuần: kế hoạch\/Q1"\n/);
 
   await newNote('Gọi khách');
-  await expect.poll(mds, SYNC).toHaveLength(2);
+  await synced(mds).toHaveLength(2);
   const mtime = statSync(first).mtimeMs;
 
   // Sửa ghi chú thứ hai: chỉ file của nó đổi
   await page.locator('#notes-area').fill('Khách cần báo giá trước thứ Sáu');
   await page.locator('#note-title-input').focus();
   const second = path.join(dir, `${day} Gọi khách.md`);
-  await expect.poll(() => readFileSync(second, 'utf8'), SYNC).toContain('Khách cần báo giá trước thứ Sáu');
+  await synced(() => readFileSync(second, 'utf8')).toContain('Khách cần báo giá trước thứ Sáu');
   expect(statSync(first).mtimeMs).toBe(mtime);
 
   // Đổi tên
   await page.locator('#note-title-input').fill('Gọi khách Minh'); await page.locator('#note-title-input').blur();
-  await expect.poll(mds, SYNC).toEqual([`${day} Gọi khách Minh.md`, `${day} Họp tuần- kế hoạch-Q1.md`]);
+  await synced(mds).toEqual([`${day} Gọi khách Minh.md`, `${day} Họp tuần- kế hoạch-Q1.md`]);
 
   // Xoá: file chuyển vào .trash
   await page.locator('[data-action="open-note-menu"]').click();
   await page.locator('[data-action="delete-note"]').click();
-  await expect.poll(mds, SYNC).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
+  await synced(mds).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
   expect(readdirSync(path.join(dir, '.trash'))).toEqual([`${day} Gọi khách Minh.md`]);
   // Khôi phục từ thùng rác của Tawny (#316): ghi lại file; xoá lại thì file vào .trash lần nữa
   await page.locator('[data-action="notes-filter"][data-value="trash"]').click(); await page.locator('[data-action="trash-restore"]').click();
-  await expect.poll(mds, SYNC).toEqual([`${day} Gọi khách Minh.md`, `${day} Họp tuần- kế hoạch-Q1.md`]);
+  await synced(mds).toEqual([`${day} Gọi khách Minh.md`, `${day} Họp tuần- kế hoạch-Q1.md`]);
   expect(readFileSync(path.join(dir, `${day} Gọi khách Minh.md`), 'utf8')).toContain('Khách cần báo giá trước thứ Sáu');
   await page.locator('.note-row', { hasText: 'Gọi khách Minh' }).click(); await page.locator('[data-action="open-note-menu"]').click(); await page.locator('[data-action="delete-note"]').click();
-  await expect.poll(mds, SYNC).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
+  await synced(mds).toEqual([`${day} Họp tuần- kế hoạch-Q1.md`]);
   expect(readdirSync(dir).filter(n => n.startsWith('.tawny-'))).toEqual([]);
 });
 
@@ -90,32 +95,32 @@ test('tiêu đề "Sprint review (2)": file đúng tên, sửa nội dung không
   const before = mds();
   await newNote('Sprint review (2)');
   const want = `${day} Sprint review (2).md`;
-  await expect.poll(mds, SYNC).toEqual([...before, want].sort());
+  await synced(mds).toEqual([...before, want].sort());
   await page.locator('#notes-area').fill('Demo xong, chốt sprint sau');
   await page.locator('#note-title-input').focus();
-  await expect.poll(() => readFileSync(path.join(dir, want), 'utf8'), SYNC).toContain('Demo xong, chốt sprint sau');
+  await synced(() => readFileSync(path.join(dir, want), 'utf8')).toContain('Demo xong, chốt sprint sau');
   expect(mds()).toEqual([...before, want].sort());
 
   await page.locator('#note-title-input').fill('weekly sync'); await page.locator('#note-title-input').blur();
-  await expect.poll(mds, SYNC).toEqual([...before, `${day} weekly sync.md`].sort());
+  await synced(mds).toEqual([...before, `${day} weekly sync.md`].sort());
   await page.locator('#note-title-input').fill('Weekly sync'); await page.locator('#note-title-input').blur();
-  await expect.poll(mds, SYNC).toEqual([...before, `${day} Weekly sync.md`].sort());
+  await synced(mds).toEqual([...before, `${day} Weekly sync.md`].sort());
   expect(readFileSync(path.join(dir, `${day} Weekly sync.md`), 'utf8')).toContain('Demo xong, chốt sprint sau');
 });
 
 test('#310: đổi tên file và chuyển vào thư mục con ngoài app: Tawny ghi tiếp đúng file đó, không tạo bản thứ hai; xoá ghi chú thì file vào .trash', async () => {
   const day = await DAY(); const before = mds();
   await newNote('Khách Takara');
-  await expect.poll(mds, SYNC).toEqual([...before, `${day} Khách Takara.md`].sort());
+  await synced(mds).toEqual([...before, `${day} Khách Takara.md`].sort());
   const sub = path.join(dir, 'Projects'); mkdirSync(sub);
   const moved = path.join(sub, 'Takara.md'); renameSync(path.join(dir, `${day} Khách Takara.md`), moved);
   await page.locator('#notes-area').fill('Chốt báo giá 500 triệu'); await page.locator('#note-title-input').focus();
-  await expect.poll(() => readFileSync(moved, 'utf8'), SYNC).toContain('Chốt báo giá 500 triệu');
+  await synced(() => readFileSync(moved, 'utf8')).toContain('Chốt báo giá 500 triệu');
   expect(mds()).toEqual(before);
   expect(readdirSync(sub)).toEqual(['Takara.md']);
   await page.locator('[data-action="open-note-menu"]').click();
   await page.locator('[data-action="delete-note"]').click();
-  await expect.poll(() => readdirSync(sub), SYNC).toEqual([]);
+  await synced(() => readdirSync(sub)).toEqual([]);
   expect(readdirSync(path.join(dir, '.trash'))).toContain('Takara.md');
   expect(mds()).toEqual(before);
 });
@@ -130,6 +135,7 @@ test('kho hỏng (mở bằng dữ liệu mẫu): thư mục Markdown giữ nguy
   await page.evaluate(() => { location.hash = '#/settings'; });
   await page.locator('#s-data [data-action="md-folder-pick"]').click();
   await expect(page.locator('#s-data [data-md-folder]')).toContainText(dir);
+  await page.clock.runFor(5_000); // qua lúc hẹn đồng bộ
   await page.waitForTimeout(7000);
   expect(mds()).toEqual(before);
   expect(readdirSync(path.join(dir, '.trash'))).toEqual(trash);
@@ -144,7 +150,7 @@ test('Xoá toàn bộ, chọn xoá cả bản Markdown: file app đã ghi bị x
   await page.evaluate(() => { location.hash = '#/settings'; });
   await page.locator('#s-data [data-action="md-folder-pick"]').click();
   await newNote('Ghi chú sẽ xoá');
-  await expect.poll(() => mds().length, SYNC).toBeGreaterThan(0);
+  await synced(() => mds().length).toBeGreaterThan(0);
   expect(existsSync(path.join(run.userData, 'md-folder.json'))).toBe(true);
   await page.evaluate(() => { location.hash = '#/settings'; });
   await page.locator('#s-data [data-action="wipe-all"]').click();

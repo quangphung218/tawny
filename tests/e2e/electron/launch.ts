@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -222,6 +222,15 @@ export function noForcedQuit(userData: string) {
   expect.soft(quitLog(userData), 'app bị buộc thoát sau hạn chót: bước đang dừng ghi trong userData/logs/quit.log').toBe('');
 }
 
+/** Các tiến trình còn lại của app (cùng nhóm tiến trình) và trạng thái của chúng, để log CI nói được app đứng ở đâu (#137): còn đủ tiến trình con thì
+    luồng chính đang chờ (ví dụ GPU process không trả lời lúc đóng cửa sổ), chỉ còn tiến trình chính thì hệ điều hành chưa dọn xong nó. */
+function groupState(pid: number): string {
+  try {
+    return execFileSync('ps', ['-Ao', 'pid=,pgid=,stat=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').map(l => l.trim().split(/\s+/)).filter(x => Number(x[1]) === pid)
+      .map(x => `${x[0]} ${x[2]} ${/--type=([\w-]+)/.exec(x.join(' '))?.[1] || 'main'}`).join(', ') || 'không còn tiến trình nào';
+  } catch (e) { return String(e); }
+}
+
 /** app.close() của Playwright, giới hạn 30 giây, rồi kiểm app không bị buộc thoát (noForcedQuit). Trên máy CI macOS, tiến trình
     Electron thỉnh thoảng không thoát sau app.quit() (#137: wipe.spec, menubar-popup.spec chạy tới hết thời gian của test, lần
     chạy lại thì qua). Quá hạn thì kill tiến trình và ghi cảnh báo vào log, test không đợi tới hết giờ.
@@ -233,7 +242,7 @@ export async function closeApp(app: ElectronApplication, opts: { ms?: number; us
   const late = new Promise<'late'>(res => { timer = setTimeout(() => res('late'), ms); });
   const r = await Promise.race([app.close().then(() => 'closed' as const), late]).finally(() => clearTimeout(timer));
   if (r !== 'closed') {
-    const msg = `app.close() quá ${ms / 1000} giây: kill tiến trình Electron (pid ${app.process().pid}) (#137)`;
+    const msg = `app.close() quá ${ms / 1000} giây: kill tiến trình Electron (pid ${app.process().pid}, exitCode ${app.process().exitCode}; ${groupState(app.process().pid!)}) (#137)`;
     console.warn(msg);
     try { test.info().annotations.push({ type: 'warning', description: msg }); } catch { /* gọi ngoài test */ }
     app.process().kill('SIGKILL');
