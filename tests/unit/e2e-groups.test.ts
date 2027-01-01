@@ -7,7 +7,7 @@ import seconds from '../e2e/durations.json';
 import { portFree, PREFERRED_PORT } from '../../electron/whisper-port';
 import electronConfig from '../../playwright.electron.config';
 import holdPort from '../e2e/electron/hold-port';
-import { linuxHooks } from '../e2e/electron/launch';
+import { linuxHooks, workerDisplay } from '../e2e/electron/launch';
 import { DIR, electronGroup, linuxSpecs, MACOS, MACOS_GREP, planShards, shardMatch, specFiles } from '../e2e/groups';
 
 /* Chia spec e2e cho CI (tests/e2e/groups.ts): không spec nào bị bỏ sót hay chạy hai lần, và spec chỉ chạy được trên macOS không lọt
@@ -108,6 +108,10 @@ describe('file nạp trước app trên Linux (launch.ts linuxHooks)', () => {
 });
 
 describe('hai worker mở app cùng lúc (hold-port.ts)', () => {
+  it('Linux: mỗi worker một màn hình ảo, nên hai app đang ghi không tranh nhau phím tắt toàn cục; máy khác thì giữ nguyên DISPLAY', () => {
+    expect([0, 1, 2].map(i => workerDisplay(':99 :1', i))).toEqual([':99', ':1', ':99']);
+    expect(workerDisplay('', 0)).toBeUndefined(); expect(workerDisplay(undefined, 1)).toBeUndefined();
+  });
   it('bộ Electron giữ cổng ưu tiên của whisper-server trong cả lượt chạy, nên không hai app nào cùng chọn nó', async () => {
     expect(electronConfig.globalSetup).toContain('tests/e2e/electron/hold-port.ts');
     const release = await holdPort();
