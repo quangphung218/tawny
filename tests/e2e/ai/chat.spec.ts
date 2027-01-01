@@ -39,10 +39,12 @@ test('HD-02 gợi ý, nhà cung cấp trên mạng (OpenAI): hiện câu hỏi v
   await openNote(page, DONE_ID);
   await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await watchTexts(page, `${log} .bubble-ai`, '__answer');
+  // Dấu đang trả lời chỉ có tới mẩu đầu (60 ms): ghi lại lúc nó được vẽ, không đợi bắt gặp từ tiến trình test
+  await page.evaluate(() => new MutationObserver(() => { const e = document.querySelector<HTMLElement>('#chat-typing .t-typing'); if (e?.offsetParent) (window as any).__typing = true; }).observe(document.body, { childList: true, subtree: true }));
   await page.locator('[data-action="chat-suggest"][data-value="Any action items?"]').click();
 
   await expect(page.locator(`${log} .bubble-me`)).toHaveText('Any action items?');
-  await expect(page.locator('#chat-typing .t-typing')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__typing)).toBe(true);
   const answer = page.locator(`${log} .bubble-ai`).last();
   await expect(answer.locator('.bubble-by')).toHaveText('OpenAI · gpt-4.1', { timeout: 10_000 });
   await expect(answer).toContainText(CHAT_ANSWER);
