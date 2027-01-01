@@ -13,28 +13,31 @@ import { spawn } from 'node:child_process';
    $1 pid của app  $2 số giây chờ  $3 file log  $4 bước lúc bắt đầu  $5 các nhóm tiến trình riêng của app, cách nhau dấu cách
    $6 số giây tối đa chờ lần lưu đang ghi
    stdin, mỗi dòng một lệnh: "at <bước>", "hold" (đang ghi ghi chú xuống đĩa: không đếm), "go" (ghi xong).
-   App còn chạy khi nó vẫn là tiến trình cha của script: pid được cấp lại cho tiến trình khác thì không nhầm.
+   Chỉ dừng app khi nó vẫn là tiến trình cha của script: pid được cấp lại cho tiến trình khác thì không nhầm.
    Đếm theo số lần `read` hết 1 giây, không theo giờ máy: máy ngủ giữa chừng thì không tính. */
 export const QUIT_GUARD_SCRIPT = String.raw`
 PATH=/usr/bin:/bin
 APP=$1; LIMIT=$2; LOG=$3; STAGE=$4; GROUPS_OWNED=$5; HOLD_MAX=$6
 running() { [ "$(ps -o ppid= -p $$ | tr -d ' ')" = "$APP" ]; }
 # Descendants of the app in its own process group or in a group the app registered. Anything else was started to outlive it.
+# Linux: Chromium opens links with xdg-open in the app's group, and the user's browser can be its child. Skip that branch.
 family() {
-  ps -A -o pid= -o ppid= -o pgid= | awk -v app="$APP" -v own="$GROUPS_OWNED" '
-    { parent[$1] = $2; group[$1] = $3 }
+  ps -A -ww -o pid= -o ppid= -o pgid= -o args= | awk -v app="$APP" -v own="$GROUPS_OWNED" '
+    { parent[$1] = $2; group[$1] = $3; if (($4 " " $5) ~ /(^|\/| )xdg-(open|email)( |$)/) link[$1] = 1 }
     END {
       n = split(own, g, " "); for (i = 1; i <= n; i++) ok[g[i]] = 1
       ok[group[app]] = 1
       for (p in parent) {
         if (p == app || !(group[p] in ok)) continue
-        for (q = p; q in parent && q != app && q > 1 && depth[p] < 64; q = parent[q]) depth[p]++
+        for (q = p; q in parent && q != app && q > 1 && depth[p] < 64; q = parent[q]) { depth[p]++; if (q in link) break }
+        if (q in link) continue
         if (q == app || (group[p] != group[app])) print p
       }
     }'
 }
 n=0; held=0; hold=
-while running; do
+# kill -0 is a builtin, so a tick costs nothing. The parent check before the kill is the one that decides
+while kill -0 "$APP" 2>/dev/null; do
   before=$SECONDS
   if IFS= read -r -t 1 line; then
     case "$line" in "at "*) STAGE=${"$"}{line#at };; hold) hold=1;; go) hold=;; esac

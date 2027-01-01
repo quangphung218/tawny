@@ -33,6 +33,9 @@ function writeAuto(on: boolean) {
 }
 
 let controller: UpdateController | null = null;
+let downloaded = false;
+/** AppImage, Windows: electron-updater cài đồng bộ trong sự kiện 'quit' (xoá file AppImage cũ, rồi mv file mới vào chỗ cũ). Không buộc thoát lúc đó */
+export const installsAtQuit = () => downloaded;
 
 /** Bản đóng gói có app-update.yml (electron-builder sinh khi có publish). Chạy từ mã nguồn hay e2e thì không có cập nhật. */
 function updatable() {
@@ -166,7 +169,7 @@ export function setupUpdater(o: { isAppUrl: (url: string) => boolean; recording:
         // Windows, AppImage: electron-updater báo % qua download-progress
         const onProgress = (p: { percent?: number }) => { if (typeof p?.percent === 'number') report({ percent: p.percent }); };
         autoUpdater.on('download-progress', onProgress);
-        try { await autoUpdater.downloadUpdate(); } finally { autoUpdater.removeListener('download-progress', onProgress); }
+        try { await autoUpdater.downloadUpdate(); downloaded = true; } finally { autoUpdater.removeListener('download-progress', onProgress); }
       },
       // isSilent false: NSIS hiện tiến trình cài; isForceRunAfter true: mở lại app sau khi cài
       install: () => macInstall ? macInstall.restart() : autoUpdater.quitAndInstall(false, true),

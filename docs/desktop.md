@@ -488,6 +488,8 @@ Ghi âm, phát hiện app họp và hẹn giờ tự dừng đều chạy trong 
   - Đã đo hai chỗ đứng trên macOS. Chỗ thứ nhất: đóng cửa sổ khi GPU process không trả lời. Chỗ thứ hai: Chromium chờ thread pool sau khi vòng lặp chính kết thúc.
   - Lúc hạn 10 giây bắt đầu đếm, app chạy một script bash thành tiến trình riêng. App thoát thì script tự thoát. Hộp "Ở lại / Vẫn đóng" dừng script, như với hạn 10 giây.
   - Quá 12 giây mà app còn chạy, script ghi `quit.log` và gửi SIGTERM cho các tiến trình con của app. Nửa giây sau, script gửi SIGKILL cho app và các tiến trình còn lại.
+  - Khi thoát, cửa sổ chính đóng trước cửa sổ nổi và cửa sổ in PDF (`closeMainFirst`). Nhờ vậy lần lưu cuối và hộp "Ở lại / Vẫn đóng" chạy trước chỗ app có thể đứng.
+  - AppImage đã tải xong bản mới thì bỏ cả hai hạn chót ở sự kiện `quit`, vì `electron-updater` thay file app ngay lúc đó.
   - Trong lúc app ghi ghi chú xuống đĩa, script không đếm. Script chờ thêm tối đa 60 giây.
   - Script chỉ dừng tiến trình cùng nhóm với app và các nhóm ghi ở `electron/child-groups.ts`. Nếu `spawn` có `detached: true` và tiến trình phải dừng cùng app, gọi `ownGroup()`. Script cài bản mới không gọi, nên chạy tiếp và cài được.
 - Bấm icon trên Dock (`activate`) hay Mở Tawny trên menubar gọi `showMainWindow()`. Hàm này hiện lại đúng cửa sổ đang ẩn, không tạo cửa sổ thứ hai.

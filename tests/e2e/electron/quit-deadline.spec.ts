@@ -234,6 +234,44 @@ test('GPU process không trả lời, trang chặn đóng: Ở lại thì script
   } finally { if (gpu) try { process.kill(gpu, 'SIGKILL'); } catch { /* đã thoát */ } removeTempDir(run.userData); }
 });
 
+/* app.quit() đóng cửa sổ nổi trước, vì nó không có beforeunload. GPU process không trả lời thì app đứng ngay ở đó: cửa sổ chính phải lưu và hỏi trước */
+test('GPU process không trả lời khi có cửa sổ nổi: cửa sổ chính vẫn lưu và hỏi trước; Ở lại thì cửa sổ nổi còn; Vẫn đóng thì thoát trong 15 giây', async () => {
+  test.setTimeout(120_000);
+  const run = await launchApp({ now: todayAt(14, 2) }); const { userData } = run; let gpu = 0;
+  const windows = () => run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+  try {
+    await expect.poll(windows).toBe(2);
+    await blockUnload(run.app, run.page, 0);
+    await rename(run.page, 'Gõ khi có cửa sổ nổi');
+    gpu = await stopGpu(run.app);
+    await run.app.evaluate(({ app }) => { app.quit(); });
+    await expect.poll(() => run.app.evaluate(() => (globalThis as any).__asks)).toBe(1);
+    await expect.poll(() => guards(userData)).toBe(0);
+    expect(await windows()).toBe(2);
+    await run.app.evaluate(() => { (globalThis as any).__answer = 1; });
+    const r = await closeWithin(run.app);
+    expect(r.ok, `app.close() quá ${r.ms} ms`).toBe(true);
+    expect(readFileSync(quitLog(userData), 'utf8')).toMatch(/main thread blocked, killing the app/);
+    const b = await relaunchApp(userData);
+    expect(await firstTitle(b.page)).toBe('Gõ khi có cửa sổ nổi');
+    expect((await closeWithin(b.app)).ok).toBe(true);
+  } finally { if (gpu) try { process.kill(gpu, 'SIGKILL'); } catch { /* đã thoát */ } removeTempDir(userData); }
+});
+
+test('có cửa sổ nổi: ⌘Q thoát bình thường, ghi chú vừa gõ còn, không có quit.log', async () => {
+  test.setTimeout(60_000);
+  const run = await launchApp({ now: todayAt(14, 2) }); const { userData } = run;
+  try {
+    await expect.poll(() => run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
+    await rename(run.page, 'Thoát khi có cửa sổ nổi');
+    expect((await closeWithin(run.app)).ok).toBe(true);
+    expect(existsSync(quitLog(userData))).toBe(false);
+    const b = await relaunchApp(userData);
+    expect(await firstTitle(b.page)).toBe('Thoát khi có cửa sổ nổi');
+    expect((await closeWithin(b.app)).ok).toBe(true);
+  } finally { removeTempDir(userData); }
+});
+
 test('luồng chính đứng sau khi mọi cửa sổ đã đóng: vẫn thoát trong 15 giây, quit.log ghi bước sau quit', async () => {
   test.setTimeout(90_000);
   const run = await launchApp();

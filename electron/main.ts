@@ -36,7 +36,7 @@ import { queueOpenFile, setupOpenFiles } from './open-files.js';
 import { answerDisplayMedia, createCaptureChoice, setupCapturePicker } from './capture-source.js';
 import { captureShot, CARD_DISMISS_ACCELERATOR, createShotShortcut, onShortcutPress, setupShortcut, type ShortcutController } from './shortcut.js';
 import { createTray, refreshTray, setTrayState, trayPaused, trayRecording, type TrayAction } from './tray.js';
-import { setupUpdater } from './updater.js';
+import { installsAtQuit, setupUpdater } from './updater.js';
 import { ownGroups } from './child-groups.js';
 import { startQuitGuard } from './quit-guard.js';
 import { claimSingleInstance, crashNotice, crashTracker, createQuitDeadline, isAppUrl as isAppPageUrl, secondInstanceAction, shouldHideOnClose, stopJobsOf } from './window-life.js';
@@ -432,7 +432,17 @@ const quitDeadline = createQuitDeadline({
 });
 app.on('before-quit', () => { quitting = true; quitDeadline.arm('before-quit'); });
 app.on('will-quit', () => quitDeadline.stage('will-quit'));
-app.on('quit', () => quitDeadline.stage('Chromium shutdown (after quit)'));
+/** Đang đóng cửa sổ chính trước các cửa sổ khác: đóng xong thì gọi lại app.quit() */
+let quitAfterMain = false;
+/** app.quit() đóng mọi cửa sổ, và cửa sổ không có beforeunload (cửa sổ nổi, cửa sổ in PDF) đóng trước cửa sổ chính. GPU process không trả lời thì
+    app đứng ngay ở cửa sổ đó, khi cửa sổ chính chưa lưu lần cuối và chưa hỏi Ở lại (#137). Vì vậy đóng cửa sổ chính trước.
+    Đăng ký sau các listener before-quit khác: listener trước đã chặn (đang viết lại Local Storage) thì cửa sổ chính phải còn mở. */
+function closeMainFirst(e: Electron.Event) {
+  if (e.defaultPrevented || !mainWindow || mainWindow.isDestroyed() || BrowserWindow.getAllWindows().length < 2) return;
+  e.preventDefault(); quitAfterMain = true;
+  mainWindow.close();
+}
+app.on('quit', () => quitDeadline.quit(installsAtQuit()));
 
 /** Hiện lại cửa sổ chính đang ẩn (Dock, menubar); chưa có cửa sổ thì tạo mới. */
 export function showMainWindow() {
@@ -480,7 +490,7 @@ function createWindow() {
     if (win.isFullScreen()) { win.once('leave-full-screen', hide); win.setFullScreen(false); }
     else hide();
   });
-  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); closeSharePdf(); } });
+  win.on('closed', () => { quitDeadline.stage('main window closed'); if (mainWindow === win) { mainWindow = null; destroyPopup(); closeSharePdf(); } if (quitAfterMain) { quitAfterMain = false; app.quit(); } });
 
   // Không mở cửa sổ mới, không điều hướng ra ngoài app. Link http(s) mở bằng trình duyệt.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -507,7 +517,7 @@ function createWindow() {
       message: t(ask.message), detail: ask.detail.map(k => t(k)).join(' '),
     });
     if (choice === 1) { e.preventDefault(); if (wasQuitting) quitDeadline.arm('closing main window (after quit question)'); } // bỏ qua beforeunload, cho đóng
-    else quitting = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
+    else quitting = quitAfterMain = false; // Ở lại: huỷ thoát, lần bấm đóng sau lại chỉ ẩn
   });
 
   // Renderer crash (hết bộ nhớ, lỗi GPU) hay treo: tải lại và báo người dùng, không để trang trắng (#87)
@@ -643,6 +653,7 @@ if (primary) app.whenReady().then(async () => {
   app.on('will-quit', flushMdFolder);
   // Thư mục nhập tự động (#157): theo dõi thư mục người dùng chọn, đưa file ghi âm mới cho renderer
   setupInbox({ isAppUrl, window: () => mainWindow });
+  app.on('before-quit', closeMainFirst);
   app.on('will-quit', stopInbox);
   await setupWhisper();
   // Dịch trực tiếp (#287): llama-server chỉ chạy lúc ghi có bật dịch

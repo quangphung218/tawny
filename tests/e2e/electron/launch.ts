@@ -219,15 +219,17 @@ export function quitLog(userData: string): string {
 }
 /** Mọi lần đóng app trong test thoát bình thường, không đi đường quá hạn chót. expect.soft: lỗi vẫn làm test đỏ (in nội dung
     quit.log, tức bước đang dừng) kể cả khi gọi trong `run?.close().catch(() => {})` của afterEach, afterAll.
-    Luồng chính đứng trong Chromium (GPU process không trả lời, máy CI quá tải) thì chỉ ghi cảnh báo, như closeApp vẫn làm khi app không thoát:
-    không bước nào của app gây ra nó. */
+    Luồng chính đứng trong Chromium sau khi cửa sổ chính đã đóng (GPU process không trả lời, máy CI quá tải) thì chỉ ghi cảnh báo, như closeApp vẫn làm
+    khi app không thoát: không bước nào của app gây ra nó. Đứng ở bước khác thì vẫn đỏ. Dòng sau dòng "main thread blocked" là do script đang dừng app. */
 export function noForcedQuit(userData: string) {
-  const [blocked, app] = [true, false].map(b => quitLog(userData).split('\n').filter(l => l && l.includes('main thread blocked') === b));
-  if (blocked.length) {
-    console.warn(`${blocked.join('\n')} (#137)`);
-    try { test.info().annotations.push({ type: 'warning', description: blocked.join('\n') }); } catch { /* gọi ngoài test */ }
+  let log = quitLog(userData);
+  const blocked = /^.*at: (?:main window closed|Chromium shutdown \(after quit\)); main thread blocked.*$/m.exec(log);
+  if (blocked) {
+    log = log.slice(0, blocked.index);
+    console.warn(`${blocked[0]} (#137)`);
+    try { test.info().annotations.push({ type: 'warning', description: blocked[0] }); } catch { /* gọi ngoài test */ }
   }
-  expect.soft(blocked.length ? '' : app.join('\n'), 'app bị buộc thoát sau hạn chót: bước đang dừng ghi trong userData/logs/quit.log').toBe('');
+  expect.soft(log, 'app bị buộc thoát sau hạn chót: bước đang dừng ghi trong userData/logs/quit.log').toBe('');
 }
 
 /** Các tiến trình còn lại của app (cùng nhóm tiến trình) và trạng thái của chúng, để log CI nói được app đứng ở đâu (#137): còn đủ tiến trình con thì

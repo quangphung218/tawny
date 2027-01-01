@@ -88,6 +88,12 @@ describe('setupUpdater: cờ của electron-updater', () => {
     expect(await ipc('check')).toMatchObject({ status: 'ready', version: '0.2.0', mode: 'install' });
     expect(h.au!.downloadUpdate).toHaveBeenCalledTimes(1);
   });
+  it('installsAtQuit: chỉ đúng khi electron-updater đã tải xong, vì nó cài ngay trong sự kiện quit (#137)', async () => {
+    const ipc = await start(() => false); const { installsAtQuit } = await import('../../electron/updater');
+    expect(installsAtQuit()).toBe(false);
+    h.au!.downloadUpdate.mockRejectedValueOnce(new Error('net')); await ipc('check'); expect(installsAtQuit()).toBe(false);
+    await ipc('check'); expect(installsAtQuit()).toBe(true);
+  });
 });
 
 describe('setupUpdater: % tải trên Windows, AppImage (#198)', () => {

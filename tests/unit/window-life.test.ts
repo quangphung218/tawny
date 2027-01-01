@@ -224,6 +224,13 @@ describe('createQuitDeadline', () => {
     expect(calls.at(-1)).toBe('exit'); expect(seen).toEqual(['start1 before-quit']);
   });
 
+  it('quit: đang cài bản mới (AppImage) thì bỏ hạn chót và dừng guard; không thì ghi bước', () => {
+    const a = withGuard(); a.d.arm('before-quit'); a.d.quit(false);
+    expect(a.seen).toEqual(['start1 before-quit', '1 Chromium shutdown (after quit)']); expect(a.d.armed()).toBe(true);
+    const b = withGuard(); b.d.arm('before-quit'); b.d.quit(true); vi.advanceTimersByTime(60_000);
+    expect(b.seen).toEqual(['start1 before-quit', 'stop1']); expect(b.calls).toEqual([]);
+  });
+
   it('saving: báo guard trước và sau lần ghi, kể cả khi ghi lỗi; không đang thoát thì chỉ chạy hàm', () => {
     const { d, seen } = withGuard();
     expect(d.saving(() => 7)).toBe(7); expect(seen).toEqual([]);

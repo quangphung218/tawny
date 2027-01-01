@@ -65,6 +65,9 @@ export function createQuitDeadline(d: QuitDeadlineDeps) {
     /** Ghi bước đang tới, chỉ khi đang đếm */
     stage(stage: string) { if (timer) { at = stage; guard?.stage(stage); } },
     disarm() { if (timer) { clearTimeout(timer); timer = null; } guard?.stop(); guard = null; },
+    /** Sự kiện 'quit', chạy trước listener của electron-updater. installing: bản mới đang được chép đè lên bản cũ ngay sau đây, bị dừng giữa chừng
+        thì không còn bản nào mở được, nên bỏ hạn chót */
+    quit(installing: boolean) { if (installing) this.disarm(); else this.stage('Chromium shutdown (after quit)'); },
     /** Ghi ghi chú xuống đĩa (đồng bộ): guard không buộc thoát khi fn chưa xong */
     saving<T>(fn: () => T): T { guard?.hold(true); try { return fn(); } finally { guard?.hold(false); } },
     armed: () => timer !== null,
