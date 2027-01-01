@@ -59,7 +59,7 @@ for (const at of ['màn đang ghi', 'thanh nổi ở Trang chủ']) test(`${at},
   await expect.poll(hidden).toBe(false);
   await reset();
   // Micro giả của Chromium kêu mỗi giây một tiếng bíp, sóng chỉ vẽ khi có tiếng
-  await expect.poll(writes, { timeout: 2_000 }).toBeGreaterThan(0);
+  await expect.poll(writes).toBeGreaterThan(0);
 
   await page.locator('[data-action="rec-stop"]').first().click();
 });

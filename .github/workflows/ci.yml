@@ -80,9 +80,10 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           "$RUNNER_TEMP/gitleaks" dir . --no-banner --redact
 
-  check:
+  # Type checks, and the unit tests that scan the e2e specs and the workflows: they are red about a minute after the push.
+  static:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
@@ -98,7 +99,44 @@ jobs:
       # #100: renderer is not strict yet; the --strict error count (scripts/ts-strict-baseline.json) may only go down
       - run: npm run typecheck:strict
       - run: npm run typecheck:electron
-      - run: npm test
+      - run: npm test -- tests/unit/e2e- tests/unit/ci-workflows.test.ts
+
+  # The full unit suite. One job took 7.5 minutes, longer than every e2e shard.
+  unit:
+    name: unit (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.shard }}/3
+
+  # The ruleset of main requires a check with this name. It is green only when `static` and every shard of `unit` are green.
+  # always(): without it a red shard skips this job, and GitHub counts a skipped required check as passed.
+  check:
+    needs: [static, unit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          STATIC: ${{ needs.static.result }}
+          UNIT: ${{ needs.unit.result }}
+        run: |
+          echo "static: $STATIC, unit: $UNIT"
+          [ "$STATIC" = success ] && [ "$UNIT" = success ]
 
   # Three shards of whole spec files, balanced by the seconds measured on CI (tests/e2e/durations.json, tests/e2e/groups.ts).
   # The ruleset of main requires the three check names: keep them when you change this job.

@@ -179,8 +179,9 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` bằng TypeScript 7 (`node node_modules/typescript/bin/tsc`). Không chạy `tsc` hay `npx tsc` trần: `@typescript/typescript6` (JS API của TypeScript 6 cho test đọc AST) có thể chiếm `node_modules/.bin/tsc`. `tests/unit/tsc-version.test.ts` kiểm điều này |
 | `npm run typecheck:electron` | `tsc -p electron --noEmit` bằng TypeScript 7 |
-| `npm run typecheck:strict` | Đếm lỗi `tsc --strict` của renderer theo thư mục, so với mốc `scripts/ts-strict-baseline.json` (#100): tăng thì thoát 1 (CI chạy trong job `check`), thư mục không có trong mốc phải sạch. Sửa bớt lỗi thì `-- --update` để ghi mốc mới |
+| `npm run typecheck:strict` | Đếm lỗi `tsc --strict` của renderer theo thư mục, so với mốc `scripts/ts-strict-baseline.json` (#100): tăng thì thoát 1 (CI chạy trong job `static`), thư mục không có trong mốc phải sạch. Sửa bớt lỗi thì `-- --update` để ghi mốc mới |
 | `npm run lint:sync-io` | Đếm lời gọi `fs`/`child_process` đồng bộ trong từng file `electron/`, so với mốc `scripts/main-sync-io-baseline.json` (#245). `npm test` cũng kiểm. Số tăng hay giảm đều thoát 1. Bớt lời gọi thì chạy `-- --update` để ghi mốc mới |
+| `npm run lint:e2e` | Đếm số lần chờ cố định (`waitForTimeout`, `setTimeout` trong `Promise`) trong từng file `tests/e2e/`, so với mốc `scripts/e2e-waits-baseline.json`: tăng thì thoát 1, giảm thì vẫn xanh. `npm test` cũng kiểm. Bớt lời gọi thì chạy `-- --update`. Lệnh này chỉ hạ mốc. Khi đổi tên hay tách một file, tự chuyển số của file cũ sang tên mới trong file mốc |
 | `npm test` | Test đơn vị (Vitest) trong `tests/unit/`. Mặc định chạy với jsdom; file không cần DOM khai báo `// @vitest-environment node` ở dòng đầu |
 | `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
 | `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua một proxy không kết nối được (`playwright.offline.config.ts`) |
@@ -214,6 +215,9 @@ Cách chia spec nằm ở `tests/e2e/groups.ts`. `tests/unit/e2e-groups.test.ts`
 
 | Job (`.github/workflows/ci.yml`) | Chạy gì | Khi nào |
 | --- | --- | --- |
+| `static` | Kiểm kiểu, và các unit test đọc cấu hình CI và spec e2e | PR và push main |
+| `unit (1/3)` đến `(3/3)` | `npm test`, chia ba shard | PR và push main |
+| `check` | Xanh khi `static` và cả ba `unit` xanh. Ruleset của `main` đòi job này | PR và push main |
 | `e2e-web (1/3)` đến `(3/3)` | Spec web, trên Ubuntu | PR và push main |
 | `e2e-electron (1/3)` đến `(3/3)` | Spec Electron chạy được trên Linux, trên Ubuntu | PR và push main |
 | `e2e-electron-macos` | PR: chỉ phần trong danh sách `MACOS`, chia hai bước (`macos-rest`, `macos-front`). Push main: đủ bộ spec Electron | PR và push main |
@@ -221,6 +225,10 @@ Cách chia spec nằm ở `tests/e2e/groups.ts`. `tests/unit/e2e-groups.test.ts`
 
 - **Spec chỉ chạy được trên macOS:** thêm một mục vào `MACOS` trong `tests/e2e/groups.ts`, kèm lý do. Không dùng `test.skip` một mình: test đó sẽ không chạy ở PR. Nếu test cần cửa sổ chính ở trước các app khác, đặt thêm `front: true`: bước `macos-front` chạy với 1 worker.
 - **Test đo mili giây:** gắn `{ tag: '@perf' }`. `ci.yml` không chạy test này, kể cả trên `main`: release cần lượt `main` xanh. Khi lượt chạy hằng đêm đỏ, `perf.yml` mở issue "Performance tests (@perf) are red". Lượt xanh kế tiếp đóng issue đó.
+- **Bản kiểm ở PR của test đo mili giây:** đếm việc app làm, không đo thời gian. `countWork` trong `tests/e2e/work.ts` đếm số lời gọi hàm của app. Con số này không đổi theo tốc độ máy. Đặt cả ngưỡng trên và ngưỡng dưới. Gài một lỗi chậm vào `src/` và xem test đỏ trước khi chốt ngưỡng trên.
+- **Ngưỡng mili giây ngoài `@perf`:** `tests/unit/e2e-timing.test.ts` đỏ. Nếu ngưỡng chỉ chặn trường hợp app đứng, thêm một mục vào `LIMITS` trong file đó, kèm lý do. `{ timeout }` ngắn hơn 5 giây cũng là một ngưỡng: bỏ nó, hoặc thêm vào `DEADLINES`.
+- **Tìm cửa sổ Electron:** tìm theo URL, ví dụ `BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))`. Không dùng `getAllWindows()[0]`: cửa sổ nổi có thể đứng trước cửa sổ chính.
+- **Chờ:** chờ theo trạng thái (`expect.poll`, `toBeVisible`). Không thêm `waitForTimeout` hay `setTimeout` để chờ.
 - **Cân lại shard:** shard chia theo số giây của từng spec trong `tests/e2e/durations.json`. Spec mới tính bằng trung bình. Khi các shard lệch nhau nhiều, lấy số mới từ một lượt CI xanh:
 
   ```bash

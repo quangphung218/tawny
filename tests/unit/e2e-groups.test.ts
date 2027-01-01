@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { merge, readLog } from '../../scripts/e2e-durations.mjs';
 import seconds from '../e2e/durations.json';
 import { portFree, PREFERRED_PORT } from '../../electron/whisper-port';
@@ -50,6 +50,38 @@ describe('nhóm macOS', () => {
     const skips = ELECTRON.filter(f => /test\.skip\([^\n]*process\.platform(?! === 'win32')/.test(read(f)));
     expect(skips.length).toBeGreaterThan(5);
     expect(skips.filter(f => !MACOS.some(m => m.spec === f))).toEqual([]);
+  });
+});
+
+describe('hai config Playwright dùng đúng nhóm của E2E_GROUP', () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+  /** Nạp lại config như một lượt chạy mới với biến môi trường này */
+  const load = async (suite: 'electron' | 'web', env: Record<string, string> = {}) => {
+    vi.resetModules(); for (const k of ['E2E_GROUP', 'E2E_SHARD']) vi.stubEnv(k, env[k] || '');
+    return (suite === 'web' ? await import('../../playwright.web.config') : await import('../../playwright.electron.config')).default as { testMatch: string[]; grep?: RegExp; grepInvert?: RegExp };
+  };
+  const GROUPS = ['', 'linux', 'macos-front', 'macos-rest'];
+  it('testMatch, grep và grepInvert của config Electron là của đúng nhóm', async () => {
+    for (const g of GROUPS) {
+      const c = await load('electron', { E2E_GROUP: g }); const want = electronGroup(g || 'all');
+      expect({ testMatch: c.testMatch, grep: c.grep?.source, grepInvert: c.grepInvert?.source }, g).toEqual({ testMatch: want.files.map(f => `**/tests/e2e/${f}`), grep: want.grep?.source, grepInvert: want.grepInvert?.source });
+    }
+    await expect(load('electron', { E2E_GROUP: 'macos' })).rejects.toThrow('E2E_GROUP="macos"');
+  });
+  it('config web chỉ có spec web, không lọc theo tên, và không đổi theo E2E_GROUP', async () => {
+    for (const g of GROUPS) { const c = await load('web', { E2E_GROUP: g }); expect(c.testMatch).toEqual(WEB.map(f => `**/tests/e2e/${f}`)); expect([c.grep, c.grepInvert]).toEqual([undefined, undefined]); }
+  });
+  it('các shard của nhóm linux cộng lại là đủ nhóm, mỗi shard giữ bộ lọc macOS', async () => {
+    const shards: Awaited<ReturnType<typeof load>>[] = []; for (const n of [1, 2, 3]) shards.push(await load('electron', { E2E_GROUP: 'linux', E2E_SHARD: `${n}/3` }));
+    expect(shards.flatMap(c => c.testMatch).sort()).toEqual(linuxSpecs().map(f => `**/tests/e2e/${f}`)); for (const c of shards) expect(c.grepInvert?.source).toBe(MACOS_GREP.source);
+  });
+  /* Hai spec này không có test.skip, nên chuyển sang Linux thì chỉ đỏ ở vòng e2e. Kiểm ngay ở đây. */
+  it('inbox (cả file) và hai tình huống của companion nằm trong nhóm macOS', () => {
+    const linux = electronGroup('linux'); const onLinux = (spec: string, title: string) => linux.files.includes(spec) && !linux.grepInvert!.test(line(spec, title));
+    expect(read('electron/inbox.spec.ts')).toContain('data-action="inbox-icloud"'); expect(onLinux('electron/inbox.spec.ts', 'bất kỳ')).toBe(false);
+    const titles = [...read('electron/companion.spec.ts').matchAll(/^test\('([^']+)'/gm)].map(m => m[1]!); const away = titles.filter(x => /rời cửa sổ chính|cửa sổ chính bị cửa sổ khác che kín/.test(x));
+    expect(away.length).toBeGreaterThanOrEqual(3); expect(away.filter(x => onLinux('electron/companion.spec.ts', x))).toEqual([]);
+    expect(MACOS.find(m => m.spec === 'electron/companion.spec.ts')?.front).toBe(true);
   });
 });
 
