@@ -54,7 +54,7 @@ Do not commit `resources/`, `release/`, `dist/`, `dist-electron/`, models, or do
 
 Before every push, run `npm run typecheck && npm test`. Also run the e2e specs for the screens you changed.
 
-CI runs typecheck, unit tests, the web e2e suite, and the Electron suite. Pull requests run the Electron specs on Linux. Only the specs in the `MACOS` list of `tests/e2e/groups.ts` run on macOS. Pushes to `main` run the full Electron suite on macOS. Tests tagged `@perf` do not run on pull requests. Some evidence specs skip themselves when their inputs are missing. The table of inputs is in [docs/phat-trien.md](docs/phat-trien.md#kiểm-thử).
+CI runs typecheck, unit tests, the web e2e suite, and the Electron suite. Pull requests run the Electron specs on Linux. Only the specs in the `MACOS` list of `tests/e2e/groups.ts` run on macOS. Pushes to `main` run the full Electron suite on macOS. Tests tagged `@perf` run only in `perf.yml`, every night and on release tags. Some evidence specs skip themselves when their inputs are missing. The table of inputs is in [docs/phat-trien.md](docs/phat-trien.md#kiểm-thử).
 
 Every behaviour change needs a test that fails on the old code. When you fix a bug, look for the same mistake in other places (same API, same pattern). Fix those places, or list them in the PR.
 
