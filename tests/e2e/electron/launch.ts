@@ -12,6 +12,9 @@ export const ROOT = path.resolve(import.meta.dirname, '../../..');
     đặt rõ, không theo máy chạy test */
 export const SYSTEM_LANG = 'en-US';
 
+/** Phím đưa con trỏ tới cuối ô nhập trên máy đang chạy test */
+export const TO_END = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
+
 /** Đổi tên từng file (không đổi tên cả thư mục: thư mục con như i18n/ đã có ở đích thì rename báo ENOTEMPTY) */
 function moveFiles(from: string, to: string) {
   mkdirSync(to, { recursive: true });
@@ -21,12 +24,16 @@ function moveFiles(from: string, to: string) {
   }
 }
 
-/** Biên dịch electron/ ra thư mục tạm rồi đổi tên từng file vào dist-electron/: các file spec chạy song song không đọc phải file đang ghi dở. */
+/** Biên dịch electron/ ra thư mục tạm rồi đổi tên từng file vào dist-electron/: các file spec chạy song song không đọc phải file đang ghi dở.
+    Mỗi worker của Playwright biên dịch một lần: electron/ không đổi trong một lượt chạy. */
+let compiled = false;
 export function compileElectron() {
+  if (compiled) return;
   const out = mkdtempSync(path.join(ROOT, 'dist-electron.tmp-'));
   try {
     execSync(`node node_modules/typescript/bin/tsc -p electron --outDir "${out}"`, { cwd: ROOT, stdio: 'inherit' });
     moveFiles(out, path.join(ROOT, 'dist-electron'));
+    compiled = true;
   } finally { removeTempDir(out); }
 }
 
@@ -51,7 +58,7 @@ export async function waitBooted(page: Page) {
     xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). args: tham số Chromium thêm.
     userData mới thì app dừng ở màn chào, và màn chào tự tải model chép lời (#321): đặt TAWNY_WHISPER_CATALOG trỏ tới máy chủ giả. */
 export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG, args: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+  const app = await electron.launch({ chromiumSandbox: true, args: ['--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
@@ -112,7 +119,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
   const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
-  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
+  const app = await electron.launch({ chromiumSandbox: true, args: ['--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
