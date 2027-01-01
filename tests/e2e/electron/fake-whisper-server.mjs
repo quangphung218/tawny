@@ -9,6 +9,7 @@
    $FAKE_WHISPER_TRACKS=1: mỗi request nghe một track (#287). Tiếng liền (sóng sin của fake-helper.mjs) là người khác: trả câu thứ hai; tiếng ngắt quãng
    (tiếng bíp của micro giả) là Bạn: trả câu đầu. File ghi lượt gọi có thêm track. Giá trị them: chỉ người khác nói, track của họ có cả hai câu, track của Bạn không có câu nào.
    $FAKE_WHISPER_VARY=1: mỗi request một câu tiếng Anh khác (#287). App bỏ câu lặp lại, nên test cần nhiều câu thì chữ phải khác hẳn nhau.
+   $FAKE_WHISPER_SPAN=1: mỗi request một câu, dài bằng cả âm thanh của request. Lời thoại phủ đúng phần âm thanh app đã gửi, nên test thấy được chỗ app bỏ sót.
    $FAKE_WHISPER_HOLD=<file>: file đó còn thì request không được trả lời (#358: app tắt giữa lúc chép).
    $FAKE_WHISPER_HEARS=me=en,them=vi: tiếng nói thật của từng track. Phản hồi kèm language_probabilities theo âm thanh, không theo ngôn ngữ được gửi, như whisper.cpp (#363).
    $FAKE_WHISPER_CRASH_FRESH=1: như whisper.cpp v1.7.6 với --vad (#192): request verbose_json đầu tiên của tiến trình mới (chưa có
@@ -58,7 +59,10 @@ const server = createServer(async (req, res) => {
     const file = (/name="file"; filename="([^"]*)"/.exec(body) || [])[1] || '';
     const mode = process.env.FAKE_WHISPER_TRACKS; const track = mode ? (steady(body) ? 'them' : 'me') : undefined;
     const all = !track ? SEGMENTS : mode === 'them' ? (track === 'them' ? SEGMENTS : []) : [SEGMENTS[track === 'them' ? 1 : 0]];
-    const said = process.env.FAKE_WHISPER_VARY === '1' ? all.map(s => ({ ...s, text: VARY[count++ % VARY.length] })) : all;
+    // Số giây âm thanh: trường data size của WAV PCM 16-bit mono 16 kHz trong form
+    const riff = body.indexOf('RIFF'); const seconds = riff >= 0 ? Buffer.from(body.slice(riff + 40, riff + 44), 'latin1').readUInt32LE(0) / 2 / 16000 : 0;
+    const spoken = process.env.FAKE_WHISPER_SPAN === '1' ? all.slice(0, 1).map(s => ({ ...s, start: 0, end: seconds })) : all;
+    const said = process.env.FAKE_WHISPER_VARY === '1' ? spoken.map(s => ({ ...s, text: VARY[count++ % VARY.length] })) : spoken;
     if (process.env.FAKE_WHISPER_CALLS) appendFileSync(process.env.FAKE_WHISPER_CALLS, JSON.stringify({ wav: body.includes('RIFF') && body.includes('WAVE'), lang, format, vad: field('vad'), file, track }) + '\n');
     if (process.env.FAKE_WHISPER_CRASH_WARM === '1' && file === 'tawny-warmup.wav') process.kill(process.pid, 'SIGKILL');
     // $FAKE_WHISPER_CRASH_WARM_ONCE=<file>: chỉ request làm nóng đầu tiên (chưa có file đánh dấu) làm tiến trình chết
@@ -66,8 +70,6 @@ const server = createServer(async (req, res) => {
     if (once && file === 'tawny-warmup.wav' && !existsSync(once)) { writeFileSync(once, ''); process.kill(process.pid, 'SIGKILL'); }
     if (process.env.FAKE_WHISPER_CRASH_FRESH === '1' && !mel && format === 'verbose_json') process.kill(process.pid, 'SIGKILL');
     mel = true;
-    // Số giây âm thanh: trường data size của WAV PCM 16-bit mono 16 kHz trong form
-    const riff = body.indexOf('RIFF'); const seconds = riff >= 0 ? Buffer.from(body.slice(riff + 40, riff + 44), 'latin1').readUInt32LE(0) / 2 / 16000 : 0;
     const msPerS = Number(process.env.FAKE_WHISPER_MS_PER_S) || 0;
     const work = () => new Promise(r => setTimeout(r, isSlow ? Number(slowMs) : msPerS ? seconds * msPerS : 1500));
     const timing = { seconds: Math.round(seconds * 100) / 100, arrived: Date.now(), started: 0, done: 0 };
