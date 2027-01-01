@@ -1,5 +1,5 @@
 import { expect, type Page, type Route } from '@playwright/test';
-import { NOW, OLLAMA_MODELS, OLLAMA_URL, STORE_KEY } from '../recording/helpers';
+import { NOW, OLLAMA_MODELS, OLLAMA_URL, pause, STORE_KEY, type Wait } from '../recording/helpers';
 
 /* Môi trường dùng chung cho E2E tóm tắt, chạy 2 model, hỏi đáp, Model AI, onboarding (docs/spec/ban-giao-dev.md mục 4.3, 10.6–10.10).
    Server chạy trên máy giả lập bằng page.route theo đúng API: Ollama GET /api/tags, POST /api/chat (NDJSON);
@@ -17,7 +17,6 @@ export const SHORT_TITLE = '1:1 with Ben';
 export const DONE_ID = 'n-standup-0210';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
-const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export type Kind = 'summary' | 'chunk' | 'chat' | 'ask';
 export type Call = { server: 'ollama' | 'lmstudio'; path: string; kind?: Kind; model?: string; stream?: boolean; body?: any };
@@ -28,8 +27,8 @@ export type FakeServer = {
   failIf?: (c: Call) => boolean;
   /** Model đã bị `ollama rm`: trả 404 như Ollama thật */
   missing: string[];
-  /** Chờ trước khi trả lời mỗi request chat (ms) */
-  delay: number;
+  /** Chờ trước khi trả lời mỗi request chat: số ms, hay cửa do test mở (gate) */
+  delay: Wait;
   /** Thư mục model gợi ý (trường thu_muc); thiếu là chuỗi rỗng */
   folder?: string;
   calls: Call[];

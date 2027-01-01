@@ -6,6 +6,7 @@ import pngjs from 'pngjs';
 
 // So ảnh trực tiếp prototype (docs/spec/index.html) với bản build, không dùng ảnh lưu sẵn.
 // Cả hai trang chạy trên cùng origin localhost (secure context như nhau), mỗi trang một context riêng.
+// Mỗi test là một khổ màn và một chế độ màu: mở hai trang một lần, rồi đi qua mọi màn như người dùng. Màn nào lệch thì báo tên màn đó rồi so tiếp.
 
 const { PNG } = pngjs;
 const ROOT = process.cwd();
@@ -120,10 +121,11 @@ const PALETTE_INPUT_188 = ['#palette-root .palette-input'];
 const ONBOARD_CARD_190 = '#onboard-root .onboard-card';
 const ONBOARD_190 = [ONBOARD_CARD_190];
 APP_ONLY.add(ONBOARD_CARD_190);
+/** onboarding đứng đầu: các màn sau cần đã qua onboarding */
 const SHOTS: Shot[] = [
+  { name: 'onboarding', hash: '#/home', onboarded: false, hide: ONBOARD_190 },
   ...['#/home', '#/notes', '#/note/n-standup-0210', '#/tasks', '#/settings']
     .map(hash => ({ name: hash.slice(2).replace(/\//g, '-'), hash, onboarded: true, hide: hash.startsWith('#/note/') ? NOTE_351 : [...NAV_189, ...(hash === '#/notes' ? [...FOLDERS_NOTES, ...NOTES_FILTERS_189] : hash === '#/home' ? [...FOLDERS_SIDEBAR, ...HOME_188] : FOLDERS_SIDEBAR)], ...(hash === '#/settings' ? { skip: SETTINGS_189 } : {}), ...(hash === '#/notes' ? { skip: NOTES_189, skipNarrow: NOTES_390_FIXED } : {}) })),
-  { name: 'onboarding', hash: '#/home', onboarded: false, hide: ONBOARD_190 },
   { name: 'palette', hash: '#/home', onboarded: true, palette: true, skip: PALETTE_INPUT_188, hide: [...NAV_189, ...FOLDERS_SIDEBAR, ...HOME_188] },
 ];
 
@@ -177,64 +179,64 @@ async function seedVietnamese(page: Page) {
   }, STORE_KEY);
 }
 
-/** Dữ liệu sạch (context mới), rồi đặt settings.onboarded như nhau ở cả hai bên. */
-async function prepare(page: Page, url: string, shot: Shot) {
-  // Vùng chỉ app có (APP_ONLY) ẩn ngay từ lúc tải: ẩn sau khi đã vẽ thì phần bên dưới dời lên vị trí lẻ pixel và Chromium
-  // vẽ lại lệch 1 px so với prototype (khung .ask-box ở Trang chủ, CI run 47337813910). Style gắn qua adoptedStyleSheets ngay
-  // khi tài liệu được tạo: bản cũ chờ DOMContentLoaded (lúc init script chạy chưa có <head>), còn app render() đồng bộ trong
-  // module, chạy trước DOMContentLoaded, nên .ask-box có lúc kịp vẽ một khung rồi mới ẩn (#137, CI run 47524481641).
-  // MutationObserver ghi lại mọi vùng APP_ONLY được chèn vào mà chưa bị ẩn; có là đỏ, không chờ ảnh lệch.
-  const early = (shot.hide || []).filter(sel => APP_ONLY.has(sel));
-  if (early.length) {
-    await page.addInitScript(({ sel }) => {
-      const w = window as any;
-      w.__appOnlyShown = [];
-      new MutationObserver(() => {
-        for (const el of document.querySelectorAll(sel)) {
-          if (getComputedStyle(el).display !== 'none' && !w.__appOnlyShown.includes(el.className)) w.__appOnlyShown.push(el.className);
-        }
-      }).observe(document, { childList: true, subtree: true });
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(`${sel} { display: none !important; }`);
-      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-    }, { sel: early.join(', ') });
-  }
-  if (shot.onboarded) {
-    await page.goto(url + '#/home');
-    await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });
-    await page.evaluate(k => {
-      const s = JSON.parse(localStorage.getItem(k) as string);
-      s.settings.onboarded = true;
-      localStorage.setItem(k, JSON.stringify(s));
-    }, STORE_KEY);
-    // Tải lại để app đọc settings mới, rồi đổi hash trong trang như người dùng chuyển màn.
-    await page.reload();
-    if (shot.hash !== '#/home') await page.evaluate(h => { location.hash = h; }, shot.hash);
-  } else {
-    await page.goto(url + shot.hash);
-  }
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
+/** Vùng chỉ app có (APP_ONLY) ẩn ngay từ lúc tải: ẩn sau khi đã vẽ thì phần bên dưới dời lên vị trí lẻ pixel và Chromium
+    vẽ lại lệch 1 px so với prototype (khung .ask-box ở Trang chủ, CI run 47337813910). Style gắn qua adoptedStyleSheets ngay
+    khi tài liệu được tạo: bản cũ chờ DOMContentLoaded (lúc init script chạy chưa có <head>), còn app render() đồng bộ trong
+    module, chạy trước DOMContentLoaded, nên .ask-box có lúc kịp vẽ một khung rồi mới ẩn (#137, CI run 47524481641).
+    MutationObserver ghi lại mọi vùng APP_ONLY được chèn vào mà chưa bị ẩn; có là đỏ, không chờ ảnh lệch. */
+async function hideAppOnly(page: Page) {
+  await page.addInitScript(sel => {
+    const w = window as any;
+    w.__appOnlyShown = [];
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll(sel)) {
+        if (getComputedStyle(el).display !== 'none' && !w.__appOnlyShown.includes(el.className)) w.__appOnlyShown.push(el.className);
+      }
+    }).observe(document, { childList: true, subtree: true });
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`${sel} { display: none !important; }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }, [...new Set(SHOTS.flatMap(s => s.hide || []))].filter(sel => APP_ONLY.has(sel)).join(', '));
+}
+
+/** Đặt settings.onboarded rồi tải lại để app đọc settings mới. */
+async function passOnboarding(page: Page) {
+  await page.waitForFunction(k => !!localStorage.getItem(k), STORE_KEY, { timeout: 5000 });
+  await page.evaluate(k => {
+    const s = JSON.parse(localStorage.getItem(k) as string);
+    s.settings.onboarded = true;
+    localStorage.setItem(k, JSON.stringify(s));
+  }, STORE_KEY);
+  await page.reload();
+}
+
+/** Đổi hash trong trang như người dùng chuyển màn, ẩn vùng cố ý khác của màn đó, rồi chụp. */
+async function shoot(page: Page, shot: Shot, width: number) {
+  const skip = [...(shot.skip || []), ...(width < 768 ? shot.skipNarrow || [] : [])];
+  // Style của màn sau thay style của màn trước, trước khi đổi màn
+  await page.evaluate(async ({ css, hash }) => {
+    let el = document.querySelector('style[data-parity]'); if (!el) { el = document.createElement('style'); el.setAttribute('data-parity', ''); document.head.append(el); }
+    el.textContent = css;
+    if (location.hash !== hash) await new Promise(r => { addEventListener('hashchange', r, { once: true }); location.hash = hash; });
+  }, {
+    hash: shot.hash,
+    css: `${[...skip, ...BRAND, ...AVATARS_68].join(', ')} { visibility: hidden !important; } ${VIEW_RING_68}` + (shot.hide ? ` ${shot.hide.join(', ')} { display: none !important; }` : '')
+      // Dòng Language đứng đầu mục Giao diện: ẩn nó thì dòng Chế độ màu thành dòng đầu như prototype, bỏ viền trên như CSS gốc
+      // (screens.css: h2 + .settings-row { border-top: 0 }) vốn không tính phần tử display: none
+      + (shot.hide?.some(sel => UI_LANG_ROW.includes(sel)) ? ` ${UI_LANG_ROW[0]} + .settings-row { border-top: 0 !important; }` : ''),
+  });
   if (shot.palette) {
     await page.keyboard.press('ControlOrMeta+KeyK');
     await page.locator('#palette-root .palette').waitFor();
   }
-  if (shot.skip) for (const sel of shot.skip) await page.locator(sel).first().waitFor();
-  await page.addStyleTag({ content: `${[...(shot.skip || []), ...BRAND, ...AVATARS_68].join(', ')} { visibility: hidden !important; } ${VIEW_RING_68}` });
-  if (shot.hide) {
-    // Thanh bên ẩn ở khổ hẹp (menu kéo) nên chỉ chờ phần tử có trong DOM
-    for (const sel of shot.hide) if (!APP_ONLY.has(sel)) await page.locator(sel).first().waitFor({ state: 'attached' });
-    await page.addStyleTag({ content: `${shot.hide.join(', ')} { display: none !important; }` });
-    // Dòng Language đứng đầu mục Giao diện: ẩn nó thì dòng Chế độ màu thành dòng đầu như prototype, bỏ viền trên như CSS gốc
-    // (screens.css: h2 + .settings-row { border-top: 0 }) vốn không tính phần tử display: none
-    if (shot.hide.some(sel => UI_LANG_ROW.includes(sel))) await page.addStyleTag({ content: `${UI_LANG_ROW[0]} + .settings-row { border-top: 0 !important; }` });
-  }
-  await page.waitForTimeout(200);
-  if (early.length) expect(await page.evaluate(() => (window as any).__appOnlyShown), 'vùng chỉ app có đã hiện trước khi bị ẩn').toEqual([]);
+  // Selector không còn khớp phần tử nào thì vùng bỏ qua đã lỗi thời. Thanh bên ẩn ở khổ hẹp (menu kéo) nên chỉ chờ phần tử có trong DOM
+  for (const sel of [...skip, ...(shot.hide || []).filter(sel => !APP_ONLY.has(sel))]) await page.locator(sel).first().waitFor({ state: 'attached' });
+  await page.evaluate(() => document.fonts.ready);
   return page.screenshot({ animations: 'disabled', caret: 'hide' });
 }
 
 function compare(a: Buffer, b: Buffer) {
+  if (a.equals(b)) return { ratio: 0, pixels: 0, diff: a };
   const pa = PNG.sync.read(a);
   const pb = PNG.sync.read(b);
   expect({ width: pb.width, height: pb.height }, 'kích thước ảnh').toEqual({ width: pa.width, height: pa.height });
@@ -247,33 +249,31 @@ test.describe.configure({ mode: 'parallel' });
 
 for (const viewport of VIEWPORTS) {
   for (const theme of THEMES) {
-    for (const base of SHOTS) {
-      const shot = viewport.width < 768 && base.skipNarrow ? { ...base, skip: [...(base.skip || []), ...base.skipNarrow] } : base;
-      test(`${shot.name} @${viewport.width} ${theme}`, async ({ browser }, testInfo) => {
-        const opened: BrowserContext[] = [];
-        try {
-          const proto = await openPage(browser, 'proto', viewport, theme); opened.push(proto.ctx);
-          const app = await openPage(browser, 'app', viewport, theme); opened.push(app.ctx);
-          const protoShot = await prepare(proto.page, proto.url, shot);
-          await seedVietnamese(app.page);
-          app.googleRequests.length = 0; // request font của trang prototype lúc tạo dữ liệu, không phải của app
-          const appShot = await prepare(app.page, app.url, shot);
+    test(`mọi màn khớp prototype @${viewport.width} ${theme}`, async ({ browser }, testInfo) => {
+      const opened: BrowserContext[] = [];
+      try {
+        const proto = await openPage(browser, 'proto', viewport, theme); opened.push(proto.ctx);
+        const app = await openPage(browser, 'app', viewport, theme); opened.push(app.ctx);
+        await seedVietnamese(app.page);
+        app.googleRequests.length = 0; // request font của trang prototype lúc tạo dữ liệu, không phải của app
+        for (const p of [proto, app]) { await hideAppOnly(p.page); await p.page.goto(p.url + '#/home'); }
 
-          expect(app.googleRequests, 'app build không được gọi Google Fonts').toEqual([]);
-          expect(app.errors, 'lỗi runtime ở app').toEqual([]);
-          expect(proto.errors, 'lỗi runtime ở prototype').toEqual([]);
-
+        let onboarded = false;
+        for (const shot of SHOTS) await test.step(shot.name, async () => {
+          if (shot.onboarded && !onboarded) { onboarded = true; for (const p of [proto, app]) await passOnboarding(p.page); }
+          const [protoShot, appShot] = [await shoot(proto.page, shot, viewport.width), await shoot(app.page, shot, viewport.width)];
           const { ratio, pixels, diff } = compare(protoShot, appShot);
-          if (ratio > MAX_DIFF_RATIO) {
-            await testInfo.attach('prototype', { body: protoShot, contentType: 'image/png' });
-            await testInfo.attach('app', { body: appShot, contentType: 'image/png' });
-            await testInfo.attach('diff', { body: diff, contentType: 'image/png' });
-          }
-          expect(ratio, `${pixels} pixel lệch`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
-        } finally {
-          await Promise.all(opened.map(c => c.close()));
-        }
-      });
-    }
+          if (ratio > MAX_DIFF_RATIO) for (const [name, body] of [['prototype', protoShot], ['app', appShot], ['diff', diff]] as const) await testInfo.attach(`${shot.name} ${name}`, { body, contentType: 'image/png' });
+          expect.soft(ratio, `${shot.name}: ${pixels} pixel lệch`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
+        });
+
+        expect(await app.page.evaluate(() => (window as any).__appOnlyShown), 'vùng chỉ app có đã hiện trước khi bị ẩn').toEqual([]);
+        expect(app.googleRequests, 'app build không được gọi Google Fonts').toEqual([]);
+        expect(app.errors, 'lỗi runtime ở app').toEqual([]);
+        expect(proto.errors, 'lỗi runtime ở prototype').toEqual([]);
+      } finally {
+        await Promise.all(opened.map(c => c.close()));
+      }
+    });
   }
 }

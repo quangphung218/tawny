@@ -1,10 +1,13 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, openApp, recordFor, recordFromHome } from './helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, openApp, recordFromHome, skipToRecording } from './helpers';
+import { still } from './live-helpers';
 
 // #187: một thanh ghi âm, "Dừng ghi" là sticker duy nhất ở mép phải; ẩn công cụ không dùng được lúc ghi; hộp kiểm tra gọn.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
 
+/** Đếm ngược đã kiểm ở audit/recording.spec.ts (GA-16, GA-19) */
+const SETTINGS = { ...BASE_SETTINGS, recording: { countdown: false } };
 const HIDDEN_WHILE_REC = ['open-template-picker', 'toggle-chat', 'open-share', 'enhance', 'open-note-menu'];
 /** Nút trong thanh công cụ của ghi chú, theo thứ tự hiện, kèm toạ độ và bóng đổ */
 const toolbarControls = (page: Page) => page.locator('#view .toolbar').evaluate(bar => [...bar.querySelectorAll<HTMLElement>('button, select, a')]
@@ -14,8 +17,8 @@ const toolbarControls = (page: Page) => page.locator('#view .toolbar').evaluate(
 for (const width of [1280, 1024]) {
   test(`RB-01 @${width}: thanh ghi âm một hàng, Dừng ghi ở mép phải và là nút duy nhất có bóng sticker`, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
-    await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
-    await recordFromHome(page);
+    await openApp(page, { clock: 'flow', settings: SETTINGS });
+    await recordFromHome(page, { started: skipToRecording });
     const ctl = await toolbarControls(page);
     expect(ctl.map(c => c.action)).toEqual(['rec-mark', 'rec-capture-menu', 'rec-toggle-pause', 'rec-stop']);
     // Một hàng: mọi control cùng một đỉnh (±12px vì nút Dừng ghi cao 44px, nút khác 36px)
@@ -28,8 +31,8 @@ for (const width of [1280, 1024]) {
 }
 
 test('RB-02 Mẫu, Hỏi, Xuất, … và Tóm tắt không có lúc đang ghi, hiện lại sau khi dừng; ô Đang ghi ở thanh bên chỉ hiện ở màn khác', async ({ page }) => {
-  await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, autoEnhance: false } });
-  const id = await recordFromHome(page);
+  await openApp(page, { clock: 'flow', settings: { ...SETTINGS, autoEnhance: false } });
+  const id = await recordFromHome(page, { started: skipToRecording });
   for (const a of HIDDEN_WHILE_REC) await expect(page.locator(`#view [data-action="${a}"]`)).toHaveCount(0);
   // Thanh bên không lặp mốc giờ khi đang mở đúng ghi chú đang ghi; sang màn khác thì có
   await expect(page.locator('#sidebar .rec-pill')).toHaveCount(0);
@@ -40,7 +43,7 @@ test('RB-02 Mẫu, Hỏi, Xuất, … và Tóm tắt không có lúc đang ghi, 
   // #329: màn đang ghi không có hàng người, thư mục, nhãn; không có tab Bản tóm tắt, Phân tích; không có vạch mức âm
   await expect(page.locator('#view :is(.meta-row, .tabs, .lvl, .t-source)')).toHaveCount(0);
 
-  await recordFor(page, 1);
+  await page.clock.runFor(1100);
   await page.locator('[data-action="rec-stop"]').click();
   await expect(page.locator('.modal #modal-title')).toHaveText('Review recording');
   await page.locator('[data-action="review-save"][data-then="none"]').click();
@@ -53,8 +56,8 @@ test('RB-02 Mẫu, Hỏi, Xuất, … và Tóm tắt không có lúc đang ghi, 
 });
 
 test('RB-03 Đánh dấu (M), Tạm dừng, Dừng giữ phím tắt và tên; menu "+" mở bằng bàn phím, có Chụp và Quay màn hình', async ({ page }) => {
-  await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
-  await recordFromHome(page);
+  await openApp(page, { clock: 'flow', settings: SETTINGS });
+  await recordFromHome(page, { started: skipToRecording });
   await expect(page.locator('#view [data-action="rec-mark"]')).toHaveAttribute('aria-keyshortcuts', 'M');
   await expect(page.locator('#view [data-action="rec-toggle-pause"]')).toHaveAccessibleName('Pause recording');
   await expect(page.locator('#view [data-action="rec-stop"]')).toHaveAccessibleName('Stop recording');
@@ -87,7 +90,7 @@ test('RB-04 hộp kiểm tra trước khi ghi vừa 1280×820 không cuộn; m�
   await openApp(page, { settings: BASE_SETTINGS });
   await page.locator('[data-action="new-rec"]').first().click();
   await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
-  await page.waitForTimeout(400);
+  await still(page);
   const body = page.locator('.modal .modal-body');
   expect(await body.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   const box = await page.locator('.modal').boundingBox();
@@ -104,8 +107,8 @@ test('RB-04 hộp kiểm tra trước khi ghi vừa 1280×820 không cuộn; m�
 
 test('RB-05 khổ 360: thanh ghi âm không cuộn ngang, Dừng ghi vẫn ở mép phải với chữ ngắn', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
-  await recordFromHome(page);
+  await openApp(page, { clock: 'flow', settings: SETTINGS });
+  await recordFromHome(page, { started: skipToRecording });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   const stop = page.locator('#view [data-action="rec-stop"]');
   expect(await stop.evaluate(el => (el as HTMLElement).innerText.trim())).toBe('Stop');
@@ -126,19 +129,19 @@ for (const theme of ['light', 'dark'] as const) {
   test(`RB-06 axe (${theme}): hộp kiểm tra trước khi ghi và màn đang ghi`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 820 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-    await openApp(page, { clock: 'flow', settings: BASE_SETTINGS });
+    await openApp(page, { clock: 'flow', settings: SETTINGS });
     await page.locator('[data-action="new-rec"]').first().click();
     await expect(page.locator('.modal #modal-title')).toHaveText('Check before recording');
-    await page.waitForTimeout(400);
+    await still(page);
     expect(await axe(page)).toEqual([]);
     await page.locator('#pc-consent-field label.check').click();
     await page.locator('[data-action="pc-start"]').click();
-    await expect(page.locator('#view [data-action="rec-stop"]')).toBeVisible({ timeout: 15_000 });
-    await recordFor(page, 1);
+    await skipToRecording(page);
+    await page.clock.runFor(1100);
     await page.locator('#note-title-input').focus(); await page.locator('#note-title-input').blur();
     await page.keyboard.press('m');
     await page.mouse.move(0, 0);
-    await page.waitForTimeout(400);
+    await still(page);
     expect(await axe(page)).toEqual([]);
   });
 }
@@ -146,11 +149,11 @@ for (const theme of ['light', 'dark'] as const) {
 // #266: nút tự chụp slide chỉ có ở bản desktop, nên test gắn bridge giả và đặt trạng thái dài nhất ngay trên nút.
 for (const lang of ['en', 'vi'] as const) {
   test(`RB-05 nút tự chụp slide (${lang}): số ảnh không bị cắt, các nút khác giữ cỡ, ở thanh trong ghi chú và thanh nổi`, async ({ page }) => {
-    await openApp(page, { settings: { ...BASE_SETTINGS, uiLang: lang } });
+    await openApp(page, { clock: 'flow', settings: { ...SETTINGS, uiLang: lang } });
     await page.evaluate(() => { (window as any).tawny = { capture: { arm: async () => true } }; });
     await page.locator('[data-action="new-rec"]').first().click();
     await page.locator('#pc-consent-field label.check').click(); await page.locator('[data-action="pc-start"]').click();
-    await expect(page.locator('[data-action="rec-stop"]').first()).toBeVisible({ timeout: 15_000 }); await expect(page.locator('.countdown')).toHaveCount(0);
+    await skipToRecording(page);
     const label = lang === 'vi' ? 'Đang chờ cửa sổ hiện lại' : 'Waiting for the window';
     const measure = (clip: boolean) => page.evaluate(([text, withClip, lg]) => {
       const bar = document.querySelector<HTMLElement>('.rec-toolbar, .recbar')!; const b = bar.querySelector<HTMLElement>('.rec-auto')!;

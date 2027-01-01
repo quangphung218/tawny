@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, mockOllama, mockWhisper, openApp, recordFor, recordFromHome } from '../recording/helpers';
-import { loud, say, startLive } from '../recording/live-helpers';
+import { BASE_SETTINGS, FAKE_MEDIA_ARGS, gate, LLM_READY, mockOllama, mockWhisper, openApp, recordFromHome, skipToRecording, watchFile, type Wait } from '../recording/helpers';
+import { heardAll, loud, say, startLive, still } from '../recording/live-helpers';
 import { meeting, openNote } from './meeting';
 import recording from '../../../src/i18n/en/recording';
 
@@ -23,12 +23,14 @@ async function settled(page: Page) {
   expect(await page.evaluate(() => [...document.querySelectorAll('.pane-notes, .pane-side, .strip-wave, .strip-area, .strip-owl, .strip-flag > *')].filter(e => { const c = getComputedStyle(e); return c.opacity !== '1' || !['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(c.transform); }).length)).toBe(0);
 }
 /** Ghi lại vào ghi chú đã có bản ghi: app hỏi thay bản cũ. Chờ qua 1 giây: dừng sớm hơn thì file ghi rỗng, không có dải nên không có chuyển động. */
-async function recordAgain(page: Page) { await page.evaluate(() => (document.querySelector('[data-action="rec-start"]') as HTMLElement).click()); await page.locator('#modal-root .modal-foot .btn').last().click(); await expect(page.locator('.editor.rl')).toBeVisible(); await recordFor(page, 1); }
+async function recordAgain(page: Page) { await page.evaluate(() => (document.querySelector('[data-action="rec-start"]') as HTMLElement).click()); await page.locator('#modal-root .modal-foot .btn').last().click(); await skipToRecording(page); await expect(page.locator('.editor.rl')).toBeVisible(); await page.clock.runFor(1100); }
 const stop = (page: Page) => page.locator('[data-action="rec-stop"]').click();
-/** Đang ghi, đã có hai câu và có tiếng trên sóng. Có AI (giả, trả lời sau `delay` ms) thì ghi chú ở lại tab Ghi chú của tôi */
-async function talking(page: Page, { delay = 8000, settings = {} }: { delay?: number; settings?: Record<string, any> } = {}) {
+/** Chạy tiếp các chuyển động watchRuns đã giữ, từ chỗ gần cuối lượt (1250 ms) */
+const finish = (page: Page) => page.evaluate(() => document.querySelector('.is-meet')!.getAnimations({ subtree: true }).forEach(x => { if (x.playState === 'paused') { x.currentTime = Math.max(Number(x.currentTime), 1150); x.play(); } }));
+/** Đang ghi, đã có hai câu và có tiếng trên sóng. Có AI (giả, trả lời sau `delay`, mặc định không trả lời) thì ghi chú ở lại tab Ghi chú của tôi */
+async function talking(page: Page, { delay = gate().shut, settings = {} }: { delay?: Wait; settings?: Record<string, any> } = {}) {
   await mockOllama(page, delay); const id = await startLive(page, { both: true, settings: { ...LLM_READY, autoEnhance: true, ...settings } });
-  await loud(page, 'sys', true); await say(page, 'Hùng kiểm lại hai máy cũ trong chiều nay nhé.'); await page.waitForTimeout(700); await say(page, 'Cảm ơn em, hẹn cả nhà thứ Sáu.'); return id;
+  await loud(page, 'sys', true); await say(page, 'Hùng kiểm lại hai máy cũ trong chiều nay nhé.'); await heardAll(page, true); await page.clock.runFor(1100); await say(page, 'Cảm ơn em, hẹn cả nhà thứ Sáu.'); await still(page); return id;
 }
 
 test('chạy đúng một lần: sóng đi từ hàng chấm lên dải, thanh ghi và câu lớn mờ đi; vẽ lại và mở lại ghi chú thì không chạy', async ({ page }) => {
@@ -42,9 +44,9 @@ test('chạy đúng một lần: sóng đi từ hàng chấm lên dải, thanh g
   const a = await at(0); expect(a).toMatchObject({ bar: 1, say: 1, area: 0, wave: 0, rail: from.rail }); expect(Math.abs(a.line - from.line)).toBeLessThan(2); expect(Math.abs(a.notes - from.notes)).toBeLessThan(2); expect(Math.abs(a.owl - from.owl)).toBeLessThan(2);
   const b = await at(400); expect(b).toMatchObject({ bar: 0, say: 0, area: 0 }); expect(b.line).toBeLessThan(a.line - 40); expect(b.notes).toBeLessThan(a.notes - 200);
   const c = await at(800); expect(c).toMatchObject({ area: 0, wave: 1, rail: from.rail }); expect(c.line).toBeLessThan(b.line); const d = await at(1249); expect(d.area).toBeGreaterThan(0.95); expect(d).toMatchObject({ line: c.line, notes: c.notes, owl: c.owl });
-  await page.evaluate(() => document.querySelector('.is-meet')!.getAnimations({ subtree: true }).forEach(x => x.playState === 'paused' && x.play())); await settled(page); expect(await runs(page)).toBe(1); await expect(page.locator('#strip-ghost > *')).toHaveCount(0);
+  await finish(page); await settled(page); expect(await runs(page)).toBe(1); await expect(page.locator('#strip-ghost > *')).toHaveCount(0);
   // Vẽ lại màn, sang màn khác rồi về, tải lại app
-  await page.evaluate(() => { dispatchEvent(new Event('hashchange')); }); await page.evaluate(() => { location.hash = '#/notes'; }); await expect(page.locator('.is-meet')).toHaveCount(0); await page.evaluate(x => { location.hash = `#/note/${x}`; }, id); await expect(page.locator('.is-meet .strip-area').first()).toBeAttached(); await page.waitForTimeout(200); expect(await runs(page)).toBe(1); await settled(page);
+  await page.evaluate(() => { dispatchEvent(new Event('hashchange')); }); await page.evaluate(() => { location.hash = '#/notes'; }); await expect(page.locator('.is-meet')).toHaveCount(0); await page.evaluate(x => { location.hash = `#/note/${x}`; }, id); await expect(page.locator('.is-meet .strip-area').first()).toBeAttached(); await page.clock.runFor(200); expect(await runs(page)).toBe(1); await settled(page);
 });
 
 test('đúng thời lượng của bảng Motion; dải dựng lại giữa chừng thì chạy tiếp, không chạy lại từ đầu', async ({ page }) => {
@@ -80,7 +82,7 @@ test('bấm vào ô ghi chú đang dời rồi bấm phần tử khác: chỗ kh
   await talking(page, { settings: { autoEnhance: true } }); await watchRuns(page, 100);
   for (const late of [false, true]) {
     if (late) await recordAgain(page); await stop(page); await expect(landing(page)).toHaveCount(1); const b = (await page.locator('#notes-area').boundingBox())!; await page.mouse.click(b.x + 90, b.y + 40); await settled(page); await expect(page.locator('#notes-area')).toBeFocused();
-    if (late) { await page.waitForTimeout(1000); await page.mouse.click(b.x + 90, b.y + 40); await expect(page.locator('#notes-area')).not.toBeFocused(); }
+    if (late) { await page.clock.runFor(1000); await page.mouse.click(b.x + 90, b.y + 40); await expect(page.locator('#notes-area')).not.toBeFocused(); }
     else { await page.locator('[data-action="t-find-open"]').click(); await expect(page.locator('#t-find-q')).toBeFocused(); await page.locator('[data-action="t-find-close"]').click(); }
   }
 });
@@ -109,8 +111,8 @@ test('tắt tự xử lý: hộp Xem lại mở trên màn đang chuyển, bấm
   await talking(page, { settings: { autoEnhance: false } }); await watchRuns(page, 200); await stop(page); await expect(landing(page)).toHaveCount(1); await page.locator('.modal').getByRole('button', { name: 'Save', exact: true }).click(); await expect(page.locator('#modal-root .modal')).toHaveCount(0); await settled(page); expect(await runs(page)).toBe(1);
 });
 test('chưa có câu nào, chỉ có file ghi âm: sóng thành hàng chấm, lời thoại tới sau hiện như thường', async ({ page }) => {
-  await page.context().grantPermissions(['microphone']); await mockWhisper(page, 2500); await openApp(page, { settings: { ...BASE_SETTINGS, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } }); const id = await recordFromHome(page); await recordFor(page, 2); await watchRuns(page); await stop(page); await expect(landing(page)).toHaveCount(1);
-  await expect(page.locator('#strip-box .strip-play')).toBeAttached(); await settled(page); await expect(page.locator('#transcript-list .t-line').first()).toBeAttached({ timeout: 10_000 }); await settled(page); expect(await runs(page)).toBe(1); expect(id).toBeTruthy();
+  await page.context().grantPermissions(['microphone']); const reply = gate(); await mockWhisper(page, reply.shut); await openApp(page, { clock: 'flow', settings: { ...BASE_SETTINGS, recording: { countdown: false }, ai: { stt: { provider: 'local-stt', model: '', endpoint: 'http://127.0.0.1:17821' } } } }); const id = await recordFromHome(page, { started: skipToRecording }); await page.clock.runFor(2100); await watchRuns(page); await stop(page); await expect(landing(page)).toHaveCount(1);
+  await expect(page.locator('#strip-box .strip-play')).toBeAttached(); await settled(page); reply.open(); await expect(page.locator('#transcript-list .t-line').first()).toBeAttached({ timeout: 10_000 }); await settled(page); expect(await runs(page)).toBe(1); expect(id).toBeTruthy();
 });
 
 test('đang gõ lúc dừng, gõ tiếp giữa chừng: con trỏ, chữ và ⌘Z còn nguyên; phím kết thúc chuyển động', async ({ page }) => {
@@ -123,7 +125,7 @@ test('đang gõ lúc dừng, gõ tiếp giữa chừng: con trỏ, chữ và ⌘
 test('đang gõ mà để chuyển động tự xong: gõ trước và sau lúc xong vẫn là một nhóm hoàn tác', async ({ page }) => {
   await talking(page); const area = page.locator('#notes-area'); await area.click(); await watchRuns(page, 200); await page.evaluate(() => (document.querySelector('[data-action="rec-stop"]') as HTMLElement).click()); await expect(landing(page)).toHaveCount(1);
   // Chữ vào ô mà không qua phím (đọc chính tả, bộ gõ): không có keydown nên chuyển động chạy tiếp
-  const cdp = await page.context().newCDPSession(page); await cdp.send('Input.insertText', { text: 'abc' }); await expect(landing(page)).toHaveCount(1); await page.evaluate(() => document.querySelector('.is-meet')!.getAnimations({ subtree: true }).forEach(x => x.playState === 'paused' && x.play())); await settled(page); await expect(area).toHaveValue('abc'); await expect(area).toBeFocused(); expect(await page.locator('#strip-ghost > *').count()).toBe(1);
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Input.insertText', { text: 'abc' }); await expect(landing(page)).toHaveCount(1); await finish(page); await settled(page); await expect(area).toHaveValue('abc'); await expect(area).toBeFocused(); expect(await page.locator('#strip-ghost > *').count()).toBe(1);
   await page.keyboard.press(`${MOD}+z`); await expect(area).toHaveValue('');
 });
 
@@ -146,17 +148,18 @@ test('app tự dừng, hay cửa sổ đang ẩn: hiện trạng thái cuối', 
   await expect(page.locator('.is-meet')).toBeVisible(); await page.evaluate(() => document.documentElement.classList.remove('is-window-hidden')); await settled(page); expect(await runs(page)).toBe(0);
 });
 test('dừng khi đang ở màn khác rồi mở ghi chú: không chạy', async ({ page }) => {
-  const id = await talking(page); await watchRuns(page); await page.evaluate(() => { location.hash = '#/home'; }); await page.locator('#recbar-root [data-action="rec-stop"]').click(); await expect(page.locator('#recbar-root [data-action="rec-stop"]')).toHaveCount(0); await page.evaluate(x => { location.hash = `#/note/${x}`; }, id); await expect(page.locator('.is-meet')).toBeVisible(); await page.waitForTimeout(200); expect(await runs(page)).toBe(0);
+  const id = await talking(page); await watchRuns(page); await page.evaluate(() => { location.hash = '#/home'; }); await page.locator('#recbar-root [data-action="rec-stop"]').click(); await expect(page.locator('#recbar-root [data-action="rec-stop"]')).toHaveCount(0); await page.evaluate(x => { location.hash = `#/note/${x}`; }, id); await expect(page.locator('.is-meet')).toBeVisible(); await page.clock.runFor(200); expect(await runs(page)).toBe(0);
 });
 
 test('ghi âm cho ghi chú đã có quyết định: từng lá cờ rơi, sau vùng màu', async ({ page }) => {
   // Ghi chú có biên bản mà chưa có bản ghi; ba quyết định là ba câu đầu của bản ghi mới (lời thoại mẫu tiếng Anh)
   const note = meeting({ audio: null, transcript: [], tsource: null }); note.enhanced.times = null; note.enhanced.decisions = [1, 2, 3].map(i => recording[`sampleScript.${i}` as keyof typeof recording]);
-  await page.context().grantPermissions(['microphone']); await openNote(page, note, { motion: 'no-preference', lang: 'en', sound: false, settings: { autoEnhance: false, privacy: { cloudSpeech: 'never' }, recording: { source: 'mic', countdown: false, precheck: false } } });
-  await page.keyboard.press('r'); await expect(page.locator('.rl.has-said')).toBeVisible({ timeout: 10_000 }); await expect(page.locator('#transcript-list .t-line')).toHaveCount(3, { timeout: 20_000 }); await watchRuns(page, 0); await stop(page); await expect(landing(page)).toHaveCount(1);
+  await page.clock.install(); await page.context().grantPermissions(['microphone']); await openNote(page, note, { motion: 'no-preference', lang: 'en', sound: false, settings: { autoEnhance: false, privacy: { cloudSpeech: 'never' }, recording: { source: 'mic', countdown: false, precheck: false } } });
+  await watchFile(page); await page.keyboard.press('r'); await skipToRecording(page);
+  await expect(async () => { await page.clock.runFor(500); await expect(page.locator('#transcript-list .t-line')).toHaveCount(3, { timeout: 50 }); }).toPass({ intervals: [20], timeout: 20_000 }); await watchRuns(page, 0); await stop(page); await expect(landing(page)).toHaveCount(1);
   const flags = (t: number) => page.evaluate(t => { for (const a of document.querySelector('.is-meet')!.getAnimations({ subtree: true })) if (a.playState === 'paused') a.currentTime = t; return [...document.querySelectorAll('.strip-flag > span')].map(e => Math.round(+getComputedStyle(e).opacity * 10) / 10); }, t);
   expect(await flags(1249)).toEqual([0, 0, 0]); expect(await flags(1250 + 230)).toEqual([1, 0, 0]); expect(await flags(1250 + 460)).toEqual([1, 1, 0]); expect(await flags(1250 + 689)).toEqual([1, 1, 1]);
-  await page.evaluate(() => document.querySelector('.is-meet')!.getAnimations({ subtree: true }).forEach(x => x.playState === 'paused' && x.play())); await settled(page); expect(await runs(page)).toBe(1);
+  await finish(page); await settled(page); expect(await runs(page)).toBe(1);
 });
 test('biên bản xong giữa lúc chuyển động: cờ của nó hiện ngay, không rơi, không chạy lại', async ({ page }) => {
   await talking(page, { delay: 300 }); await say(page, 'Mình dùng phương án hai nhé.'); await watchRuns(page, 100); await stop(page); await expect(page.locator('.strip-flag')).toHaveCount(1); await expect(landing(page)).toHaveCount(1);
@@ -165,7 +168,7 @@ test('biên bản xong giữa lúc chuyển động: cờ của nó hiện ngay,
 
 for (const [width, height] of [[900, 820], [380, 760]] as const) test(`cửa sổ ${width} px: chạy xong về đúng trạng thái cuối, trang không cuộn ngang`, async ({ page }) => {
   await page.setViewportSize({ width, height }); await talking(page); await watchRuns(page, 100); await stop(page); await expect(landing(page)).toHaveCount(1); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  await page.evaluate(() => document.querySelector('.is-meet')!.getAnimations({ subtree: true }).forEach(x => x.playState === 'paused' && x.play())); await settled(page); expect(await runs(page)).toBe(1);
+  await finish(page); await settled(page); expect(await runs(page)).toBe(1);
 });
 test('đang đọc lại lúc dừng: không có sóng để dời, dải hiện dần tại chỗ', async ({ page }) => {
   await talking(page); await page.locator('.rl-now').focus(); await page.keyboard.press('ArrowUp'); await expect(page.locator('.editor.rl.is-reading')).toBeVisible(); await watchRuns(page, 100); await stop(page); await expect(landing(page)).toHaveCount(1);
