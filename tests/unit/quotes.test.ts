@@ -123,6 +123,7 @@ describe('lời thoại đổi sau khi lưu', () => {
   });
   it('chưa có lời thoại thì chưa lưu: có lời thoại sau sẽ tìm', () => {
     const x = n(); const m = e(['Phát hành bản 2.0 vào thứ Sáu']); expect(keepSources(x, m)).toBe(false); expect(m.sources).toBeUndefined();
+    const y = n(['me', 'Chào cả nhà.', 1, 2]); const none = e([]); expect(keepSources(y, none)).toBe(false); expect(none).not.toHaveProperty('sources'); // mở xem biên bản không có quyết định: không đổi ghi chú
   });
   it('đang ghi: câu mới chèn vào chính mảng lời thoại, kết quả cũ trong bộ nhớ không dùng lại', () => {
     const x = n(['me', 'Vâng ạ.', 1, 2]); const m = e(['Phát hành bản 2.0 vào thứ Sáu']); expect(sourcesOf(x, m)[0]!.q).toBeNull();

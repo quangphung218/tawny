@@ -157,8 +157,8 @@ export function sourcesOf(n: Lines, e: Enhanced): Source[] {
   if (hasSources(e)) return e.sources; const old = made.get(e); if (old && old.lines === n.transcript && old.size === n.transcript.length && old.list.length === (e.decisions || []).length) return old.list;
   const list = findSources(n, e.decisions || [], givenTimes(n, e), e.by?.provider === 'local'); made.set(e, { lines: n.transcript, size: n.transcript.length, list }); return list;
 }
-/** Ghi kết quả vào biên bản. Trả true khi có gì mới để lưu */
-export function keepSources(n: Lines, e: Enhanced): boolean { if (hasSources(e) || !n.transcript.length) return false; e.sources = sourcesOf(n, e); return true; }
+/** Ghi kết quả vào biên bản. Trả true khi có gì mới để lưu. Không có quyết định nào thì không ghi: mở xem không đổi ghi chú */
+export function keepSources(n: Lines, e: Enhanced): boolean { if (hasSources(e) || !n.transcript.length || (!(e.decisions || []).length && !e.sources)) return false; e.sources = sourcesOf(n, e); return true; }
 
 /* ---------- Từ chỗ đã lưu tới các dòng hiện nay ---------- */
 const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
