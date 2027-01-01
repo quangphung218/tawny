@@ -29,7 +29,7 @@ test('gõ tiêu đề và ghi chú tay rồi renderer crash ngay (chưa tới l�
   const { app, page } = run;
   await page.evaluate(id => { location.hash = '#/note/' + id; }, NOTE);
   const title = page.locator('#note-title-input');
-  await title.click(); await page.keyboard.press('End');
+  await title.click(); await page.keyboard.press('Meta+ArrowDown'); // End không dời con trỏ trên macOS; cửa sổ nhỏ thì cú bấm rơi vào giữa chữ
   await page.keyboard.type(' TIEUDECRASH');
   await page.locator('.mt-tabs [data-value="mine"]').click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
   const area = page.locator('#notes-area');
@@ -49,7 +49,7 @@ test('gõ tiêu đề rồi crash khi focus vẫn ở ô tiêu đề: tải lạ
   const { app, page } = run;
   await page.evaluate(id => { location.hash = '#/note/' + id; }, NOTE);
   const title = page.locator('#note-title-input');
-  await title.click(); await page.keyboard.press('End');
+  await title.click(); await page.keyboard.press('Meta+ArrowDown'); // End không dời con trỏ trên macOS; cửa sổ nhỏ thì cú bấm rơi vào giữa chữ
   await page.keyboard.type(' CHIMOTIEUDE');
   await crash(app);
   await expect.poll(() => app.evaluate(() => (globalThis as any).__loads as number), { timeout: 10_000 }).toBe(1);
