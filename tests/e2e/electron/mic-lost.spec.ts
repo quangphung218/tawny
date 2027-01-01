@@ -84,7 +84,8 @@ test('hai nguồn: mất micro thì ghi tiếp người khác, cửa sổ nổi 
   await expect.poll(async () => (await noteOf(page, id)).tsource, { timeout: 30_000 }).toBe('whisper-local');
   const lines = (await noteOf(page, id)).transcript as [string, string, number, number][]; const of = (w: string) => lines.filter(l => l[0] === w);
   expect(of('spk2').some(l => l[2] < cut)).toBe(true); expect(of('spk2').some(l => l[2] >= cut + 1), JSON.stringify(lines)).toBe(true);
-  expect(of('me').some(l => l[2] < cut)).toBe(true); expect(of('me').filter(l => l[2] > cut + 2 && l[2] < back - 2)).toEqual([]);
+  // Micro giả kêu bíp mỗi giây từ đầu bản ghi
+  expect(of('me')[0]![2], JSON.stringify(lines)).toBeLessThan(3); expect(of('me').filter(l => l[2] > cut + 2 && l[2] < back - 2)).toEqual([]);
   const at = lines.map(l => l[2]); expect(at).toEqual([...at].sort((a, b) => a - b)); expect(Math.max(...lines.map(l => l[3]))).toBeLessThanOrEqual(n.audio.duration + 1);
 });
 
