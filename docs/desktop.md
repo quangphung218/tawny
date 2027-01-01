@@ -1038,6 +1038,8 @@ Quy tắc của `SysAudioQueue`:
 - Lúc đang ghi, worklet không bỏ tiếng. Khi trễ quá 0,5 giây, worklet bỏ mẫu im lặng và phát nhanh hơn 5% cho tới khi khớp với micro.
 - Hàng chờ chứa tối đa 5 giây (khoảng 1 MB). Quá mức đó, phần cũ nhất mất. Khoảng đó trong file là im lặng đúng độ dài.
 
+Giới hạn: khi cả máy thiếu CPU, helper, relay hay luồng âm thanh cũng chạy chậm. Lúc đó vẫn có thể mất vài trăm mili giây.
+
 Helper dừng giữa chừng thì tiến trình chính gửi `tawny:sysaudio-ended`. Relay thoát giữa chừng thì tiến trình chính dừng helper.
 
 `src/recording/sys-perm.ts` giữ trạng thái quyền. macOS không có API công khai để đọc quyền này, nên app gọi `tawny:sysaudio-probe`. App nhớ kết quả 30 giây và đọc lại khi cửa sổ có focus. Hai hàng "Âm thanh máy" trong Cài đặt (mục Ghi âm, và Nâng cao › Quyền của app) dùng chung trạng thái:

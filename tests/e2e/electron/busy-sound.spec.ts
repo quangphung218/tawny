@@ -34,8 +34,11 @@ function measure(heard: number[]) {
     const now = seen.at(-1)!.k; const step = (k - now % 100 + 100) % 100; if (step) seen.push({ k: now + step, at: i * 10 });
   });
   const lag = (x: { k: number; at: number }) => x.at - x.k * 100;
+  // Chỗ thiếu nốt và chỗ im lặng, tính bằng mili giây từ đầu file: trước 2000 là lúc mới ghi, sau đó là lúc app đứng
+  const holes = seen.flatMap((x, i) => i && x.k - seen[i - 1]!.k > 1 ? [`${x.at}: ${x.k - seen[i - 1]!.k - 1} nốt`] : []);
+  const quiet: string[] = []; heard.forEach((k, i) => { if (k < 0 && (i === 0 || heard[i - 1]! >= 0)) { let n = i; while (heard[n] === -1) n++; quiet.push(`${i * 10}: ${(n - i) * 10} ms`); } });
   // Nốt đầu có thể bị cắt ở đầu file
-  return { gone: seen.at(-1)!.k - seen[0]!.k + 1 - seen.length, late: lag(seen.at(-1)!) - lag(seen[1]!), silent: heard.filter(k => k < 0).length * 10 };
+  return { gone: seen.at(-1)!.k - seen[0]!.k + 1 - seen.length, late: lag(seen.at(-1)!) - lag(seen[1]!), silent: heard.filter(k => k < 0).length * 10, holes, quiet, length: heard.length * 10 };
 }
 
 const MS = 5000;
