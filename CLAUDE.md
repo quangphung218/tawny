@@ -32,6 +32,7 @@ Kiểm tra:
 - Chữ "local"/"trên máy" chỉ được có ở khoá trong `tests/unit/fixtures/copy-local-allowed.json` (#222). Thêm khoá có từ đó thì ghi khoá kèm lý do vào file này
 - `npm run test:e2e`: toàn bộ Playwright trong `tests/e2e/` (cả spec Electron), trừ `tests/e2e/qa/`. Tự `npm run build` rồi `vite preview` cổng 4173.
 - `npm run test:e2e -- <đường/dẫn/spec>`: chạy một spec
+- Spec Electron chỉ chạy được trên macOS: thêm vào `MACOS` trong `tests/e2e/groups.ts` kèm lý do (PR chạy phần còn lại trên Linux). Test đo mili giây gắn tag `@perf` (PR không chạy, `perf.yml` chạy hằng đêm)
 - `npm run test:parity`: so ảnh prototype với bản build (10 màn × 3 độ rộng × sáng/tối)
 - `npm run test:e2e:offline`: Playwright như khi mất mạng, request ra ngoài localhost đi qua một proxy không kết nối được (`playwright.offline.config.ts`)
 

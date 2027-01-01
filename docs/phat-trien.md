@@ -184,6 +184,7 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 | `npm test` | Test đơn vị (Vitest, jsdom) trong `tests/unit/` |
 | `npm run test:e2e` | Toàn bộ Playwright trong `tests/e2e/`, kể cả spec Electron |
 | `npm run test:e2e:offline` | Chạy toàn bộ Playwright như khi mất mạng: request ra ngoài localhost đi qua một proxy không kết nối được (`playwright.offline.config.ts`) |
+| `npm run test:e2e:web`, `npm run test:e2e:electron` | Chỉ spec web, hay chỉ spec Electron. Hai biến `E2E_SHARD`, `E2E_GROUP` chọn một phần: xem [Test e2e trên CI](#test-e2e-trên-ci) |
 | `npm run test:parity` | So ảnh prototype với bản build (`tests/e2e/parity.spec.ts`) |
 | `npm run docs:shots` | Chụp lại ảnh trong `docs/media/` cho README và hai hướng dẫn: màn web (`tests/docs/shots.spec.ts`) và phần chỉ có ở desktop qua Electron (`tests/docs/desktop.spec.ts`), rồi ghép `demo.gif` và video `release/docs/Tawny-demo.mp4` (cần ffmpeg; MP4 không commit, `release.yml` tạo lại và đính vào bản phát hành). Mỗi PNG ≤ 300 KB. `npm run docs:video` chỉ ghép lại MP4 |
 | `npm run test:e2e:qa` | Bộ QA theo nghiệp vụ trên app Electron (`tests/e2e/qa/`, kịch bản ở `docs/qa/test-plan.md`, lỗi ở `docs/qa/bugs.md`). Không nằm trong `test:e2e`; test đỏ vì lỗi đã biết được đánh dấu `knownBug` |
@@ -191,6 +192,31 @@ Chi tiết từng bước và cách kiểm thủ công trên bản đóng gói: 
 - Playwright tự `npm run build` rồi chạy `vite preview` ở cổng `4173` trước khi test.
 - Test e2e không gọi model hay mạng thật. Ollama và API của nhà cung cấp được giả bằng `page.route`. Các ca cần tóm tắt nạp sẵn trạng thái "đã kết nối Ollama và chọn model" (`LLM_READY` trong `tests/e2e/recording/helpers.ts`).
 - Spec Electron (`tests/e2e/electron/`) mở app với thư mục dữ liệu tạm (`TAWNY_USER_DATA`), Keychain giả và `TAWNY_WHISPER_BIN=off`. `whisper.spec.ts` dùng whisper-server giả (`fake-whisper-server.mjs`).
+
+### Test e2e trên CI
+
+Cách chia spec nằm ở `tests/e2e/groups.ts`. `tests/unit/e2e-groups.test.ts` kiểm mỗi spec được chạy đúng một lần.
+
+| Job (`.github/workflows/ci.yml`) | Chạy gì | Khi nào |
+| --- | --- | --- |
+| `e2e-web (1/3)` đến `(3/3)` | Spec web, trên Ubuntu | PR và push main |
+| `e2e-electron (1/3)` đến `(3/3)` | Spec Electron chạy được trên Linux, trên Ubuntu | PR và push main |
+| `e2e-electron-macos` | PR: chỉ phần trong danh sách `MACOS`. Push main: đủ bộ spec Electron | PR và push main |
+| `perf` (`perf.yml`) | Test có tag `@perf`, trên macOS | Hằng đêm và khi push tag `v*` |
+
+- **Spec chỉ chạy được trên macOS:** thêm một mục vào `MACOS` trong `tests/e2e/groups.ts`, kèm lý do. Không dùng `test.skip` một mình: test đó sẽ không chạy ở PR.
+- **Test đo mili giây:** gắn `{ tag: '@perf' }`. PR không chạy test này. Khi lượt chạy hằng đêm đỏ, `perf.yml` mở issue "Performance tests (@perf) are red". Lượt xanh kế tiếp đóng issue đó.
+- **Cân lại shard:** shard chia theo số giây của từng spec trong `tests/e2e/durations.json`. Spec mới tính bằng trung bình. Khi các shard lệch nhau nhiều, lấy số mới từ một lượt CI xanh:
+
+  ```bash
+  gh run view <run id> --log | node scripts/e2e-durations.mjs
+  ```
+
+- **Chạy như CI trên Linux:** cài `xvfb openbox dbus gnome-keyring dunst`, rồi chạy:
+
+  ```bash
+  E2E_GROUP=linux E2E_SHARD=1/3 bash scripts/e2e-linux.sh npm run test:e2e:electron
+  ```
 
 Spec tự bỏ qua, chỉ chạy khi có điều kiện:
 

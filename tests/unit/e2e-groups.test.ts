@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { merge, readLog } from '../../scripts/e2e-durations.mjs';
 import seconds from '../e2e/durations.json';
 import { DIR, linuxSpecs, MACOS, MACOS_GREP, planShards, shardMatch, specFiles } from '../e2e/groups';
 
@@ -59,5 +60,22 @@ describe('shard', () => {
     expect(shardMatch(['a', 'b'], {}, '')).toEqual(['**/tests/e2e/a', '**/tests/e2e/b']);
     for (const bad of ['0/3', '4/3', '1', 'x/3', '1/0']) expect(() => shardMatch(['a'], {}, bad), bad).toThrow(/E2E_SHARD/);
     expect(() => shardMatch(['a'], {}, '2/2')).toThrow(/no spec/);
+  });
+});
+
+describe('scripts/e2e-durations.mjs', () => {
+  it('cộng giây theo spec từ log của gh run view; bỏ job macOS và test đỏ', () => {
+    const log = [
+      'e2e-web (1/3)\tUNKNOWN STEP\t2027-01-01T03:09:12.1Z   ✓    1 [chromium] › tests/e2e/strip/a.spec.ts:10:1 › tên (1 lần) (1.5s)',
+      'e2e-web (3/3)\tUNKNOWN STEP\t2027-01-01T03:09:12.1Z   \x1b[32m✓\x1b[39m   2 [chromium] › tests/e2e/strip/a.spec.ts:20:1 › b (500ms)',
+      'e2e-web (3/3)\tUNKNOWN STEP\t2027-01-01T03:09:12.1Z   ✘    3 [chromium] › tests/e2e/strip/a.spec.ts:30:1 › c (30.0s)',
+      'e2e-electron (2/3)\tx\t2027-01-01T03:09:12.1Z   ✓    1 [chromium] › tests/e2e/electron/x.spec.ts:1:1 › d (1.1m)',
+      'e2e-electron-macos\tx\t2027-01-01T03:09:12.1Z   ✓    1 [chromium] › tests/e2e/electron/y.spec.ts:1:1 › e (9.0s)',
+    ].join('\n');
+    expect(readLog(log)).toEqual({ web: { 'strip/a.spec.ts': 2 }, electron: { 'electron/x.spec.ts': 66 } });
+  });
+  it('gộp: số mới thay số cũ, spec không có trong log giữ số cũ, spec đã xoá thì bỏ', () => {
+    expect(merge({ web: { a: 1, gone: 2, keep: 3 }, electron: {} }, { web: { a: 9.26 }, electron: { e: 1 } }, (f: string) => f !== 'gone'))
+      .toEqual({ web: { a: 9.3, keep: 3 }, electron: { e: 1 } });
   });
 });
