@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
-import { BOOKED, booking, BOOKING, caretEnd, ID, openNote, soundReady, stored } from './meeting';
+import { BOOKED, booking, BOOKING, caretEnd, ID, openNote, soundReady, stored, reopen } from './meeting';
 
 /* #394: câu gốc của mỗi quyết định trên trang. Luật tìm câu: tests/unit/quotes.test.ts */
 test.use({ viewport: { width: 1280, height: 820 } });
@@ -85,7 +85,7 @@ test('từ 6 quyết định: câu gốc dài còn nhiều nhất hai dòng; b�
   await page.setViewportSize({ width: 360, height: 820 }); await openNote(page, long(5)); expect(Math.min(...await lines())).toBeGreaterThan(2);
   // Trong thùng rác câu không bấm được nên phải hiện hết
   await openNote(page, long(8)); await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)!); s.trash = s.notes.map((n: any) => ({ ...n, deletedAt: Date.now() })); s.notes = []; localStorage.setItem(k, JSON.stringify(s)); }, 'tawny-v1');
-  await page.goto('/#/trash/' + ID); await page.reload(); await page.locator('[data-action="note-tab"][data-value="enhanced"]').click(); await expect(page.locator('.decided p.quote-text')).toHaveCount(8); expect(Math.min(...await lines())).toBeGreaterThan(2);
+  await reopen(page, '#/trash/' + ID); await page.locator('[data-action="note-tab"][data-value="enhanced"]').click(); await expect(page.locator('.decided p.quote-text')).toHaveCount(8); expect(Math.min(...await lines())).toBeGreaterThan(2);
   for (const width of [1280, 360]) { await page.setViewportSize({ width, height: 820 }); for (const w of await page.locator('.decided .dec-text').evaluateAll(l => l.map(e => e.getBoundingClientRect().width))) expect(w, `chữ quyết định ở ${width} px`).toBeGreaterThan(100); }
 });
 test('không màn nào nói con số đúng: không dấu tích, không phần trăm trong phần quyết định', async ({ page }) => {

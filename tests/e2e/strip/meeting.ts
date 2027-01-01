@@ -121,8 +121,18 @@ export async function openNote(page: Page, note: Record<string, any> = meeting()
       }
     }
   }, [STORE_KEY, o.notes || [note], o.lang || 'vi', o.settings || {}, o.sound !== false, o.folders || null] as const);
-  await page.goto('/' + (o.hash || HASH)); await page.reload();
-  await page.locator('#view .screen').first().waitFor(); await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await reopen(page, o.hash || HASH);
+  // Khung hình đầu còn thanh bên đầy đủ; nó thu lại thành thanh biểu tượng thì dải rộng ra, được dựng lại và thay mọi nút. fonts.ready có thể xong
+  // trước lúc đó: chờ tới khi dải đứng yên ba khung hình, rồi test mới đo và bấm
+  await page.evaluate(async () => {
+    await document.fonts.ready; let was = '';
+    for (let same = 0; same < 3;) { await new Promise(r => requestAnimationFrame(r)); const b = document.querySelector('#strip')?.getBoundingClientRect(); const now = [b?.left, b?.width].join(); same = now === was ? same + 1 : 0; was = now; }
+  });
+}
+/** Mở lại app ở màn `hash` với dữ liệu vừa ghi vào localStorage. Không đổi hash trong app đang mở: nó còn giữ dữ liệu cũ, không thấy ghi chú mới
+    và tự chuyển sang màn khác trước khi kịp tải lại */
+export async function reopen(page: Page, hash: string) {
+  await page.evaluate(h => history.replaceState(null, '', '/' + h), hash); await page.reload(); await page.locator('#view .screen').first().waitFor();
 }
 /** File ghi âm đã nạp, bấm phát là chạy */
 export const soundReady = (page: Page) => page.waitForFunction(() => (document.querySelector('#note-audio') as HTMLAudioElement | null)?.readyState! >= 1);
