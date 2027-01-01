@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { packContext, rankNotes } from '../../src/ai/ask';
-import { localSummary } from '../../src/ai/local-summary';
+import { localSummary, maybeDecision } from '../../src/ai/local-summary';
 import { compareBody, pushVersion, useVersion } from '../../src/ai/versions';
 import { $, $$ } from '../../src/core/dom';
 import { replaceState, state, ui } from '../../src/core/state';
@@ -13,6 +13,7 @@ import type { Note } from '../../src/data/types';
 import { noteMarkdown, summaryHtml, summaryMarkdown } from '../../src/export';
 import { setLocale } from '../../src/i18n';
 import { render } from '../../src/router';
+import { dropDecision, keepDecision } from '../../src/screens/editor';
 import { outcome } from '../../src/screens/home';
 
 /* Tóm tắt nhanh (by.provider 'local') chỉ chép các câu có thể là quyết định (#394, #412). Ngoài màn ghi chú, không chỗ nào được
@@ -123,4 +124,16 @@ describe('mọi chỗ đọc quyết định', () => {
     ['e.decisions', true], ['n.enhanced?.decisions || []', true], ['(n.enhanced as any)\n  .decisions', true], ['n.enhanced!.decisions', true], ["e['decisions']", true], ['const { points, decisions } = e;', true],
     ["for (const key of ['points', 'decisions'])", true], ['realDecisions(e)', true], ["t('exporter.decisions')", false], ['decisions: string[];', false],
   ])('bộ quét: %s', (code, hit) => { expect(reads(code)).toBe(hit); });
+});
+
+describe('màn ghi chú: xoá hết chữ của một câu', () => {
+  it.each([['tóm tắt nhanh', LOCAL, 'Đã xoá câu “' + MAYBE], ['biên bản do AI viết', AI, 'Đã xoá quyết định “' + MAYBE]])('%s: thông báo gọi đúng tên', async (_, by, text) => {
+    const n = mk('a', sum({ by })); state.notes = [n]; const e = n.enhanced as any;
+    keepDecision(e, 0, MAYBE); e.decisions[0] = ''; dropDecision(document.createElement('p'), n, e, 0);
+    await vi.advanceTimersByTimeAsync(1); expect($('#toast-root').textContent).toContain(text);
+  });
+});
+
+it('chữ dạng NFD (chép từ macOS) vẫn được nhận là câu có thể là quyết định', () => {
+  const nfd = MAYBE.normalize('NFD'); expect(nfd).not.toBe(MAYBE); expect(maybeDecision(nfd)).toBe(true); expect(maybeDecision(PLAIN.normalize('NFD'))).toBe(false);
 });

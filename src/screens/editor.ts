@@ -470,7 +470,9 @@ export function keepDecision(e, i: number, text: string) { if (text.trim()) clea
 function offerDecision(n, e, i: number) {
   const text = cleared.get(e)?.get(i); if (!text || String(e.decisions[i] || '').trim()) return; cleared.get(e)!.delete(i);
   const u = { n, e, drop: () => {} }; undos.add(u);
-  u.drop = toast(t('events.decision.removed', { text: esc(text) }), 'info', 5000, () => { undos.delete(u); e.decisions[i] = text; save(); render(); toast(t('events.decision.restored'), 'success', 1800); }, () => { undos.delete(u); });
+  // Tóm tắt nhanh chỉ có câu có thể là quyết định: không gọi câu đó là quyết định
+  const kind = isLocalSummary(e) ? 'sentence' : 'decision';
+  u.drop = toast(t(`events.${kind}.removed`, { text: esc(text) }), 'info', 5000, () => { undos.delete(u); e.decisions[i] = text; save(); render(); toast(t(`events.${kind}.restored`), 'success', 1800); }, () => { undos.delete(u); });
 }
 /** Thông báo Hoàn tác đang hiện. Ghi chú có biên bản mới hay đổi phiên bản thì gỡ: chữ trả về bản cũ, người dùng không thấy gì đổi */
 const undos = new Set<{ n; e; drop: () => void }>();
