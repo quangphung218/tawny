@@ -31,6 +31,8 @@ function measure(heard: number[]) {
   heard.forEach((k, i) => {
     if (k < 0 || heard[i + 1] !== k || heard[i + 2] !== k) return;
     if (!seen.length) { seen.push({ k, at: i * 10 }); return; }
+    // Đọc sai một nốt rồi về đúng nốt kế tiếp của nốt trước đó: không mất gì, bỏ lần đọc sai. Mất thật thì không quay lại được
+    const was = seen.at(-2); if (was && (k - seen.at(-1)!.k % 100 + 100) % 100 > 1 && (k - was.k % 100 + 100) % 100 <= 1) seen.pop();
     const now = seen.at(-1)!.k; const step = (k - now % 100 + 100) % 100; if (step) seen.push({ k: now + step, at: i * 10 });
   });
   const lag = (x: { k: number; at: number }) => x.at - x.k * 100;
