@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS, currentNoteId, noteOf, recordFor, waitRecording } from '../recording/helpers';
-import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
+import { killApp, launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
 
 /* Âm thanh của máy trên desktop (electron/system-audio.ts → src/recording/sysaudio.ts → capture.ts): tawny-helper giả
    (fake-helper.mjs, sóng sin 440 Hz biên độ 0.5) thay cho Core Audio tap, micro giả của Chromium, không chạy whisper-server.
@@ -198,14 +198,18 @@ test('helper chết sau 2 giây: toast bị ngắt, thanh giữ Chỉ ghi giọn
   expect(a.tailRms[1]).toBeLessThan(0.02);
 });
 
-test('dừng ghi hoặc thoát app: không còn tiến trình helper', async () => {
+/** pid của tiến trình chuyển PCM (electron/pcm-relay.ts) */
+const relays = () => run!.app.evaluate(({ app }) => app.getAppMetrics().filter(m => [m.name, m.serviceName].includes('Tawny PCM relay')).map(m => m.pid));
+
+test('dừng ghi hoặc thoát app: không còn tiến trình helper và relay', async () => {
   test.setTimeout(120_000);
   const { page } = await open();
   const first = await recordSystemAudio(page);
   await expect.poll(() => pids().filter(alive)).toHaveLength(1);
+  const [relay] = await relays(); expect(relay).toBeTruthy();
   await recordFor(page, 2);
   await stopAndSaved(page, first);
-  await expect.poll(() => pids().filter(alive), { timeout: 10_000 }).toEqual([]);
+  await expect.poll(() => [...pids(), relay!].filter(alive), { timeout: 10_000 }).toEqual([]);
 
   // Lần ghi thứ hai rồi thoát app khi đang ghi (hộp hỏi đã chọn sẵn Vẫn đóng trong open())
   await page.keyboard.press('Escape');
@@ -215,11 +219,20 @@ test('dừng ghi hoặc thoát app: không còn tiến trình helper', async () 
   await waitRecording(page);
   await expect(toasts(page)).toContainText('Recording started: mic and system audio.');
   await expect.poll(() => pids().filter(alive)).toHaveLength(1);
-  const all = pids();
-  expect(all).toHaveLength(2);
+  expect(pids()).toHaveLength(2);
+  const again = await relays(); expect(again).toHaveLength(1); const all = [...pids(), ...again];
   // beforeunload do tiến trình chính xử lý (will-prevent-unload); có listener thì Playwright không tự đóng hộp đã không còn
   page.on('dialog', () => {});
   await run!.close();
   run = null;
   await expect.poll(() => all.filter(alive), { timeout: 10_000 }).toEqual([]);
+});
+
+for (const how of ['trang crash', 'tiến trình chính bị SIGKILL'] as const) test(`${how} khi đang ghi: không còn tiến trình helper và relay`, async () => {
+  test.setTimeout(90_000);
+  const { app, page } = await open(); await recordSystemAudio(page); await recordFor(page, 1);
+  const all = [...pids(), ...await relays()]; expect(all.filter(alive)).toHaveLength(2);
+  if (how === 'trang crash') await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.webContents.forcefullyCrashRenderer(); });
+  else { await killApp(app); removeTempDir(run!.userData); run = null; }
+  await expect.poll(() => all.filter(alive), { timeout: 15_000 }).toEqual([]);
 });

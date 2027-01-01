@@ -43,7 +43,7 @@ import { replaceContent } from '../transcript/voice-names';
 import { autoProcess, procEnd, procStart } from '../processing';
 import { bridge } from '../platform/bridge';
 import { onWindowShown, windowHidden } from '../desktop/window-shown';
-import { openSystemSound, stopSysAudio, sysAudioNode, type SysAudioSession } from './sysaudio';
+import { openSystemSound, stopSysAudio, sysAudioLive, sysAudioNode, type SysAudioSession } from './sysaudio';
 import { closeSysSheet, endAsk, freshSysPerm, sysPermState, sysProbe, sysSheet, sysSheetDue } from './sys-perm';
 import { otherSilenceClose, otherSilencePause, otherSilenceStart, otherSilenceStep, OTHER_RMS } from './other-silence';
 import type { OtherState } from './sources';
@@ -249,6 +249,7 @@ async function capture(n, micStream, micOnly = false, quick = false) {
   // Micro đã bị ngắt mà cũng không có người khác: không còn gì để ghi
   if (micOff && other !== 'on') { dropPrepared(); micProblemModal('nomic', n.id); return; }
   mics.forEach(tr => { tr.onended = micLost; }); media.micOff = micOff;
+  sysAudioLive(sys);
   media.recorder.start(1000);
   media.lastVoice = Date.now(); rec.speaker = 'me';
   bridge()?.power?.onEvent(powerStop);
@@ -513,7 +514,7 @@ onWindowShown(meterVisible);
 /** Sau mỗi lần vẽ (router): thanh nổi ở màn khác vừa hiện thì vẽ mức âm */
 export function meterSync() { if (rec.active && rec.mode === 'real' && !media.raf && !media.slow && document.querySelector('.lvl')) levelLoop(); }
 export function recTogglePause() {
-  rec.paused = !rec.paused;
+  rec.paused = !rec.paused; if (!rec.paused) sysAudioLive(media.sys);
   if (media.recorder && media.recorder.state !== 'inactive') { try { rec.paused ? media.recorder.pause() : media.recorder.resume(); } catch (e) { /* không hỗ trợ tạm dừng */ } }
   const n = noteById(rec.noteId);
   // Tạm dừng: ẩn cảnh báo micro im lặng, tiếp tục thì đếm lại từ 0

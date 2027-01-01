@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* tawny-helper giả cho test (TAWNY_HELPER trỏ tới file này): nhận lệnh con như native/tawny-helper.
-   FAKE_HELPER_MODE=permission|prompt|unsupported|die-after-2s|nodata|silent|cal-denied để giả lỗi (nodata: không gửi mẫu nào, silent: gửi mẫu 0), mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu;
+   FAKE_HELPER_MODE=permission|prompt|unsupported|die-after-2s|nodata|silent|cal-denied để giả lỗi (nodata: không gửi mẫu nào, silent: gửi mẫu 0), mic-users để giả Zoom bật micro, other-after-2s để kênh máy im 2 giây đầu,
+   steps để mỗi 100 ms là một nốt riêng (audioSteps);
    FAKE_SYSAUDIO_FILE: file chứa granted|prompt|permission|silent|tone, đọc lại mỗi lần chạy và trong lúc thu, để test đổi quyền hay tắt tiếng giữa chừng (#284);
    ghi pid vào $FAKE_HELPER_PIDS để test kiểm không còn tiến trình mồ côi.
    decode (#224): FAKE_DECODE_MODE (hoặc nội dung file $FAKE_DECODE_MODE_FILE)=slow|crash|unsupported|no-audio, FAKE_DECODE_SECONDS (mặc định 65), FAKE_DECODE_MS (slow: tổng thời gian). */
@@ -23,6 +24,24 @@ function exitOnStop() {
   process.stdin.resume();
 }
 
+/** steps: mỗi 100 ms là hai nốt cùng lúc: 300 × 1,17^(hàng đơn vị của k) Hz và 1800 × 1,17^(hàng chục của k) Hz, nên file ghi cho biết mẩu nào mất và lệch giờ bao nhiêu.
+    Hai nốt cạnh nhau cách 17%, nên đoạn app phát nhanh 5% để khớp giờ vẫn đọc đúng. Như helper thật: mẫu chạy theo đồng hồ,
+    ghi ra stdout theo kiểu chờ. App không đọc thì lần ghi đứng lại và macOS bỏ qua các mẫu của lúc đó; số mẫu bị bỏ cộng dồn vào $FAKE_SKIPPED_FILE. */
+function audioSteps() {
+  const write = buf => { for (let o = 0; o < buf.length;) { try { o += writeSync(1, buf, o); } catch (e) { if (e.code !== 'EAGAIN') process.exit(0); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2); } } };
+  const due = () => Math.floor((performance.now() - t0) * RATE / 1000);
+  const t0 = performance.now(); let n = 0; let skipped = 0; let a = 0; let b = 0;
+  setInterval(() => {
+    // Mỗi lần ghi 20 ms. Nhịp tới trễ vì máy bận thì ghi bù đủ; chỉ lúc đang chờ ghi mới mất mẫu
+    while (due() - n >= RATE / 50) {
+      const buf = Buffer.alloc(RATE / 50 * 4);
+      for (let i = 0; i < RATE / 50; i++, n++) { const k = Math.floor(n / (RATE / 10)) % 100; a += 2 * Math.PI * 300 * 1.17 ** (k % 10) / RATE; b += 2 * Math.PI * 1800 * 1.17 ** Math.floor(k / 10) / RATE; buf.writeFloatLE(0.25 * (Math.sin(a) + Math.sin(b)), i * 4); }
+      const from = performance.now(); write(buf); const waited = Math.floor((performance.now() - from) * RATE / 1000);
+      if (waited > RATE * 0.06) { skipped += waited; n += waited; if (process.env.FAKE_SKIPPED_FILE) writeFileSync(process.env.FAKE_SKIPPED_FILE, String(skipped)); }
+    }
+  }, 20);
+}
+
 /** audio-tap: sóng sin 440 Hz float32 LE mono 48 kHz, từng khối 20 ms như IOProc. other-after-2s: 2 giây đầu là im lặng (mẫu 0) */
 function audioTap(args) {
   const mode = sysMode();
@@ -41,6 +60,7 @@ function audioTap(args) {
   process.stdout.on('error', () => process.exit(0));
   process.stderr.write(line({ event: 'started', sampleRate: RATE }));
   if (mode === 'nodata') return;
+  if (MODE === 'steps') { audioSteps(); return; }
   if (MODE === 'die-after-2s') setTimeout(() => process.exit(1), 2000);
   const block = RATE / 50;
   const quiet = MODE === 'other-after-2s' ? 2 * RATE : 0;

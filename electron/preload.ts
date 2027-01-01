@@ -11,24 +11,26 @@ ipcRenderer.on('tawny:http-body', (_e, id: number, ev: HttpBody) => {
 });
 const chatTexts = new Map<number, (piece: string) => void>();
 ipcRenderer.on('tawny:ai-chat-text', (_e, id: number, piece: string) => { chatTexts.get(id)?.(piece); });
-// Âm thanh của máy: tiến trình chính gửi MessagePort sau khi tawny-helper có dữ liệu. MessagePort không qua được contextBridge
-// nên bọc lại bằng hàm; tin trên port là { pcm: ArrayBuffer float32 mono } hoặc { ended: true }.
-type SysAudioMessage = { pcm: ArrayBuffer } | { ended: true };
-let sysAudioOnPort: ((port: { sampleRate: number; onMessage(cb: (m: SysAudioMessage) => void): void; close(): void }) => void) | null = null;
-let sysAudioPort: { close(): void } | null = null;
-ipcRenderer.on('tawny:sysaudio-port', (e, info: { sampleRate: number }) => {
+// Âm thanh của máy: MessagePort mang PCM không qua được contextBridge, nên chuyển sang trang bằng window.postMessage; trang đưa nó thẳng vào
+// AudioWorklet (src/recording/sysaudio.ts). key ghép port đó với phiên. Helper dừng giữa chừng thì tiến trình chính báo riêng.
+declare const window: { location: { origin: string }; postMessage(m: unknown, origin: string, transfer: unknown[]): void };
+type SysAudioPort = { sampleRate: number; key: number; onEnded(cb: () => void): void; close(): void };
+let sysAudioOnPort: ((port: SysAudioPort) => void) | null = null;
+let sysAudioNow: { key: number; ended: boolean; cb: (() => void) | null } | null = null;
+ipcRenderer.on('tawny:sysaudio-port', (e, info: { sampleRate: number; key: number }) => {
   const port = e.ports[0]; if (!port) return;
-  sysAudioPort?.close();
-  sysAudioPort = port;
-  let listener: ((m: SysAudioMessage) => void) | null = null;
-  // addEventListener không tự start: tin đến trước onMessage nằm chờ trong port
-  port.addEventListener('message', (ev: { data: SysAudioMessage }) => listener?.(ev.data));
-  sysAudioOnPort?.({
-    sampleRate: info.sampleRate,
-    onMessage(cb) { listener = cb; port.start(); },
-    close() { port.close(); if (sysAudioPort === port) sysAudioPort = null; },
+  // Phiên đã bị dừng trong lúc port đang tới
+  if (!sysAudioOnPort) { port.close(); return; }
+  const now = sysAudioNow = { key: info.key, ended: false, cb: null as (() => void) | null };
+  window.postMessage({ tawnySysAudio: info.key }, window.location.origin, [port]);
+  sysAudioOnPort({
+    sampleRate: info.sampleRate, key: info.key,
+    // Dừng trước khi trang đăng ký (đang đếm ngược) thì báo ngay lúc đăng ký
+    onEnded(cb) { now.cb = cb; if (now.ended) cb(); },
+    close() { now.cb = null; if (sysAudioNow === now) sysAudioNow = null; },
   });
 });
+ipcRenderer.on('tawny:sysaudio-ended', (_e, key: number) => { if (sysAudioNow?.key !== key || sysAudioNow.ended) return; sysAudioNow.ended = true; sysAudioNow.cb?.(); });
 // App họp đang dùng micro: tiến trình chính gửi { status, apps } mỗi khi trạng thái hay danh sách đổi
 type MeetingWatchEvent = { status: 'off' | 'watching' | 'unsupported' | 'error'; apps: string[] };
 let meetingListener: ((ev: MeetingWatchEvent) => void) | null = null;
@@ -217,7 +219,7 @@ contextBridge.exposeInMainWorld('tawny', {
     },
     stop() {
       sysAudioOnPort = null;
-      sysAudioPort?.close(); sysAudioPort = null;
+      sysAudioNow = null;
       return ipcRenderer.invoke('tawny:sysaudio-stop');
     },
   } } : {}),

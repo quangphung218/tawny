@@ -10,12 +10,14 @@ import path from 'node:path';
 export const DIR = import.meta.dirname;
 
 /** Lý do một spec hay một số test phải chạy trên macOS. tests: đoạn đầu của tên test; bỏ trống là cả file.
-    front: test cần cửa sổ chính ở trước các app khác; app do worker khác mở sẽ lấy focus, nên phần này chạy với 1 worker. */
+    front: test cần cửa sổ chính ở trước các app khác; app do worker khác mở sẽ lấy focus, nên phần này chạy với 1 worker.
+    Cũng dùng cho test chiếm CPU lâu, không chạy cùng lúc với test khác được. */
 export interface MacOnly { spec: string; tests?: string[]; reason: string; front?: true }
 
 const STAYS = 'closing the main window keeps the app running on macOS only; on Linux the app quits (main.ts window-all-closed)';
 
 export const MACOS: MacOnly[] = [
+  { spec: 'electron/busy-sound.spec.ts', reason: 'checks the recorded system audio against the macOS helper pipe and Core Audio timing. Each test keeps one or two cores busy for 5 s; two at once leave no CPU for the audio processes on a runner', front: true },
   { spec: 'electron/companion.spec.ts', tests: ['đang ghi: rời cửa sổ chính thì lời thoại hiện trong 1 giây', 'đang ghi: rời cửa sổ chính thì lời thoại hiện, không lấy focus', 'cửa sổ chính bị cửa sổ khác che kín'], reason: STAYS, front: true },
   { spec: 'electron/diarize-native.spec.ts', reason: 'needs the macOS diarization binary and model (npm run diarize:fetch); skips itself on CI' },
   { spec: 'electron/import-stream.spec.ts', reason: 'decodes the file in tawny-helper (AVFoundation); decode is available on macOS only' },
