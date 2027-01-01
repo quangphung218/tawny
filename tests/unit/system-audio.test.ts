@@ -201,6 +201,13 @@ describe('startTap', () => {
     expect(alive(pids()[0])).toBe(false);
   });
 
+  it('helper tự thoát: mẩu cuối chưa đủ 100 ms vẫn tới nơi', async () => {
+    // Một mẩu 100 ms, rồi 25 ms cuối cộng 2 byte lẻ không đủ một mẫu
+    const bytes = 19200 + 4800; const bin = path.join(dir, 'short-helper'); writeFileSync(bin, '#!/bin/sh\nhead -c 19200 /dev/zero\nsleep 0.3\nhead -c 4802 /dev/zero\nexit 0\n', { mode: 0o755 });
+    const msgs: Msg[] = []; expect((await tap(bin, msgs)).result.ok).toBe(true); const got = () => msgs.reduce((s, m) => s + ('pcm' in m ? m.pcm.byteLength : 0), 0);
+    await waitFor(() => msgs.some(m => 'ended' in m)); await waitFor(() => relays.live.size === 0); expect(got()).toBe(bytes);
+  });
+
   it('relay thoát giữa chừng: dừng helper và báo ended một lần', async () => {
     const msgs: Msg[] = []; expect((await tap(FAKE, msgs)).result.ok).toBe(true);
     for (const r of relays.live) r.kill();

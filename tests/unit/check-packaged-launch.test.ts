@@ -94,6 +94,11 @@ describe.runIf(process.platform === 'darwin')('check-packaged-launch: chạy th�
     // Dữ liệu app ghi vào thư mục tạm, không phải userData thật
     expect(readFileSync(path.join(tmp, 'Tawny.app', 'Contents', 'MacOS', 'userdata'), 'utf8')).toMatch(/^--user-data-dir=.*tawny-launch-/);
   }, 20000);
+
+  it.runIf(process.platform === 'darwin')('tiến trình chuyển âm thanh của máy không mở được thì báo lỗi, mở được thì không', async () => {
+    const relay = async (line: string) => (await checkLaunch(fakeApp(`[ "$2" = --check-relay ] && echo "${line}"; exec sleep 30`), { seconds: 3, log: () => {} })).some(p => p.includes('chuyển âm thanh của máy'));
+    expect(await relay('pcm-relay: failed')).toBe(true); rmSync(tmp, { recursive: true, force: true }); expect(await relay('pcm-relay: ok')).toBe(false);
+  }, 30000);
 });
 
 describe('check-packaged-launch: Linux, Windows', () => {

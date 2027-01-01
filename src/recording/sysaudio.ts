@@ -1,13 +1,15 @@
 import { bridge, type TawnyBridge, type SysAudioKind, type SysAudioPort, type SysAudioResult } from '../platform/bridge';
 import workletUrl from './sysaudio-worklet.ts?worker&url';
-import { SYSAUDIO_WORKLET, type SysAudioWorkletOptions } from './sysaudio-worklet';
+import { SYSAUDIO_WORKLET, type SysAudioCommand, type SysAudioNews, type SysAudioWorkletOptions } from './sysaudio-worklet';
 
 /* =====================================================================
    Âm thanh của máy qua tawny-helper (bản desktop, electron/system-audio.ts): PCM qua MessagePort → AudioWorklet.
    Port được chuyển hẳn vào worklet: trang không đụng tới PCM, nên trang đứng (vẽ lại nặng, đọc file lớn) thì tiếng vẫn vào bản ghi.
    ===================================================================== */
 type SysAudioApi = NonNullable<TawnyBridge['sysAudio']>;
-export interface SysAudioSession { api: SysAudioApi; port: SysAudioPort; pcm: MessagePort; sampleRate: number; node: AudioWorkletNode | null }
+export interface SysAudioSession { api: SysAudioApi; port: SysAudioPort; pcm: MessagePort; sampleRate: number; node: AudioWorkletNode | null;
+  /** Worklet còn tiếng tới trễ chưa phát */
+  late?: boolean; onDrained?: () => void }
 
 /** Port mang PCM mà preload vừa gửi sang, chờ startSysAudio lấy. Chỉ giữ cái mới nhất: mỗi cửa sổ có một phiên */
 let arrived: { key: number; pcm: MessagePort } | null = null; let onArrive: (() => void) | null = null;
@@ -65,12 +67,23 @@ export async function sysAudioNode(ctx: AudioContext, s: SysAudioSession, onEnde
   const node = new AudioWorkletNode(ctx, SYSAUDIO_WORKLET, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions });
   s.node = node;
   node.port.postMessage({ pcm: s.pcm }, [s.pcm]);
+  node.port.onmessage = (e: MessageEvent<SysAudioNews>) => { if ('late' in e.data) s.late = e.data.late; else s.onDrained?.(); };
   s.port.onEnded(onEnded);
   return node;
 }
 
-/** Bản ghi bắt đầu hay ghi tiếp: bỏ phần dồn từ trước (lúc đếm ngược, lúc tạm dừng), từ đây worklet giữ mọi mẫu */
-export function sysAudioLive(s: SysAudioSession | null) { s?.node?.port.postMessage('live'); }
+const send = (s: SysAudioSession | null, what: SysAudioCommand['do']) => s?.node?.port.postMessage({ do: what, at: Date.now() } satisfies SysAudioCommand);
+/** Bản ghi bắt đầu hay ghi tiếp: bỏ tiếng thu từ trước lúc bắt đầu, hay trong lúc tạm dừng; từ đây worklet giữ mọi mẫu */
+export function sysAudioLive(s: SysAudioSession | null) { send(s, 'live'); }
+/** Tạm dừng: worklet giữ tiếng thu trước lúc này mà chưa phát, tới khi ghi tiếp hay dừng */
+export function sysAudioHold(s: SysAudioSession | null) { send(s, 'hold'); }
+/** Chờ phát hết tối đa chừng này: hàng chờ dài nhất 5 giây, phát nhanh 5% */
+export const DRAIN_MS = 6000;
+/** Dừng ghi lúc đang trễ: dừng helper, phát nốt tiếng thu trước lúc này. Quá DRAIN_MS mà worklet không báo xong thì thôi chờ. */
+export function sysAudioDrain(s: SysAudioSession): Promise<void> {
+  s.api.stop().catch(() => {});
+  return new Promise(resolve => { const timer = setTimeout(resolve, DRAIN_MS); s.onDrained = () => { clearTimeout(timer); resolve(); }; send(s, 'drain'); });
+}
 
 /** Dừng helper, đóng port, tháo worklet. Gọi nhiều lần không sao. */
 export function stopSysAudio(s: SysAudioSession | null) {

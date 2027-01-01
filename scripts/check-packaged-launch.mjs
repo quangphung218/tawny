@@ -2,7 +2,7 @@
 //   node scripts/check-packaged-launch.mjs [Tawny.app | release/linux-unpacked | release/win-unpacked] [--seconds 10]
 // npm run dist:mac (dist:linux, dist:win) và job package-smoke của CI gọi sau electron-builder. Linux không màn hình: chạy
 // dưới xvfb-run. Chết sớm (crash lúc nạp main, ký sai…) hay chưa có renderer thì exit 1, in mã thoát, log và (macOS) crash
-// report mới nhất. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua TAWNY_USER_DATA), không đụng dữ
+// report mới nhất. macOS: tiến trình pcm-relay phải mở được. Dữ liệu app ghi vào thư mục tạm (--user-data-dir: bản đóng gói bỏ qua TAWNY_USER_DATA), không đụng dữ
 // liệu thật. Trước đó kiểm Electron fuses (electron-builder.yml electronFuses, #78), LICENSE, THIRD_PARTY_NOTICES.md (#94, đúng phiên bản đang cài) và
 // app.asar (#141): dưới MAX_ASAR_BYTES, node_modules chỉ có cây `dependencies` (gói renderer do Vite gộp ở devDependencies).
 import { spawn, spawnSync } from 'node:child_process';
@@ -22,6 +22,8 @@ export const DEFAULT_SECONDS = 10;
 const RENDERER = '--type=renderer';
 /** Giấy phép phải có trong thư mục tài nguyên của bản đóng gói (electron-builder.yml extraResources, #94) */
 export const LICENSE_FILES = ['LICENSE', 'THIRD_PARTY_NOTICES.md'];
+/** macOS: app chạy với --check-relay in dòng này khi mở được tiến trình chuyển âm thanh của máy (electron/system-audio.ts) */
+const RELAY_OK = 'pcm-relay: ok';
 const CRASH_DIR = path.join(homedir(), 'Library', 'Logs', 'DiagnosticReports');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -133,8 +135,8 @@ export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = consol
   if (!exe || !existsSync(exe)) return [missingExe(app)];
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-launch-'));
   const started = Date.now();
-  const proc = spawn(exe, [`--user-data-dir=${userData}`], { env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
-  let output = ''; const keep = d => { output = (output + d).slice(-4000); };
+  const proc = spawn(exe, [`--user-data-dir=${userData}`, ...(process.platform === 'darwin' ? ['--check-relay'] : [])], { env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = ''; let relay = process.platform !== 'darwin'; const keep = d => { output += d; relay ||= output.includes(RELAY_OK); output = output.slice(-4000); };
   proc.stdout.on('data', keep); proc.stderr.on('data', keep);
   let exited = null;
   proc.on('exit', (code, signal) => { exited = { code, signal }; });
@@ -156,6 +158,7 @@ export async function checkLaunch(app, { seconds = DEFAULT_SECONDS, log = consol
       for (const k of kids.slice(0, 8)) problems.push(`tiến trình con: ${k.pid} ${k.command.slice(0, 160)}`);
       if (output.trim()) problems.push(`log:\n${output.trim()}`);
     }
+    if (!exited && !relay) problems.push(`sau ${seconds} giây chưa mở được tiến trình chuyển âm thanh của máy (không có dòng "${RELAY_OK}"): bản ghi sẽ không có tiếng của người khác`);
   } finally {
     if (!exited) await stop(proc.pid);
     // Windows giữ khoá file của tiến trình vừa tắt thêm một lúc: xoá thư mục tạm lỗi thì bỏ qua

@@ -1042,9 +1042,21 @@ Tiến trình chính và trang không đọc PCM. Nhờ vậy, khi một trong h
 
 Quy tắc của `SysAudioQueue`:
 
-- Trước khi ghi và lúc ghi tiếp sau khi tạm dừng, worklet bỏ phần dồn và chỉ giữ 0,15 giây.
+- Lúc bắt đầu ghi, worklet bỏ phần dồn trong lúc đếm ngược và chỉ giữ 0,15 giây.
+- Lúc tạm dừng, worklet giữ tiếng thu trước đó và không phát. Khi ghi tiếp, worklet phát phần này trước. Worklet bỏ tiếng thu trong lúc tạm dừng, theo giờ đọc của từng mẩu.
 - Lúc đang ghi, worklet không bỏ tiếng. Khi trễ quá 0,5 giây, worklet bỏ mẫu im lặng và phát nhanh hơn 5% cho tới khi khớp với micro.
 - Hàng chờ chứa tối đa 5 giây (khoảng 1 MB). Quá mức đó, phần cũ nhất mất. Khoảng đó trong file là im lặng đúng độ dài.
+
+Khi dừng ghi, `recStop` xem worklet có báo trễ không (`late`, từ 0,3 giây trong hàng chờ):
+
+1. Nếu không trễ, recorder dừng ngay.
+2. Nếu trễ, app nhả micro, dừng helper và vẽ giao diện đã dừng.
+3. Worklet phát nốt phần thu trước lúc dừng. Recorder và lời thoại trực tiếp vẫn nhận phần này.
+4. Khi worklet phát hết, recorder dừng và app lưu file. App chờ tối đa 6 giây (`DRAIN_MS`), rồi dừng và lưu phần đã có.
+
+File dài thêm đúng thời gian chờ. Nếu người dùng thoát app trong lúc chờ, app hỏi trước khi đóng. App không chờ khi xoá bản ghi và khi máy sắp ngủ.
+
+Giới hạn khi tạm dừng và dừng ghi: phần chưa tới worklet hoặc dưới 0,3 giây trong hàng chờ có thể mất lúc dừng ghi. Giờ của mẩu là lúc relay đọc. Nếu relay đứng đúng lúc ghi tiếp, tối đa khoảng 0,2 giây tiếng thu lúc tạm dừng có thể vào file.
 
 Giới hạn: khi cả máy thiếu CPU, helper, relay hay luồng âm thanh cũng chạy chậm. Lúc đó vẫn có thể mất vài trăm mili giây.
 
