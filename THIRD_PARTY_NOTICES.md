@@ -23,7 +23,7 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | npm: `@antfu/install-pkg` | 2.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@braintree/sanitize-url` | 7.1.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@chevrotain/types` | 11.1.2 | Apache-2.0 | renderer bundle (`dist/assets` in `app.asar`) |
-| npm: `@fontsource/baloo-2` | 5.3.1 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `@fontsource/baloo-2` | 6.0.1 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@fontsource/quicksand` | 5.3.1 | OFL-1.1 | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@iconify/types` | 2.0.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@iconify/utils` | 3.1.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
@@ -62,6 +62,7 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | npm: `@types/geojson` | 7946.0.16 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@types/trusted-types` | 2.0.7 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `@upsetjs/venn.js` | 2.0.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `argparse` | 3.0.5 | PSF-2.0 | main process (`app.asar/node_modules`) |
 | npm: `argparse` | 2.0.1 | Python-2.0 | main process (`app.asar/node_modules`) |
 | npm: `builder-util-runtime` | 9.7.0 | MIT | main process (`app.asar/node_modules`) |
 | npm: `commander` | 7.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
@@ -118,11 +119,12 @@ The native helper `tawny-helper` (`native/tawny-helper/`) is part of this projec
 | npm: `graceful-fs` | 4.2.11 | ISC | main process (`app.asar/node_modules`) |
 | npm: `hachure-fill` | 0.5.2 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `iconv-lite` | 0.6.3 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
-| npm: `idiomorph` | 0.8.0 | 0BSD | renderer bundle (`dist/assets` in `app.asar`) |
+| npm: `idiomorph` | 0.9.0 | 0BSD | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `import-meta-resolve` | 4.2.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `internmap` | 1.0.1 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `internmap` | 2.0.3 | ISC | renderer bundle (`dist/assets` in `app.asar`) |
-| npm: `js-yaml` | 4.3.2 | MIT | main process (`app.asar/node_modules`) |
+| npm: `js-yaml` | 4.3.3 | MIT | main process (`app.asar/node_modules`) |
+| npm: `js-yaml` | 5.6.2 | MIT | main process (`app.asar/node_modules`) |
 | npm: `jsonfile` | 6.2.1 | MIT | main process (`app.asar/node_modules`) |
 | npm: `katex` | 0.16.47 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
 | npm: `khroma` | 2.1.0 | MIT | renderer bundle (`dist/assets` in `app.asar`) |
@@ -541,7 +543,7 @@ Apache License
    limitations under the License.
 ```
 
-### @fontsource/baloo-2@5.3.1
+### @fontsource/baloo-2@6.0.1
 
 - Licence: OFL-1.1
 - Source: https://github.com/fontsource/font-files
@@ -567,7 +569,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded,
+fonts, including any derivative works, can be bundled, embedded, 
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -1815,6 +1817,61 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+### argparse@3.0.5
+
+- Licence: PSF-2.0
+- Source: nodeca/argparse
+
+```text
+PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2
+
+1. This LICENSE AGREEMENT is between the Python Software Foundation
+("PSF"), and the Individual or Organization ("Licensee") accessing and
+otherwise using this software ("Python") in source or binary form and
+its associated documentation.
+
+2. Subject to the terms and conditions of this License Agreement, PSF hereby
+grants Licensee a nonexclusive, royalty-free, world-wide license to reproduce,
+analyze, test, perform and/or display publicly, prepare derivative works,
+distribute, and otherwise use Python alone or in any derivative version,
+provided, however, that PSF's License Agreement and PSF's notice of copyright,
+i.e., "Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010,
+2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019 Python Software Foundation;
+All Rights Reserved" are retained in Python alone or in any derivative version
+prepared by Licensee.
+
+3. In the event Licensee prepares a derivative work that is based on
+or incorporates Python or any part thereof, and wants to make
+the derivative work available to others as provided herein, then
+Licensee hereby agrees to include in any such work a brief summary of
+the changes made to Python.
+
+4. PSF is making Python available to Licensee on an "AS IS"
+basis.  PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND
+DISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS
+FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON WILL NOT
+INFRINGE ANY THIRD PARTY RIGHTS.
+
+5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON
+FOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS
+A RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON,
+OR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.
+
+6. This License Agreement will automatically terminate upon a material
+breach of its terms and conditions.
+
+7. Nothing in this License Agreement shall be deemed to create any
+relationship of agency, partnership, or joint venture between PSF and
+Licensee.  This License Agreement does not grant permission to use PSF
+trademarks or trade name in a trademark sense to endorse or promote
+products or services of Licensee, or any third party.
+
+8. By copying, installing or otherwise using Python, Licensee
+agrees to be bound by the terms and conditions of this License
+Agreement.
 ```
 
 ### argparse@2.0.1
@@ -3647,7 +3704,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### idiomorph@0.8.0
+### idiomorph@0.9.0
 
 - Licence: 0BSD
 - Source: https://github.com/bigskysoftware/idiomorph
@@ -3792,7 +3849,36 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### js-yaml@4.3.2
+### js-yaml@4.3.3
+
+- Licence: MIT
+- Source: nodeca/js-yaml
+
+```text
+(The MIT License)
+
+Copyright (C) 2011-2015 by Vitaly Puzrin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+### js-yaml@5.6.2
 
 - Licence: MIT
 - Source: nodeca/js-yaml

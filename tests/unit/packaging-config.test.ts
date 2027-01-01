@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Arch, getArtifactArchName } from 'builder-util';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 import { defaultApp, executableOf, resourcesDir } from '../../scripts/app-layout.mjs';
 import { changelogSection, INSTALL_NOTES, releaseNotes } from '../../scripts/release-notes.mjs';
