@@ -64,7 +64,7 @@ describe('front matter và nội dung', () => {
     const n = own('Họp: "kế hoạch" #1', { start: '09:30', tags: ['1:1', 'kế hoạch'], folder: 'f1', attendees: ['me', 'Lena'], calendar: true });
     const text = noteFileContent(n, {});
     const m = /^---\n([\s\S]*?)\n---\n/.exec(text)!;
-    expect(yaml.load(m[1])).toEqual({ tawny_id: n.id, title: 'Họp: "kế hoạch" #1', date: n.date, start: '09:30', attendees: [state.settings.name, 'Lena'], tags: ['1:1', 'kế hoạch'], folder: 'Sản phẩm: "Q1"', source: 'calendar' });
+    expect(yaml.load(m[1], { schema: yaml.YAML11_SCHEMA })).toEqual({ tawny_id: n.id, title: 'Họp: "kế hoạch" #1', date: n.date, start: '09:30', attendees: [state.settings.name, 'Lena'], tags: ['1:1', 'kế hoạch'], folder: 'Sản phẩm: "Q1"', source: 'calendar' });
     expect(text).toContain('<!-- Tawny keeps this file up to date from the app. Edits made here are overwritten');
     expect(text).toContain('# Họp: "kế hoạch" #1');
     expect(frontMatter(own('x'))).not.toContain('folder:');
