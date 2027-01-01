@@ -245,7 +245,8 @@ export const watched = (page: Page, key: string) => page.evaluate(k => (window a
 
 export const modal = (page: Page) => page.locator('#modal-root .modal');
 export const toastWith = (page: Page, text: string | RegExp) => page.locator('#toast-root .toast', { hasText: text });
-export const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
+/** Hàng tab cạnh tên ẩn khi cửa sổ hẹp; hàng dưới dải thay nó (#394) */
+export const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]:visible, .pane-switch [data-action="mt-tab"][data-value="enhanced"]:visible').first();
 
 /** Mở ghi chú, chờ trình soạn hiện */
 export async function openNote(page: Page, id: string) {

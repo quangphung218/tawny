@@ -1,3 +1,4 @@
+import { openSide } from './side-tab';
 import { expect, test, type Page } from '@playwright/test';
 
 /* #169 focus không bị thanh dính che, #170 khoảng dưới khung Hỏi, #172 bố cục và chữ còn sót sau #139, #175 nhãn ngôn ngữ lời thoại.
@@ -159,7 +160,7 @@ test('#175 nhãn ngôn ngữ của lời thoại whisper không bị cắt ở 1
   for (const lang of ['en', 'vi']) {
     await openApp(page, '#/home', { width: 1280, height: 820 }, lang, prep);
     const id = await page.evaluate(k => JSON.parse(localStorage.getItem(k)!).notes[0].id, STORE_KEY);
-    await page.evaluate(i => { location.hash = '#/note/' + i; }, id);
+    await page.evaluate(i => { location.hash = '#/note/' + i; }, id); await openSide(page);
     const label = page.locator('.t-lang .od-truncate');
     await expect(label).toBeVisible();
     await expect(page.locator('.t-lang .btn')).toHaveCount(0); // #351: chép lại bằng ngôn ngữ khác nằm trong ⋯
