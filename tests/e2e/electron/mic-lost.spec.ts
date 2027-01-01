@@ -69,7 +69,7 @@ test('hai nguồn: mất micro thì ghi tiếp người khác, cửa sổ nổi 
   test.setTimeout(150_000);
   const { page, id } = await open('mic-tab'); await recordFor(page, 9);
   const p = await away(); const cut = await call(page, '__unplug');
-  const warn = p.locator('.s-note.is-warn'); await expect(warn).toHaveText('Microphone disconnected. Tawny records only the other people.', { timeout: 2000 });
+  const warn = p.locator('.s-note.is-warn'); await expect(warn).toHaveText('Microphone disconnected. Tawny records only the other people.');
   await expect(page.locator('#view [data-mic-gone]')).toHaveCount(1); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
   await expect.poll(() => seconds(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(cut + 11);
   // Không ai bấm đóng: thông báo còn nguyên

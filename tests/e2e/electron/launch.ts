@@ -54,6 +54,15 @@ export async function waitBooted(page: Page) {
   await page.waitForFunction(() => !(window as any).__tawnyReloading && !!(document.querySelector('#view')?.firstElementChild || document.querySelector('#onboard-root')?.firstElementChild));
 }
 
+/** Màn hình ảo của worker này (scripts/e2e-linux.sh đặt E2E_DISPLAYS, mỗi worker một màn hình). Hai app chung một màn hình X11 thì tranh
+    nhau phím tắt toàn cục, focus và clipboard. */
+export function workerDisplay(displays = process.env.E2E_DISPLAYS, index = Number(process.env.TEST_PARALLEL_INDEX || 0)): string | undefined {
+  const all = displays?.split(' ').filter(Boolean) || [];
+  return all[index % all.length];
+}
+const display = workerDisplay();
+if (display) process.env.DISPLAY = display;
+
 /** File nạp trước app bằng `-r` trên Linux. keyring-hook.cjs: safeStorage dùng keyring tạm của scripts/e2e-linux.sh (script đó đặt E2E_LINUX_INNER).
     mac-bridge-hook.cjs: spec dùng tawny-helper giả thì mở các API của helper mà preload.ts chỉ mở trên macOS. */
 export function linuxHooks(env: Record<string, string> = {}, platform: string = process.platform, inner = process.env.E2E_LINUX_INNER): string[] {

@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { openApp, openNote, STORE_KEY } from '../ai/helpers';
 import { openSide } from '../side-tab';
+import { countWork } from '../work';
 
 /* #350: Gửi biên bản. Phần sáng trong ghi chú đúng bằng phần trong file; số lần bấm; bàn phím; VoiceOver; giảm chuyển động; tốc độ mở menu.
    PDF thật của bản desktop: electron/share-pdf.spec.ts. */
@@ -163,8 +164,16 @@ test('giảm chuyển động: không có hiệu ứng khi mờ đi', async ({ p
   expect(x).toBe(left); expect(await running()).toBe(0); expect((await seen(page)).dim).toContain('Lời thoại một');
 });
 
-test('cuộc họp hai giờ: menu mở dưới 100 ms, kể từ tab Ghi chú của tôi', async ({ page }) => {
-  await seed(page, { transcript: Array.from({ length: 2400 }, (_, i) => [i % 2 ? 'spk2' : 'me', `Câu ${i}: phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới.`, i * 3]) });
+/** Lời thoại của cuộc họp hai giờ */
+const TALK = Array.from({ length: 2400 }, (_, i) => [i % 2 ? 'spk2' : 'me', `Câu ${i}: phần này bàn về kế hoạch phát hành và việc của từng người trong tuần tới.`, i * 3]);
+test('cuộc họp hai giờ: mở menu không dựng trang chia sẻ từ 2.400 dòng lời thoại', async ({ page }) => {
+  await seed(page, { transcript: TALK }); await mine(page); const work = await countWork(page);
+  await send(page).click(); await expect(menu(page)).toBeVisible(); expect(await page.evaluate(() => document.documentElement.dataset.send)).toBeTruthy();
+  const n = await work.take(); console.log(`send menu 2h: ${n} calls`); // Đo được khoảng 353.000 (240 dòng: 153.000)
+  expect(n).toBeGreaterThan(1000); expect(n).toBeLessThan(450_000);
+});
+test('cuộc họp hai giờ: menu mở dưới 100 ms, kể từ tab Ghi chú của tôi', { tag: '@perf' }, async ({ page }) => {
+  await seed(page, { transcript: TALK });
   await mine(page); const times: number[] = [];
   for (let i = 0; i < 9; i++) {
     await expect(page.locator('#notes-area')).toBeVisible();

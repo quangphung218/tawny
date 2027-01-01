@@ -69,14 +69,14 @@ describe('ts-strict: mốc đã commit', () => {
     expect(b.folders['src/config']).toBeUndefined();
     expect(b.folders['src/router']).toBeUndefined();
   });
-  it('CI chạy bước đếm trong job check', () => {
+  it('CI chạy bước đếm trong job static; job check (bắt buộc để merge) đỏ khi static đỏ', () => {
     const ci = readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/ci.yml'), 'utf8');
-    const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  e2e-web:'));
-    expect(check).toContain('npm run typecheck:strict');
+    const job = (name: string) => ci.slice(ci.indexOf(`\n  ${name}:\n`)).split(/\n {2}(?=\S)/)[1]!;
+    expect(job('static')).toContain('npm run typecheck:strict'); expect(job('check')).toContain('needs: [static, unit]');
   });
 });
 
-/* Chạy thật script như CI (`npm run typecheck:strict`): mã thoát là thứ làm job check đỏ. Mỗi lần chạy gọi tsc thật (~20 s). */
+/* Chạy thật script như CI (`npm run typecheck:strict`): mã thoát là thứ làm job static, rồi check, đỏ. Mỗi lần chạy gọi tsc thật (~20 s). */
 describe('ts-strict: chạy như tiến trình con', () => {
   const SCRIPT = path.resolve(import.meta.dirname, '../../scripts/ts-strict.mjs');
   const committed = JSON.parse(readFileSync(BASELINE, 'utf8')) as { total: number; folders: Record<string, number> };

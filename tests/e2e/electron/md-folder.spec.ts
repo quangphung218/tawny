@@ -156,29 +156,38 @@ test('Xoá toàn bộ, chọn xoá cả bản Markdown: file app đã ghi bị x
   expect(existsSync(path.join(run.userData, 'md-folder.json'))).toBe(false);
 });
 
+/** Giữ lần ghi dở dang, máy nhanh hay chậm cũng vậy: FREE file đầu ghi xong, các file tạm sau đã mở nhưng chờ __release().
+    App ghi bằng open() của node:fs/promises (electron/md-folder-core.ts); syncBuiltinESMExports đổi cả bản mà app đã import. */
+const FREE = 30;
+async function holdWrites() {
+  await app.evaluate((_, free) => {
+    const g = globalThis as any; const fsp = process.getBuiltinModule('node:fs/promises') as any; const sync = process.getBuiltinModule('node:module').syncBuiltinESMExports; const open = fsp.open;
+    let opened = 0; g.__held = 0; let go = () => {}; const gate = new Promise<void>(r => { go = r; });
+    fsp.open = async (file: unknown, ...rest: unknown[]) => { const wait = /[\\/]\.tawny-[^\\/]*\.tmp$/.test(String(file)) && ++opened > free; const fh = await open(file, ...rest); if (wait) { g.__held++; await gate; } return fh; };
+    sync(); g.__release = () => { fsp.open = open; sync(); go(); };
+  }, FREE);
+}
+/** Chờ tới khi đủ 8 file tạm (WRITE_WINDOW) đang bị giữ: app không mở thêm file nào nữa */
+const heldAll = () => expect.poll(() => app.evaluate(() => (globalThis as any).__held as number), SYNC).toBe(8);
+
 test('#216: lần ghi lớn không chặn tiến trình chính; tắt (stop qua preload) dừng lần ghi, không ghi thêm file', async () => {
   const dir2 = path.join(tmp, 'Vault lớn'); mkdirSync(dir2);
   await app.evaluate(({ dialog }, d) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir2);
   expect(await page.evaluate(() => (window as any).tawny.mdFolder.pick())).toEqual({ dir: dir2 });
   const count = () => readdirSync(dir2).filter(n => n.endsWith('.md')).length;
-  const N = 600;
+  const N = 600; await holdWrites();
   // Gọi thẳng IPC như lần gửi nội dung của renderer: N ghi chú, mỗi ghi chú một file
   await page.evaluate(([d, n]) => {
     const notes = Array.from({ length: n }, (_, i) => ({ id: 'big' + i, date: '2026-12-10', title: 'Ghi chú ' + i, hash: 'h' + i, content: '# x\n' + 'lorem '.repeat(200) }));
     (window as any).__mdBig = (window as any).tawny.mdFolder.sync(d, notes);
   }, [dir2, N] as const);
-  await expect.poll(count, SYNC).toBeGreaterThan(10);
-  // Tiến trình chính vẫn trả lời trong lúc ghi (bản cũ chặn suốt lần ghi, ~5 ms mỗi file)
-  let slowest = 0;
-  for (let i = 0; i < 10; i++) { const a = Date.now(); await app.evaluate(() => 1); slowest = Math.max(slowest, Date.now() - a); }
-  expect(count()).toBeLessThan(N);
-  expect(slowest).toBeLessThan(500);
-  await page.evaluate(() => (window as any).tawny.mdFolder.stop());
+  // Lần ghi đang chờ ổ đĩa mà tiến trình chính vẫn trả lời. Bản cũ ghi đồng bộ: câu trả lời đầu tới khi đã đủ N file
+  await heldAll(); expect(count()).toBe(FREE);
+  await page.evaluate(() => (window as any).tawny.mdFolder.stop()); await app.evaluate(() => (globalThis as any).__release());
   expect(await page.evaluate(() => (window as any).__mdBig)).toEqual({ ok: false, kind: 'not-picked' });
-  const after = count();
-  expect(after).toBeLessThan(N);
+  expect(count()).toBe(FREE);
   await page.waitForTimeout(500);
-  expect(count()).toBe(after);
+  expect(count()).toBe(FREE);
   expect(readdirSync(dir2).filter(n => n.startsWith('.tawny-'))).toEqual([]);
 });
 
@@ -186,17 +195,17 @@ test('#216: thoát app giữa lần ghi lớn: chỉ mục được lưu (mọi 
   const dir3 = path.join(tmp, 'Vault thoát'); mkdirSync(dir3);
   await app.evaluate(({ dialog }, d) => { (dialog as any).showOpenDialog = async () => ({ canceled: false, filePaths: [d] }); }, dir3);
   expect(await page.evaluate(() => (window as any).tawny.mdFolder.pick())).toEqual({ dir: dir3 });
-  const N = 600;
+  const N = 600; await holdWrites();
   await page.evaluate(([d, n]) => {
     const notes = Array.from({ length: n }, (_, i) => ({ id: 'q' + i, date: '2026-12-10', title: 'Thoát ' + i, hash: 'h' + i, content: '# x\n' + 'lorem '.repeat(200) }));
     void (window as any).tawny.mdFolder.sync(d, notes);
   }, [dir3, N] as const);
   const mdFiles = () => readdirSync(dir3).filter(n => n.endsWith('.md'));
-  await expect.poll(() => mdFiles().length, SYNC).toBeGreaterThan(10);
-  // Thoát như ⌘Q (before-quit → flushMdFolder)
+  await heldAll();
+  // Thoát như ⌘Q (before-quit → flushMdFolder) khi còn 8 file tạm trên đĩa
   await closeApp(app, { userData: run.userData });
   const written = mdFiles();
-  expect(written.length).toBeLessThan(N);
+  expect(written.length).toBe(FREE);
   expect(readdirSync(dir3).filter(n => n.startsWith('.tawny-'))).toEqual([]);
   const idx = JSON.parse(readFileSync(path.join(run.userData, 'md-folder.json'), 'utf8'));
   expect(idx.dir).toBe(dir3);

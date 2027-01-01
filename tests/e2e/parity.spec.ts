@@ -183,7 +183,10 @@ async function seedVietnamese(page: Page) {
     vẽ lại lệch 1 px so với prototype (khung .ask-box ở Trang chủ, CI run 47337813910). Style gắn qua adoptedStyleSheets ngay
     khi tài liệu được tạo: bản cũ chờ DOMContentLoaded (lúc init script chạy chưa có <head>), còn app render() đồng bộ trong
     module, chạy trước DOMContentLoaded, nên .ask-box có lúc kịp vẽ một khung rồi mới ẩn (#137, CI run 47524481641).
+    Chỉ gồm vùng của màn được tải bằng goto/reload (LOADED); màn khác do shoot() ẩn trước khi đổi hash. Ẩn chung cho mọi màn thì
+    vùng đó hiện nhầm ở màn khác mà không ai thấy.
     MutationObserver ghi lại mọi vùng APP_ONLY được chèn vào mà chưa bị ẩn; có là đỏ, không chờ ảnh lệch. */
+const LOADED = '#/home';
 async function hideAppOnly(page: Page) {
   await page.addInitScript(sel => {
     const w = window as any;
@@ -196,7 +199,7 @@ async function hideAppOnly(page: Page) {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`${sel} { display: none !important; }`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  }, [...new Set(SHOTS.flatMap(s => s.hide || []))].filter(sel => APP_ONLY.has(sel)).join(', '));
+  }, [...new Set(SHOTS.filter(s => s.hash === LOADED).flatMap(s => s.hide || []))].filter(sel => APP_ONLY.has(sel)).join(', '));
 }
 
 /** Đặt settings.onboarded rồi tải lại để app đọc settings mới. */
@@ -256,18 +259,20 @@ for (const viewport of VIEWPORTS) {
         const app = await openPage(browser, 'app', viewport, theme); opened.push(app.ctx);
         await seedVietnamese(app.page);
         app.googleRequests.length = 0; // request font của trang prototype lúc tạo dữ liệu, không phải của app
-        for (const p of [proto, app]) { await hideAppOnly(p.page); await p.page.goto(p.url + '#/home'); }
+        for (const p of [proto, app]) { await hideAppOnly(p.page); await p.page.goto(p.url + LOADED); }
 
         let onboarded = false;
+        // Init script đặt lại mảng ở mỗi lần tải, nên đọc trước reload và một lần ở cuối
+        const noneShown = async () => expect(await app.page.evaluate(() => (window as any).__appOnlyShown), 'vùng chỉ app có đã hiện trước khi bị ẩn').toEqual([]);
         for (const shot of SHOTS) await test.step(shot.name, async () => {
-          if (shot.onboarded && !onboarded) { onboarded = true; for (const p of [proto, app]) await passOnboarding(p.page); }
+          if (shot.onboarded && !onboarded) { onboarded = true; await noneShown(); for (const p of [proto, app]) await passOnboarding(p.page); }
           const [protoShot, appShot] = [await shoot(proto.page, shot, viewport.width), await shoot(app.page, shot, viewport.width)];
           const { ratio, pixels, diff } = compare(protoShot, appShot);
           if (ratio > MAX_DIFF_RATIO) for (const [name, body] of [['prototype', protoShot], ['app', appShot], ['diff', diff]] as const) await testInfo.attach(`${shot.name} ${name}`, { body, contentType: 'image/png' });
           expect.soft(ratio, `${shot.name}: ${pixels} pixel lệch`).toBeLessThanOrEqual(MAX_DIFF_RATIO);
         });
 
-        expect(await app.page.evaluate(() => (window as any).__appOnlyShown), 'vùng chỉ app có đã hiện trước khi bị ẩn').toEqual([]);
+        await noneShown();
         expect(app.googleRequests, 'app build không được gọi Google Fonts').toEqual([]);
         expect(app.errors, 'lỗi runtime ở app').toEqual([]);
         expect(proto.errors, 'lỗi runtime ở prototype').toEqual([]);

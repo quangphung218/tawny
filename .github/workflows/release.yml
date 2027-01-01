@@ -68,7 +68,7 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          # macos-14 is refused on this repo (see ci.yml e2e-electron); macos-15 is Apple Silicon too
+          # macos-14 is refused on this repo (see ci.yml e2e-electron-macos); macos-15 is Apple Silicon too
           - os: macos-15
             builder: --mac --arm64
           - os: ubuntu-22.04
