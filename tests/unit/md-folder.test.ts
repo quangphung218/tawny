@@ -93,6 +93,7 @@ describe('đồng bộ', () => {
     await turnOn();
     const { onSaved } = await import('../../src/data/save');
     onSaved(() => scheduleMdSync());
+    expect(SYNC_DELAY_MS).toBe(5000); // docs/user-guide.md hứa khoảng 5 giây; e2e chạy đồng hồ giả nên không kiểm được
     a.title = 'A mới'; save();
     expect(files()).toEqual([`${a.date} A.md`, `${b.date} B.md`]);
     await vi.advanceTimersByTimeAsync(SYNC_DELAY_MS);

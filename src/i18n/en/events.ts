@@ -93,6 +93,8 @@ export default {
   'action.restored': 'Task restored.',
   'decision.removed': 'Removed decision “{text}”.',
   'decision.restored': 'Decision restored.',
+  'sentence.removed': 'Removed sentence “{text}”.',
+  'sentence.restored': 'Sentence restored.',
   'action.done': 'Marked as done.',
   'action.reopened': 'Task reopened.',
   'resetDemo.title': 'Reset demo data?',
