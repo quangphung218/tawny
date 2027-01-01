@@ -68,7 +68,7 @@ test('cài mới: nguồn micro và âm thanh máy; lần Ghi âm đầu xin quy
 
   setMode('granted');
   await page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
-  await expect(page.locator('[data-sys-status]')).toHaveText('On', { timeout: 2000 });
+  await expect(page.locator('[data-sys-status]')).toHaveText('On');
   await expect(foot).toHaveText(['Start recording']);
   await expect(page.locator('.sys-sheet .is-sys')).not.toHaveClass(/is-quiet/);
   expect(await app.evaluate(() => process.pid)).toBe(pid);
@@ -143,7 +143,7 @@ test('không có quyền: Chỉ ghi giọng tôi ghi một kênh, thanh báo và
   await newRec(page);
   await page.locator('[data-action="sys-sheet-mic"]').click();
   await waitRecording(page);
-  await expect(solo(page).locator('[data-only-you]')).toHaveText('Only your voice is recorded', { timeout: 2000 });
+  await expect(solo(page).locator('[data-only-you]')).toHaveText('Only your voice is recorded');
   await solo(page).getByRole('button', { name: 'Turn on the system audio permission' }).click();
   await expect.poll(opened).toEqual([PANE]);
   const id = await currentNoteId(page);
@@ -203,7 +203,7 @@ test('Cài đặt › Ghi âm: trạng thái theo quyền, ghi thử 10 giây đ
   await expect(page.locator('#s-mic')).not.toContainText('Source');
   setMode('granted');
   await page.evaluate(() => { window.dispatchEvent(new Event('focus')); });
-  await expect(row.locator('.badge')).toHaveText('On', { timeout: 2000 });
+  await expect(row.locator('.badge')).toHaveText('On');
   await expect(row.locator('button')).toHaveCount(0);
 
   const btn = page.locator('[data-action="mic-test"]');

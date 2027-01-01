@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BASELINE, countWaits, e2eFiles, firstWindows, fixedWaits, lowerBaseline, moreWaits, msLimits } from '../../scripts/e2e-hygiene.mjs';
+import { BASELINE, countWaits, e2eFiles, firstWindows, fixedWaits, lowerBaseline, moreWaits, msLimits, shortDeadlines } from '../../scripts/e2e-hygiene.mjs';
 
 /* Ba lớp lỗi làm spec e2e đỏ dù sản phẩm đúng (#414, #415). Cách quét: scripts/e2e-hygiene.mjs. Quy tắc viết test: docs/phat-trien.md "Test e2e trên CI".
    Chỗ thừa trong LIMITS (test đã sửa, đã xoá) không làm test này đỏ: PR khác sửa spec thì không phải sửa file này. */
@@ -20,8 +20,19 @@ const LIMITS: Allowed[] = [
   { spec: 'recording/live-screen.spec.ts', test: '', max: 2, reason: 'nhãn người nói: luật là 0,3 giây (unit test của voices.ts), 1,5 giây chỉ chặn trường hợp nhãn không đổi; sóng: số khung mỗi giây, máy chậm vẽ ít khung hơn' },
   { spec: 'strip/stop-motion.spec.ts', test: '', max: 1, reason: 'chuyển động dài 1,2 giây; 3 giây chỉ chặn trường hợp cờ is-landing không được gỡ' },
 ];
+/** { timeout } ngắn hơn 5 giây (mặc định của expect) được giữ ngoài @perf. Ba spec trong audit/ do PR rút ngắn e2e đang sửa: bỏ hạn ngắn khi PR đó xong. */
+const DEADLINES: Allowed[] = [
+  { spec: 'audit/app-shell.spec.ts', test: '', max: 1, reason: 'focus vào ô ngay trong cú bấm; hạn 2 giây, PR khác đang sửa file này' },
+  { spec: 'audit/recording.spec.ts', test: '', max: 1, reason: 'không có màn đếm ngược 3 giây: hạn 3 giây là điều test kiểm' },
+  { spec: 'audit/summary-chat.spec.ts', test: '', max: 1, reason: 'toast hiện ngay trong cú bấm; hạn 2 giây, PR khác đang sửa file này' },
+  { spec: 'electron/menubar-popup.spec.ts', test: '', max: 1, reason: 'không phải điều kiện đỏ: test thử xem cửa sổ có mất focus không, hết hạn thì bỏ qua' },
+  { spec: 'electron/mic-silence.spec.ts', test: '', max: 2, reason: 'hạn của tính năng là 3 giây; app báo sau 0,6 giây (ZERO_MS)' },
+  { spec: 'recording/mic-silence.spec.ts', test: '', max: 2, reason: 'hạn của tính năng là 3 giây; app báo sau 0,6 giây (ZERO_MS)' },
+];
 
 const files = e2eFiles();
+/** Chỗ ngoài @perf mà danh sách không cho phép */
+const extra = (found: any[], list: Allowed[]) => { const left = list.map(a => ({ ...a, left: a.max })); return found.filter(x => { if (x.perf) return false; const a = left.find(y => y.spec === x.file && x.test.startsWith(y.test) && y.left > 0); if (a) a.left--; return !a; }).map(x => `tests/e2e/${x.file}:${x.line} ${x.test}`); };
 const limits = (code: string, more: Record<string, string> = {}) => msLimits({ 'a.spec.ts': code, ...more }).filter((x: any) => x.file === 'a.spec.ts').map((x: any) => x.line);
 
 describe('spec e2e: cửa sổ tìm theo URL, không theo thứ tự', () => {
@@ -45,6 +56,11 @@ describe('spec e2e: cửa sổ tìm theo URL, không theo thứ tự', () => {
       '[...BrowserWindow.getAllWindows()].reverse()[0].close();',
       "BrowserWindow['getAllWindows']()[0].close();",
       'const p = run!.app.windows()[0];',
+      'let all; all = BrowserWindow.getAllWindows(); all[0].close();',
+      'const all = () => BrowserWindow.getAllWindows(); all()[0].close();',
+      'function all() { return BrowserWindow.getAllWindows(); } all()[0].close();',
+      'BrowserWindow.getAllWindows().map(w => w.webContents)[0].reload();',
+      'for (const w of BrowserWindow.getAllWindows()) { w.close(); break; }',
       'const ok = w => w.isVisible(); BrowserWindow.getAllWindows().find(ok)!.close();',
     ]) expect(firstWindows(b), b).toHaveLength(1);
   });
@@ -53,6 +69,9 @@ describe('spec e2e: cửa sổ tìm theo URL, không theo thứ tự', () => {
       "BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))!.show();",
       "const own = w => w.webContents.getURL().endsWith('popup.html'); BrowserWindow.getAllWindows().find(own)!.show();",
       "BrowserWindow.getAllWindows().filter(w => w.webContents.getURL().includes('/index.html'))[0].show();",
+      "BrowserWindow.getAllWindows().map(w => w.webContents.getURL())[0];",
+      "for (const w of BrowserWindow.getAllWindows()) { if (w.webContents.getURL().includes('/index.html')) { w.show(); break; } }",
+      "for (const w of BrowserWindow.getAllWindows()) w.close();",
       "run.app.windows().find(p => p.url().endsWith('popup.html'));",
       'BrowserWindow.getAllWindows().map(w => w.id); const n = BrowserWindow.getAllWindows().length; const windows = () => []; windows()[0];',
     ]) expect(firstWindows(ok), ok).toEqual([]);
@@ -61,10 +80,15 @@ describe('spec e2e: cửa sổ tìm theo URL, không theo thứ tự', () => {
 
 describe('spec e2e: ngưỡng mili giây chỉ nằm trong test @perf', () => {
   it('mọi ngưỡng ngoài @perf đều có trong LIMITS kèm lý do', () => {
-    const allowed = LIMITS.map(a => ({ ...a, left: a.max }));
-    const bad = msLimits(files).filter((x: any) => { if (x.perf) return false; const a = allowed.find(y => y.spec === x.file && x.test.startsWith(y.test) && y.left > 0); if (a) a.left--; return !a; });
-    expect(bad.map((x: any) => `tests/e2e/${x.file}:${x.line} ${x.test}`), 'Máy chậm thì đỏ. Gắn { tag: \'@perf\' } và thêm một test đếm việc (tests/e2e/work.ts), hoặc thêm vào LIMITS kèm lý do').toEqual([]);
-    for (const a of LIMITS) expect(a.reason.length, a.test).toBeGreaterThan(40);
+    expect(extra(msLimits(files), LIMITS), 'Máy chậm thì đỏ. Gắn { tag: \'@perf\' } và thêm một test đếm việc (tests/e2e/work.ts), hoặc thêm vào LIMITS kèm lý do').toEqual([]);
+    for (const a of [...LIMITS, ...DEADLINES]) expect(a.reason.length, a.spec).toBeGreaterThan(40);
+  });
+  it('mọi { timeout } ngắn hơn 5 giây ngoài @perf đều có trong DEADLINES kèm lý do', () => {
+    expect(extra(shortDeadlines(files), DEADLINES), 'Ngắn hơn hạn mặc định của expect, máy chậm thì đỏ. Bỏ timeout, hoặc thêm vào DEADLINES kèm lý do').toEqual([]);
+    const at = (body: string, tag = '') => shortDeadlines({ 'a.spec.ts': `test('x', ${tag}async () => { ${body} });` }).filter((x: any) => !x.perf).length;
+    for (const b of ['await expect(x).toBeVisible({ timeout: 300 });', 'await expect(async () => {}).toPass({ timeout: 2_00 });', 'await expect.poll(f, { timeout: 4_999 }).toBe(1);', 'await b.click({ timeout: 2e3 });', 'const SOON = 300; await expect(x).toBeVisible({ timeout: SOON });', 'const timeout = 300; await expect(x).toBeVisible({ timeout });']) expect(at(b), b).toBe(1);
+    for (const ok of ['await expect(x).toBeVisible({ timeout: 5_000 });', 'await expect(x).toBeVisible();', 'await expect.poll(f, { timeout: WAIT }).toBe(1);']) expect(at(ok), ok).toBe(0);
+    expect(at('await expect(x).toBeVisible({ timeout: 300 });', "{ tag: '@perf' }, ")).toBe(0);
   });
   it('bộ quét thấy các test @perf đang có: cách viết của repo không lọt qua nó', () => {
     const perf = new Set(msLimits(files).filter((x: any) => x.perf).map((x: any) => x.file));
@@ -80,6 +104,11 @@ describe('spec e2e: ngưỡng mili giây chỉ nằm trong test @perf', () => {
       'const t0 = Date.now(); await go(); const ms = Date.now() - t0; expect(ms < 300).toBe(true);',
       'const t0 = Date.now(); await go(); const ms = Date.now() - t0; expect(ms).not.toBeGreaterThan(300);',
       'const t0 = Date.now(); await go(); const ms = Date.now() - t0; expect(300).toBeGreaterThan(ms);',
+      'const now = () => performance.now(); const t = now(); await go(); expect(now() - t).toBeLessThan(9);',
+      'const t = Date.now(); await go(); const fast = Date.now() - t < 100; expect(fast).toBe(true);',
+      'const t = Date.now(); await go(); const ms = Date.now() - t; assert(ms < 100);',
+      'const m = await page.evaluate(() => performance.measure("x", "a", "b").duration); expect(m).toBeLessThan(9);',
+      'const m = performance.measure("x", "a"); expect(m.duration).toBeLessThan(9);',
       'const t0 = Date.now(); await go(); if (Date.now() - t0 > 300) throw new Error("chậm");',
       'const ms: number[] = []; for (const k of keys) { const t = performance.now(); await go(k); ms.push(performance.now() - t); } ms.sort(); expect(ms[2]).toBeLessThan(9);',
       'const ms = await page.evaluate(() => { const t = performance.now(); f(); return performance.now() - t; }); expect(ms).toBeLessThan(9);',
@@ -109,9 +138,9 @@ describe('spec e2e: ngưỡng mili giây chỉ nằm trong test @perf', () => {
   });
 });
 
-describe('spec e2e: waitForTimeout chỉ được giảm', () => {
+describe('spec e2e: chờ cố định chỉ được giảm', () => {
   const baseline: Record<string, number> = JSON.parse(readFileSync(BASELINE, 'utf8'));
-  it('không file nào có nhiều waitForTimeout hơn mốc; ít hơn thì vẫn xanh', () => {
+  it('không file nào có nhiều lần chờ cố định hơn mốc; ít hơn thì vẫn xanh', () => {
     expect(Object.keys(baseline).length).toBeGreaterThan(0);
     expect(moreWaits(baseline, countWaits(files)), 'Chờ theo trạng thái (expect.poll, toBeVisible), không chờ một số mili giây cố định').toEqual([]);
   });
@@ -122,6 +151,9 @@ describe('spec e2e: waitForTimeout chỉ được giảm', () => {
   });
   it('đếm mọi cách gọi, không đếm chữ trong comment', () => {
     expect(fixedWaits("await page.waitForTimeout(5);\nawait p['waitForTimeout'](5);\nconst { waitForTimeout } = page;\nawait page\n  .waitForTimeout(1); // waitForTimeout")).toEqual([1, 2, 3, 5]);
+    expect(fixedWaits("await new Promise(r => setTimeout(r, 500));\nawait new Promise<void>(done => { setTimeout(() => done(), 500); });\nconst pause = (ms) => new Promise(r => setTimeout(r, ms));\nawait pause(5);")).toEqual([1, 2, 3, 4]);
+    expect(fixedWaits("import { setTimeout as sleep } from 'node:timers/promises';\nawait sleep(500);")).toEqual([2]);
+    expect(fixedWaits("setTimeout(tick, 5);\nawait new Promise(r => socket.once('close', r));\nawait new Promise(r => requestAnimationFrame(r));")).toEqual([]);
     expect(fixedWaits("// page.waitForTimeout(5)\nawait expect(x).toBeVisible();")).toEqual([]);
   });
 });

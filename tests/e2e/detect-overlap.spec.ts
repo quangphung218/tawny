@@ -36,7 +36,7 @@ async function expectClear(page: Page, control: Locator) {
   const card = (await page.locator('#detect-root .detect-card').boundingBox())!;
   const overlaps = box.x < card.x + card.width && card.x < box.x + box.width && box.y < card.y + card.height && card.y < box.y + box.height;
   expect(overlaps, 'control nằm dưới thẻ Sắp họp').toBe(false);
-  await control.click({ trial: true, timeout: 2_000 });
+  await control.click({ trial: true });
 }
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -53,7 +53,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.locator('#detect-root .detect-card')).toBeVisible();
 
       await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
-      await send.click({ timeout: 2_000 });
+      await send.click();
       await expect(page.locator('#chat-log .bubble-me').last()).toHaveText('Cuộc họp chốt gì?');
     });
   }

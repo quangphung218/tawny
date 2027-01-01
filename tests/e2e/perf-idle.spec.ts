@@ -27,7 +27,7 @@ test('rê chuột vào logo: mascot chớp mắt một lần rồi đứng yên'
   await page.locator('#sidebar .brand').hover();
   const blinks = () => page.evaluate(() => document.getAnimations().filter(a => (a as CSSAnimation).animationName === 'blink').map(a => a.effect?.getTiming().iterations));
   await expect.poll(blinks).toEqual([1, 1]);
-  await expect.poll(blinks, { timeout: 3_000 }).toEqual([]);
+  await expect.poll(blinks).toEqual([]);
 });
 
 test('đang ghi, ở màn khác: mascot nghe ở sidebar vẫn chuyển động; màn đang ghi (#329): cú và sóng không có chuyển động lặp', async ({ page }) => {

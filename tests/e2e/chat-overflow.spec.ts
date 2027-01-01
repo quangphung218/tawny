@@ -121,7 +121,7 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
       expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
       await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
-      await send.click({ timeout: 2_000 });
+      await send.click();
       await expect(page.locator('#chat-log .bubble-me').last()).toHaveText('Cuộc họp chốt gì?');
       await expectNoHorizontalScroll(page);
     });

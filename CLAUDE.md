@@ -29,7 +29,7 @@ Kiểm tra:
 - `npm run typecheck`, `npm run typecheck:electron`, `npm test` (Vitest, jsdom, `tests/unit/`). Chạy tsc qua script npm hoặc `node node_modules/typescript/bin/tsc` (TS 7), không `npx tsc`: `.bin/tsc` có thể là TS 6 của `@typescript/typescript6`
 - `npm run typecheck:strict`: số lỗi `tsc --strict` của renderer chỉ được giảm (mốc `scripts/ts-strict-baseline.json`, CI kiểm). Sửa bớt lỗi thì `-- --update`
 - `npm run lint:sync-io`: số lời gọi fs/child_process đồng bộ trong mỗi file `electron/` chỉ được giảm (mốc `scripts/main-sync-io-baseline.json`, `npm test` kiểm qua `tests/unit/main-sync-io.test.ts`). Bớt lời gọi thì `-- --update`
-- `npm run lint:e2e`: số `waitForTimeout` trong mỗi file `tests/e2e/` chỉ được giảm (mốc `scripts/e2e-waits-baseline.json`). `tests/unit/e2e-timing.test.ts` còn cấm `getAllWindows()[0]` và ngưỡng mili giây ngoài `@perf`; quy tắc ở `docs/phat-trien.md` mục "Test e2e trên CI"
+- `npm run lint:e2e`: số lần chờ cố định (`waitForTimeout`, `setTimeout` trong `Promise`) trong mỗi file `tests/e2e/` chỉ được giảm (mốc `scripts/e2e-waits-baseline.json`). `tests/unit/e2e-timing.test.ts` còn cấm `getAllWindows()[0]` và ngưỡng mili giây, `{ timeout }` dưới 5 giây ngoài `@perf`; quy tắc ở `docs/phat-trien.md` mục "Test e2e trên CI"
 - Chữ "local"/"trên máy" chỉ được có ở khoá trong `tests/unit/fixtures/copy-local-allowed.json` (#222). Thêm khoá có từ đó thì ghi khoá kèm lý do vào file này
 - `npm run test:e2e`: toàn bộ Playwright trong `tests/e2e/` (cả spec Electron), trừ `tests/e2e/qa/`. Tự `npm run build` rồi `vite preview` cổng 4173.
 - `npm run test:e2e -- <đường/dẫn/spec>`: chạy một spec

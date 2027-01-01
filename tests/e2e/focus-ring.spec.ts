@@ -224,7 +224,7 @@ for (const theme of ['light', 'dark'] as const) {
     await tabTo(page, page.locator('#notes-search'));
     const focusColor = await page.evaluate(() => { const d = document.createElement('div'); d.style.color = 'var(--focus)'; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
     // Viền đổi màu có transition: chờ tới màu cuối
-    await expect.poll(async () => (await ringOf(page, '#notes-search')).border, { timeout: 2000 }).toBe(focusColor);
+    await expect.poll(async () => (await ringOf(page, '#notes-search')).border).toBe(focusColor);
     const on = await ringOf(page, '#notes-search');
     expect(on.visible).toBe(true);
     expect(on.border).not.toBe(rest.border);
