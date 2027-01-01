@@ -176,6 +176,8 @@ describe('model sẵn sàng: chạy hàng chờ', () => {
     await vi.advanceTimersByTimeAsync(3500);
     vi.useRealTimers();
     await p;
+    // setList đã chạy hàng chờ trước drainQueue() ở trên (initTranscriptQueue của test trước), nên p xong ngay: chờ lượt đang chép
+    await vi.waitFor(() => expect(n.tsource).toBe('whisper-local'));
     expect(calls).toEqual([EP + '/inference']);
     expect(n.whisperQueue).toBeUndefined();
   });
