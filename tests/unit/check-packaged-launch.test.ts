@@ -3,7 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { checkApp, checkLaunch, descendants, hasRenderer, LICENSE_FILES, licenseProblems, parsePs, PS_WIN, psWinArgs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
+import { checkApp, checkLaunch, descendants, hasRenderer, LICENSE_FILES, licenseProblems, noticesProblems, parsePs, PS_WIN, psWinArgs, summarizeIps } from '../../scripts/check-packaged-launch.mjs';
+import { renderNotices } from '../../scripts/third-party-notices.mjs';
 import { APP_PATH } from '../../scripts/whisper-bundle.mjs';
 
 /* npm run dist:mac: sau khi đóng gói, chạy thử .app; chết sớm hay không mở cửa sổ thì dừng (bản 09/10/2026 crash trace trap lúc khởi động). */
@@ -133,6 +134,14 @@ describe('check-packaged-launch: LICENSE và THIRD_PARTY_NOTICES.md trong bản 
     const p = await checkApp(app, { launch: async () => [] });
     for (const f of LICENSE_FILES) expect(p).toContain(`thiếu ${path.join(res, f)} (extraResources trong electron-builder.yml)`);
     expect(p).toContain(`không có ${path.join(res, 'app.asar')}`);
+  });
+  it('checkApp báo THIRD_PARTY_NOTICES.md cũ phiên bản; đúng bản sinh mới thì đạt', async () => {
+    const { app, res } = make(process.platform, { LICENSE: 'Apache', 'THIRD_PARTY_NOTICES.md': renderNotices() });
+    const stale = expect.stringContaining('khác bản sinh từ package-lock.json');
+    expect(await checkApp(app, { launch: async () => [] })).not.toContainEqual(stale);
+    expect(noticesProblems(app)).toEqual([]);
+    writeFileSync(path.join(res, 'THIRD_PARTY_NOTICES.md'), renderNotices().replace(/^- Version: \d+\.\d+\.\d+$/m, '- Version: 1.0.0'));
+    expect(await checkApp(app, { launch: async () => [] })).toContainEqual(stale);
   });
   it.each(['darwin', 'linux', 'win32'] as const)('%s: đủ hai file thì đạt; thiếu hay rỗng thì báo đúng file', platform => {
     let { app, res } = make(platform, { LICENSE: 'Apache', 'THIRD_PARTY_NOTICES.md': 'x' });

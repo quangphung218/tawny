@@ -35,7 +35,7 @@ Do not commit `resources/`, `release/`, `dist/`, `dist-electron/`, models, or do
 - **Never run `npm run extract:prototype`** on an existing checkout. It overwrites `index.html` and `src/styles/*.css`.
 - **API keys never touch disk in plain text, logs or tests.** Keys live in the OS keychain; Electron specs use a fake keychain and a temporary `TAWNY_USER_DATA` folder.
 - **Do not change the signing and publishing settings** in `electron-builder.yml` (`identity: '-'`, `notarize: false`) in feature PRs.
-- **New dependencies or bundled binaries/models:** run `npm run notices` and commit the updated `THIRD_PARTY_NOTICES.md`. Only permissive licences (MIT, Apache-2.0, BSD, ISC, 0BSD, OFL-1.1) can ship. If a licence is not on this list, `tests/unit/third-party-notices.test.ts` fails.
+- **New dependencies or bundled binaries/models:** run `npm run notices` and commit the updated `THIRD_PARTY_NOTICES.md`. A pull request that only changes npm or Electron versions does not need this: `npm run electron:build` writes the exact versions into the packaged app. Only permissive licences (MIT, Apache-2.0, BSD, ISC, 0BSD, OFL-1.1) can ship. If a licence is not on this list, `tests/unit/third-party-notices.test.ts` fails.
 
 ## Checks
 

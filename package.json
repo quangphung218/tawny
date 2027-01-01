@@ -38,7 +38,7 @@
     "icons:build": "node scripts/build-icons.mjs",
     "electron:dev": "node node_modules/typescript/bin/tsc -p electron && node electron/dev.mjs",
     "whisper:dev": "node scripts/whisper-dev.mjs",
-    "electron:build": "vite build && node node_modules/typescript/bin/tsc -p electron",
+    "electron:build": "npm run notices && vite build && node node_modules/typescript/bin/tsc -p electron",
     "diarize:fetch": "node scripts/fetch-diarize.mjs",
     "diarize:measure": "node node_modules/typescript/bin/tsc -p electron && node scripts/diarize-measure.mjs",
     "voices:measure": "node node_modules/typescript/bin/tsc -p electron && node scripts/voices-measure.mjs",
