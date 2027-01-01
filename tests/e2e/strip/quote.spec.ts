@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
-import { BOOKED, booking, BOOKING, caretEnd, openNote, soundReady, stored } from './meeting';
+import { BOOKED, booking, BOOKING, caretEnd, ID, openNote, soundReady, stored } from './meeting';
 
 /* #394: câu gốc của mỗi quyết định trên trang. Luật tìm câu: tests/unit/quotes.test.ts */
 test.use({ viewport: { width: 1280, height: 820 } });
@@ -71,6 +71,22 @@ test('câu dài: nhiều nhất 160 ký tự quanh phần khớp', async ({ page
   await openNote(page, booking({ transcript: BOOKING.map((l, i) => (i === 12 ? ['me', long, 174.7, 200] : [...l])) })); const said = (await row(page, 1).locator('.quote-said').textContent())!; expect(said.length).toBeLessThanOrEqual(160); expect(said).toMatch(/^….*24 tháng 2.*…$/);
 });
 
+test('từ 6 quyết định: câu gốc dài còn nhiều nhất hai dòng; bấm lần đầu mở hết câu tại chỗ, lần sau mở Lời thoại; 5 quyết định thì hiện hết', async ({ page }) => {
+  // Mỗi quyết định có một câu dài riêng, khác chữ nhau
+  const what = ['thuê kho lạnh ở Bình Dương', 'đổi nhà in sang Minh Khai', 'tuyển hai kế toán mới', 'dời lễ khai trương sang tháng ba', 'mua máy đóng gói của Đức', 'bỏ gói cước quảng cáo truyền hình', 'mở lớp học nấu phở cuối tuần', 'nâng lương tổ giao hàng ban đêm'];
+  const long = (n: number) => booking({ transcript: what.slice(0, n).map((w, i) => ['me', `Sau khi nghe hết ý kiến của các bạn ở cả ba nhóm thì mình chốt ${w}, việc này làm ngay trong quý này, phần chi phí còn lại để buổi sau mình xem tiếp nhé.`, 10 + i * 40, 30 + i * 40]), enhanced: enh({ decisions: what.slice(0, n).map(w => w[0]!.toUpperCase() + w.slice(1)), times: { decisions: what.slice(0, n).map((_, i) => 10 + i * 40) } }) });
+  const lines = () => page.locator('.decided .quote-text').evaluateAll(l => l.map(e => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))));
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 820 }); await openNote(page, long(8)); await expect(page.locator('.decided .quote-text')).toHaveCount(8);
+    for (const n of await lines()) expect(n, `${width} px`).toBeLessThanOrEqual(2);
+    const said = row(page, 2).locator('.quote-text'); await said.click(); await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'notes'); expect((await lines())[2]).toBeGreaterThan(2); expect(await said.evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+    await said.click(); await expect(page.locator('.editor-grid')).toHaveAttribute('data-pane', 'side');
+  }
+  await page.setViewportSize({ width: 360, height: 820 }); await openNote(page, long(5)); expect(Math.min(...await lines())).toBeGreaterThan(2);
+  // Trong thùng rác câu không bấm được nên phải hiện hết
+  await openNote(page, long(8)); await page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)!); s.trash = s.notes.map((n: any) => ({ ...n, deletedAt: Date.now() })); s.notes = []; localStorage.setItem(k, JSON.stringify(s)); }, 'tawny-v1');
+  await page.goto('/#/trash/' + ID); await page.reload(); await page.locator('[data-action="note-tab"][data-value="enhanced"]').click(); await expect(page.locator('.decided p.quote-text')).toHaveCount(8); expect(Math.min(...await lines())).toBeGreaterThan(2);
+});
 test('không màn nào nói con số đúng: không dấu tích, không phần trăm trong phần quyết định', async ({ page }) => {
   await openNote(page, booking()); const box = page.locator('.enh-decided'); expect(await box.locator('use[href="#i-check"], .icon-check').count()).toBe(0); expect(await box.innerText()).not.toMatch(/%|chắc chắn|chính xác|✓|✔/i);
 });

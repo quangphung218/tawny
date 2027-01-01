@@ -46,8 +46,8 @@ button.quote-text { cursor: pointer; }
 @media (hover: hover) { button.quote-text:hover .quote-said { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; } }
 .quote-link { min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 700 15px/24px var(--font-body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .quote.is-none { flex-wrap: wrap; gap: 0 14px; background: none; color: var(--ink-2); font-size: 16px; line-height: 28px; }
-/* Từ 6 quyết định: câu gốc hai dòng, bấm thì mở hết */
-.decided[data-size="s"] .quote:not(.is-full) > .quote-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* Từ 6 quyết định: câu gốc hai dòng, bấm thì mở hết. Trong thùng rác câu không bấm được nên hiện hết */
+.decided[data-size="s"] .quote:not(.is-full) > .quote-body > button.quote-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .decided[data-size="s"] .quote-play { width: 36px; height: 36px; }
 .decided[data-size="s"] :is(.quote-text, .quote-text strong) { font-size: 15px; line-height: 22px; }
 .quote-body { min-width: 0; }
