@@ -1064,6 +1064,8 @@ Từ lúc bấm dừng tới lúc file đã lưu, ghi chú ở trạng thái đa
 - Nếu người dùng thoát, hộp hỏi nói app đang lưu bản ghi. Nút Khởi động lại để cập nhật và nút khôi phục bản sao lưu cũng báo chờ.
 - Nếu ghi chú bị xoá, bản ghi vào ghi chú đó trong thùng rác và hộp Xem lại không mở.
 
+File nhập cũng không thay bản ghi mà chưa hỏi. Nếu ghi chú có thêm bản ghi trong lúc app đọc file, file nhập vào ghi chú riêng và app báo.
+
 Bản ghi không thay file khác mà chưa hỏi. Nếu file nhập xong trong lúc đếm ngược, app hỏi trước khi ghi. Nếu lúc lưu ghi chú đã có file khác, bản ghi vào một ghi chú mới cùng tên.
 
 Nếu giờ hệ thống lùi ngay trước lúc tạm dừng hay dừng, mẩu cuối có giờ ở tương lai. Lúc đó worklet giữ cả hàng chờ. Giới hạn: nếu giờ lùi ít hơn tuổi của mẩu cuối thì worklet không nhận ra.

@@ -660,7 +660,8 @@ export function recStop(reason: StopReason, opts: { silentReview?: boolean; disc
     const done = () => saveStopped().finally(() => { savingDone(); if (media.stopping === stopping) media.stopping = null; settle(); });
     // Recorder đã tự dừng (micro bị rút, lỗi encoder) thì không còn sự kiện stop: lưu ngay các chunk đã có
     const end = () => { if (recorder.state === 'inactive') { recorder.onstop = null; done(); } else { recorder.onstop = done; recorder.stop(); } };
-    // Vẽ ngay: giao diện thôi báo đang ghi trong lúc chờ
-    if (drained) { void drained.then(end); render(); } else end();
+    if (drained) void drained.then(end); else end();
+    // Vẽ ngay: giao diện báo đang lưu, không đợi file lưu xong
+    render();
   } else { stopSysAudio(media.sys); media.sys = null; if (mode === 'real') guardsOff(); else guardsPause(); finish(); }
 }

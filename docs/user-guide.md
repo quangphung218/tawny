@@ -262,7 +262,7 @@ To control the recording:
 - **Only your voice is recorded** (*Chỉ ghi giọng bạn*) shows when Tawny cannot record the other people. If **Turn on** (*Bật*) shows, click it. Tawny changes the source, and opens the permission if necessary. The change applies to the next recording.
 - If system audio stops during a recording, Tawny continues to record your microphone.
 - If you close the window (red button or ⌘W), the app only hides it. The recording continues. To show the window again, use the Dock or the menu bar.
-- ⌘Q quits the app. During a recording, the app asks first.
+- ⌘Q quits the app. During a recording, or while the app saves one, the app asks first.
 
 ### Use the menu bar icon
 

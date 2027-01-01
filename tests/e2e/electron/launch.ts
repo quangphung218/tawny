@@ -136,6 +136,14 @@ export interface LaunchOpts {
 /** Hôm nay theo giờ máy, lúc hh:mm: dữ liệu mẫu tạo theo ngày thật lúc mở app nên chỉ đổi giờ, giữ ngày */
 export function todayAt(hh: number, mm: number): Date { const d = new Date(); d.setHours(hh, mm, 0, 0); return d; }
 
+/** Worklet so giờ của lệnh ghi (trang gửi) với giờ của từng mẩu âm thanh (electron/pcm-relay, tiến trình khác, luôn là giờ thật). Spec đặt giờ của trang thì
+    hai giờ lệch nhau: chạy trước giờ đã đặt, mọi tiếng của người khác bị coi là thu trước lúc ghi và bị bỏ. Lệnh gửi worklet vì vậy luôn mang giờ thật.
+    Chạy trước clock.setFixedTime, clock.install: lúc này Date còn là của trình duyệt. */
+function realSoundClock() {
+  const real = Date; const post = MessagePort.prototype.postMessage as (this: MessagePort, ...a: any[]) => void;
+  MessagePort.prototype.postMessage = function (this: MessagePort, m: any, ...rest: any[]) { post.call(this, m && typeof m.do === 'string' && typeof m.at === 'number' ? { ...m, at: real.now() } : m, ...rest); } as typeof MessagePort.prototype.postMessage;
+}
+
 /** Mở app với thư mục dữ liệu riêng, bỏ qua onboarding. Dùng Keychain giả của Chromium để không đụng Keychain thật.
     Mặc định không chạy whisper-server (TAWNY_WHISPER_BIN=off), kể cả khi máy đã có resources/whisper từ fetch-whisper.sh. Với llama-server cũng vậy (TAWNY_LLAMA_BIN=off).
     Mặc định không chạy tawny-helper thật (TAWNY_HELPER=off): helper thật chạm tới quyền thu âm thanh, lịch, Lời nhắc của máy đang chạy test (#284).
@@ -156,6 +164,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
     if (!keep) s.settings.recording = { ...(s.settings.recording || {}), source: 'mic' };
     localStorage.setItem(k as string, JSON.stringify(s));
   }, [STORE_KEY, !!opts.defaultSource] as const);
+  await app.context().addInitScript(realSoundClock);
   if (opts.now) await app.context().clock.setFixedTime(opts.now);
   await page.reload();
   // Màn chào vừa hiện thì đã tự tải model (#321, chỉ khi có whisper-server mà chưa có model): huỷ, spec bắt đầu từ lúc chưa tải gì
