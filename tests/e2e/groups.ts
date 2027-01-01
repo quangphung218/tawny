@@ -24,7 +24,7 @@ export const MACOS: MacOnly[] = [
   { spec: 'electron/diarize-native.spec.ts', reason: 'needs the macOS diarization binary and model (npm run diarize:fetch); skips itself on CI' },
   { spec: 'electron/import-stream.spec.ts', reason: 'decodes the file in tawny-helper (AVFoundation); decode is available on macOS only' },
   { spec: 'electron/import-stream-real.spec.ts', reason: 'needs the real tawny-helper (node scripts/build-native.mjs); skips itself on CI' },
-  { spec: 'electron/inbox.spec.ts', tests: ['tắt sẵn; bật ở Cài đặt', 'tắt: file mới ở nguyên'], reason: 'the iCloud Drive folder exists on macOS only' },
+  { spec: 'electron/inbox.spec.ts', reason: 'the first test picks the folder next to the iCloud Drive button, which exists on macOS only; the other tests use that folder' },
   { spec: 'electron/locale.spec.ts', tests: ['chọn Tiếng Việt ở Cài đặt'], reason: 'checks the menu bar icon, which exists on macOS only' },
   { spec: 'electron/lost-sound.spec.ts', reason: 'suspends the Chromium audio process; checked against Core Audio timing' },
   { spec: 'electron/meeting-detect.spec.ts', reason: DETECT },

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { CHECK_EVERY_MS, createUpdateController, errorKind, FIRST_CHECK_MS, isNewer, releaseUrl, UpdateError, updateMode, type DownloadReport, type UpdateDeps, type UpdateMode, type UpdateState } from '../../electron/update-policy';
 

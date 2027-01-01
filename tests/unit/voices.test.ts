@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { HOLD_MS, louder, SWITCH_MS, Voices } from '../../src/detect/voices';
 

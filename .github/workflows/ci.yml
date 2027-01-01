@@ -99,8 +99,6 @@ jobs:
       - run: npm run typecheck:strict
       - run: npm run typecheck:electron
       - run: npm test
-        env:
-          VITEST_MAX_WORKERS: 2
 
   # Three shards of whole spec files, balanced by the seconds measured on CI (tests/e2e/durations.json, tests/e2e/groups.ts).
   # The ruleset of main requires the three check names: keep them when you change this job.

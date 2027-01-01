@@ -66,11 +66,17 @@ export async function relaunchApp(userData: string, env: Record<string, string> 
   return { app, page };
 }
 
-/** Tắt ngang như Force Quit, hết pin: SIGKILL tiến trình chính, chờ nó thoát. userData còn nguyên để relaunchApp mở lại */
+/** Tắt ngang như Force Quit, hết pin: SIGKILL tiến trình chính, chờ nó thoát. userData còn nguyên để relaunchApp mở lại.
+    Sự kiện close của Playwright chờ cả stdout, stderr của app đóng: các tiến trình con của Chromium đã thoát, không còn ghi vào userData.
+    Trên Linux, server do app mở (whisper-server, llama-server) giữ bản sao của hai ống đó và chạy tiếp sau SIGKILL (left-servers.spec.ts), nên
+    chỉ chờ close tối đa 3 giây. */
 export async function killApp(app: ElectronApplication) {
-  const closed = app.waitForEvent('close');
-  process.kill(app.process().pid!, 'SIGKILL');
-  await closed;
+  const proc = app.process();
+  const exited = new Promise<void>(res => { proc.once('exit', () => res()); });
+  const closed = new Promise<void>(res => { app.once('close', () => res()); });
+  process.kill(proc.pid!, 'SIGKILL');
+  await exited;
+  await Promise.race([closed, new Promise(res => setTimeout(res, 3000))]);
 }
 
 /** true khi dir nằm trong thư mục tạm của máy (so đường dẫn thật: /var → /private/var trên macOS) */

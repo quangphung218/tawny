@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { IDLE_MS, onDemand } from '../../electron/whisper-demand';
 
