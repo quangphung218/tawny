@@ -121,7 +121,6 @@ const vi: AreaShape<'ai'> = {
   'cmp.title': 'So sánh hai bản tóm tắt',
   'proc.saved': 'Đã lưu bản ghi.',
   // Tóm tắt nhanh, không dùng AI (#66)
-  'local.label': 'Tóm tắt nhanh, chưa dùng AI. Các câu được chọn từ ghi chú và lời thoại của bạn.',
   'local.redo': 'Tóm tắt lại bằng AI',
   'local.use': 'Tóm tắt nhanh',
   'local.done': 'Đã có bản tóm tắt nhanh, gom được {count} việc cần làm. Chưa dùng AI.',

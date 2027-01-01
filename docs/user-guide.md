@@ -60,7 +60,7 @@ Test the microphone on the pre-recording check screen. Choose an AI model in AI 
 
 The Home screen opens with a few sample notes. The "Viewing … sample notes" banner has **Delete sample data** (*Xoá dữ liệu mẫu*). This button never removes the notes that you create.
 
-If you do not have an AI model, Tawny makes a **quick summary** on your computer after each recording. The quick summary has key sentences, decisions, and action items from the transcript. Its label is "Quick on-device summary, no AI used". To get a better summary, choose an AI model (see [Choose and connect an AI model](#choose-and-connect-an-ai-model)). Then click **Summarize again with AI**.
+If you do not have an AI model, Tawny makes a **quick summary** on your computer after each recording. The quick summary has key sentences, action items, and sentences that can be decisions. They come from the transcript. The note then says "No AI wrote these minutes". To get a better summary, choose an AI model (see [Choose and connect an AI model](#choose-and-connect-an-ai-model)). Then click **Summarize again with AI**.
 
 ## Allow access to the microphone, system audio, and calendar
 
@@ -557,25 +557,25 @@ When you click **Stop recording**, the wave of the recording screen moves up and
 
 - **Bars**: a high bar means that people said more at that point. The row of dots is silence.
 - **Color areas** below the wave show who spoke most in that part. **Discussion** shows a part where two or more people took turns.
-- **Flags with a number** are decisions. The minutes use the same numbers.
+- **Flags with a number** are decisions. A flag is at the original sentence of its decision. The minutes use the same numbers. A decision without an original sentence has no flag.
 - **Stars** are the moments that you marked. **Small pictures** are the screenshots from the meeting.
 
 To use the strip:
 
-1. Click the strip, a flag, a star, or a picture. The recording plays from that point, and the transcript moves to that sentence.
+1. Click the strip, a flag, a star, or a picture. The recording plays from that point.
 2. To play or pause, click the round button at the start of the strip.
 3. To see who spoke and what they said, point at the strip.
 4. To see only one person, click their name. To see everyone again, click the name again.
 
 When you scroll down, the strip becomes a thin bar at the top of the window. You can play and move in the recording from this bar.
 
-If the note has no recording, the strip has no play button. A click then moves the transcript to the sentence. A text file without timestamps shows only the row of dots.
+If the note has no recording, the strip has no play button. A click then opens the **Transcript** tab at that sentence. A text file without timestamps shows only the row of dots.
 
 ## Use the transcript
 
-![A note with the transcript on the right, one line per speaker](media/en-transcript.png)
+![The Transcript tab, one line per speaker](media/en-transcript.png)
 
-Open a note. The **Transcript** panel is on the right. In a narrow window, click the **Transcript** tab next to the **Minutes** tab.
+Open a note, then click the **Transcript** tab next to the **Minutes** tab. The original sentence of a decision shows the number of that decision.
 
 - Each segment shows the speaker and a timestamp. To play from a point, click its timestamp. Use the arrow keys to move between segments. Press Enter to play.
 - The line above the transcript tells how Tawny made it. After whisper.cpp transcribes a recording, the line says "Transcribed".
@@ -623,14 +623,13 @@ Tawny can recognize the voices of people that you named and suggest their names 
 
 ![The Summary tab: overview, key points, decisions, action items and open questions](media/en-summary.png)
 
-In a note, click **Summarise meeting** or press ⌘ Enter. The note must have typed notes or a transcript, and no recording in progress. The **Minutes** tab shows decisions, action items, the summary, key points, and open questions. If the meeting has no decisions, the summary is first.
+In a note, click **Summarise meeting** or press ⌘ Enter. The note must have typed notes or a transcript, and no recording in progress. The **Minutes** tab shows decisions, action items, the summary, key points, and open questions. If the meeting has no decisions, the summary is first. The action items are in groups, one group for each person.
 
 While the model writes, the note shows **Writing the minutes…** and **Cancel**. You can continue to type notes. If the model cannot finish, click **Try again**. To get the main sentences from the transcript, click **Quick summary**.
 
 - To edit text, click it. To hear a point or see the original transcript, click the timestamp next to it.
-- To hear the moment of a decision, click its number. A number with an outline has no timestamp.
 - To remove a decision, delete all its text. To get it back, click **Undo** in the message.
-- To change the owner of a task, click the name below the task. You can also select **Not assigned**.
+- To play, reassign or delete a task, point to it and click **⋯** after the due date. To remove the owner, select **Not assigned**.
 - To change the due date, click the date next to the name. To remove it, delete the text.
 - The sample data includes a summary marked "Sample result, not from a real model". To get a summary from your model, summarise again.
 - Each run makes a new version. To see the versions, click ⋯ › **Summary versions**. The menus have these options:
@@ -640,6 +639,16 @@ While the model writes, the note shows **Writing the minutes…** and **Cancel**
   - **Try another model**: one model, or two models in parallel to compare.
 
   The current version stays until you choose a different one.
+
+**Original sentence of a decision:** Next to each decision, Tawny shows the sentence that it found in the transcript, with the speaker and the time.
+
+- To hear the sentence, click the play button or the number of the decision.
+- To see the sentence in the transcript, click the sentence.
+- If Tawny is not sure, it shows **Original sentence not found**. To look for it yourself, click **Search the transcript**.
+- A number on a yellow background is not in the original sentence. The transcript or the AI can be wrong. Listen to the sentence, then click **Edit** or **It’s correct**.
+- When you edit a decision, the original sentence does not change.
+
+**Minutes without AI:** If you did not choose an AI model, the **Minutes** tab shows sentences that can be decisions. Tawny copies them from the transcript or your notes. To get real minutes, click **Choose an AI**.
 
 The **My notes** tab has the text that you typed. Click ⋯ › **Analysis** to see segments, words, speaking pace, who spoke most, and keywords. Tawny calculates these on your computer. If some meetings are not summarised yet, Action items shows **Summarise N pending meetings**.
 
@@ -700,7 +709,7 @@ If macOS blocks access, allow Tawny in **System Settings › Privacy & Security 
 
 ## Ask about a meeting
 
-In a note, click **Ask about the meeting** or press C. Select a suggested question, or type your own question. Answers come from the notes and transcript of that meeting. Answers use the summary model. To go back to the transcript, close the panel with X.
+In a note, click **Ask about the meeting** or press C. The panel opens in the **Transcript** tab. Select a suggested question, or type your own question. Answers come from the notes and transcript of that meeting. Answers use the summary model. To go back to the transcript, close the panel with X.
 
 To ask about many meetings, press ⌘K and type a question. Select **Ask Tawny: …** (*Hỏi Tawny*):
 
@@ -879,7 +888,7 @@ Each task in the summary shows the person who must do it. The AI can give a task
 **Choose what to send:**
 
 1. Click **Send minutes** › **Choose the parts…**. A panel with switches opens next to the note.
-2. Turn on the parts to send: summary, transcript, My notes, images, recording, and folder and tags. The bright area changes immediately. Tawny does not keep these choices for the next time.
+2. Turn on the parts to send: summary, original sentences of decisions, transcript, My notes, images, recording, and folder and tags. The original sentences are always off at first. The bright area changes immediately. Tawny does not keep these choices for the next time.
 3. To replace the names of speakers, attendees, and task owners with "Person 1", "Person 2", turn on **Hide names**. Tawny replaces these names in the title, the summary, the notes, and the transcript. Tawny leaves out tags and image captions. In the text, a one-word name is replaced only when it starts with a capital letter. In the title and folder name, a one-word name is also replaced when it is written exactly as you typed it. Tawny also replaces a full name that is written as one word in a link, an email address, or an account name. For example, "carlosvega". Names of other people, nicknames, and misspelled names can remain. Short account names such as "cvega" can also remain, and so can account names with more letters after the name, such as "trandungit". Read the file before you send it.
 4. Click **Save page** or **Save PDF**.
 

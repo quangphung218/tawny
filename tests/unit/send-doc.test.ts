@@ -17,7 +17,7 @@ import { onClick } from '../../src/events/click';
 import { restoreBlocked } from '../../src/screens/restore';
 
 /* Biên bản gửi tới Slack, Notion (#155) phía renderer: nội dung, câu lỗi, nút trong bảng */
-const o = (x: Partial<ShareOptions> = {}): ShareOptions => ({ summary: true, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false, ...x });
+const o = (x: Partial<ShareOptions> = {}): ShareOptions => ({ summary: true, quotes: false, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false, ...x });
 const note = (over = {}): any => ({
   id: 'n-1', title: 'Họp với Chị Hà', date: '2026-10-12', start: '09:30', end: '10:15', attendees: ['me', 'Lan Phạm'], folder: '', tags: ['kế hoạch'], raw: 'Ghi tay\n![ảnh của Hà](media:m-1)', speakers: { spk2: 'Chị Hà' },
   transcript: [['me', 'Bắt đầu nhé', 1.5], ['spk2', 'Lan Phạm gửi nhé', 65]],

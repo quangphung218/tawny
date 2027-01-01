@@ -16,7 +16,7 @@ import { closeModal } from '../../src/overlays/modal';
 import { render } from '../../src/router';
 
 /* Trang chia sẻ (#158): nội dung, CSP, chữ độc, ẩn tên, cỡ file; hộp chọn và mặc định của nó */
-const ALL: ShareOptions = { summary: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
+const ALL: ShareOptions = { summary: true, quotes: true, transcript: true, notes: true, images: true, audio: true, filed: true, redact: false };
 const note = (over: Record<string, unknown> = {}): any => ({
   id: 'n-share', title: 'Họp với Chị Hà', date: '2026-10-12', start: '09:30', attendees: ['me', 'minh', 'Lan Phạm'], folder: '', tags: ['kế hoạch'], raw: 'Ghi tay\n![bảng](media:m-1)',
   speakers: { spk2: 'Chị Hà' }, transcript: [['me', 'Bắt đầu nhé', 1.5], ['spk2', 'Ok anh', 65]],
@@ -209,10 +209,11 @@ describe('cỡ file', () => {
 /* #350: vùng sáng (shareParts) và file (sharePage) nói cùng một điều ở mọi tổ hợp công tắc */
 describe('vùng sáng khớp với file', () => {
   // Trang theo ngôn ngữ biên bản: chưa có bản tóm tắt thì đoán từ lời thoại, nên nhãn có thể là tiếng Việt
-  const MARK: Record<string, string | RegExp> = { people: 'Lan Phạm', folder: /Folder: |Thư mục: /, tags: 'kế hoạch', summary: 'Chốt phạm vi', notes: 'Ghi tay', pics: 'alt="bảng"', shots: /(Screenshot|Ảnh chụp) 00:12/, audio: '<audio', transcript: 'id="lines"' };
-  it.each([['đủ dữ liệu', {}], ['không người dự, nhãn, ảnh chụp', { attendees: [], tags: [], shots: [] }], ['không ghi chú tay, lời thoại', { raw: '', transcript: [] }], ['chưa tóm tắt', { enhanced: null }]] as const)('%s', (_what, over) => {
-    const keys = ['summary', 'transcript', 'notes', 'images', 'audio', 'filed'] as const; const n = note({ folder: state.folders[0]!.id, ...over });
-    for (let bits = 0; bits < 64; bits++) {
+  const MARK: Record<string, string | RegExp> = { people: 'Lan Phạm', folder: /Folder: |Thư mục: /, tags: 'kế hoạch', summary: 'Chốt phạm vi', quotes: 'class="said"', notes: 'Ghi tay', pics: 'alt="bảng"', shots: /(Screenshot|Ảnh chụp) 00:12/, audio: '<audio', transcript: 'id="lines"' };
+  it.each([['đủ dữ liệu', {}], ['không người dự, nhãn, ảnh chụp', { attendees: [], tags: [], shots: [] }], ['không ghi chú tay, lời thoại', { raw: '', transcript: [] }], ['chưa tóm tắt', { enhanced: null }], ['quyết định có câu gốc', { transcript: [['me', 'Mình chốt phát hành bản mới vào thứ Sáu.', 1.5], ['spk2', 'Ok anh', 65]], enhanced: { ...note().enhanced, decisions: ['Phát hành bản mới vào thứ Sáu'] } }]] as const)('%s', (_what, over) => {
+    const keys = ['summary', 'transcript', 'notes', 'images', 'audio', 'filed', 'quotes'] as const; const n = note({ folder: state.folders[0]!.id, ...over });
+    expect(shareParts(n, ALL).includes('quotes')).toBe(_what === 'quyết định có câu gốc');
+    for (let bits = 0; bits < 128; bits++) {
       const o = { ...ALL, ...Object.fromEntries(keys.map((k, i) => [k, !!(bits & (1 << i))])) } as ShareOptions;
       const html = sharePage(n, o, ASSETS).filter(p => typeof p === 'string').join(''); const parts = shareParts(n, o);
       for (const [part, mark] of Object.entries(MARK)) expect(parts.includes(part as never), `${part} ${JSON.stringify(o)}`).toBe(new RegExp(mark).test(html.split('</style>')[1]));
@@ -241,9 +242,9 @@ describe('Gửi biên bản (#350)', () => {
   afterEach(() => { if (panel()) key(panel()!, 'Escape'); ui.noteTab = 'mine'; ui.chatOpen = false; ui.viewVer = {}; });
 
   it('mặc định ít lộ nhất: chỉ bản tóm tắt bật; mở lại thì về mặc định', async () => {
-    await open(); const now = () => Object.fromEntries(['summary', 'transcript', 'notes', 'images', 'audio', 'filed', 'redact'].map(k => [k, box(k).checked]));
-    const first = { summary: true, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false };
-    expect(now()).toEqual(first); expect(document.querySelectorAll('#send-panel input:disabled').length).toBe(0); expect(document.querySelector('#modal-root')!.innerHTML).toBe('');
+    await open(); const now = () => Object.fromEntries(['summary', 'quotes', 'transcript', 'notes', 'images', 'audio', 'filed', 'redact'].map(k => [k, box(k).checked]));
+    const first = { summary: true, quotes: false, transcript: false, notes: false, images: false, audio: false, filed: false, redact: false };
+    expect(now()).toEqual(first); expect([...document.querySelectorAll<HTMLInputElement>('#send-panel input:disabled')].map(i => i.name)).toEqual(['quotes']); expect(document.querySelector('#modal-root')!.innerHTML).toBe('');
     toggle('transcript'); toggle('notes'); key(panel()!, 'Escape'); expect(panel()).toBeNull();
     await openParts('n-share'); expect(now()).toEqual(first);
   });

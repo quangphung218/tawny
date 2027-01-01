@@ -205,38 +205,19 @@ test.describe('lưới 28 px trong Ghi chú của tôi', () => {
   }
 });
 
-test.describe('lưới 28 px trong Bản tóm tắt', () => {
-  for (const p of ['ruled', 'grid'] as const) test(`${p}: dòng đầu của mỗi đoạn, ý và việc nằm trên dấu giấy`, async ({ page }) => {
-    // Cửa sổ cao: cả bản tóm tắt mẫu nằm trong màn hình, đo được mọi khối (tiêu đề mục, đoạn, ý, việc cần làm).
-    // Cửa sổ rộng: cột chữ dừng ở 64ch, nên lề phải chỉ có giấy (không có mốc giờ 00:06 của từng ý)
-    await page.setViewportSize({ width: 1920, height: 1600 });
-    await open(page, '#/note/' + NOTE, paperPrep(p));
-    await page.locator('[data-value="enhanced"]:visible').click();
-    const enh = page.locator('.enhanced');
-    await expect(enh).toBeVisible();
-    // Đường chân chữ dòng đầu: chèn một ô 0 px cao vào đầu mỗi chữ (đáy của nó là đường chân chữ)
-    // Quyết định là chữ lớn trên nền giấy trơn (#351), không theo dòng kẻ
-    const ys = await page.evaluate(() => [...document.querySelectorAll('.enhanced [data-enh]:not([data-enh="decisions"])')].map(el => {
-      const m = document.createElement('span'); m.style.cssText = 'display:inline-block;width:0;height:0'; el.prepend(m);
-      const y = m.getBoundingClientRect().bottom; m.remove(); return y;
-    }).filter(y => y < innerHeight - 10));
-    expect(ys.length).toBeGreaterThan(5);
-    const eb = (await enh.boundingBox())!;
-    // #351: chữ đi hết bề rộng tờ, nên ẩn nội dung rồi mới đo giấy
-    await page.addStyleTag({ content: '.enhanced > * { visibility: hidden !important; }' });
-    const marks = await markRows(page, '.enhanced', eb.width - 33, eb.width - 3);
-    const o = offsets(ys, marks);
-    test.info().annotations.push({ type: 'offsets', description: `${p} summary: ${o.map(x => x.toFixed(1)).join(', ')}` });
-    for (const d of o) { expect(d, `lệch ${o.join(', ')}`).toBeGreaterThanOrEqual(-1); expect(d).toBeLessThanOrEqual(4.1); }
-  });
+// #394: Biên bản là các hàng ngăn bằng nét, nền trơn. Kiểu giấy chỉ còn ở Ghi chú của tôi
+for (const p of ['ruled', 'grid'] as const) test(`Biên bản không có dòng kẻ hay chấm (${p})`, async ({ page }) => {
+  await open(page, '#/note/' + NOTE, paperPrep(p)); await page.locator('[data-value="enhanced"]:visible').click(); await expect(page.locator('.enhanced')).toBeVisible();
+  expect(await page.locator('.enhanced').evaluate(el => [el, ...el.children].map(e => getComputedStyle(e).backgroundImage).filter(b => b !== 'none'))).toEqual([]);
 });
 
 test.describe('dòng báo trong Bản tóm tắt (.enh-local)', () => {
+  // Dòng báo ở đây là "lời thoại đã sửa" (#394 đổi dòng "chưa dùng AI" thành cả màn riêng).
   // #217 review: padding trên dưới 0 làm chữ và nút sát viền 1 px. Giữ khoảng ≥ 6 px và chiều cao bội số 28 px (lưới không lệch)
   for (const [w, h] of [[1280, 820], [360, 640]] as const) for (const p of ['dotted', 'ruled'] as const) {
     test(`${w}×${h} ${p}: con đầu cách viền ≥ 6 px, khung cao bội số 28 px`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
-      await open(page, '#/note/' + NOTE, paperPrep(p) + `const n = s.notes.find(n => n.id === ${JSON.stringify(NOTE)}); n.enhanced.by = { provider: 'local' };`);
+      await open(page, '#/note/' + NOTE, paperPrep(p) + `const n = s.notes.find(n => n.id === ${JSON.stringify(NOTE)}); n.vActive = 'v1'; n.versions = [{ id: 'v1', at: 1, provider: 'ollama', model: 'q', seconds: 1, edited: false, data: null }]; n.tStale = { v: 'v1', lines: 9 };`);
       await page.locator('[data-value="enhanced"]:visible').click();
       const box = page.locator('.enhanced > .enh-local').first();
       await expect(box).toBeVisible();

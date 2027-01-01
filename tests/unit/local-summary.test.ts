@@ -257,8 +257,8 @@ describe('enhance() khi chưa chọn model (#65, #66)', () => {
     expect(toasts().join(' ')).toContain('Quick summary ready');
     // Nhãn ở khung Bản tóm tắt
     history.replaceState(null, '', `#/note/${n.id}`); ui.noteTab = 'enhanced'; render();
-    expect(document.querySelector('.enh-local')!.textContent).toContain('Quick summary, no AI used');
-    expect(document.querySelector('.enh-local [data-action="sum-ai"]')!.textContent).toContain('Summarize again with AI');
+    expect(document.querySelector('.enh-noai')!.textContent).toContain('No AI wrote these minutes');
+    expect(document.querySelector('.enh-noai [data-action="sum-ai"]')!.textContent).toBe('Choose an AI');
   });
 
   it('tự tóm tắt khi đã có bản nhanh: thêm bản nhanh mới', () => {

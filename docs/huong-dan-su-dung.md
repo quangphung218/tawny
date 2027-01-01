@@ -56,7 +56,7 @@ Thử micro ở màn Kiểm tra trước khi ghi. Chọn model AI ở Model AI, 
 
 Sau đó app mở Trang chủ với vài ghi chú mẫu để bạn xem thử. Dải "Đang xem … ghi chú mẫu" ở đầu trang có nút **Xoá dữ liệu mẫu**. Ghi chú bạn tự tạo không bị xoá.
 
-Nếu chưa chọn model AI, Tawny tự làm **tóm tắt nhanh** trên máy sau khi ghi xong. Tóm tắt nhanh chọn câu chính, quyết định và việc cần làm từ lời thoại. Bản này có nhãn "Tóm tắt nhanh trên máy, chưa dùng AI". Để tóm tắt tốt hơn, chọn model AI ([Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)). Sau đó bấm **Tóm tắt lại bằng AI**.
+Nếu chưa chọn model AI, Tawny tự làm **tóm tắt nhanh** trên máy sau khi ghi xong. Tóm tắt nhanh chép câu chính, việc cần làm và các câu có thể là quyết định từ lời thoại. Bản này ghi "Chưa có AI viết biên bản". Để tóm tắt tốt hơn, chọn model AI ([Chọn và kết nối model AI](#chọn-và-kết-nối-model-ai)). Sau đó bấm **Tóm tắt lại bằng AI**.
 
 ## Cấp quyền micro và âm thanh của máy
 
@@ -594,25 +594,25 @@ Khi bạn bấm **Dừng ghi**, sóng của màn đang ghi dời lên và thành
 
 - **Cột** càng cao thì đoạn đó nói càng nhiều. Hàng chấm là lúc im lặng.
 - **Vùng màu** dưới sóng cho biết ai nói lâu nhất ở đoạn đó. Vùng **Trao đổi** là lúc nhiều người nói xen nhau.
-- **Lá cờ có số** là một quyết định. Số trên cờ giống số trong biên bản.
+- **Lá cờ có số** là một quyết định. Cờ nằm ở câu gốc của quyết định đó. Số trên cờ giống số trong biên bản. Quyết định chưa tìm thấy câu gốc thì không có cờ.
 - **Ngôi sao** là chỗ bạn đã đánh dấu. **Ảnh nhỏ** là ảnh chụp màn hình trong lúc họp.
 
 Để dùng dải:
 
-1. Bấm vào dải, lá cờ, ngôi sao hay ảnh để nghe từ chỗ đó. Lời thoại cuộn tới câu đang nói.
+1. Bấm vào dải, lá cờ, ngôi sao hay ảnh để nghe từ chỗ đó.
 2. Bấm nút tròn ở đầu dải để phát hoặc tạm dừng.
 3. Trỏ chuột vào dải để xem ai nói câu gì lúc đó.
 4. Bấm tên một người để chỉ xem các đoạn của người đó. Bấm lại để xem đủ mọi người.
 
 Khi bạn cuộn xuống, dải thu lại thành một thanh mỏng ở đầu cửa sổ. Thanh này vẫn phát và tua được.
 
-Nếu ghi chú không có file ghi âm, dải không có nút phát. Khi đó, bấm vào dải thì lời thoại cuộn tới câu gốc. File chữ không có mốc thời gian chỉ có hàng chấm.
+Nếu ghi chú không có file ghi âm, dải không có nút phát. Khi đó, bấm vào dải để mở tab **Lời thoại** ở đúng câu. File chữ không có mốc thời gian chỉ có hàng chấm.
 
 ## Lời thoại
 
-![Ghi chú có lời thoại bên phải, mỗi dòng một người nói](media/vi-transcript.png)
+![Tab Lời thoại, mỗi dòng một người nói](media/vi-transcript.png)
 
-Mở một ghi chú. Khung **Lời thoại** nằm bên phải. Trên màn hẹp, bấm tab **Lời thoại** cạnh tab **Biên bản**.
+Mở một ghi chú, rồi bấm tab **Lời thoại** cạnh tab **Biên bản**. Câu gốc của một quyết định có số của quyết định đó.
 
 - Mỗi đoạn có tên người nói và mốc thời gian. Nếu có file ghi âm, bấm mốc thời gian để nghe lại từ đó.
 - Dùng phím mũi tên lên, xuống để đi từng đoạn. Nhấn Enter để nghe đoạn đang chọn.
@@ -669,16 +669,25 @@ App có thể nhận ra giọng của người bạn đã đặt tên và gợi 
 
 Trong ghi chú, bấm **Tóm tắt cuộc họp** (hoặc ⌘ Enter). Nút chỉ bấm được khi có ghi chú tay hoặc lời thoại, và app không đang ghi.
 
-Kết quả hiện ở tab **Biên bản**, theo thứ tự: quyết định, việc cần làm, tóm tắt, điểm chính, câu hỏi còn mở. Nếu cuộc họp không có quyết định, tóm tắt lên đầu.
+Kết quả hiện ở tab **Biên bản**, theo thứ tự: quyết định, việc cần làm, tóm tắt, điểm chính, câu hỏi còn mở. Việc cần làm xếp theo từng người. Nếu cuộc họp không có quyết định, tóm tắt lên đầu.
 
 Trong lúc model viết, ghi chú hiện **Đang viết biên bản…** và nút **Huỷ**. Bạn vẫn gõ ghi chú được. Nếu viết lỗi, bấm **Thử lại**, hoặc **Tóm tắt nhanh** để lấy các câu chính từ lời thoại.
 
 - Bấm vào chữ để sửa.
-- Bấm số của quyết định để nghe đoạn chốt quyết định đó. Số có viền là quyết định chưa có mốc thời gian.
 - Để bỏ một quyết định, xoá hết chữ của nó. Bấm **Hoàn tác** trong thông báo để lấy lại.
 - Bấm mốc thời gian cạnh một ý để nghe lại hoặc xem đoạn lời thoại gốc.
-- Bấm tên dưới một việc để đổi người làm, hoặc chọn **Chưa giao**. Bấm hạn cạnh tên để sửa hạn. Xoá hết chữ thì việc không có hạn.
+- Để nghe lại, đổi người làm hay xoá một việc, trỏ vào việc rồi bấm **⋯** sau hạn. Để bỏ người làm, chọn **Chưa giao**. Bấm hạn để sửa hạn. Xoá hết chữ thì việc không có hạn.
 - Bản tóm tắt ghi "Kết quả mẫu, chưa dùng model thật." là bản có sẵn trong dữ liệu mẫu. Model của bạn không viết bản này. Bấm **Tóm tắt cuộc họp** để model đang chọn viết bản thật.
+
+**Câu gốc của quyết định.** Cạnh mỗi quyết định là câu trong lời thoại mà app tìm được, kèm tên người nói và giờ.
+
+- Để nghe câu đó, bấm nút phát hoặc số của quyết định.
+- Để xem câu đó trong lời thoại, bấm vào câu.
+- Nếu app không chắc, app ghi **Chưa tìm thấy câu gốc**. Bấm **Tìm trong lời thoại** để tự tìm.
+- Số có nền vàng là số mà câu gốc không có. App có thể nghe sai, hoặc AI có thể viết sai. Nghe lại câu gốc, rồi bấm **Sửa** hoặc **Đúng rồi**.
+- Khi bạn sửa quyết định, câu gốc giữ nguyên.
+
+**Khi chưa có AI.** Nếu chưa chọn model AI, tab **Biên bản** hiện các câu có thể là quyết định. App chép nguyên các câu này từ lời thoại hoặc ghi chú. Bấm **Chọn AI để viết** để có biên bản thật.
 
 Mỗi lần tóm tắt, app tạo một phiên bản mới. Bấm ⋯ › **Phiên bản tóm tắt** để:
 
@@ -749,7 +758,7 @@ Nếu macOS chặn quyền, bật Tawny trong Cài đặt hệ thống › Quy�
 
 ## Hỏi về cuộc họp
 
-Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung bên phải chuyển thành khung hỏi đáp.
+Trong ghi chú, bấm **Hỏi về cuộc họp** (hoặc phím C). Khung hỏi đáp mở trong tab **Lời thoại**.
 
 - Bấm một câu gợi ý, ví dụ "Có việc gì cần làm?". Hoặc gõ câu hỏi vào ô "Hỏi về nội dung cuộc họp…".
 - App trả lời dựa trên ghi chú và lời thoại của cuộc họp đó.
@@ -950,7 +959,7 @@ Mỗi việc trong bản tóm tắt kèm tên người làm. AI có thể giao v
 **Chọn phần gửi đi.**
 
 1. Bấm **Gửi biên bản** › **Chọn phần đưa vào…**. Bảng công tắc hiện cạnh ghi chú.
-2. Bật phần muốn gửi: bản tóm tắt, lời thoại, Ghi chú của tôi, ảnh, file ghi âm, thư mục và nhãn. Vùng sáng đổi theo ngay. Tawny không nhớ lựa chọn này cho lần sau.
+2. Bật phần muốn gửi. Có bản tóm tắt, câu gốc của quyết định, lời thoại, Ghi chú của tôi, ảnh, file ghi âm, thư mục và nhãn. Câu gốc luôn tắt lúc đầu. Vùng sáng đổi theo ngay. Tawny không nhớ lựa chọn này cho lần sau.
 3. Nếu cần ẩn tên, bật **Ẩn tên**. Người nói, người dự và người làm thành "Người 1", "Người 2", cả trong tiêu đề, bản tóm tắt, ghi chú và lời thoại. Nhãn và chú thích ảnh được bỏ đi. Trong câu chữ, tên một từ chỉ được thay khi viết hoa chữ đầu. Trong tiêu đề và tên thư mục, tên một từ cũng được thay khi viết đúng như bạn đã gõ. Tên đầy đủ viết liền trong link, email hay tên tài khoản cũng được thay, ví dụ "carlosvega". Tên của người khác, tên viết tắt hay viết sai có thể vẫn còn. Tên tài khoản rút gọn như "cvega", hay có thêm chữ sau tên như "trandungit", cũng có thể còn. Đọc lại file trước khi gửi.
 4. Bấm **Lưu trang** hoặc **Lưu PDF**.
 

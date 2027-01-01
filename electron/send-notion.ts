@@ -53,7 +53,7 @@ export function parseLink(raw: unknown): NotionLink | null {
 
 /* ---------- Nội dung ---------- */
 interface Run { type: 'text'; text: { content: string }; annotations?: { bold: true } }
-type BlockType = 'paragraph' | 'heading_2' | 'bulleted_list_item' | 'to_do';
+type BlockType = 'paragraph' | 'heading_2' | 'bulleted_list_item' | 'quote' | 'to_do';
 export interface NewBlock { object: 'block'; type: BlockType; [body: string]: unknown }
 const runs = (text: string, bold = false): Run[] => pieces(text, TEXT_MAX).map(content => ({ type: 'text', text: { content }, ...(bold ? { annotations: { bold: true as const } } : {}) }));
 const titleRuns = (s: string) => runs(s).slice(0, RUNS_MAX);
@@ -78,7 +78,10 @@ function layout(doc: SendDoc): { b: NewBlock; t: string }[] {
         cur.push(...runs(`[${x.time}] ${x.who}: `, true), ...runs(x.text)); used += size;
       }
       flush();
-    } else for (const x of s.items) add(s.kind === 'bullets' ? 'bulleted_list_item' : 'paragraph', runs(x));
+    } else s.items.forEach((x, i) => {
+      add(s.kind === 'bullets' ? 'bulleted_list_item' : 'paragraph', runs(x));
+      const q = s.quotes?.[i]; if (q) add('quote', [...runs(q.who, true), ...runs(`${q.time ? ` ${q.time}` : ''} ${q.text}`)]);
+    });
   }
   return out;
 }

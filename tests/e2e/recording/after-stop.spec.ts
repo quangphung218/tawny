@@ -53,6 +53,21 @@ test('GA-27 tự xử lý, không có whisper.cpp: lời thoại mẫu, đi th�
   expect((await noteOf(page, id)).tsource).toBe('model-sample');
 });
 
+// #394: ghi xong thì khung đã chọn là Lời thoại, hai khung vẫn đứng cạnh nhau. Gõ chậm qua lúc biên bản xong: chữ rơi ra ngoài ô sẽ thành phím tắt (c, n, r)
+test('GA-27b ghi xong, gõ ghi chú trong lúc app viết biên bản: đủ chữ, con trỏ ở nguyên', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 }); await mockWhisper(page); await mockOllama(page, 4000);
+  await openApp(page, { settings: { ...BASE_SETTINGS, ...LLM_READY } });
+  const id = await recordFromHome(page);
+  await expect(page.locator('.rl.has-said .rl-say')).toBeVisible({ timeout: 10_000 });
+  await page.locator('[data-action="rec-stop"]').first().click();
+  await expect(page.locator('#sum-state h2')).toHaveText('Writing the minutes…');
+  const area = page.locator('#notes-area'); await area.click(); const was = await area.inputValue();
+  const said = 'mot hai ba bon nam sau bay tam chin muoi ron ren'; await page.keyboard.type(said, { delay: 150 });
+  expect((await noteOf(page, id)).enhanced).toBeTruthy();
+  await expect(area).toBeFocused(); await expect(area).toHaveValue(was + said); await expect.poll(async () => (await noteOf(page, id)).raw).toBe(was + said);
+  expect(new URL(page.url()).hash).toBe('#/note/' + id); await expect(page.locator('#recbar-root .recbar:not(.is-proc)')).toHaveCount(0);
+});
+
 test('GA-32 tắt tự xử lý → Lưu: tên người nói mới hiện trong lời thoại, file còn, chưa tóm tắt', async ({ page }) => {
   const ollama = await mockOllama(page);
   await openApp(page, { settings: { ...BASE_SETTINGS, autoEnhance: false } });
@@ -88,7 +103,7 @@ test('GA-26b tự xử lý, chưa chọn model tóm tắt (#66): tạo lời tho
   await page.locator('[data-action="rec-stop"]').first().click();
 
   await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
-  await expect(page.locator('.enh-local')).toContainText('Quick summary, no AI used.');
+  await expect(page.locator('.enh-noai')).toContainText('No AI wrote these minutes');
   expect(await page.evaluate(() => (window as any).__modals)).toEqual([]);
   expect(whisper).toEqual(['/inference']);
   const n = await noteOf(page, id);

@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { caretEnd, ID, meeting, openNote, soundReady, stored } from './meeting';
+import { caretEnd, ID, meeting, openNote, soundReady, sourcesAt, stored, tab } from './meeting';
 
 /* #351, bảng "What to remove, and where it goes": thứ cũ không còn, và việc của nó vẫn làm được ở chỗ mới. */
 test.use({ viewport: { width: 1280, height: 820 } });
 const more = (page: Page) => page.locator('.toolbar [data-action="open-note-menu"]').click();
 const item = (page: Page, sel: string) => page.locator(`.menu:not(.is-leaving) ${sel}`);
 const enh = (o: object) => ({ ...meeting().enhanced, ...o });
-const VERSIONS = () => { const a = enh({ decisions: ['Bản cũ chốt A', 'Bản cũ chốt B'], times: { decisions: [100, 1500] } }); const b = meeting().enhanced; const { summary, points, decisions, actions, questions, times } = b;
+const VERSIONS = () => { const a = enh({ decisions: ['Bản cũ chốt A', 'Bản cũ chốt B'], times: { decisions: [100, 1500] }, sources: sourcesAt([100, 1500]) }); const b = meeting().enhanced; const { summary, points, decisions, actions, questions, times } = b;
   return { vActive: 'v2', enhanced: b, versions: [{ id: 'v1', at: 1, provider: 'ollama', model: 'qwen', data: a }, { id: 'v2', at: 2, provider: 'ollama', model: 'gemma', data: { summary, points, decisions, actions, questions, times } }] }; };
 
 test('trình phát cũ → dải; tải và xoá file ghi âm ở ⋯', async ({ page }) => {
@@ -17,7 +17,7 @@ test('trình phát cũ → dải; tải và xoá file ghi âm ở ⋯', async ({
 test('tab Phân tích → ⋯ › Phân tích', async ({ page }) => {
   await openNote(page); await expect(page.locator('[role="tab"][data-value="analysis"]')).toHaveCount(0);
   await more(page); await item(page, '[data-action="open-analysis"]').click(); await expect(page.locator('#modal-root .analysis')).toBeVisible(); await expect(page.locator('#modal-root .ana-stats')).toBeVisible();
-  await page.keyboard.press('Escape'); await expect(page.locator('#modal-root .modal')).toHaveCount(0); await expect(page.locator('.pane-notes [role="tab"][data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape'); await expect(page.locator('#modal-root .modal')).toHaveCount(0); await expect(page.locator('.mt-tabs [data-value="enhanced"]')).toHaveAttribute('aria-selected', 'true');
 });
 test('nút Xuất file → Gửi biên bản; ghi chú chưa có biên bản giữ Xuất file', async ({ page }) => {
   await openNote(page); await expect(page.locator('.toolbar > .btn:visible')).toHaveCount(2); await page.locator('.toolbar [data-action="open-share"]').click(); await expect(page.locator('.menu .menu-title, .menu-title')).toHaveText('Gửi phần đang sáng');
@@ -38,7 +38,7 @@ test('phiên bản → ⋯ › Phiên bản tóm tắt: xem bản cũ thì cờ 
   await versions(); await item(page, '[data-action="ver-compare"]').click(); await expect(page.locator('#modal-root .modal')).toBeVisible();
 });
 test('tên người nói và từ vựng: vẫn ở dòng lời thoại', async ({ page }) => {
-  await openNote(page); const line = page.locator('#transcript-list .t-line').nth(1); await line.locator('[data-action="t-speaker"]').click(); await expect(page.locator('.menu')).toBeVisible(); await page.keyboard.press('Escape');
+  await openNote(page); await tab(page, 'side'); const line = page.locator('#transcript-list .t-line').nth(1); await line.locator('[data-action="t-speaker"]').click(); await expect(page.locator('.menu')).toBeVisible(); await page.keyboard.press('Escape');
   await line.locator('.t-text').dblclick(); await expect(page.locator('#transcript-list .t-text.is-editing')).toBeVisible();
 });
 test('dấu đã đánh → ngôi sao trên dải, đọc được bằng bàn phím', async ({ page }) => {
@@ -53,13 +53,14 @@ test('thư mục và nhãn: dòng dưới tên, bấm để sửa', async ({ pag
   await meta.locator('[data-action="add-tag"]').click(); await page.keyboard.type('q4'); await page.keyboard.press('Enter'); await expect.poll(async () => (await stored(page)).tags).toEqual(['vinatech', 'q4']);
 });
 test('người làm và hạn của việc: chọn và sửa ngay trên tờ', async ({ page }) => {
-  await openNote(page); const row = page.locator('.action-row'); await expect(row.nth(3).locator('.sel-val')).toHaveText('Trần Quốc Dũng'); await expect(row.nth(3).locator('.task-due')).toHaveAttribute('data-ph', 'chưa có hạn');
-  await row.nth(0).locator('.sel-box').click(); await page.locator('.sel-opt', { hasText: 'Chưa giao' }).click(); await expect(row.nth(0).locator('.sel-val')).toHaveText('Chưa giao'); expect((await stored(page)).enhanced.actions[0]).toMatchObject({ noOwner: true });
-  await row.nth(0).locator('.sel-box').click(); await page.locator('.sel-opt', { hasText: 'Trần Quốc Dũng' }).click(); const a = (await stored(page)).enhanced.actions[0]; expect(a.owner).toBe('spk2'); expect(a.noOwner).toBeUndefined();
-  await row.nth(3).locator('.task-due').click(); await page.keyboard.type('28/12'); await page.locator('h3').first().click({ force: true }); await page.locator('.task-due').nth(3).blur(); await expect(row.nth(3).locator('.task-due')).toHaveText('28/12'); expect((await stored(page)).enhanced.actions[3].due).toBe('2026-12-28');
+  await openNote(page); const row = { nth: (i: number) => page.locator('.action-row', { has: page.locator(`[data-index="${i}"]`) }) }; await expect(page.locator('.task-name')).toHaveText(['Minh Thu', 'Việt Hùng', 'Bạn', 'Trần Quốc Dũng']); await expect(row.nth(3).locator('.sel-val')).toHaveText('Trần Quốc Dũng'); await expect(row.nth(3).locator('.task-due')).toHaveAttribute('data-ph', 'chưa có hạn');
+  await row.nth(0).hover(); await row.nth(0).locator('.task-more').click(); await row.nth(0).locator('.sel-box').click(); await page.locator('.sel-opt', { hasText: 'Chưa giao' }).click(); await expect(page.locator('.task-name')).toHaveText(['Việt Hùng', 'Bạn', 'Trần Quốc Dũng', 'Chưa giao']); await expect(row.nth(0).locator('.sel-val')).toHaveText('Chưa giao'); expect((await stored(page)).enhanced.actions[0]).toMatchObject({ noOwner: true });
+  await expect(row.nth(0).locator('.task-acts')).toHaveCSS('opacity', '0'); // chọn bằng chuột xong thì nhóm nút đóng, không che hạn của việc dưới
+  await row.nth(0).hover(); await row.nth(0).locator('.task-more').click(); await row.nth(0).locator('.sel-box').click(); await page.locator('.sel-opt', { hasText: 'Trần Quốc Dũng' }).click(); const a = (await stored(page)).enhanced.actions[0]; expect(a.owner).toBe('spk2'); expect(a.noOwner).toBeUndefined();
+  await row.nth(3).locator('.task-due').click(); await page.keyboard.type('28/12'); await page.locator('h3').first().click({ force: true }); await row.nth(3).locator('.task-due').blur(); await expect(row.nth(3).locator('.task-due')).toHaveText('28/12'); expect((await stored(page)).enhanced.actions[3].due).toBe('2026-12-28');
   // Sửa chữ của việc giữ nguyên hạn
   await row.nth(3).locator('.check-text-main').click(); await caretEnd(page); await page.keyboard.type(' mới'); await row.nth(3).locator('.check-text-main').blur(); expect((await stored(page)).enhanced.actions[3]).toMatchObject({ due: '2026-12-28' }); await expect(row.nth(3).locator('.check-text-main')).toHaveText('Chọn người đầu mối phía VinaTech mới');
-  await page.locator('.task-due').nth(3).click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await page.locator('.task-due').nth(3).blur(); expect((await stored(page)).enhanced.actions[3].due).toBeUndefined();
+  await row.nth(3).locator('.task-due').click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await row.nth(3).locator('.task-due').blur(); expect((await stored(page)).enhanced.actions[3].due).toBeUndefined();
 });
 test('360 px: ba tab trên một hàng; Lời thoại và Ghi chú của tôi mở được, ⌘J và ⌘F vẫn chạy', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 }); await openNote(page); const tab = (v: string) => page.locator(`.pane-switch [data-value="${v}"]`);

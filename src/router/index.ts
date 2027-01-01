@@ -1,3 +1,4 @@
+import { pickTab } from '../core/pane';
 import { $ } from '../core/dom';
 import { APP_NAME, t } from '../i18n';
 import { morph } from '../core/morph';
@@ -11,7 +12,8 @@ import { enterReading, stageBefore, syncStage } from '../recording/live-stage';
 import { renderAI } from '../screens/ai';
 import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
-import { createNote, fillAudio, focusTLine, markFound, renderEditor, revealFound } from '../screens/editor';
+import { markOdd } from '../screens/quote';
+import { createNote, fillAudio, focusTLine, markFound, renderEditor, revealFound, saveSources } from '../screens/editor';
 import { drawStrip, isMeeting } from '../screens/note-strip';
 import { afterDraw } from '../screens/strip-motion';
 import { noteHit, searchQuery, transcriptHit } from '../data/search';
@@ -38,7 +40,7 @@ export function go(path: string) { location.hash = '#/' + path; }
 /** Người dùng bấm mở ghi chú từ ngoài cửa sổ chính (cửa sổ nổi, thông báo macOS). Đang ở đúng ghi chú đó thì địa chỉ không đổi, không có
     hashchange nào, nên tự vẽ lại để tab được chọn hiện ra (#390) */
 export function openNote(id: string, tab?: 'enhanced') {
-  if (tab) { ui.noteTab = tab; ui.editorPane = 'notes'; ui.tabNote = id; }
+  if (tab) { pickTab(tab); ui.tabNote = id; }
   const was = location.hash; go('note/' + id); if (location.hash === was) render();
 }
 /** Trang Cài đặt chính (không phải trang con #/settings/ai): chỗ vẽ lại khi trạng thái nền đổi (updater, tự phát hiện, quyền)
@@ -113,11 +115,11 @@ function syncFind(r) {
   const tab = field === 'notes' ? 'mine' : field === 'summary' ? 'enhanced' : ''; const line = n && sq && !tab ? transcriptHit(n, sq) : -1;
   ui.tFind = sq ? { id, sq, line, tab } : null;
   // tabNote: màn ghi chú không tự chọn lại tab khi mở (renderMeeting)
-  if (tab) { ui.noteTab = tab; ui.tabNote = id; ui.editorPane = 'notes'; }
+  if (tab) { pickTab(tab); ui.tabNote = id; }
   // Tìm chỉ xét biên bản đang dùng; lần trước có thể đang xem bản cũ
   if (tab === 'enhanced') ui.viewVer = { ...(ui.viewVer || {}), [id]: null };
   // Khung bên phải phải là lời thoại (không phải hỏi đáp); khổ hẹp một cột thì hiện khung lời thoại
-  if (line >= 0) { ui.chatOpen = false; ui.editorPane = 'side'; }
+  if (line >= 0) { ui.chatOpen = false; if (n!.enhanced) pickTab('enhanced'); pickTab('side'); ui.tabNote = id; }
 }
 
 /* Giữ focus qua mỗi lần vẽ lại màn: control đang focus được nhận lại bằng id hoặc bộ data-attribute của nó.
@@ -149,7 +151,7 @@ function pinPanes(top = false) {
 export function afterRender(r, { entered = true, moved = true } = {}) {
   mountMascots($('#view')); markFound();
   if (r.name === 'note') {
-    const [id, qs] = r.arg.split('?');
+    const [id, qs] = r.arg.split('?'); markOdd(noteById(id));
     if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; rec.opening = true; setTimeout(() => { rec.opening = false; recStart(id, { fromCard }); }, 250); return; }
     // Nút bước 2 của thẻ Bắt đầu mở ghi chú kèm ?sum=1: đưa focus vào Tóm tắt cuộc họp
     if (qs && /sum=1/.test(qs)) { history.replaceState(null, '', '#/note/' + id); ui.current = location.hash; const b = $('[data-action="enhance"]'); if (b) b.focus(); }
@@ -157,7 +159,7 @@ export function afterRender(r, { entered = true, moved = true } = {}) {
     if (n && n.fresh) { delete n.fresh; save(); const t = $('#note-title-input'); if (t) { t.focus(); t.select(); } }
     // Lời thoại và hỏi đáp mở ở cuối, một lần cho mỗi khung mới; khung còn giữ thì giữ chỗ người dùng đang đọc.
     // Lời thoại dài: đo chiều cao dòng trước để khoảng trống thay phần chưa render đúng cỡ (transcript/window.ts)
-    pinPanes(isMeeting(n)); syncStage(); drawStrip(); afterDraw();
+    pinPanes(isMeeting(n)); syncStage(); drawStrip(); afterDraw(); saveSources(n);
     // Mở từ kết quả tìm (?q=, #74): bỏ ?q khỏi địa chỉ, đưa dòng lời thoại khớp đầu tiên vào khung, cuộn tới, focus và nháy
     if (qs && /(?:^|&)q=/.test(qs)) {
       history.replaceState(null, '', '#/note/' + id); ui.current = location.hash;

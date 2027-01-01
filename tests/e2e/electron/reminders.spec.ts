@@ -106,7 +106,7 @@ test('đang sửa một việc thì tick trên iPhone không làm mất chữ; v
   await expect(page.locator('.action-row').first().locator('input')).toBeChecked(); await expect(texts.nth(1)).toHaveText('Đặt phòng họp tầng 5 sáng mai');
 
   await page.locator('[data-action="add-action"]').click(); await expect(texts).toHaveCount(4); await page.waitForTimeout(1500); expect(ours()).toHaveLength(1);
-  await page.keyboard.type('Gọi nhà in'); await texts.nth(3).blur();
+  await page.keyboard.type('Gọi nhà in'); await page.locator('[data-enh="actions"][data-index="3"]').blur(); // #394: việc nằm trong cột của người làm
   await expect.poll(() => ours().map((i: any) => i.title)).toEqual(['Gửi kế hoạch', 'Gọi nhà in']);
 });
 

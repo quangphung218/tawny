@@ -3,8 +3,9 @@ import { foldVi } from '../core/fold';
 import { fmtTimer } from '../core/format';
 import { ui } from '../core/state';
 import { toast } from '../core/toast';
-import { setEditorPane } from '../core/pane';
+import { onePane, setEditorPane } from '../core/pane';
 import { scrollPos } from '../core/scroll';
+import { isLocalSummary } from '../ai/local-summary';
 import { callWords, SYLLABLE } from '../data/owner-names';
 import { anyNote, inTrash } from '../data/trash';
 import { whoName } from '../data/query';
@@ -17,7 +18,8 @@ import { waveColumns, waveReach, type WaveSize } from '../recording/wave';
 import { render } from '../router';
 import { mascot } from '../shell/widgets';
 import { bars, type Bar, chapters, flagLabel, flags, readTalk, type Talk } from '../transcript/strip';
-import { decisionTimes, lineTime } from '../transcript/times';
+import { sourceTimes } from '../transcript/quotes';
+import { lineTime } from '../transcript/times';
 import { ensureLine, lineAt, markPlaying, scrollToLine } from '../transcript/window';
 import { viewedSummary } from './editor';
 import { landStrip } from './strip-motion';
@@ -129,10 +131,12 @@ function areaText(n: Note, a: Area, room: number, px: number): { name: string; t
 }
 
 interface Decision { n: number; text: string; at: number | null }
-/** Các quyết định đánh số như trang biên bản (export/minutes-page.ts): bỏ dòng trống trước khi đánh số, giờ theo vị trí gốc */
+/** Các quyết định đánh số như trang biên bản (export/minutes-page.ts): bỏ dòng trống trước khi đánh số. Giờ là của câu gốc, không
+    phải giờ AI ghi: cờ, số và nút nghe phát cùng một câu; không có câu gốc thì không có cờ.
+    Tóm tắt nhanh không có quyết định nào, chỉ có câu có thể là quyết định: dải không có cờ (#394) */
 export function numbered(n: Note, e: any): (Decision & { i: number })[] {
-  if (!e) return []; const times = decisionTimes({ transcript: n.transcript, enhanced: e }); const timed = hasTimes(n);
-  return (e.decisions || []).map((d: unknown, i: number) => ({ i, text: String(d || '').trim(), at: timed && typeof times[i] === 'number' ? times[i] as number : null })).filter((d: any) => d.text).map((d: any, k: number) => ({ ...d, n: k + 1 }));
+  if (!e || isLocalSummary(e)) return []; const times = sourceTimes(n, e);
+  return (e.decisions || []).map((d: unknown, i: number) => ({ i, text: String(d || '').trim(), at: times[i] ?? null })).filter((d: any) => d.text).map((d: any, k: number) => ({ ...d, n: k + 1 }));
 }
 const decisionLabel = (d: Decision) => t('editor.strip.decision', { n: d.n, time: fmtTimer(d.at || 0), text: d.text });
 
@@ -249,6 +253,20 @@ function sentenceAt(n: Note, sec: number): { i: number; rest: number } | null {
   const end = typeof l[3] === 'number' ? l[3] : lineTime(l, i) + 30; const to = next ? lineTime(next, i + 1) : view.seconds;
   return { i, rest: sec > end && to - end >= 60 ? Math.round((to - end) / 60) : 0 };
 }
+/** Đang phát một câu gốc (#394): from là giây bắt đầu, dừng ở giây to. Tua hay bấm phát chỗ khác thì bỏ */
+let part: { from: number; to: number } | null = null; let partTimer = 0;
+const dropPart = () => { part = null; clearTimeout(partTimer); partTimer = 0; };
+/** timeupdate cách nhau tới 250 ms: gần hết câu thì hẹn giờ, để không nghe sang câu sau */
+function endPart(au: HTMLAudioElement) {
+  if (!part || au.paused) return; const left = part.to - au.currentTime;
+  if (left <= 0.03) { dropPart(); au.pause(); } else if (left < 0.5 && !partTimer) partTimer = window.setTimeout(() => { partTimer = 0; endPart(au); }, left * 1000 / au.playbackRate);
+}
+/** Nút của câu gốc: phát từ đầu câu tới hết câu, bấm lại lúc đang phát thì dừng. Trang không cuộn */
+export function playPart(from: number, to: number) {
+  const n = shownNote(); const au = n && canPlay(n) ? audioEl() : null; if (!au) return;
+  if (part?.from === from && !au.paused) { au.pause(); return; }
+  seekTo(from, true); part = { from, to }; stripTick(true);
+}
 /** Cập nhật kim, giờ và câu đang phát. Chỉ đổi transform, chữ và hidden: không gỡ node nào nên ô đang gõ giữ ⌘Z và con trỏ. */
 let spoken = '';
 export function stripTick(force = false) {
@@ -270,7 +288,8 @@ export function stripTick(force = false) {
     if (hit.getAttribute('aria-valuetext') !== say) { hit.setAttribute('aria-valuenow', now); hit.setAttribute('aria-valuetext', say); }
   }
   spoken = key;
-  if (au) markPlaying(au);
+  if (au) { markPlaying(au); endPart(au); }
+  for (const b of $$('[data-action="quote-play"]')) { const on = String(playing && part?.from === +b.dataset.t! && part.to === +b.dataset.end!); if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); }
   nowCard(n, playing && at && !at.rest ? at.i : -1);
   if (playing && at) followLine(n, at.i);
 }
@@ -280,6 +299,8 @@ function nowCard(n: Note, i: number) {
   const v = voices(n).get(l[0]) || '6'; if (el.dataset.v !== v) el.dataset.v = v; setText(el.firstElementChild!, `${voiceName(n, l[0])} ${fmtTimer(lineTime(l, i))}`); setText(el.lastElementChild!, String(l[1]));
 }
 let followed = -1;
+/** Vừa mở tab Lời thoại giữa lúc phát: cuộn tới câu đang phát (#394) */
+export function showPlaying() { followed = -1; stripTick(true); }
 /** Đang gõ hay sửa trong khung Lời thoại (ô sửa dòng, ô tìm): không cuộn khung đó */
 const busyInTranscript = () => { const a = document.activeElement as HTMLElement | null; return !!a?.closest('#side-pane') && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
 function followLine(n: Note, i: number) {
@@ -291,17 +312,20 @@ function stopFollow(e: Event) { if (view.follow && e.target instanceof Element &
 if (typeof document !== 'undefined') for (const k of ['wheel', 'touchmove'] as const) document.addEventListener(k, stopFollow, { passive: true, capture: true });
 
 /** Đưa câu ở giây `sec` ra khung lời thoại, không cuộn phần còn lại của trang. Trả dòng đó, để mốc giờ của biên bản đưa focus tới */
-function showAt(n: Note, sec: number, flash: boolean): HTMLElement | undefined {
-  if (!n.transcript.length || busyInTranscript()) return;
-  if (flash) { if (ui.chatOpen) { ui.chatOpen = false; render(); } if (innerWidth < 768 && ui.editorPane !== 'side') setEditorPane('side'); }
-  const { line } = ensureLine(n, lineAt(n, sec)); if (!line?.getClientRects().length) return; scrollToLine(line);
+const showAt = (n: Note, sec: number, flash: boolean) => (n.transcript.length ? showLine(n, lineAt(n, sec), flash) : undefined);
+/** Mở lời thoại ở dòng i (câu gốc của quyết định, #394) */
+export function openLine(i: number) { const n = shownNote(); return n?.transcript[i] ? showLine(n, i, true) : undefined; }
+function showLine(n: Note, i: number, flash: boolean): HTMLElement | undefined {
+  if (busyInTranscript()) return;
+  if (flash) { if (ui.chatOpen) { ui.chatOpen = false; render(); } if (onePane() && ui.editorPane !== 'side') setEditorPane('side'); }
+  const { line } = ensureLine(n, i); if (!line?.getClientRects().length) return; scrollToLine(line);
   if (flash) { line.classList.add('is-flash'); setTimeout(() => line.classList.remove('is-flash'), 2200); }
   return line;
 }
 /** Tới giây `sec`. play: phát từ đó; không thì giữ nguyên đang phát hay đang dừng. reveal: đưa câu gốc ra trước mắt dù có file ghi âm
     (mốc giờ trong Hỏi đáp: đóng Hỏi đáp để thấy lời thoại) */
 export function seekTo(sec: number, play: boolean, reveal = false) {
-  const n = shownNote(); if (!n) return; if (view.seconds) sec = Math.max(0, Math.min(view.seconds, sec));
+  const n = shownNote(); if (!n) return; dropPart(); if (view.seconds) sec = Math.max(0, Math.min(view.seconds, sec));
   view.pos = sec; view.follow = true; followed = -1; const au = canPlay(n) ? audioEl() : null;
   if (au) {
     const go = () => { au.currentTime = sec; if (play) start(au); stripTick(true); };
@@ -313,7 +337,7 @@ export function seekTo(sec: number, play: boolean, reveal = false) {
 function start(au: HTMLAudioElement) { au.play().catch(e => { if (e?.name !== 'AbortError') toast(t('editor.strip.playFailed'), 'error'); }); }
 export function togglePlay() {
   const n = shownNote(); const au = n && canPlay(n) ? audioEl() : null; if (!au) return;
-  if (au.paused) { view.follow = true; followed = -1; start(au); } else au.pause();
+  dropPart(); if (au.paused) { view.follow = true; followed = -1; start(au); } else au.pause();
 }
 /** Chỉ xem một người; bấm lại thì về đủ mọi người */
 export function toggleOnly(who: string) { view.only = view.only === who ? '' : who; drawStrip(); }
@@ -342,8 +366,9 @@ export function onStripKey(e: KeyboardEvent) {
 /* ---------- Chuột trên dải ---------- */
 /** Đang gõ mà bấm dải, cờ hay số của quyết định: ô đang gõ giữ focus, con trỏ và ⌘Z */
 function keepTyping(e: MouseEvent) {
+  if ((e.target as Element | null)?.closest?.('.task-more')) { e.preventDefault(); return; } // #394: nút ⋯ của một việc, xem events/click.ts
   const a = document.activeElement as HTMLElement | null; if (!a || !(a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
-  if ((e.target as Element | null)?.closest?.('#strip, #strip-bar, [data-action="strip-seek"]')) e.preventDefault();
+  if ((e.target as Element | null)?.closest?.('#strip, #strip-bar, [data-action="strip-seek"], [data-action="quote-play"]')) e.preventDefault();
 }
 const secAt = (e: MouseEvent, el: Element) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * view.seconds; };
 export function onStripClick(e: MouseEvent) {

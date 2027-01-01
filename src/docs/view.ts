@@ -1,3 +1,4 @@
+import { pickTab } from '../core/pane';
 import { LLM_PROVIDERS, aiCfg } from '../config/ai';
 import { $, esc, icon } from '../core/dom';
 import { download, slug } from '../core/files';
@@ -71,7 +72,7 @@ export async function runDoc(noteId: string, tplId: string, only?: number[]) {
     const doc = await writeDoc(n, tpl, { use, signal: ctrl.signal, prev: n.doc, only, onSection: setS, onToken: setP });
     if (noteById(n.id) !== n) { done = true; closeModal(true); return; } // đã vào thùng rác (#316)
     n.doc = doc; save(); done = true; closeModal(true);
-    ui.noteTab = 'doc';
+    pickTab('doc');
     if (route().name === 'note' && route().arg.split('?')[0] === n.id) render();
     const empty = doc.sections.filter(s => s.empty).length;
     toast(only ? t('docs.run.sectionDone', { title: esc(titles[only[0]]) }) : t('docs.run.done', { count: doc.sections.length, empty }), 'success', 4500);

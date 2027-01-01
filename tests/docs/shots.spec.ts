@@ -180,7 +180,7 @@ for (const lang of ['en', 'vi'] as const) {
     await pasteWhiteboard(page, lang === 'vi' ? ['Ý tưởng', 'Rủi ro', 'Việc tới'] : ['Ideas', 'Risks', 'Next']);
     await expect(page.locator('.media-preview img[data-media-id]')).toHaveCount(1);
     await expect.poll(() => page.locator('.media-preview img').evaluate(i => (i as HTMLImageElement).naturalWidth)).toBe(640);
-    await page.locator('.pane-notes [data-value="mine"]').or(page.locator('#notes-area')).first().click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
+    await page.locator('.mt-tabs [data-value="mine"]').or(page.locator('#notes-area')).first().click(); // ghi chú có biên bản mở ở tab Biên bản (#351)
     const area = page.locator('#notes-area');
     await area.evaluate((el, src) => {
       const a = el as HTMLTextAreaElement;

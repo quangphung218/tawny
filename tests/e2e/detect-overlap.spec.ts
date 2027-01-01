@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fakeServers, pickFakeModel } from './ai/helpers';
+import { openSide } from './side-tab';
 
 // Thẻ Sắp họp nổi ở góc dưới phải không được che ô chat, nút Gửi hay control khác của màn ghi chú.
 // 15:55: cuộc họp mẫu 16:00 (Sales call – Dawnlight Co.) chưa ghi nên thẻ hiện.
@@ -24,7 +25,7 @@ async function openNoteWithChat(page: Page) {
   // #186: Hỏi về cuộc họp nằm ở đầu khung Lời thoại; màn hẹp mở khung đó trước
   const sw = page.locator('.pane-switch [data-value="side"]');
   if (await sw.isVisible()) await sw.click();
-  await page.locator('#side-pane [data-action="toggle-chat"]').click();
+  await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await expect(page.locator('#chat-input')).toBeFocused();
 }
 

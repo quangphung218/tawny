@@ -31,7 +31,7 @@ test('tên ghi chú dài: hiện đủ ở mọi bề rộng, cả khi đang gõ
   await openNote(page, meeting({ title: 'Họp chốt phạm vi phát hành bản 2.0 với VinaTech, lịch dùng thử cho 20 người và phần xuất biên bản PDF gửi ban giám đốc trước cuối tháng 12 năm nay, kèm báo giá gói nhóm' }));
   const title = page.locator('#note-title-input'); // Nét chữ thò ra khỏi dòng chừng 2 px; một dòng bị cắt là từ 22 px
   const hidden = () => title.evaluate(e => e.scrollHeight - e.clientHeight);
-  for (const width of [360, 900, 1280]) { await page.setViewportSize({ width, height: 820 }); await expect.poll(hidden, `${width} px`).toBeLessThan(10); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0); }
+  for (const width of [360, 900, 1280]) { await page.setViewportSize({ width, height: 820 }); await expect.poll(hidden, `${width} px`).toBeLessThan(10); await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} px`).toBeLessThanOrEqual(0); }
   await title.click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Tên dài thêm từng chữ một '.repeat(9)); expect(await hidden()).toBeLessThan(10);
 });
 test('gõ tên từ một dòng thành ba dòng: khung Lời thoại vẫn vừa cửa sổ, chưa cần vẽ lại màn', async ({ page }) => {
@@ -40,22 +40,43 @@ test('gõ tên từ một dòng thành ba dòng: khung Lời thoại vẫn vừa
   await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Họp'); await expect.poll(over).toBe(was);
 });
 
-test('tên người làm dài ở cửa sổ hẹp: hiện đủ, dấu phẩy đứng ngay sau tên, bấm được', async ({ page }) => {
+test('tên người làm dài ở cửa sổ hẹp: đầu cột hiện đủ tên; đổi người được bằng chuột và bằng bàn phím', async ({ page }) => {
   const n = meeting({ speakers: { spk2: 'Trần Quốc Dũng', spk3: LONG, spk4: 'Alexandria Konstantinopoulou-Wellington' } }); n.enhanced.actions[0].due = undefined; await openNote(page, n);
   for (const width of [360, 390, 800, 1100]) {
     await page.setViewportSize({ width, height: 820 }); await page.waitForTimeout(120);
-    const rows = await page.locator('.task-who').evaluateAll(l => l.map(who => {
-      const val = who.querySelector('.sel-val')!; const lines = [...val.getClientRects()]; const last = lines.at(-1)!; const comma = who.querySelector(':scope > span[aria-hidden]')!.getClientRects()[0]!; const box = val.closest('.action-row')!.getBoundingClientRect();
-      return { name: val.textContent, cut: val.scrollWidth > val.clientWidth && getComputedStyle(val).overflow !== 'visible', over: Math.max(...lines.map(r => r.right)) > box.right + 1, gap: Math.abs(comma.left - last.right), drop: Math.abs(comma.top - last.top), hit: who.querySelector('.sel-box')!.getClientRects()[0]!.height };
-    }));
-    expect(rows.map(r => r.name), `${width} px`).toContain(LONG); for (const r of rows) { expect(r, `${width} px`).toMatchObject({ cut: false, over: false }); expect(r.gap, `${width} px: ${r.name}`).toBeLessThan(2); expect(r.drop, `${width} px: ${r.name}`).toBeLessThan(6); expect(r.hit).toBeGreaterThanOrEqual(24); }
+    const cols = await page.locator('.task-name').evaluateAll(l => l.map(e => ({ name: e.textContent, cut: e.scrollWidth > e.clientWidth + 1, over: e.getBoundingClientRect().right > e.closest('.task-col')!.getBoundingClientRect().right }))); expect(cols.map(c => c.name)).toContain(LONG); for (const c of cols) expect(c, `${width} px`).toMatchObject({ cut: false, over: false });
+    // Nút của hàng nằm trong cửa sổ, đủ to để bấm
+    const row = page.locator('.action-row').nth(1); await row.hover(); await row.locator('.task-more').click(); for (const b of await row.locator('.task-acts > *').evaluateAll(l => l.map(e => e.getBoundingClientRect()).filter(r => r.width > 1).map(r => [r.left, r.right, r.height]))) { expect(b[0], `${width} px`).toBeGreaterThanOrEqual(0); expect(b[1], `${width} px`).toBeLessThanOrEqual(width); expect(b[2]).toBeGreaterThanOrEqual(24); }
   }
-  await page.setViewportSize({ width: 360, height: 820 }); await page.locator('.task-who .sel-box').first().click(); await expect(page.locator('.sel-pop')).toBeVisible(); await page.locator('.sel-opt', { hasText: 'Trần Quốc Dũng' }).click(); await expect(page.locator('.task-who .sel-val').first()).toHaveText('Trần Quốc Dũng');
+  await page.setViewportSize({ width: 360, height: 820 }); const row = page.locator('.action-row').first(); await row.hover(); await row.locator('.task-more').click(); await row.locator('.sel-box').click(); await expect(page.locator('.sel-pop')).toBeVisible(); await page.locator('.sel-opt', { hasText: 'Trần Quốc Dũng' }).click(); await expect(page.locator('.task-name')).toHaveText(['Trần Quốc Dũng', 'Alexandria Konstantinopoulou-Wellington', 'Bạn']); await expect(page.locator('.task-col').first().locator('.action-row')).toHaveCount(2);
+  await page.locator('.task-due').nth(2).focus(); await page.keyboard.press('Tab'); await expect(page.locator('.action-row').nth(2).locator('.task-acts')).toHaveCSS('opacity', '1');
+});
+
+test('trỏ vào một việc: không nút nào che chữ, bấm vào chữ là sửa; nút ⋯ mở các nút ở dưới hàng, bấm lần nữa thì đóng', async ({ page }) => {
+  await openNote(page); const rows = page.locator('.action-row');
+  for (const width of [1440, 1280, 1024, 800, 360]) {
+    await page.setViewportSize({ width, height: 820 }); await page.waitForTimeout(120);
+    for (let i = 0; i < 4; i++) {
+      const row = rows.nth(i); const text = row.locator('.check-text-main'); await row.scrollIntoViewIfNeeded(); await text.hover(); await page.waitForTimeout(60);
+      // Quét từng điểm trên mọi dòng chữ: điểm nào cũng phải trả về ô chữ
+      const lost = await text.evaluate(el => { let all = 0, off = 0; const r = document.createRange(); r.selectNodeContents(el); for (const b of r.getClientRects()) for (let x = b.left + 1; x < b.right - 1; x += 4) { all++; if (document.elementFromPoint(x, b.top + b.height / 2) !== el) off++; } return all ? off / all : 1; });
+      expect(lost, `${width} px, việc ${i}`).toBe(0);
+      const b = (await text.boundingBox())!; await page.mouse.click(b.x + b.width * 0.6, b.y + 12); await expect(text, `${width} px, việc ${i}`).toBeFocused(); await expect(page.locator('.sel-pop')).toHaveCount(0);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 820 }); await page.waitForTimeout(120); const row = rows.nth(1); const acts = row.locator('.task-acts'); await row.hover();
+  const high = (await row.boundingBox())!.height; await row.locator('.task-more').click(); await expect(acts).toHaveCSS('opacity', '1'); await expect(acts.locator('button, .sel-box').first()).toBeFocused();
+  const t = (await row.boundingBox())!; const a = (await acts.boundingBox())!; expect(a.y).toBeGreaterThanOrEqual(t.y + t.height - 1); expect((await row.boundingBox())!.height).toBe(high);
+  await row.locator('.task-more').click(); await expect(acts).toHaveCSS('opacity', '0');
+  // Việc cuối của cột: các nút không bị cắt ở mép dưới, bấm được
+  await rows.nth(3).hover(); await rows.nth(3).locator('.task-more').click(); await expect(rows.nth(3).locator('.task-acts')).toHaveCSS('opacity', '1');
+  expect(await rows.nth(3).locator('.task-acts').evaluate(e => { const r = e.getBoundingClientRect(); return [r.top + 4, r.bottom - 4].map(y => e.contains(document.elementFromPoint(r.left + r.width / 2, y))).concat(document.querySelector('.task-cols')!.scrollTop === 0); }), 'hiện đủ, khung các cột không cuộn').toEqual([true, true, true]);
+  await rows.nth(3).locator('[data-action="remove-action"]').click(); await expect(rows).toHaveCount(3);
 });
 
 test('xoá hết chữ của một quyết định: có Hoàn tác, chữ về đúng chỗ, đúng số và cờ', async ({ page }) => {
   await openNote(page); await decision(page, 1).click(); await clear(page); await summary(page).click(); await expect(page.locator('.dec-num')).toHaveText(['1', '2']); await expect(page.locator('.toast')).toContainText(`Đã xoá quyết định “${DECISIONS[1]}”.`);
-  await undo(page).click(); await expect(page.locator('.dec-text')).toHaveText(DECISIONS); await expect(page.locator('.dec-num')).toHaveText(['1', '2', '3']); await expect(page.locator('.dec-time')).toHaveText(['12:35', '24:10', '38:20']); await expect(page.locator('.strip-flag')).toHaveCount(3); expect(await decisions(page)).toEqual(DECISIONS);
+  await undo(page).click(); await expect(page.locator('.dec-text')).toHaveText(DECISIONS); await expect(page.locator('.dec-num')).toHaveText(['1', '2', '3']); await expect(page.locator('.quote-time')).toHaveText(['12:35', '24:10', '38:20']); await expect(page.locator('.strip-flag')).toHaveCount(3); expect(await decisions(page)).toEqual(DECISIONS);
 });
 test('xoá hết chữ rồi Enter và ⌘Z: quyết định trở lại', async ({ page }) => {
   await openNote(page); await decision(page, 0).click(); await clear(page); await page.keyboard.press('Enter'); await expect(undo(page)).toBeVisible(); await page.keyboard.press('ControlOrMeta+z'); await expect(page.locator('.dec-text')).toHaveText(DECISIONS); expect(await decisions(page)).toEqual(DECISIONS);

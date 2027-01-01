@@ -10,6 +10,7 @@ import { bridge, type SendFail, type SendPlace, type SendState } from '../platfo
 import { render, settingsHome } from '../router';
 import { sendDoc } from './send-doc';
 import type { ShareOptions } from './share-page';
+import { hasQuotes } from './share-parts';
 
 /* ---------- Gửi biên bản tới Slack, Notion (#155, chỉ bản desktop) ----------
    Renderer chỉ biết tên nơi nhận. Webhook, token và mọi lời gọi mạng ở tiến trình chính (electron/send.ts). Mở bảng hay mở Cài đặt chỉ
@@ -97,7 +98,7 @@ export function sendToHtml(n: Note, o: ShareOptions, ask: string, busy: string, 
   const noFiles = o.images || o.audio ? `<p class="small muted">${t('send.to.noFiles')}</p>` : '';
   const asking = places.find(p => p.id === ask);
   if (asking) {
-    const parts = [t('send.ask.head'), ...([['summary', 'exporter.share.summary', !!n.enhanced], ['transcript', 'exporter.transcript', !!n.transcript.length], ['notes', 'exporter.myNotes', !!n.raw.trim()], ['filed', 'exporter.share.filed', true]] as const).filter(([k, , has]) => o[k] && has).map(([, label]) => t(label).toLocaleLowerCase())].join(', ');
+    const parts = [t('send.ask.head'), ...([['summary', 'exporter.share.summary', !!n.enhanced], ['quotes', 'exporter.share.quotes', o.summary && hasQuotes(n)], ['transcript', 'exporter.transcript', !!n.transcript.length], ['notes', 'exporter.myNotes', !!n.raw.trim()], ['filed', 'exporter.share.filed', true]] as const).filter(([k, , has]) => o[k] && has).map(([, label]) => t(label).toLocaleLowerCase())].join(', ');
     return `<div class="send-ask" role="group" aria-labelledby="send-ask-title"><strong id="send-ask-title">${t('send.ask.title', { place: placeName(asking, n) })}</strong><p class="small">${t(asking.kind === 'slack' ? 'send.ask.slack' : 'send.ask.notion', { parts })}${o.redact ? ` ${t('send.ask.redacted')}` : ''}</p>${noFiles}
       <div class="send-acts"><button type="button" class="btn" data-to-back>${t('common.cancel')}</button><button type="button" class="btn btn-primary" data-to-go="${esc(asking.id)}">${icon('send', 'icon icon-sm')}<span>${t('send.ask.go')}</span></button></div></div>`;
   }

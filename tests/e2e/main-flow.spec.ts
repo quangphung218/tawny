@@ -43,7 +43,7 @@ async function expectNoteContent(page: Page) {
   for (const [i, s] of WHISPER_SEGMENTS.entries()) await expect(transcriptLines(page).nth(i)).toContainText(s.text);
   await expect(page.locator('[data-enh="summary"]')).toHaveText(SUMMARY.tong_quan);
   await expect(page.locator('.action-row [data-enh="actions"]')).toHaveText([SUMMARY.viec_can_lam[0].viec]);
-  await expect(page.locator('.action-row .task-who')).toContainText(', 7 Oct'); // thứ Tư, tính từ ngày họp
+  await expect(page.locator('.action-row .task-due')).toHaveText('7 Oct'); // thứ Tư, tính từ ngày họp
 }
 
 test('Luồng chính: ghi micro + âm thanh máy → lời thoại whisper → tóm tắt, việc cần làm → tải lại, mở lại vẫn đủ', async ({ page }) => {

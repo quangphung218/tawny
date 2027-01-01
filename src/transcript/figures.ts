@@ -3,7 +3,7 @@ import { foldVi } from '../core/fold';
 /* Con số trong lời thoại, để so hai lần nghe (whisper-lines.ts dropKnown, #330). Chữ Việt ở đây chỉ để so khớp, không hiện ra màn.
    Con số nằm hai bên chỗ cắt: "một trăm | hai mươi triệu" nghe riêng là "100." rồi "20 triệu", nghe liền là "120 triệu" */
 export const DIGIT = /[\p{Nd}%$€£¥₫]/u;
-const NUMBERS: Record<string, string> = { không: '0', một: '1', mốt: '1', hai: '2', ba: '3', bốn: '4', tư: '4', năm: '5', lăm: '5', sáu: '6', bảy: '7', tám: '8', chín: '9', mười: '10',
+export const NUMBERS: Record<string, string> = { không: '0', một: '1', mốt: '1', hai: '2', ba: '3', bốn: '4', tư: '4', năm: '5', lăm: '5', sáu: '6', bảy: '7', tám: '8', chín: '9', mười: '10',
   zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12', thirteen: '13', fourteen: '14', fifteen: '15', sixteen: '16', seventeen: '17', eighteen: '18', nineteen: '19',
   twenty: '20', thirty: '30', forty: '40', fifty: '50', sixty: '60', seventy: '70', eighty: '80', ninety: '90' };
 const UNITS = new Set(['mươi', 'trăm', 'nghìn', 'ngàn', 'triệu', 'tỷ', 'tỉ', 'phẩy', 'rưỡi', 'hundred', 'thousand', 'million', 'billion', 'point']);

@@ -245,7 +245,11 @@ export const watched = (page: Page, key: string) => page.evaluate(k => (window a
 
 export const modal = (page: Page) => page.locator('#modal-root .modal');
 export const toastWith = (page: Page, text: string | RegExp) => page.locator('#toast-root .toast', { hasText: text });
-export const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]');
+/** Hàng tab cạnh tên ẩn khi cửa sổ hẹp; hàng dưới dải thay nó (#394) */
+export const enhancedTab = (page: Page) => page.locator('[data-action="note-tab"][data-value="enhanced"]:visible, .pane-switch [data-action="mt-tab"][data-value="enhanced"]:visible').first();
+
+/** Tab Biên bản đang mở. Hàng cạnh tên là tablist (aria-selected), hàng dưới dải ở cửa sổ hẹp là nhóm nút (aria-pressed) */
+export const expectMinutesOpen = (page: Page, timeout = 10_000) => expect(page.locator(':is(.mt-tabs [aria-selected="true"], .pane-switch [aria-pressed="true"])[data-value="enhanced"]:visible')).toHaveCount(1, { timeout });
 
 /** Mở ghi chú, chờ trình soạn hiện */
 export async function openNote(page: Page, id: string) {

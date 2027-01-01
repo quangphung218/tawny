@@ -1,6 +1,7 @@
 import { onEdgeDown, onStageFocus, onStageKey, onStageScroll, onStageWheel } from '../recording/live-stage';
 import { $$ } from '../core/dom';
 import { scrollPos } from '../core/scroll';
+import { usingKeyboard } from '../overlays/focus';
 import { ui } from '../core/state';
 import { installSaveFlush } from '../data/save';
 import { onClick, onDblClick } from './click';
@@ -14,6 +15,8 @@ export function installEvents() {
   // Chromium không cuộn hàng ngang khi focus vào mục chỉ khuất một phần; chỉ cuộn khi focus bằng bàn phím để cú bấm chuột không bị trượt khỏi mục.
   // Mọi hàng cuộn ngang (.od-rail, thanh mục Cài đặt và bộ lọc ở cửa sổ hẹp, hàng tab ghi chú), không chỉ .od-rail (#243).
   const sideways = (p: HTMLElement | null) => !!p && p.scrollWidth > p.clientWidth && /auto|scroll/.test(getComputedStyle(p).overflowX);
+  // Tab tới một ô chữ nhiều dòng của biên bản: Chromium chỉ cuộn tới dòng có con trỏ, các dòng dưới còn nằm sau thẻ báo họp
+  document.addEventListener('focusin', e => { const el = e.target as HTMLElement; if (usingKeyboard() && el.matches('.enhanced [contenteditable="true"]')) el.scrollIntoView({ block: 'nearest' }); });
   document.addEventListener('focusin', e => { const el = e.target as HTMLElement; if (sideways(el.parentElement) && el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
   document.addEventListener('toggle', onToggle, true);
   document.addEventListener('click', onClick);

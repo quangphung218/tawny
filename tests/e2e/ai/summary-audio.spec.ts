@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { BASE_SETTINGS, FAKE_MEDIA_ARGS, LLM_READY, WHISPER_SEGMENTS, mockWhisper, recordFor, recordFromHome } from '../recording/helpers';
 import { enhancedTab, fakeServers, noteOf, openApp } from './helpers';
+import { openSide } from '../side-tab';
 
 // 10.6 Tóm tắt một model, ghi chú có file ghi âm: ghi bằng micro giả, whisper.cpp (/inference) và Ollama giả lập.
 test.use({ permissions: ['microphone'], launchOptions: { args: FAKE_MEDIA_ARGS } });
@@ -23,10 +24,12 @@ test('TT-13 bấm ▶ mm:ss cạnh một ý: phát đúng đoạn, dòng lời t
   await expect(seek).toHaveText('00:02');
   await expect(seek).toHaveAttribute('aria-label', 'Play at 00:02');
   await seek.click();
+  // Lời thoại là một tab (#394): bấm mốc giờ thì phát ngay, trang đứng yên; mở tab Lời thoại thì thấy câu đang phát
+  await expect(enhancedTab(page)).toHaveAttribute('aria-selected', 'true');
+  await openSide(page);
 
   const line = page.locator('#transcript-list .t-line[data-t="2"]');
   await expect(line).toContainText(WHISPER_SEGMENTS[1].text);
-  await expect(line).toBeFocused();
   await expect(line).toBeInViewport();
   await expect(line).toHaveClass(/is-playing/, { timeout: 5_000 });
   await expect(page.locator('#transcript-list .t-line[data-t="0"]')).not.toHaveClass(/is-playing/);

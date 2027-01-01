@@ -13,6 +13,7 @@ import { closePalette, openPalette, pal, renderPaletteList, runPalette } from '.
 import { recStart, recStop } from '../recording/capture';
 import { addMark } from '../recording/live';
 import { askLater, leaveReading, stage } from '../recording/live-stage';
+import { flipChat } from '../core/pane';
 import { go, render, route } from '../router';
 import { focusTLine, jumpPane } from '../screens/editor';
 import { cancelFolderEdit, commitFolderEdit, menuNewFolderCancel, menuNewFolderCommit } from '../screens/folders';
@@ -148,6 +149,6 @@ export function onShortcutKey(e) {
   if (e.key.toLowerCase() === 'm' && rec.active) { e.preventDefault(); addMark(); return; }
   if (e.key.toLowerCase() === 'n') { e.preventDefault(); go('new'); return; }
   if (e.key.toLowerCase() === 'r' && route().name === 'note') { e.preventDefault(); const id = route().arg.split('?')[0]; if (rec.active && rec.noteId === id) recStop('user'); else recStart(id); return; }
-  if (e.key.toLowerCase() === 'c' && route().name === 'note') { e.preventDefault(); if (askLater()) return; ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render(); const i = $('#chat-input'); if (i) i.focus(); return; }
+  if (e.key.toLowerCase() === 'c' && route().name === 'note') { e.preventDefault(); if (askLater()) return; flipChat(); render(); const i = $('#chat-input'); if (i) i.focus(); return; }
   if (e.key.toLowerCase() === 'g') { ui.gChord = true; clearTimeout(gTimer); gTimer = setTimeout(() => ui.gChord = false, 800); return; }
 }

@@ -52,13 +52,15 @@ h1,.meta{width:fit-content;max-width:100%;background:var(--paper)}
 .band.bare{padding:0;height:56px}
 .band .in,.sec{position:relative}
 .band h2,.sec>h2{position:absolute;width:calc(var(--label) - 16px)}
+.band h2.over{position:static;width:auto;margin-bottom:12px}
 .big{font-size:36px;line-height:1.3}
 .big.small{font-size:26px}
 :lang(ja) .big{font-size:28px;line-height:1.45}
 :lang(ja) .big.small{font-size:22px}
 .decided{margin-left:139px}
 .decided li{display:flex;gap:30px;margin-bottom:14px}
-.decided li>span{min-width:0}
+.decided li>span,.decided li>div{min-width:0}
+.said{margin:10px 0 12px;padding-left:15px;border-left:3px solid var(--rule);max-width:620px;font:500 16px/1.6 "Quicksand","Hiragino Sans","Yu Gothic UI","Noto Sans CJK JP","Noto Sans JP",system-ui,sans-serif}
 .decided .flag{flex:none;width:36px;height:48px}
 .small .flag{width:29px;height:38px;margin-top:-2px}
 .small li{gap:37px}
@@ -146,6 +148,7 @@ h2{break-after:avoid}
 :lang(ja) .big.small{font-size:17px}
 .decided{margin-left:103px}
 .decided li{gap:22px;margin-bottom:12px}
+.said{margin:6px 0 8px;font-size:13.5px}
 .decided .flag{width:27px;height:36px;margin-top:0}
 .small li{gap:27px}
 .small .flag{width:22px;height:29px;margin-top:-1px}

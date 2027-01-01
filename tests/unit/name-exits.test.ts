@@ -16,7 +16,7 @@ import { type ShareKind, type ShareOptions, sharePage } from '../../src/export/s
    Thêm một cách xuất: thêm một dòng ở EXITS. Thêm một kiểu tên: thêm một dòng ở ROWS. */
 
 const ME = 'An Vũ';
-const OPT: ShareOptions = { summary: true, transcript: true, notes: true, images: false, audio: false, filed: true, redact: false };
+const OPT: ShareOptions = { summary: true, quotes: true, transcript: true, notes: true, images: false, audio: false, filed: true, redact: false };
 /** Chữ người đọc thấy, mỗi khối một dòng */
 const page = (n: any, kind: ShareKind = 'html', o: Partial<ShareOptions> = {}) => text(raw(n, kind, o));
 const raw = (n: any, kind: ShareKind, o: Partial<ShareOptions> = {}) => sharePage(n, { ...OPT, ...o }, {}, kind).map(x => (typeof x === 'string' ? x : '')).join('');

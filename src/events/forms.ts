@@ -1,3 +1,4 @@
+import { usingKeyboard } from '../overlays/focus';
 import { getDiarizeModels } from '../desktop/diarize-models';
 import { voicesToggle } from '../desktop/voice-profiles';
 import { provList } from '../ai/providers';
@@ -38,6 +39,7 @@ import { updatesToggle } from '../desktop/updates';
 import { setActionText, setDue } from '../reminders/link';
 import { dueTail, rawDueTail, withoutDueTail } from '../ai/due';
 import { drawStrip } from '../screens/note-strip';
+import { decisionEdited } from '../screens/quote';
 import { setRemindersList, toggleReminders } from '../reminders/sync';
 
 /* ---------- Mở/đóng các khối <details> Nâng cao: nhớ trạng thái qua mỗi lần vẽ lại ---------- */
@@ -54,7 +56,7 @@ export function onChange(e) {
   if (el.dataset.bind === 'folder') { moveNote(n, el.value); n.folderSuggest = null; save(); render(); return; }
   switch (a) {
     case 'toggle-action': { const act = n.enhanced.actions[+el.dataset.index]; act.done = el.checked; save(); (el.closest('.task-row') || el.closest('.action-row, .check')).classList.toggle('is-done', el.checked); if (route().name === 'home') homeTicked(el); if ((route().name === 'tasks' && ui.tasksStatus !== 'all') || route().name === 'person') setTimeout(render, 450); renderSidebar(); toast(el.checked ? t('events.action.done') : t('events.action.reopened'), 'info', 1500); break; }
-    case 'set-owner': { const act = n?.enhanced?.actions[+el.dataset.index]; if (!act || el.value === '=') break; act.owner = el.value || 'me'; delete act.otherOwner; if (el.value) delete act.noOwner; else act.noOwner = true; save(); render(); break; } // tên model giao hay "Chưa giao" không được đè lên người vừa chọn (#349, #350)
+    case 'set-owner': { const act = n?.enhanced?.actions[+el.dataset.index]; if (!act || el.value === '=') break; act.owner = el.value || 'me'; delete act.otherOwner; if (el.value) delete act.noOwner; else act.noOwner = true; save(); render(); if (!usingKeyboard()) setTimeout(() => { const at = document.activeElement as HTMLElement | null; if (at?.closest('.is-paged .task-acts')) at.blur(); }); break; } // #394: chọn bằng chuột xong thì đóng nhóm nút, để mở nó che hạn của việc dưới. // tên model giao hay "Chưa giao" không được đè lên người vừa chọn (#349, #350)
     case 'setting-toggle': { const key = el.dataset.key; if (key.includes('.')) { const [g, k] = key.split('.'); (g === 'privacy' ? privCfg() : g === 'recording' ? recCfg() : g === 'detect' ? detectCfg() : state.settings[g])[k] = el.checked; } else state.settings[key] = el.checked; save();
       // Bật Tách người nói (#56): model không có trong bản cài, tải lần đầu bật; vẽ lại để hiện dòng trạng thái tải
       if (key === 'recording.diarizeLocal') { if (el.checked) void getDiarizeModels(); render(); const sw = $(`[data-key="recording.diarizeLocal"]`); if (sw) sw.focus(); }
@@ -120,7 +122,7 @@ function minutesFocusOut(el: HTMLElement) {
   if (key === 'summary') n.enhanced.summary = v;
   else if (key === 'actions') { const a = n.enhanced.actions[i]; if (v !== withoutDueTail(a.text)) setActionText(n, a, v && dueTail(v) === null ? v + rawDueTail(a.text) : v); if (!away) patchTask(el, n, a); }
   else if (key === 'due') { const a = n.enhanced.actions[i]; if (v !== el.dataset.shown) { setDue(n, a, v); el.dataset.shown = v; } if (!away) patchTask(el, n, a); }
-  else { if (key === 'decisions' && !v) keepDecision(n.enhanced, i, String(n.enhanced.decisions[i] || '')); n.enhanced[key][i] = v; }
+  else { if (key === 'decisions' && !v) keepDecision(n.enhanced, i, String(n.enhanced.decisions[i] || '')); if (key === 'decisions' && v && v !== String(n.enhanced.decisions[i] || '').trim()) decisionEdited(n, i); n.enhanced[key][i] = v; }
   save();
   // Quyết định vừa sửa: chữ trên cờ của dải đổi theo; xoá hết chữ là bỏ quyết định, các số sau dồn lại
   if (key === 'decisions') { if (v) drawStrip(); else dropDecision(el, n); }

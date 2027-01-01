@@ -34,6 +34,8 @@ export default {
   'page.done': 'Done',
   'page.range': '{start} to {end}',
   'share.summary': 'Summary',
+  'share.quotes': 'Original sentences of decisions',
+  'share.quotesInSummary': 'The original sentences are in the summary. Turn on Summary first.',
   'share.images': 'Images',
   'share.imageCount': '{count, plural, one {# image} other {# images}}',
   'share.noNotes': 'No notes yet',

@@ -27,6 +27,7 @@ import { paletteItems } from '../../src/overlays/palette';
 import { proc } from '../../src/processing';
 import { purgeOldAudio } from '../../src/recording/files';
 import { render } from '../../src/router';
+import { keepSources } from '../../src/transcript/quotes';
 import { attachTimes } from '../../src/transcript/times';
 import { importAudio, importInboxAudio, importTranscriptFile } from '../../src/transcript/import';
 import { queuedNotes } from '../../src/transcript/queue';
@@ -91,7 +92,7 @@ afterEach(async () => { closeModal(true); await tick(); delete (window as any).t
 
 describe('xoá, Hoàn tác, Khôi phục', () => {
   it('không hỏi, về màn Ghi chú, thông báo có Hoàn tác; Hoàn tác mở lại ghi chú đủ mọi phần, đúng vị trí cũ', async () => {
-    full('Khác 1'); const n = full(); full('Khác 2'); attachTimes(n, n.enhanced); const was = snap(n); const order = state.notes.map(x => x.id);
+    full('Khác 1'); const n = full(); full('Khác 2'); attachTimes(n, n.enhanced); keepSources(n, n.enhanced!); const was = snap(n); const order = state.notes.map(x => x.id);
     open('note/' + n.id); click('delete-note', { note: n.id }); await tick();
     expect(modalTitle()).toBeNull(); expect(location.hash).toBe('#/notes'); expect(toasts().join()).toContain('Moved to trash');
     expect(trashed().map(x => x.id)).toEqual([n.id]); expect(files(n)).toEqual([true, true, true]);
@@ -106,6 +107,11 @@ describe('xoá, Hoàn tác, Khôi phục', () => {
     expect(snap(state.notes[0])).toEqual(was); expect(trashed()).toEqual([]); expect(files(n)).toEqual([true, true, true]);
   });
 
+  it('tóm tắt nhanh chưa dùng AI: thùng rác vẫn hiện các câu, chỉ để đọc, không có nút phát và nút chọn AI', () => {
+    const n = full('Họp nhanh', { transcript: [['me', 'Chốt phát hành vào thứ Sáu.', 3, 6]] as any, enhanced: { summary: '', points: [], decisions: ['Chốt phát hành vào thứ Sáu.'], actions: [], questions: [], by: { provider: 'local', model: '' } } as any });
+    bin(n); ui.noteTab = 'enhanced'; open('trash/' + n.id); const rows = $$('#view .decided.is-maybe > li'); expect(rows).toHaveLength(1); expect(rows[0]!.textContent).toContain('Chốt phát hành vào thứ Sáu.');
+    expect(rows[0]!.querySelector('button, [contenteditable="true"]')).toBeNull(); expect($('#view [data-action="sum-ai"]')).toBeNull();
+  });
   it('xoá ghi chú cuối cùng, mở lại app: vẫn có bộ lọc Thùng rác để khôi phục', async () => {
     const n = full(); bin(n); replaceState(load()); expect(state.notes).toEqual([]);
     open('notes'); expect(view()).toContain('No notes yet');

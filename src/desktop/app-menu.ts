@@ -7,6 +7,7 @@ import { recStart, recStop, recTogglePause } from '../recording/capture';
 import { askLater } from '../recording/live-stage';
 import { addMark } from '../recording/live';
 import { noteById } from '../data/query';
+import { flipChat } from '../core/pane';
 import { go, render, route } from '../router';
 import { shortcutsModal } from '../screens/settings';
 import { pickAudioFile } from '../transcript/import';
@@ -83,7 +84,7 @@ export function menuAction(a: MenuAction) {
     case 'chat':
       if (!note) { toast(t('desktop.menu.openNoteFirst'), 'info', 3000); return; }
       if (askLater()) return;
-      ui.chatOpen = !ui.chatOpen; if (ui.chatOpen) ui.editorPane = 'side'; render();
+      flipChat(); render();
       if (ui.chatOpen) ($('#chat-input') as HTMLElement | null)?.focus();
       return;
     case 'shortcuts': shortcutsModal(); return;

@@ -602,7 +602,11 @@ Ghi chú có lời thoại, file ghi âm hoặc biên bản dùng màn cuộc h�
 - Phép tính cột, chương và cờ nằm ở `src/transcript/strip.ts`. Trang gửi đi (`src/export/minutes-page.ts`) dùng chung các hàm này nên số trên cờ khớp nhau.
 - `src/screens/note-strip.ts` dựng dải và thanh mỏng. `drawStrip()` chạy cuối mỗi lần vẽ màn và chỉ thay HTML khi HTML khác đi.
 - `stripTick()` chạy theo sự kiện `timeupdate` của `#note-audio`. Hàm này chỉ dời kim và đổi chữ. Khi dừng phát, app không vẽ khung hình nào.
-- `renderMeeting()` ở `src/screens/editor.ts` dựng hai cột. CSS ở `src/styles/screen-strip.css`, nạp sau cùng.
+- `renderMeeting()` ở `src/screens/editor.ts` dựng ba tab: **Biên bản**, **Lời thoại**, **Ghi chú của tôi** (#394). Hỏi đáp mở trong tab Lời thoại.
+- `src/transcript/quotes.ts` tìm câu gốc của mỗi quyết định theo bảy bước của #394. App lưu kết quả ở `enhanced.sources`. Không chắc thì app lưu `q: null` và màn ghi "Chưa tìm thấy câu gốc".
+- Cờ trên dải, số, nút phát và trang gửi đi đều lấy giờ từ `sourceTimes()`. Không lấy giờ từ `enhanced.times`.
+- `unheard()` ở `src/transcript/words.ts` tìm số trong quyết định mà câu gốc không có. Màn chỉ tô số đó, không bao giờ nói số nào đúng.
+- Câu gốc không ra ngoài khi công tắc **Câu gốc của quyết định** tắt. Mọi nơi gửi đi lấy câu qua `quotesOut()` ở `src/export/share-parts.ts`.
 - `src/screens/strip-motion.ts` chạy chuyển động từ màn đang ghi sang dải, một lần sau khi người dùng bấm Dừng ghi. `stageBefore()` chụp màn đang ghi trước khi vẽ, `afterRender()` chạy chuyển động sau `drawStrip()`. Màn mới đã ở trạng thái cuối ngay từ đầu, nên kết thúc sớm chỉ là bỏ animation.
 - Trình phát cũ, thanh phiên bản và tab Phân tích không còn trên màn này. Các việc đó nằm trong menu ⋯.
 

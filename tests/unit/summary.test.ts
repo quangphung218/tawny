@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpError, netError, ollamaStream, openaiStream, stubChat, sumJSON } from './helpers/llm';
 import { aiCfg } from '../../src/config/ai';
 import { rec, replaceState, state, ui } from '../../src/core/state';
+import { pickTab } from '../../src/core/pane';
 import { render } from '../../src/router';
+import { openFindBar, startEdit } from '../../src/transcript/edit';
 import { fresh } from '../../src/data/store';
 import { chatReal } from '../../src/ai/chat';
 import { llmChat, NUM_CTX_MAX, NUM_CTX_MIN, numCtxFor, PROMPT_CHARS_MAX, promptTokens, REPLY_TOKENS } from '../../src/ai/llm';
@@ -90,6 +92,17 @@ describe('runSummary: lời thoại ngắn gọi model một lần', () => {
     const n = noteWith(3); stubChat(() => ollamaStream(sumJSON('nền'))); history.replaceState(null, '', '#/note/' + n.id); render();
     if (typing) document.querySelector<HTMLElement>('#notes-area')!.focus();
     await enhanceReal(n, null, { bg: true }); expect(n.enhanced).toBeTruthy(); expect(ui.noteTab).toBe(tab); expect(!!document.querySelector('#notes-area')).toBe(typing);
+  });
+  // #394: có biên bản thì Lời thoại là một tab; mở Biên bản sẽ ẩn ô đang gõ, phím sau thành phím tắt (R là Ghi âm)
+  const typingAt = { 'sửa một dòng': ['.t-text.is-editing', (id: string) => startEdit(id, 1)], 'ô tìm': ['#t-find-q', (id: string) => openFindBar(id)], 'ô Hỏi đáp': ['#chat-input', () => { ui.chatOpen = true; render(); }] } as const;
+  for (const fails of [false, true]) it.each(Object.entries(typingAt))(`đang gõ ở %s, biên bản chạy nền ${fails ? 'viết lỗi' : 'xong'}: ở nguyên tab Lời thoại, ô giữ con trỏ`, async (_name, [at, open]) => {
+    const n = noteWith(3); pickTab('side'); history.replaceState(null, '', '#/note/' + n.id); render(); open(n.id); const box = () => document.querySelector<HTMLElement>(at)!; if (at.includes('editing')) Object.defineProperty(box(), 'isContentEditable', { value: true }); /* jsdom không có thuộc tính này */ box().focus(); expect(document.activeElement).toBe(box());
+    stubChat(() => (fails ? httpError(500, 'boom') : ollamaStream(sumJSON('nền')))); await enhanceReal(n, null, { bg: true }); expect(!!n.enhanced).toBe(!fails);
+    expect(ui.editorPane).toBe('side'); expect(document.activeElement).toBe(box()); expect(document.querySelector('#modal-root')!.childElementCount).toBe(0); ui.chatOpen = false; ui.tFind = null; ui.tEdit = null; ui.editorPane = 'notes';
+  });
+  it('dừng ghi ở khung Lời thoại, biên bản xong: hiện Biên bản, không nằm sau tab Lời thoại', async () => {
+    const n = noteWith(3); pickTab('side'); history.replaceState(null, '', '#/note/' + n.id); stubChat(() => ollamaStream(sumJSON('nền'))); render();
+    await enhanceReal(n, null, { bg: true }); expect(document.querySelector('.editor-grid')!.getAttribute('data-pane')).toBe('notes'); expect(document.querySelector('.mt-tabs [aria-selected="true"]')!.getAttribute('data-value')).toBe('enhanced');
   });
 });
 

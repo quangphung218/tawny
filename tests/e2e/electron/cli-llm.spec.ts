@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { expectVersion } from '../ai/helpers';
 import { launchApp, readNotes, STORE_KEY, type Launched, removeTempDir } from './launch';
+import { openSide } from '../side-tab';
 
 /* Claude Code làm model tóm tắt và hỏi đáp (#213) trong bản desktop, với Claude Code giả (fake-claude-llm.mjs): không mạng, không model.
    TAWNY_AGENT_PATH trỏ thư mục tạm chỉ có `claude` giả, nên app không thấy CLI thật của máy chạy test.
@@ -85,7 +86,7 @@ test('tóm tắt qua Claude Code: phiên bản ghi Claude Code · default; lời
 });
 
 test('Hỏi đáp qua Claude Code: câu trả lời hiện dần, ghi Claude Code · default', async () => {
-  await page.locator('#side-pane [data-action="toggle-chat"]').click();
+  await openSide(page); await page.locator('#side-pane [data-action="toggle-chat"]').click();
   await page.locator('#chat-input').fill('Cuộc họp chốt gì?');
   await page.locator('[data-form="chat"] button[type="submit"]').click();
   const answer = page.locator('#chat-log .bubble-ai').last();

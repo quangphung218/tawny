@@ -2,7 +2,7 @@
    #211: giấy ghi chú, người dùng chọn ở Cài đặt › Chung › Giấy ghi chú.
    data-paper trên <html> (core/theme.ts applyPaper): dotted = Dòng chấm (C, mặc định), ruled = Vở kẻ (A),
    grid = Giấy chấm (B), plain = Trơn. Mẫu CSS A, B, C lấy từ issue #211.
-   Chỉ áp cho Ghi chú của tôi (.notes-area) và Bản tóm tắt (.enhanced). Tab Phân tích (.enhanced.analysis) và Tài liệu
+   Chỉ áp cho Ghi chú của tôi (.notes-area) và Bản tóm tắt (.enhanced); Biên bản của cuộc họp có nền trơn (#394, screen-decision.css). Tab Phân tích (.enhanced.analysis) và Tài liệu
    (.enhanced.doc-view) giữ như cũ. Viền giữ như main: 1px --line, --r-card, không đổ bóng, không vạch dọc.
    Ngoài prototype, nạp sau screen-note.css (src/main.ts).
    ===================================================================== */

@@ -1,3 +1,4 @@
+import { pickTab } from '../core/pane';
 import { aiCfg, LLM_PROVIDERS } from '../config/ai';
 import { $, esc, icon } from '../core/dom';
 import { fmtDate, fmtTimer } from '../core/format';
@@ -6,6 +7,7 @@ import { isTyping } from '../core/morph';
 import { toast } from '../core/toast';
 import { t } from '../i18n';
 import { folders } from '../data/folders';
+import type { Note } from '../data/types';
 import { ownerFor } from '../data/people';
 import { attendeesOf } from '../data/attendees';
 import { noteById, whoName } from '../data/query';
@@ -18,6 +20,7 @@ import { announceFirstRun, firstRunStep } from '../screens/first-run';
 import { patchSumState } from '../screens/editor';
 import { folderSuggestAnnounce } from '../screens/folder-suggest';
 import { mascot } from '../shell/widgets';
+import type { Enhanced } from '../data/types';
 import { attachTimes, lineTime, parseTimePrefix } from '../transcript/times';
 import { CHARS_PER_TOKEN, llmChat, type LlmError, PROMPT_CHARS_MAX, REPLY_TOKENS } from './llm';
 import { llmErrorHtml, streamErrorText } from './providers';
@@ -26,6 +29,7 @@ import { folderPromptRule, suggestionFrom } from './folder-suggest';
 import { effectivePrompt, meetingLang, outputRule, p } from './prompts';
 import { fitScreens, SCREEN_TOTAL_MAX, screenBlock, screensOf, sizeOf, type Sent } from './screen-text';
 import type { Locale } from '../i18n';
+import { findSources } from '../transcript/quotes';
 import { addVersion, openCompare, pushVersion, versionsOf } from './versions';
 import { parseDue } from './due';
 import { canSummarizeLocally, isLocalSummary, LOCAL_PROVIDER, localSummary } from './local-summary';
@@ -74,8 +78,15 @@ export function noAiModal(n) {
   if (autoProbe()) void probeLocal(after);
 }
 
-/** Đang gõ ở khung ghi chú. Bản tóm tắt chạy nền xong lúc này thì không đổi tab: ô đang gõ bị gỡ, phím sau thành phím tắt (#358). Thông báo và chấm ở tab Bản tóm tắt là đủ. */
-const typingInNotes = () => { const el = document.activeElement; return !!el?.closest('.pane-notes') && isTyping(el); };
+/** Đang gõ ở khung ghi chú, hay ở khung Lời thoại (sửa một dòng, ô tìm, Hỏi đáp): khung đó ẩn khi mở Biên bản (#394). Bản tóm tắt chạy nền xong lúc này thì không đổi tab: ô đang gõ bị gỡ, phím sau thành phím tắt (#358). Thông báo và chấm ở tab Bản tóm tắt là đủ. */
+const typingInNotes = () => { const el = document.activeElement; return !!el?.closest('.pane-notes, #side-pane') && isTyping(el); };
+/** Có biên bản mới, gọi trước khi vẽ lại. Đang gõ thì giữ đúng khung và tab đang gõ: lúc chưa có biên bản hai khung đứng cạnh nhau nên khung đã chọn
+    có thể là khung kia, còn từ lúc này chỉ một khung hiện (#394). data-tab là tab đang hiện, ui.noteTab có thể còn của ghi chú khác */
+function showMinutes(n: Note, opts: Record<string, any>) {
+  // Chạy nền mà người dùng đang mở ghi chú khác: tab và khung của ghi chú đó giữ nguyên
+  if (opts.bg && route().name === 'note' && route().arg.split('?')[0] !== n.id) return;
+  if (opts.bg && typingInNotes()) pickTab(document.activeElement!.closest('#side-pane') ? 'side' : $('.editor-grid')?.dataset.tab); else if (!opts.quiet) pickTab('enhanced');
+}
 /** Tóm tắt nhanh trên máy (#66): không gọi model nào. Lưu thành phiên bản mới như bản AI. */
 export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   if (!canSummarizeLocally(n)) { if (!opts.bg) closeModal(true); toast(t('ai.local.nothing'), 'error'); return false; }
@@ -83,7 +94,7 @@ export function enhanceLocal(n, opts: Record<string, any> = {}): boolean {
   pushVersion(n, e, { provider: LOCAL_PROVIDER, model: '', seconds: 0, sample: false }); save();
   firstRunStep('summary', n.id);
   notifyDone(n, 'summary'); if (!opts.bg) closeModal(true);
-  if (!opts.quiet && !(opts.bg && typingInNotes())) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+  showMinutes(n, opts); if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
   announceFirstRun();
   toast(t('ai.local.done', { count: e.actions.length }), 'success', 5000);
   return true;
@@ -115,9 +126,12 @@ export function toEnhanced(j, n) {
   // Tên không khớp đúng một người dự: owner là 'me' kèm otherOwner, nên việc không tự sang Lời nhắc (#156)
   const l = meetingLang(n); const extra = a => { const due = parseDue(a.han, n.date, l); return { ...(due ? { due } : {}), ...ownerFor(n, a.nguoi) }; };
   const acts = Array.isArray(j.viec_can_lam) ? j.viec_can_lam : [];
-  return attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions: arr(j.quyet_dinh),
+  // Câu gốc (#394) tìm theo giờ AI ghi trong [mm:ss], trước khi attachTimes bỏ phần đó và đoán giờ cho mục không ghi
+  const decisions = arr(j.quyet_dinh); const given = decisions.map(d => parseTimePrefix(d).t);
+  const e: Enhanced = attachTimes(n, { summary: parseTimePrefix(String(j.tong_quan || '').trim()).text, points: arr(j.diem_chinh), decisions,
     actions: acts.map(a => typeof a === 'string' ? { text: a, owner: 'me', noOwner: true, done: false } : { text: a.han ? p(l, 'prompts.due', { task: String(a.viec || '').trim(), due: String(a.han).trim() }) : String(a.viec || '').trim(), done: false, ...extra(a) }).filter(a => a.text),
     questions: arr(j.cau_hoi) });
+  e.sources = findSources(n, e.decisions, given); return e;
 }
 export const CHUNK_CHARS = 6000;
 /** Các phần của lời thoại, from: giây của dòng đầu phần */
@@ -246,7 +260,7 @@ export async function enhanceReal(n, use, opts: Record<string, any> = {}) {
     const r = await runSummary(n, use, { signal: ctrl.signal, onProgress: setP, onChunk: setC });
     if (gone()) { ctrl.abort(); throw new Error('gone'); }
     pushVersion(n, r.e, r.meta); if (r.suggestion) n.folderSuggest = r.suggestion; markLLM(use, { ok: true }); saveResult(); firstRunStep('summary', n.id); done = true; if (opts.bg) procEnd(); else closeModal(true); notifyDone(n, 'summary');
-    if (!opts.quiet && !(opts.bg && typingInNotes())) ui.noteTab = 'enhanced'; if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
+    showMinutes(n, opts); if (opts.bg || (route().name === 'note' && route().arg.split('?')[0] === n.id)) render(); else go('note/' + n.id);
     // Dải gợi ý thư mục vừa hiện: đọc cùng câu tiến độ Bắt đầu (một lần announce, không đè nhau)
     announceFirstRun(r.suggestion ? folderSuggestAnnounce(n) : '');
     toast((r.multi ? t('ai.sum.doneParts', { model: esc(label), parts: r.chunks, count: r.e.actions.length }) : t('ai.sum.done', { model: esc(label), count: r.e.actions.length })) + (opts.bg && r.suggestion && !n.folder ? ' ' + t('ai.sum.folderSuggested') : ''), 'success', 5000);
@@ -291,7 +305,7 @@ export async function enhancePair(n, uses) {
   save();
   if (ok[0] && ok[1]) {
     // Không đóng hộp tiến trình: openCompare đổi nó thành hộp So sánh tại chỗ, không nháy, không chạy lại hiệu ứng mở
-    ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: ids[0] };
+    pickTab('enhanced'); ui.viewVer = { ...(ui.viewVer || {}), [n.id]: ids[0] };
     if (route().name !== 'note' || route().arg.split('?')[0] !== n.id) go('note/' + n.id); else render();
     openCompare(n, ids[0], ids[1]);
     if (sug) announcePairSuggest(n);
@@ -307,7 +321,7 @@ export async function enhancePair(n, uses) {
   const ttl = $('#process-title'); if (ttl) ttl.textContent = ok[0] || ok[1] ? t('ai.pair.oneDone') : t('ai.pair.noneDone');
   const mc = $('.modal .mascot'); if (mc) { mc.classList.remove('mascot--processing'); mc.classList.add(ok[0] || ok[1] ? 'mascot--done' : 'mascot--idle'); }
   const foot = $('.modal-foot'); if (foot) foot.innerHTML = `<a class="btn" href="#/settings/ai" data-action="close-modal">${icon('settings', 'icon icon-sm')}${t('common.openAiModels')}</a><button class="btn btn-primary" data-action="close-modal">${t('common.close')}</button>`;
-  const okId = ids[0] || ids[1]; if (okId) { ui.noteTab = 'enhanced'; ui.viewVer = { ...(ui.viewVer || {}), [n.id]: okId }; if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); }
+  const okId = ids[0] || ids[1]; if (okId) { pickTab('enhanced'); ui.viewVer = { ...(ui.viewVer || {}), [n.id]: okId }; if (route().name === 'note' && route().arg.split('?')[0] === n.id) render(); }
   if (sug) announcePairSuggest(n);
 }
 /* Gợi ý thư mục sau khi chạy 2 model: đọc như enhanceReal. Dải nằm dưới hộp So sánh / hộp kết quả và go() vẽ màn ghi chú

@@ -1,5 +1,3 @@
-import type { Note } from '../data/types';
-
 /* ---------- Mốc thời gian cho từng ý tóm tắt ---------- */
 export const TIME_KEYS = ['points', 'decisions', 'actions', 'questions'];
 export function parseTimePrefix(str) {
@@ -8,9 +6,9 @@ export function parseTimePrefix(str) {
   const t = m[3] !== undefined ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]);
   return { t, text: String(str).slice(m[0].length) };
 }
-function tokens(str) { return String(str || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length >= 3); }
+export function tokens(str) { return String(str || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(w => w.length >= 3); }
 /** toks(): từ của từng dòng lời thoại, tách một lần cho cả lượt attachTimes (#162); chỉ tách khi có ý cần đoán. */
-function guessTime(n, text, toks: () => string[][]) {
+export function guessTime(n, text, toks: () => string[][]) {
   if (!n.transcript.length) return null;
   const want = tokens(text); if (want.length < 2) return null; const set = new Set(want);
   const lines = toks(); const div = Math.max(want.length, 3);
@@ -37,10 +35,3 @@ export function attachTimes(n, e) {
   return e;
 }
 export function lineTime(line, i) { return typeof line[2] === 'number' ? line[2] : i * 24 + 6; }
-/** Giây của từng quyết định trong bản tóm tắt, cùng thứ tự với enhanced.decisions; null là không biết. Bản tóm tắt chưa có mốc thì tính
-    như màn ghi chú, không ghi vào ghi chú. */
-export function decisionTimes(n: Pick<Note, 'transcript' | 'enhanced'>): (number | null)[] {
-  const list = n.enhanced?.decisions || [];
-  const times = n.enhanced?.times?.decisions || attachTimes(n, { decisions: [...list] }).times.decisions;
-  return list.map((_, i) => (typeof times[i] === 'number' ? times[i] : null));
-}

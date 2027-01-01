@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { fakeModels, WAIT_NOTE, waitPrep } from './model-stub';
 import { allowed, openScreen, SCREENS, SIZES, type Allow } from './sweep';
+import { openSide } from './side-tab';
 
 /* #244: quét mọi phần tử có chữ trên từng màn chính (hai ngôn ngữ, hai cỡ cửa sổ). Báo phần tử:
    (1) self: tự cắt chữ, scrollWidth > clientWidth + 1 với overflow hidden|clip hoặc text-overflow ellipsis;
@@ -33,11 +34,10 @@ type Case = { name: string; hash: string; menus?: string[]; prep?: string; after
 const CASES: Case[] = [
   ...SCREENS.map(hash => ({ name: hash, hash, ...(hash === '#/note/' + NOTE ? { menus: ['open-share', 'open-note-menu'] } : {}) })),
   {
-    // Dưới 1024px lời thoại nằm ở khung thứ hai: chuyển sang khung đó để quét menu người nói (#300)
+    // Lời thoại là một tab (#394): chuyển sang tab đó để quét menu người nói (#300)
     name: '#/note transcript pane', hash: '#/note/' + NOTE, menus: ['t-speaker'],
     after: async page => {
-      const pane = page.locator('[data-action="editor-pane"][data-value="side"]');
-      if (await pane.isVisible()) await pane.click();
+      await openSide(page);
       await expect(page.locator('#transcript-list [data-action="t-speaker"]').first()).toBeVisible();
     },
   },
