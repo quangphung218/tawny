@@ -185,6 +185,11 @@ describe('SysAudioQueue: mẩu tới trễ trong lúc ghi', () => {
   ])('tạm dừng, %s: giữ đủ tiếng trước đó, không có tiếng thu lúc tạm dừng', (_name, o) => {
     const { out } = run({ secs: 20, ...o }); expect(lostIn(out, 1, 7)).toBe(0); expect(within(out, 7, 8.5)).toBe(0); expect(lostIn(out, 8.5, 15)).toBe(0);
   });
+  it.each([10, 50, 90])('bắt đầu ghi %s ms sau mẩu gần nhất: tiếng ở đầu file liền mạch', ms => {
+    const q = new SysAudioQueue(RATE); const out: number[] = [];
+    for (let t = 0; t < 30; t++) { q.push(Float32Array.from({ length: CHUNK }, (_, i) => t * CHUNK + i + 1), (t + 1) * 100); if (t === 9) q.live(1000 + ms); const f = new Float32Array(Q); q.pull(f); if (t >= 9) out.push(...f); }
+    expect(missing(out)).toBe(0);
+  });
   it('ghi thử không gọi live: trễ thì bỏ phần cũ, không dồn tới 5 giây', () => {
     const q = new SysAudioQueue(RATE); for (let t = 0; t < 40; t++) q.push(new Float32Array(CHUNK).fill(1), (t + 1) * 100); expect(q.ring.size / RATE).toBeLessThanOrEqual(0.5); expect(q.late).toBe(false);
   });

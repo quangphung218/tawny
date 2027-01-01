@@ -72,7 +72,11 @@ export class SysAudioQueue {
   }
   /** Bắt đầu ghi, hay ghi tiếp sau khi tạm dừng. now: giờ hệ thống, cùng đồng hồ với `at` của từng mẩu */
   live(now: number) {
-    if (!this.began) { this.began = true; this.gaps = [[-Infinity, now]]; this.ring.drop(this.ring.size - this.low); }
+    if (!this.began) {
+      this.began = true; this.ring.drop(this.ring.size - this.low);
+      // Nhận tiếp từ ngay sau mẩu đã có, để tiếng ở đầu file không đứt quãng. Mẩu cũ hơn `low` tới trễ từ lúc đếm ngược thì bỏ
+      this.gaps = [[-Infinity, Math.max(this.last, now - this.low * 1000 / this.rate)]];
+    }
     else if (this.held) this.gaps.at(-1)![1] = now;
     this.held = false;
   }
