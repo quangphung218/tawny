@@ -51,7 +51,7 @@ q.addEventListener('input',run);find.hidden=false;
 }
 })()`;
 /* Hash của SCRIPT ở trên và STYLE (page-style.ts, gồm cả font): sửa một ký tự thì trình duyệt chặn script hay style. tests/unit/share-page.test.ts tính lại và in giá trị mới. */
-const STYLE_HASH = 'sha256-PGGacUWYaghFrze/VMXdqmb5xMByqXP3zYWR9sP4vWU=';
+const STYLE_HASH = 'sha256-vcE92PpPn7RjW0LI6roUND4bUx/mMUas92qOptt1W9Q=';
 const SCRIPT_HASH = 'sha256-V60vO+v5T+PsZk7pMPKbbaQ/djMD8Da6t+eG0JOTRUI=';
 const CSP = `default-src 'none'; script-src '${SCRIPT_HASH}'; style-src '${STYLE_HASH}'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'`;
 // PDF không có script

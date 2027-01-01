@@ -147,10 +147,11 @@ describe('THIRD_PARTY_NOTICES.md', () => {
   });
 
   it('every bundled component uses a permissive licence', () => {
-    // Python-2.0 (PSF License, OSI-approved permissive): argparse via electron-updater → js-yaml.
+    // Python-2.0 (PSF License, OSI-approved permissive): argparse 2 via electron-updater → js-yaml 4.
+    // PSF-2.0 (the PSF section of Python-2.0 on its own, permissive): argparse 3 via js-yaml 5.
     // BlueOak-1.0.0 (Blue Oak Model License, permissive): sax via electron-updater → builder-util-runtime.
     // Unlicense (public-domain dedication, permissive): robust-predicates via mermaid → d3-delaunay.
-    const PERMISSIVE = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'ISC', 'OFL-1.1', 'Python-2.0', 'BlueOak-1.0.0', 'Unlicense'];
+    const PERMISSIVE = ['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'ISC', 'OFL-1.1', 'Python-2.0', 'PSF-2.0', 'BlueOak-1.0.0', 'Unlicense'];
     // SPDX "A OR B": the app takes the permissive option, e.g. dompurify (MPL-2.0 OR Apache-2.0) via mermaid is used under Apache-2.0.
     const ok = (l: string) => l.replace(/^\(|\)$/g, '').split(' OR ').some(x => PERMISSIVE.includes(x.trim()));
     for (const c of bundled()) expect(ok(c.license), `${c.name}: ${c.license}`).toBe(true);

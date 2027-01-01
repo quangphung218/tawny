@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { describe, expect, it } from 'vitest';
 
 /* Ảnh và video demo của README và hướng dẫn (#59). docs/media/ do npm run docs:shots sinh ra (tests/docs/*.spec.ts);

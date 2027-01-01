@@ -2,7 +2,7 @@ import { freezeTime, mem, mountApp, toasts } from './helpers/env';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MdFolder } from '../../electron/md-folder-core';
 import { replaceState, state } from '../../src/core/state';
