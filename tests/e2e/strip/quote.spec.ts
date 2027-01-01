@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
-import { BOOKED, booking, BOOKING, openNote, soundReady, stored } from './meeting';
+import { BOOKED, booking, BOOKING, caretEnd, openNote, soundReady, stored } from './meeting';
 
 /* #394: câu gốc của mỗi quyết định trên trang. Luật tìm câu: tests/unit/quotes.test.ts */
 test.use({ viewport: { width: 1280, height: 820 } });
@@ -21,6 +21,16 @@ test('nút phát: từ đầu câu tới hết câu, trang đứng yên; cờ, s
   await expect.poll(async () => (await au(page)).paused).toBe(false); expect((await au(page)).at).toBeGreaterThanOrEqual(174.7); expect((await au(page)).at).toBeLessThan(177); expect(await page.locator('.main').evaluate(m => m.scrollTop)).toBe(top);
   await page.evaluate(() => { (document.querySelector('#note-audio') as HTMLAudioElement).playbackRate = 4; }); await expect.poll(async () => (await au(page)).paused, { timeout: 8000 }).toBe(true);
   const { at } = await au(page); expect(at).toBeGreaterThan(181.8); expect(at).toBeLessThan(183.2);
+});
+
+test('đang nghe câu gốc mà bấm cờ khác hay bấm phát trên dải: không dừng ở điểm hết câu cũ', async ({ page }) => {
+  await openNote(page, booking()); await soundReady(page); const play = row(page, 1).locator('.quote-play'); await play.click(); await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.strip-flag').nth(2).click(); await expect(play).toHaveAttribute('aria-pressed', 'false'); await expect.poll(async () => (await au(page)).at).toBeGreaterThan(331.6); expect((await au(page)).paused).toBe(false);
+});
+
+test('đang gõ một quyết định mà bấm nút phát của quyết định khác: con trỏ ở nguyên, gõ tiếp được', async ({ page }) => {
+  await openNote(page, booking()); await soundReady(page); const text = row(page, 0).locator('.dec-text'); await text.click(); await caretEnd(page); await page.keyboard.type(' A'); await row(page, 1).locator('.quote-play').click();
+  await expect.poll(async () => (await au(page)).paused).toBe(false); await expect(text).toBeFocused(); await page.keyboard.type('B'); await expect(text).toHaveText(/ AB$/);
 });
 
 test('bàn phím: từ quyết định Tab tới nút phát, rồi tới câu; Space phát và dừng; Enter ở câu mở lời thoại đúng dòng', async ({ page }) => {

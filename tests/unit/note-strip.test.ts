@@ -41,7 +41,7 @@ describe('ghi chú nào có dải', () => {
 });
 it('đánh số như trang biên bản: bỏ dòng trống, giữ vị trí gốc; số trên trang và trên file là một', () => {
   const n = note(); n.enhanced.decisions = ['', 'Một', '  ', 'Hai']; n.enhanced.sources = sourcesAt(n.transcript, [0, 10, null, 20]);
-  expect(numbered(n, n.enhanced)).toEqual([{ i: 1, text: 'Một', at: 10, n: 1 }, { i: 3, text: 'Hai', at: 20, n: 2 }]); expect(numbered(n, null)).toEqual([]);
+  expect(numbered(n, n.enhanced)).toEqual([{ i: 1, text: 'Một', at: 10, n: 1 }, { i: 3, text: 'Hai', at: 20, n: 2 }]); expect(numbered(n, null)).toEqual([]); expect(numbered(n, { ...n.enhanced, by: { provider: 'local' } })).toEqual([]);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200); open(n); const page = document.createElement('div'); const m = minutesHtml(n, { lang: 'vi', t: (k => k) as any, owner: () => '', text: s => s, summary: true, quote: () => null }); page.innerHTML = m.wave + m.band;
   const text = (root: ParentNode, sel: string) => [...root.querySelectorAll(sel)].map(x => x.textContent!.trim());
   expect(text(document, '.strip-flag')).toEqual(text(page, '.wide .num')); expect(text(document, '.dec-text')).toEqual(['Một', 'Hai']); expect(text(document, '.dec-num')).toEqual(['1', '2']);

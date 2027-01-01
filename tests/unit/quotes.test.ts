@@ -1,5 +1,5 @@
 import { mem, mountApp } from './helpers/env';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEETINGS } from './fixtures/quotes-meetings';
 import { toEnhanced } from '../../src/ai/summary';
 import { replaceState, state, ui } from '../../src/core/state';
@@ -47,6 +47,7 @@ describe('luật tìm câu', () => {
     const x = n(['me', 'Thời tiết hôm nay đẹp quá.', 1, 3], ['spk2', 'Đi ăn trưa thôi.', 5, 7], ['me', 'Chốt thuê văn phòng ở quận Ba.', 200, 204]);
     expect(indexSaid(x).find('Thuê văn phòng ở quận 3', 5)!.i).toBe(2); expect(indexSaid(x).find('Mua xe tải mới', 5)).toBeNull(); expect(indexSaid(x).find('Mua xe tải mới', null)).toBeNull();
   });
+  it('chỉ chung từ đệm thì không phải câu gốc', () => expect(indexSaid(n(['me', 'Chúng ta sẽ làm như vậy cho các anh chị nhé.', 10, 14])).find('Chúng ta sẽ làm kho hàng cho khách', 10)).toBeNull());
   it('hai câu giống nhau: có giờ thì lấy câu gần giờ hơn, không có giờ thì không chọn bừa', () => {
     const x = n(['me', 'Chốt tăng giá phòng họp.', 10, 12], ['spk2', 'Khoan đã.', 13, 14], ['me', 'Chốt tăng giá phòng họp.', 30, 32]);
     expect(indexSaid(x).find('Tăng giá phòng họp', 31)!.i).toBe(2); expect(indexSaid(x).find('Tăng giá phòng họp', 9)!.i).toBe(0); expect(indexSaid(x).find('Tăng giá phòng họp', null)).toBeNull();
@@ -70,6 +71,17 @@ describe('số viết bằng chữ và bằng số', () => {
   it('vị trí của từ trỏ đúng vào chuỗi gốc', () => { const s = 'Ra mắt ngày 24/02, sau Tết'; expect(wordsOf(s).filter(w => w.digits).map(w => s.slice(w.from, w.to))).toEqual(['24', '02']); });
 });
 
+describe('dòng dưới quyết định theo trạng thái', () => {
+  beforeEach(() => { mem.clear(); mountApp(); replaceState(fresh()); state.settings.onboarded = true; ui.viewVer = {}; vi.stubGlobal('CSS', { escape: (x: string) => x }); }); afterEach(() => { vi.unstubAllGlobals(); });
+  const SAID = 'Vậy mình chốt ra mắt ngày 20-14 tháng 2, không ra mắt trước Tết nữa.'; const D = 'Ra mắt ngày 24/02, không ra mắt trước Tết'; const q = { t: 174.7, to: 174.7, end: 183, who: 'me', c: 0 };
+  const shown = (source: object, text = D) => {
+    state.notes = [{ id: 'n-odd', title: 'Họp', date: '2026-12-30', start: '', end: '', attendees: ['me'], folder: '', tags: [], raw: '', transcript: [['me', 'Chào.', 2, 5], ['me', SAID, 174.7, 183]], enhanced: e([text], undefined, { sources: [source] }) } as any];
+    history.replaceState(null, '', '#/note/n-odd'); render(); return document.querySelector('.decided .dec-note')?.textContent ?? '';
+  };
+  it.each([['chưa làm gì', { q }, D, /24\/02/], ['số khớp', { q }, 'Ra mắt ngày 20, không ra mắt trước Tết', /^$/], ['đã sửa, số vẫn khác câu gốc', { q, edited: true }, D, /^You edited this decision$/], ['đã bấm Đúng rồi', { q, ok: D }, D, /^$/],
+    ['bấm Đúng rồi cho câu chữ khác', { q, ok: 'Ra mắt ngày 23/02' }, D, /24\/02/], ['bấm Đúng rồi, sau đó sửa', { q, ok: D, edited: true }, 'Ra mắt ngày 26/02', /^You edited this decision$/], ['không có câu gốc', { q: null, seen: 2 }, 'Thuê kho ở quận 7', /^$/]] as const)('%s', (_w, source, text, note) => expect(shown(source, text)).toMatch(note));
+});
+
 describe('lưu câu gốc với biên bản', () => {
   const lines: any[] = [['spk2', 'Anh chốt ngày chưa?', 60, 62], ['me', 'Mình chốt phát hành bản mới vào thứ Sáu.', 70.6, 74], ['spk2', 'Còn PDF thì sao?', 80, 82], ['me', 'Bản này có xuất PDF trước.', 90, 93]];
   it('toEnhanced lưu giờ của câu, không lưu giờ AI ghi; giờ AI lệch 20 giây vẫn đúng câu', () => {
@@ -81,8 +93,9 @@ describe('lưu câu gốc với biên bản', () => {
     m.decisions[0] = 'Bản này có xuất PDF'; x.transcript[1][1] = 'Mình chốt phát hành bản mới vào thứ Bảy.'; expect(quoteOf(x, m, 0).q).toMatchObject({ i: 1, text: 'Mình chốt phát hành bản mới vào thứ Bảy.' });
   });
   it('mốc app tự đoán ở ghi chú cũ không được coi là giờ của AI', () => {
-    // guessTime đoán dòng 0 theo hai chữ chung; cả lời thoại thì câu ở dòng 2 khớp hơn hẳn
-    const x = n(['spk2', 'Phát hành, phát hành, phát hành!', 10, 12], ['me', 'Khoan.', 20, 22], ['me', 'Phát hành bản mới vào thứ Sáu.', 300, 304]); const m = e(['Phát hành bản mới vào thứ Sáu'], [300]); expect(sourcesOf(x, m)[0]!.q!.t).toBe(300);
+    // guessTime đoán dòng 0 vì hai chữ chung lặp lại nhiều lần. Coi 10 là giờ của AI thì sẽ chọn nhầm dòng 0; giờ khác, do AI ghi thật, thì vẫn dùng
+    const x = n(['spk2', 'Phát hành, phát hành, phát hành, phát hành!', 10, 12], ['me', 'Khoan.', 20, 22], ['me', 'Phát hành bản mới vào thứ Sáu.', 300, 304]); const d = 'Phát hành bản mới';
+    expect(sourcesOf(x, e([d], [10]))[0]!.q!.t).toBe(300); expect(sourcesOf(x, e([d], [11]))[0]!.q!.t).toBe(10);
   });
   it('sourcesOf không ghi vào biên bản; dữ liệu sai dạng thì tìm lại', () => {
     const x = n(...lines); const m = e(['Phát hành bản mới vào thứ Sáu'], [70]); sourcesOf(x, m); expect(m.sources).toBeUndefined();
