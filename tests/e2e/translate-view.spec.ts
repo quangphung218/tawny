@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSide } from './side-tab';
+import { reopen } from './strip/meeting';
 
 /* #287 mục 3: cách xem bản dịch với lời thoại dài hai giờ (1.800 dòng). Lời thoại chỉ vẽ một phần (transcript/window.ts), nên đổi cách xem làm mọi dòng
    đổi chiều cao: dòng đang đọc phải ở nguyên chỗ. Việc dịch thật: electron/translate.spec.ts */
@@ -14,7 +15,7 @@ async function open(page: Page, tr: boolean, width = 1280) {
       return ['spk2', text, i * 4, i * 4 + 3, null, ...(on ? [{ s: text, t: `Dòng ${i}: ta đã thống nhất kế hoạch, nhóm sẽ gửi báo cáo cho khách hàng.`, ...(i === 1 ? { c: 1 } : {}) }] : [])]; });
     if (on) n.tr = { on: true, done: true }; localStorage.setItem(k as string, JSON.stringify(s));
   }, [KEY, NOTE, LINES, tr] as const);
-  await page.goto(`/#/note/${NOTE}`); await page.reload(); await openSide(page);
+  await reopen(page, `#/note/${NOTE}`); await openSide(page);
   await expect(page.locator('#transcript-list .t-line').first()).toBeVisible();
 }
 const pick = (page: Page, v: string) => page.locator(`[data-action="t-tr-view"][data-value="${v}"]`);

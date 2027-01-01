@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FAKE_MEDIA_ARGS } from './recording/helpers';
+import { reopen } from './strip/meeting';
 
 /* #190 Màn chào: không còn bước Micro (thử micro ở Kiểm tra trước khi ghi) và bước AI. Bản web không tự dò Ollama ở màn chào;
    chọn model một lần bấm ở hộp "Chưa có AI" khi tóm tắt lần đầu.
@@ -34,7 +35,7 @@ async function openOwnNote(page: Page) {
       raw: 'Doanh thu quý 3 tăng nhờ kênh đối tác.\nNhóm thống nhất dồn ngân sách quý 4 sang kênh đối tác.\nLan sẽ gửi báo giá đối tác trước thứ sáu.', transcript: [] });
     localStorage.setItem(k, JSON.stringify(d));
   }, STORE_KEY);
-  await page.goto('/#/note/n-mine'); await page.reload();
+  await reopen(page, '#/note/n-mine');
 }
 const store = (page: Page) => page.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}'), STORE_KEY);
 /** Ollama giả trên localhost:11434 (bước AI chỉ gọi /api/tags); LM Studio không chạy */
