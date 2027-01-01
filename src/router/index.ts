@@ -12,6 +12,7 @@ import { enterReading, stageBefore, syncStage } from '../recording/live-stage';
 import { renderAI } from '../screens/ai';
 import { firstRunStep } from '../screens/first-run';
 import { flushQueuedAsk, renderAsk } from '../screens/ask';
+import { markOdd } from '../screens/quote';
 import { createNote, fillAudio, focusTLine, markFound, renderEditor, revealFound, saveSources } from '../screens/editor';
 import { drawStrip, isMeeting } from '../screens/note-strip';
 import { afterDraw } from '../screens/strip-motion';
@@ -150,7 +151,7 @@ function pinPanes(top = false) {
 export function afterRender(r, { entered = true, moved = true } = {}) {
   mountMascots($('#view')); markFound();
   if (r.name === 'note') {
-    const [id, qs] = r.arg.split('?');
+    const [id, qs] = r.arg.split('?'); markOdd(noteById(id));
     if (qs && /rec=1/.test(qs) && !rec.active) { history.replaceState(null, '', '#/note/' + id); const fromCard = !!rec.fromCard; rec.fromCard = false; rec.opening = true; setTimeout(() => { rec.opening = false; recStart(id, { fromCard }); }, 250); return; }
     // Nút bước 2 của thẻ Bắt đầu mở ghi chú kèm ?sum=1: đưa focus vào Tóm tắt cuộc họp
     if (qs && /sum=1/.test(qs)) { history.replaceState(null, '', '#/note/' + id); ui.current = location.hash; const b = $('[data-action="enhance"]'); if (b) b.focus(); }

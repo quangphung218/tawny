@@ -61,7 +61,7 @@ import {
 import { allNotesFileName, noteMarkdown, summaryFileName, summaryHtml, summaryMarkdown } from '../export';
 import { exportMenu, openParts, shareNow } from '../export/share-dialog';
 import { openAnalysis } from '../screens/editor';
-import { toggleQuotes, unfoldQuote } from '../screens/quote';
+import { approveDecision, fixDecision, toggleQuotes, unfoldQuote } from '../screens/quote';
 import { openLine, playPart, showPlaying, seekTo, setPlayRate, toggleOnly, togglePlay } from '../screens/note-strip';
 import { NOTES_PAGE } from '../screens/notes';
 import { TASKS_PAGE } from '../screens/tasks';
@@ -232,6 +232,8 @@ export function onClick(e) {
     case 'strip-play': togglePlay(); break;
     case 'quote-play': playPart(+btn.dataset.t, +btn.dataset.end); break;
     case 'quote-more': toggleQuotes(btn.dataset.id); render(); break;
+    case 'quote-fix': fixDecision(n, +btn.dataset.index); break;
+    case 'quote-ok': if (approveDecision(n, +btn.dataset.index)) save(); break;
     case 'quote-open': { if (unfoldQuote(btn)) break; const l = openLine(+btn.dataset.i); if (l) focusTLine(l, false); break; }
     case 'audio-speed': setPlayRate(+btn.dataset.value); break;
     case 'strip-only': toggleOnly(btn.dataset.value); break;

@@ -6,7 +6,7 @@ import { replaceState, state, ui } from '../../src/core/state';
 import { fresh } from '../../src/data/store';
 import { render } from '../../src/router';
 import { clip, exactSaid, findSources, hasSources, indexSaid, keepSources, locate, quoteOf, QUOTE_MAX, sourcesOf, sourceTimes } from '../../src/transcript/quotes';
-import { wordsOf } from '../../src/transcript/words';
+import { unheard, wordsOf } from '../../src/transcript/words';
 
 /* #394: tìm câu gốc trong lời thoại (transcript/quotes.ts), và số trong câu (transcript/words.ts) */
 const n = (...lines: any[]): any => ({ transcript: lines });
@@ -150,4 +150,29 @@ describe('câu chép nguyên của tóm tắt nhanh', () => {
 it('tìm 10 câu trong lời thoại 1.800 dòng: dưới 1 giây', () => {
   const base = MEETINGS[0]!.lines; const x = n(...Array.from({ length: 1800 }, (_, i) => { const l = base[i % base.length]!; return [l[0], l[1], i * 4, i * 4 + 3]; })); const t0 = performance.now(); findSources(x, MEETINGS[0]!.cases.map(c => c.text), MEETINGS[0]!.cases.map((_, k) => (k % 2 ? k * 100 : null))); const ms = performance.now() - t0;
   console.info(`[#394] 1.800 dòng, ${MEETINGS[0]!.cases.length} quyết định: ${Math.round(ms)} ms`); expect(ms).toBeLessThan(1000);
+});
+
+describe('số không có trong câu gốc', () => {
+  const odd = (text: string, said: string) => unheard(text, said).map(x => x.text);
+  it.each([
+    ['Ra mắt ngày 24/02, sau Tết', 'Vậy mình chốt ra mắt ngày 20-14 tháng 2', ['24/02']],
+    ['Ra mắt ngày 24/02, sau Tết', 'chốt ra mắt hai mươi bốn tháng hai nhé', []], ['Ra mắt ngày 24/02', 'ngày hai tư tháng hai', []], ['Launch on 24/02', 'the twenty-fourth of February', []],
+    ['Ra mắt ngày 25/02', 'ngày hai mươi bốn tháng hai', ['25/02']], ['Hạn 24/02/2027', 'hạn là 24 tháng 2', []], ['Hạn 2027-02-24', 'February 24', []], ['Release on Tuesday, 3 March', 'the second of March then', ['3']],
+    ['Họp lúc 15:00', 'ba giờ chiều nhé', []], ['Họp lúc 15:30', 'ba giờ rưỡi chiều', []], ['Họp lúc 9h45', 'mười giờ kém mười lăm', []], ['Họp lúc 15:00', 'bốn giờ chiều nhé', ['15:00']], ['Move the meeting to 9:30', 'half past nine', []],
+    ['Ngân sách 10.000.000 đồng', 'mười triệu cho quảng cáo', []], ['Ngân sách 10 triệu', '10 million for the test', []], ['Tính phí 300.000 đồng', 'ba trăm nghìn một tháng', []], ['Chi 1.200.000 đồng', 'một triệu hai trăm', []], ['Chi 1,5 triệu', 'một triệu rưỡi', []],
+    ['Giữ giá tới hết 2027', 'hết năm hai nghìn không trăm hai mươi bảy', []], ['Bản 2.0 xong trước Tết', 'bản hai chấm không', []], ['Giảm 20%', 'giảm mười hai phần trăm', ['20']],
+    ['Lịch 7 ngày tới', 'bài ngày tới', ['7']], ['Lịch 7 ngày tới', 'bảy ngày tới', []], ['Làm trong 3-5 ngày', 'ba ngày', ['3-5']], ['Họp 10 giờ', 'mười giờ', []],
+    // Số viết bằng chữ không xét: "hai mẫu" thường không có trong câu
+    ['Chạy thử hai mẫu quảng cáo', 'the ads, both of them', []],
+  ] as [string, string, string[]][])('%s | %s', (text, said, want) => { expect(odd(text, said)).toEqual(want); });
+  it('vị trí trỏ đúng vào chữ của quyết định, cả khi chữ ở dạng NFD', () => { for (const s of ['Ra mắt ngày 24/02, 5 người', 'Ra mắt ngày 24/02, 5 người'.normalize('NFD')]) expect(unheard(s, 'hai người').map(x => s.slice(x.from, x.to))).toEqual(['24/02', '5']); });
+  // Số khác đi thì phải bị đánh dấu; viết đúng như đã nghe thì không
+  it('bộ dữ liệu cố định: không đánh dấu nhầm; đổi một số trong quyết định thì có dấu', () => {
+    let seen = 0; const wrong: string[] = []; const missed: string[] = [];
+    for (const m of MEETINGS) for (const c of m.cases) {
+      if (!c.right.length || !/\d/.test(c.text)) continue; const at = m.lines[c.right[0]!]![2]; const x = n(...m.lines); const q = quoteOf(x, e([c.text], [at === undefined ? null : Math.floor(at)]), 0).q; if (!q) continue; seen++;
+      if (odd(c.text, q.text).length) wrong.push(c.text); const other = c.text.replace(/\d+/, d => String(+d + 13)); if (!odd(other, q.text).length) missed.push(`${other} | ${q.text}`);
+    }
+    expect({ wrong, missed }).toEqual({ wrong: [], missed: [] }); expect(seen).toBeGreaterThan(10);
+  });
 });

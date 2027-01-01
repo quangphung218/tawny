@@ -76,3 +76,37 @@ export function wordsOf(text: string): Word[] {
 const FILLER = new Set(('à ạ ơi ừ ờ vâng dạ nhé nha nhỉ thì là mà và với của cho các những cái này đó kia ấy để có được sẽ đã đang rồi ở trong ngoài khi nếu vì nên cũng rất lại mình em anh chị bạn tôi chúng ta họ như vậy thế cứ hay hoặc một ra vào lên xuống từ đến tới theo về bằng chỉ còn đi làm phải cần xong luôn'
   + ' the a an to of and or in on at for from with by we i you he she they it its is are was be been will would can could should that this these those there our us so do does have has had not just then ok okay yeah yes all as if but about into let s ll re ve t m').split(' '));
 export const isFiller = (w: Word) => !w.num && w.keys.some(k => FILLER.has(k));
+
+/* ---------- Số trong quyết định mà câu gốc không có (#394) ----------
+   Chỉ so chữ: app không biết số nào đúng. Chỉ xét số viết bằng chữ số. Ngày "24/02" và giờ "15:30" là một số, mọi phần đều phải có trong câu. */
+const FIGURE = /(\d{1,2})(?::|\s?(?:h|giờ)\s?)(\d{2})(?!\d)|(\d{1,2})(?=\s?(?:h|giờ)(?!\p{L}))|\d+(?:[.,/-]\d+)*/giu;
+/** Các số nghe được trong câu: thêm "hai tư" là 24, cách nói tắt mà wordsOf đọc thành 2 và 4 */
+type Heard = (v: number, /** Phần của một ngày: "March" cũng là tháng 3 */ month?: boolean) => boolean;
+function heardIn(said: string): Heard {
+  const words = wordsOf(said); const named = (w: Word) => MONTHS.includes(w.keys[0]!); const heard = new Set(words.filter(w => !named(w)).flatMap(w => w.keys)); const months = new Set(words.filter(named).map(w => w.keys[1]!)); const unit = (w?: Word) => { const k = w && !w.digits ? w.keys[w.keys.length - 1]! : ''; return /^[1-9]$/.test(k) ? +k : 0; };
+  words.forEach((w, i) => { const [a, b] = [unit(w), unit(words[i + 1])]; if (a && b) heard.add(String(a * 10 + b)); });
+  const half = /rưỡi|half/iu.test(said);
+  return (v, month = false) => heard.has(String(v)) || (month && months.has(String(v))) || (!Number.isInteger(v) && heard.has(String(Math.floor(v))) && ((v % 1 === 0.5 && half) || heard.has(String(v).split('.')[1]!)));
+}
+function timeHeard(h: number, m: number, has: Heard, said: string): boolean {
+  const hour = (x: number) => has(x) || has((x + 12) % 24) || (x % 12 === 0 && has(12));
+  return (hour(h) && (!m || has(m) || (m === 30 && /rưỡi|half/iu.test(said)) || (m === 15 && /quarter/i.test(said)))) || (m > 30 && /kém|\bto\b/iu.test(said) && hour(h + 1) && (has(60 - m) || (m === 45 && /quarter/i.test(said))));
+}
+function numberHeard(s: string, has: Heard): boolean {
+  // Ngày và khoảng: năm của ngày thường không được nói ra
+  if (/[/-]/.test(s)) { const all = s.split(/[/-]/); const parts = all.length === 3 ? all.filter((p, i) => !(p.length === 4 || (i === 2 && all[0]!.length < 4))) : all; return parts.every(p => numberHeard(p, v => has(v, true))); }
+  if (/^\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})$/.test(s)) return s.split('.').slice(0, 2).every(p => has(+p, true));
+  const thousands = /^\d{1,3}([.,]\d{3})+$/.test(s); const v = thousands ? +s.replace(/\D/g, '') : +s.replace(',', '.'); if (!Number.isFinite(v)) return s.split(/[.,]/).every(p => has(+p));
+  if ([1, 1e3, 1e6, 1e9].some(k => v / k >= 1 && has(v / k)) || has(v)) return true;
+  // "1.200.000" nói là "một triệu hai trăm"; "2027" nói là "hai nghìn không trăm hai mươi bảy"
+  if (thousands) return s.split(/[.,]/).filter(g => +g).every(g => has(+g)); return /^(19|20)\d\d$/.test(s) && v % 100 > 0 && has(v % 100);
+}
+/** Vị trí các số trong `text` mà câu `said` không có */
+export function unheard(text: string, said: string): { from: number; to: number; text: string }[] {
+  const has = heardIn(said); const out: { from: number; to: number; text: string }[] = [];
+  for (const m of text.matchAll(FIGURE)) {
+    const [s, h, min, only] = m; const ok = h !== undefined ? timeHeard(+h, +min!, has, said) : only !== undefined ? timeHeard(+only, 0, has, said) : numberHeard(s, has);
+    if (!ok) out.push({ from: m.index, to: m.index + s.length, text: s });
+  }
+  return out;
+}

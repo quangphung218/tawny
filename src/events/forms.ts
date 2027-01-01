@@ -38,6 +38,7 @@ import { updatesToggle } from '../desktop/updates';
 import { setActionText, setDue } from '../reminders/link';
 import { dueTail, rawDueTail, withoutDueTail } from '../ai/due';
 import { drawStrip } from '../screens/note-strip';
+import { decisionEdited } from '../screens/quote';
 import { setRemindersList, toggleReminders } from '../reminders/sync';
 
 /* ---------- Mở/đóng các khối <details> Nâng cao: nhớ trạng thái qua mỗi lần vẽ lại ---------- */
@@ -120,7 +121,7 @@ function minutesFocusOut(el: HTMLElement) {
   if (key === 'summary') n.enhanced.summary = v;
   else if (key === 'actions') { const a = n.enhanced.actions[i]; if (v !== withoutDueTail(a.text)) setActionText(n, a, v && dueTail(v) === null ? v + rawDueTail(a.text) : v); if (!away) patchTask(el, n, a); }
   else if (key === 'due') { const a = n.enhanced.actions[i]; if (v !== el.dataset.shown) { setDue(n, a, v); el.dataset.shown = v; } if (!away) patchTask(el, n, a); }
-  else { if (key === 'decisions' && !v) keepDecision(n.enhanced, i, String(n.enhanced.decisions[i] || '')); n.enhanced[key][i] = v; }
+  else { if (key === 'decisions' && !v) keepDecision(n.enhanced, i, String(n.enhanced.decisions[i] || '')); if (key === 'decisions' && v && v !== String(n.enhanced.decisions[i] || '').trim()) decisionEdited(n, i); n.enhanced[key][i] = v; }
   save();
   // Quyết định vừa sửa: chữ trên cờ của dải đổi theo; xoá hết chữ là bỏ quyết định, các số sau dồn lại
   if (key === 'decisions') { if (v) drawStrip(); else dropDecision(el, n); }

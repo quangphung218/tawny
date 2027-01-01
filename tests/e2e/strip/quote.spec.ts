@@ -24,10 +24,10 @@ test('nút phát: từ đầu câu tới hết câu, trang đứng yên; cờ, s
 });
 
 test('bàn phím: từ quyết định Tab tới nút phát, rồi tới câu; Space phát và dừng; Enter ở câu mở lời thoại đúng dòng', async ({ page }) => {
-  await openNote(page, booking()); await soundReady(page); await row(page, 1).locator('.dec-text').focus();
-  await page.keyboard.press('Tab'); await expect(row(page, 1).locator('.quote-play')).toBeFocused(); await page.keyboard.press('Space'); await expect.poll(async () => (await au(page)).paused).toBe(false); await page.keyboard.press('Space'); await expect.poll(async () => (await au(page)).paused).toBe(true);
-  await page.keyboard.press('Tab'); await expect(row(page, 1).locator('.quote-text')).toBeFocused(); await page.keyboard.press('Enter');
-  const line = page.locator('#transcript-list .t-line.is-flash'); await expect(line).toBeInViewport(); await expect(line).toHaveAttribute('data-i', '12');
+  await openNote(page, booking()); await soundReady(page); await row(page, 2).locator('.dec-text').focus();
+  await page.keyboard.press('Tab'); await expect(row(page, 2).locator('.quote-play')).toBeFocused(); await page.keyboard.press('Space'); await expect.poll(async () => (await au(page)).paused).toBe(false); await page.keyboard.press('Space'); await expect.poll(async () => (await au(page)).paused).toBe(true);
+  await page.keyboard.press('Tab'); await expect(row(page, 2).locator('.quote-text')).toBeFocused(); await page.keyboard.press('Enter');
+  const line = page.locator('#transcript-list .t-line.is-flash'); await expect(line).toBeInViewport(); await expect(line).toHaveAttribute('data-i', '17');
 });
 
 test('Thêm 1 câu, Thu gọn: câu khác của quyết định theo thứ tự thời gian, câu đáp không tính', async ({ page }) => {

@@ -4,7 +4,8 @@ import { $$, esc, icon, setText } from '../core/dom';
 import { fmtTimer } from '../core/format';
 import { ui } from '../core/state';
 import { t } from '../i18n';
-import { clip, quoteOf, type Quote, type Said } from '../transcript/quotes';
+import { clip, hasSources, keepSources, quoteOf, type Quote, type Said } from '../transcript/quotes';
+import { unheard } from '../transcript/words';
 import { viewedSummary } from './editor';
 import { canPlay, hasTimes, numbered, voiceName, voices } from './note-strip';
 
@@ -35,7 +36,49 @@ function quotesHtml(v: View, d: Decision, x: Quote): string {
   const link = x.more.length && !trash ? `<button type="button" class="quote-link" data-action="quote-more" data-id="${esc(key)}" aria-expanded="${esc(all)}">${all ? t('editor.quote.less') : t('editor.quote.more', { count: x.more.length })}</button>` : '';
   return `<div class="dec-quotes${all && x.more.length ? ' is-all' : ''}" data-part="quotes">${list.map((s, k) => quoteHtml(v, d, s, k === list.length - 1 ? link : '')).join('')}</div>`;
 }
-const textHtml = (v: View, i: number, text: string) => `<span class="dec-text" contenteditable="${esc(v.live)}" data-enh="decisions" data-index="${esc(i)}" data-note="${esc(v.n.id)}" spellcheck="false">${esc(text)}</span>`;
+const textHtml = (v: View, i: number, text: string, note = '') => `<span class="dec-text"${note ? ` aria-describedby="${esc(noteId(i))}"` : ''} contenteditable="${esc(v.live)}" data-enh="decisions" data-index="${esc(i)}" data-note="${esc(v.n.id)}" spellcheck="false">${esc(text)}</span>`;
+
+/** Số trong quyết định mà câu gốc không có. Người dùng đã sửa chữ hay đã bấm Đúng rồi thì không nhắc nữa */
+const oddNumbers = (x: Quote, text: string) => (x.q && !x.edited && !x.ok ? unheard(text, x.q.text) : []);
+const noteId = (i: number) => `dec-note-${i}`;
+/** Dòng dưới quyết định: số không có trong câu gốc, hay đã sửa. Không bao giờ nói số nào đúng */
+function noteHtml(v: View, d: { i: number; n: number; text: string }, x: Quote): string {
+  if (!v.live || !x.q) return ''; const odd = oddNumbers(x, d.text); if (!odd.length && !x.edited) return '';
+  if (x.edited) return `<p class="dec-note is-edited" id="${esc(noteId(d.i))}">${t('editor.quote.edited')}</p>`;
+  const btn = (action: string, label: string, text: string) => `<button type="button" class="quote-link" data-action="${esc(action)}" data-note="${esc(v.n.id)}" data-index="${esc(d.i)}" aria-label="${esc(label)}">${text}</button>`;
+  return `<p class="dec-note is-odd" id="${esc(noteId(d.i))}"><span>${t('editor.quote.odd', { numbers: esc([...new Set(odd.map(o => `"${o.text}"`))].join(', ')) })}</span> ${btn('quote-fix', t('editor.quote.fixLabel', { n: d.n }), t('editor.quote.fix'))} ${btn('quote-ok', t('editor.quote.okLabel', { n: d.n }), t('editor.quote.ok'))}</p>`;
+}
+const decisionEl = (i: number) => $$('.decided .dec-text').find(el => (el as HTMLElement).dataset.index === String(i)) as HTMLElement | undefined;
+/** Vùng chữ trên trang của các số không có trong câu gốc. Ô sửa được tại chỗ nên không chèn thẻ: chỉ đăng ký vùng tô (screen-decision.css) */
+export function markOdd(n) {
+  if (typeof Highlight !== 'function' || !CSS.highlights) return; CSS.highlights.delete('odd-number'); const e = n && viewedSummary(n)?.e; if (!e || isLocalSummary(e)) return;
+  const ranges = numbered(n, e).flatMap(d => {
+    const el = decisionEl(d.i); const text = el?.firstChild; if (!el?.isContentEditable || el.childNodes.length !== 1 || !(text instanceof Text)) return [];
+    return oddNumbers(quoteOf(n, e, d.i), text.data).map(o => { const r = new Range(); r.setStart(text, o.from); r.setEnd(text, o.to); return r; });
+  });
+  if (ranges.length) CSS.highlights.set('odd-number', new Highlight(...ranges));
+}
+/** Vá dòng dưới một quyết định theo dữ liệu mới, không vẽ lại màn */
+function patchNote(n, i: number) {
+  const e = n.enhanced; const main = decisionEl(i)?.closest('.dec-main'); const d = numbered(n, e).find(x => x.i === i); if (!main || !d) return;
+  main.querySelector('.dec-note')?.remove(); main.insertAdjacentHTML('beforeend', noteHtml({ n, e, live: true, trash: false }, d, quoteOf(n, e, i))); markOdd(n);
+}
+/** Người dùng vừa đổi chữ của quyết định (gọi trước khi ghi chữ mới: câu gốc tìm theo chữ cũ). Câu gốc giữ nguyên: đó là điều app nghe được */
+export function decisionEdited(n, i: number) {
+  const e = n.enhanced; keepSources(n, e); if (!hasSources(e) || !e.sources![i]) return; e.sources![i]!.edited = true;
+  // Gọi trong focusout: nút vừa được bấm có thể nằm ở chính dòng này, nên chờ nhả chuột rồi mới vá
+  const patch = () => { if (document.querySelector('#view :active')) document.addEventListener('pointerup', () => setTimeout(patch), { once: true }); else patchNote(n, i); }; setTimeout(patch);
+}
+/** Đúng rồi: bỏ dấu cho đúng câu chữ này. Trả false khi không còn quyết định đó */
+export function approveDecision(n, i: number): boolean {
+  const e = n.enhanced; if (!e) return false; keepSources(n, e); if (!hasSources(e) || !e.sources![i]) return false; e.sources![i]!.ok = String(e.decisions[i] || '').trim();
+  const row = decisionEl(i)?.closest('li'); patchNote(n, i); row?.querySelector<HTMLElement>('.quote-play, .quote-text')?.focus(); return true;
+}
+/** Sửa: con trỏ vào quyết định, chọn sẵn số đó */
+export function fixDecision(n, i: number) {
+  const el = decisionEl(i); const text = el?.firstChild; if (!el) return; el.focus(); const o = text instanceof Text ? oddNumbers(quoteOf(n, n.enhanced, i), text.data)[0] : undefined;
+  if (o) { const r = document.createRange(); r.setStart(text!, o.from); r.setEnd(text!, o.to); const s = getSelection(); s?.removeAllRanges(); s?.addRange(r); }
+}
 
 /** Danh sách quyết định. Số là nút phát câu gốc; không có câu gốc thì số có viền, không bấm được */
 export function decidedHtml(v: View): string {
@@ -43,7 +86,7 @@ export function decidedHtml(v: View): string {
   return `<ol class="decided" data-size="${esc(decidedSize(list.length))}">${list.map(d => {
     const x = quoteOf(n, e, d.i);
     const num = d.at === null ? `<span class="dec-num${x.q ? '' : ' is-open'}">${d.n}</span>` : `<button type="button" class="dec-num" data-action="strip-seek" data-t="${esc(d.at)}" aria-label="${esc(numLabel(d))}">${d.n}</button>`;
-    return `<li>${num}<div class="dec-main">${textHtml(v, d.i, d.text)}</div>${quotesHtml(v, d, x)}</li>`;
+    const note = noteHtml(v, d, x); return `<li>${num}<div class="dec-main">${textHtml(v, d.i, d.text, note)}${note}</div>${quotesHtml(v, d, x)}</li>`;
   }).join('')}</ol>`;
 }
 
@@ -78,6 +121,7 @@ export function renumber(ol: HTMLElement, n, e) {
   for (const d of list) {
     const li = $$('.dec-text', ol).find(x => x.dataset.index === String(d.i))?.closest('li'); const num = li?.querySelector('.dec-num'); if (!li || !num) continue;
     setText(num, String(d.n)); if (num.matches('button')) num.setAttribute('aria-label', numLabel(d)); relabel(li, 'play', d.n);
+    li.querySelector('[data-action="quote-fix"]')?.setAttribute('aria-label', t('editor.quote.fixLabel', { n: d.n })); li.querySelector('[data-action="quote-ok"]')?.setAttribute('aria-label', t('editor.quote.okLabel', { n: d.n }));
   }
 }
 /** Câu bị cắt hai dòng: lần bấm đầu mở hết câu tại chỗ. Trả true khi vừa mở */
