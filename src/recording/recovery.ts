@@ -24,7 +24,7 @@ import { t } from '../i18n';
 /* ---------- Khôi phục bản ghi dang dở ---------- */
 /** Độ dài một mẩu của guardsOn, để ước lượng thời lượng khi mẩu không có thông tin đi kèm (bản 0.3.4) */
 const PART_SEC = 5;
-interface Pending { blobs: Blob[]; keys: string[]; gap: boolean; meta: { noteId: string; title: string; mime: string; seconds: number; channels: string; micOnly: boolean } }
+interface Pending { blobs: Blob[]; keys: string[]; gap: boolean; meta: { noteId: string; title: string; mime: string; seconds: number; channels: string; micOnly: boolean; at: number } }
 
 /** Bản ghi 2 kênh của 0.3.4 không lưu channels: đọc số kênh trong OpusHead (byte thứ 9) ở đầu mẩu 0. Micro stereo khi tắt khử tiếng
     vọng cũng ra 2 kênh, nên chỉ nhận khi nguồn thu là micro và âm thanh của máy */
@@ -58,7 +58,7 @@ async function readPending(slot = 0): Promise<Pending | null> {
     seconds = blobs.length < known ? Math.round(seconds * blobs.length / known) : seconds + (blobs.length - known) * PART_SEC;
     last = Math.max(known, ...[...all].map(k => Number(/^pending-(\d+)$/.exec(k)?.[1] ?? -1) + 1));
   } else { const b = await get('pending'); if (!b) return null; blobs.push(b); keys.push('pending'); }
-  return { blobs, keys, gap: blobs.length < last, meta: { noteId: old?.noteId || '', title: old?.title || t('recording.recover.untitled'), mime: old?.mime || blobs[0].type || 'audio/webm', seconds, channels: await headerChannels(blobs[0]), micOnly: false } };
+  return { blobs, keys, gap: blobs.length < last, meta: { noteId: old?.noteId || '', title: old?.title || t('recording.recover.untitled'), mime: old?.mime || blobs[0].type || 'audio/webm', seconds, channels: await headerChannels(blobs[0]), micOnly: false, at: 0 } };
 }
 /** Các mẩu này đã nằm trong file ghi âm của một ghi chú: file cuối và file khôi phục đều bắt đầu bằng đúng các byte của chúng.
     App tắt sau khi lưu ghi chú và trước khi xoá mẩu thì còn sót lại như vậy. */
@@ -118,10 +118,11 @@ export function recoverFailText() { return isDesktop() ? t('recording.recover.fa
 export async function recoverSave() {
   const { blob, meta, keys, slot } = recovery; if (!blob) return;
   recovery.blob = null; // bấm hai lần không lưu hai bản
-  let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
   const id = uid('a');
   // Lưu hỏng: giữ các mẩu, lần mở app sau hỏi lại
   try { await AudioDB.putDurable(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast(recoverFailText(), 'error', 5000); closeModal(); return; }
+  // Ghi chú đã nhận file khác sau khi app tắt: bản khôi phục sang ghi chú riêng. File có từ trước là file người dùng đã đồng ý ghi đè
+  let n = noteById(meta.noteId); if (!n || (n.audio && n.audio.createdAt > meta.at)) { n = blankNote(meta.title); state.notes.unshift(n); }
   const dropOld = replaceContent(n, { audio: { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true, ...(meta.channels ? { channels: meta.channels } : {}), ...(meta.micOnly ? { micOnly: true } : {}) } });
   n.duration = Math.max(1, Math.round(meta.seconds / 60));
   if (!n.recLang) stampLang(n);

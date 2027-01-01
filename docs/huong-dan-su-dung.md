@@ -369,6 +369,7 @@ Nếu Tawny chỉ ghi micro, app dừng ghi và lưu file. Cửa sổ nổi hi�
 Trong lúc ghi, Tawny lưu âm thanh mỗi 5 giây. Nếu app hay máy tắt đột ngột, hãy mở lại Tawny. App hiện hộp **Khôi phục bản ghi dang dở?** kèm độ dài phần đã lưu.
 
 - Để giữ phần đã lưu, bấm **Khôi phục**. Bản ghi vẫn tách giọng bạn và người bên kia.
+- Nếu bạn đã thêm file âm thanh khác vào ghi chú đó sau khi app tắt, Tawny đặt bản khôi phục vào ghi chú riêng.
 - Để xoá phần đã lưu, bấm **Bỏ bản ghi**.
 
 Bạn có thể mất tối đa khoảng 5 giây cuối trước khi app tắt.
