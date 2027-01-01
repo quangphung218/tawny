@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createServer, type Server } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choosePort, portFree, PREFERRED_PORT } from '../../electron/whisper-port';

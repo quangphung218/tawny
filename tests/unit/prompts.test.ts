@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
 import { effectivePrompt, guessLang, isDefaultPrompt, meetingLang, outputRule } from '../../src/ai/prompts';
 import { state } from '../../src/core/state';

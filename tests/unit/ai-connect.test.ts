@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { connect, keyHint, type ConnectDeps } from '../../electron/ai-connect';
 import type { ListResult } from '../../electron/cloud-models';

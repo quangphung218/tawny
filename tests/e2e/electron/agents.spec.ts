@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { launchApp, STORE_KEY, type Launched, removeTempDir } from './launch';
+import { launchApp, STORE_KEY, type Launched, removeTempDir, TO_END } from './launch';
 
 /* Agent CLI trên máy (#55) trong bản desktop, với agent giả (fake-agent.mjs) thay Claude Code thật: không mạng, không model.
    TAWNY_AGENT_PATH trỏ thư mục tạm chỉ có các script giả, nên app không thấy CLI thật của máy chạy test.
@@ -109,7 +109,7 @@ test('gửi ghi chú cho agent: cảnh báo lần đầu, output hiện dần, f
   const area = page.locator('#notes-area');
   await expect(area).toHaveValue(/## Agent: Claude Code\nDone: wrote agent-note\.md with the draft\.\n$/);
   // Gõ tiếp ngay: ô ghi chú tay đã có kết quả agent, phím gõ không ghi đè mất
-  await area.click(); await page.keyboard.press('Meta+ArrowDown'); await page.keyboard.type('Z');
+  await area.click(); await page.keyboard.press(TO_END); await page.keyboard.type('Z');
   await page.waitForTimeout(800);
   await page.reload();
   const raw = await page.evaluate(([k, id]) => (window as any).tawny.notes.load().notes.find((n: any) => n.id === id).raw, [STORE_KEY, noteId]);

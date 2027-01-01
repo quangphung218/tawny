@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /* Phím tắt toàn cục: electron/shortcut.ts với globalShortcut giả */

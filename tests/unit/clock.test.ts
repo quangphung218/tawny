@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dayOffsetISO, now, nowHM, nowMinutes, todayISO } from '../../src/core/clock';
 import { makeNotes } from '../../src/data/sample';

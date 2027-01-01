@@ -1,0 +1,75 @@
+name: Perf
+
+# Tests tagged @perf measure milliseconds. They fail on a slow runner, so pull requests skip them (ci.yml). They run here every
+# night and on each release tag, on macOS, the platform of the app. A failed run opens an issue (or adds a comment to the open
+# one); the next green run closes it. A run without a result, for example no macOS runner, counts as failed.
+on:
+  schedule:
+    # 02:17 in Asia/Ho_Chi_Minh
+    - cron: '17 19 * * *'
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: perf-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 22
+  TZ: Asia/Ho_Chi_Minh
+
+jobs:
+  perf:
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      # One worker: two tests at the same time would slow each other. No test with the tag is an error.
+      - run: npm run test:e2e -- --grep=@perf --workers=1 --retries=1
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-perf
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  report:
+    needs: perf
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.perf.result }}
+          TITLE: Performance tests (@perf) are red
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --author 'app/github-actions' --limit 100 --json number,title \
+            --jq "map(select(.title == env.TITLE)) | .[0].number // empty")
+          if [ "$RESULT" = success ]; then
+            if [ -n "$open" ]; then gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "Green again on $GITHUB_REF_NAME: $RUN_URL"; fi
+            exit 0
+          fi
+          body="Result \`$RESULT\` on $GITHUB_REF_NAME ($GITHUB_SHA): $RUN_URL"
+          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"; fi

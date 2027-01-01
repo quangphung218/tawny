@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { TranscriptLine } from '../../src/data/types';
 import { fmtTimer } from '../../src/core/format';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { addTag, allTags, matchTags, normalizeTag, removeTag, restoreTag, TAG_MAX, tagError } from '../../src/data/tags';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { replaceState, state } from '../../src/core/state';

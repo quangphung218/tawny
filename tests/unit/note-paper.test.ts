@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { NOTE_PAPERS, notePaper } from '../../src/config/defaults';
 

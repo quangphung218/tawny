@@ -9,7 +9,7 @@ import { editStore, launchApp, readStore, removeTempDir, ROOT, type Launched } f
 
 /* #265 Chữ trên ảnh chụp màn hình vào bản tóm tắt. Ghi chú có ảnh chụp chưa đọc chữ; bấm Tóm tắt thì app đọc ảnh bằng tawny-helper,
    lưu chữ vào ghi chú và gửi chữ (không gửi ảnh) tới Ollama giả trên 127.0.0.1.
-   Chạy hai lần: helper giả (mọi máy macOS), và helper thật với ảnh chữ tiếng Việt (cần node scripts/build-native.mjs; CI không build nên bỏ qua). */
+   Chạy hai lần: helper giả (macOS, Linux), và helper thật với ảnh chữ tiếng Việt (cần node scripts/build-native.mjs; CI không build nên bỏ qua). */
 
 const HELPER = path.join(ROOT, 'resources', 'native', 'tawny-helper');
 const FAKE = path.join(import.meta.dirname, 'fake-helper.mjs');
@@ -19,7 +19,7 @@ const NOTE = 'n-screen';
 
 let run: Launched | null = null; let server: Server; let base: string;
 const bodies: string[] = [];
-test.skip(process.platform !== 'darwin', 'tawny-helper chỉ có trên macOS');
+test.skip(process.platform === 'win32', 'helper giả là script có dòng shebang');
 test.describe.configure({ mode: 'serial' });
 
 test.beforeAll(async () => {

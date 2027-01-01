@@ -12,6 +12,9 @@ export const ROOT = path.resolve(import.meta.dirname, '../../..');
     đặt rõ, không theo máy chạy test */
 export const SYSTEM_LANG = 'en-US';
 
+/** Phím đưa con trỏ tới cuối ô nhập trên máy đang chạy test */
+export const TO_END = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
+
 /** Đổi tên từng file (không đổi tên cả thư mục: thư mục con như i18n/ đã có ở đích thì rename báo ENOTEMPTY) */
 function moveFiles(from: string, to: string) {
   mkdirSync(to, { recursive: true });
@@ -21,12 +24,16 @@ function moveFiles(from: string, to: string) {
   }
 }
 
-/** Biên dịch electron/ ra thư mục tạm rồi đổi tên từng file vào dist-electron/: các file spec chạy song song không đọc phải file đang ghi dở. */
+/** Biên dịch electron/ ra thư mục tạm rồi đổi tên từng file vào dist-electron/: các file spec chạy song song không đọc phải file đang ghi dở.
+    Mỗi worker của Playwright biên dịch một lần: electron/ không đổi trong một lượt chạy. */
+let compiled = false;
 export function compileElectron() {
+  if (compiled) return;
   const out = mkdtempSync(path.join(ROOT, 'dist-electron.tmp-'));
   try {
     execSync(`node node_modules/typescript/bin/tsc -p electron --outDir "${out}"`, { cwd: ROOT, stdio: 'inherit' });
     moveFiles(out, path.join(ROOT, 'dist-electron'));
+    compiled = true;
   } finally { removeTempDir(out); }
 }
 
@@ -47,11 +54,21 @@ export async function waitBooted(page: Page) {
   await page.waitForFunction(() => !(window as any).__tawnyReloading && !!(document.querySelector('#view')?.firstElementChild || document.querySelector('#onboard-root')?.firstElementChild));
 }
 
+/** File nạp trước app bằng `-r` trên Linux. keyring-hook.cjs: safeStorage dùng keyring tạm của scripts/e2e-linux.sh (script đó đặt E2E_LINUX_INNER).
+    mac-bridge-hook.cjs: spec dùng tawny-helper giả thì mở các API của helper mà preload.ts chỉ mở trên macOS. */
+export function linuxHooks(env: Record<string, string> = {}, platform: string = process.platform, inner = process.env.E2E_LINUX_INNER): string[] {
+  if (platform !== 'linux') return [];
+  const hooks: string[] = [];
+  if (inner) hooks.push('keyring-hook.cjs');
+  if (env.TAWNY_HELPER && env.TAWNY_HELPER !== 'off') hooks.push('mac-bridge-hook.cjs');
+  return hooks.flatMap(f => ['-r', path.join(import.meta.dirname, f)]);
+}
+
 /** Mở lại app với userData có sẵn (không onboarding lại như launchApp). electron/ đã được launchApp biên dịch. Chờ app khởi động
     xong (waitBooted). env: biến môi trường thêm hay đè lên mặc định. lang: ngôn ngữ của máy (SYSTEM_LANG). args: tham số Chromium thêm.
     userData mới thì app dừng ở màn chào, và màn chào tự tải model chép lời (#321): đặt TAWNY_WHISPER_CATALOG trỏ tới máy chủ giả. */
 export async function relaunchApp(userData: string, env: Record<string, string> = {}, lang = SYSTEM_LANG, args: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
+  const app = await electron.launch({ chromiumSandbox: true, args: [...linuxHooks(env), '--use-mock-keychain', `--lang=${lang}`, ...args, ROOT], cwd: ROOT, env: { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...env } as Record<string, string> });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);
@@ -59,11 +76,17 @@ export async function relaunchApp(userData: string, env: Record<string, string> 
   return { app, page };
 }
 
-/** Tắt ngang như Force Quit, hết pin: SIGKILL tiến trình chính, chờ nó thoát. userData còn nguyên để relaunchApp mở lại */
+/** Tắt ngang như Force Quit, hết pin: SIGKILL tiến trình chính, chờ nó thoát. userData còn nguyên để relaunchApp mở lại.
+    Sự kiện close của Playwright chờ cả stdout, stderr của app đóng: các tiến trình con của Chromium đã thoát, không còn ghi vào userData.
+    Trên Linux, server do app mở (whisper-server, llama-server) giữ bản sao của hai ống đó và chạy tiếp sau SIGKILL (left-servers.spec.ts), nên
+    chỉ chờ close tối đa 3 giây. */
 export async function killApp(app: ElectronApplication) {
-  const closed = app.waitForEvent('close');
-  process.kill(app.process().pid!, 'SIGKILL');
-  await closed;
+  const proc = app.process();
+  const exited = new Promise<void>(res => { proc.once('exit', () => res()); });
+  const closed = new Promise<void>(res => { app.once('close', () => res()); });
+  process.kill(proc.pid!, 'SIGKILL');
+  await exited;
+  await Promise.race([closed, new Promise(res => setTimeout(res, 3000))]);
 }
 
 /** true khi dir nằm trong thư mục tạm của máy (so đường dẫn thật: /var → /private/var trên macOS) */
@@ -112,7 +135,7 @@ export async function launchApp(opts: LaunchOpts = {}): Promise<Launched> {
   compileElectron();
   const userData = mkdtempSync(path.join(tmpdir(), 'tawny-e2e-'));
   const env = { ...process.env, TAWNY_USER_DATA: userData, VITE_DEV_SERVER_URL: '', TAWNY_WHISPER_BIN: 'off', TAWNY_LLAMA_BIN: 'off', TAWNY_HELPER: 'off', TAWNY_AGENT_PATH: '', ...opts.env };
-  const app = await electron.launch({ args: ['--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
+  const app = await electron.launch({ chromiumSandbox: true, args: [...linuxHooks(opts.env), '--use-mock-keychain', `--lang=${opts.lang || SYSTEM_LANG}`, ...(opts.args || []), ROOT], cwd: ROOT, env });
   await assertTempUserData(app);
   const page = await app.firstWindow();
   acceptDialogs(page);

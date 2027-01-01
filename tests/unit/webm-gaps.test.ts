@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { opusMs, webmGaps } from '../../src/transcript/webm-gaps';
 import { PACKET_MS, times, videoTrack, webm } from './helpers/webm';

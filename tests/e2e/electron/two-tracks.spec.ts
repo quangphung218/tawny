@@ -8,7 +8,7 @@ import { launchApp, removeTempDir, STORE_KEY, type Launched } from './launch';
 /* #284, #285: bản desktop ghi hai kênh mặc định. Helper giả (fake-helper.mjs) đọc trạng thái quyền và tiếng từ FAKE_SYSAUDIO_FILE,
    nên test đổi quyền giữa chừng mà không đụng quyền thật của macOS. shell.openExternal bị thay để không mở Cài đặt hệ thống. */
 test.describe.configure({ mode: 'serial' });
-test.skip(process.platform !== 'darwin', 'quyền thu âm thanh hệ thống chỉ có trên macOS');
+test.skip(process.platform === 'win32', 'helper giả là script có dòng shebang');
 
 const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-two-tracks-'));
 const stateFile = path.join(tmp, 'sysaudio');
@@ -189,7 +189,7 @@ test('kênh người khác im lặng 60 giây: nhắc dưới thanh; có tiếng
   setMode('tone');
   await expect(warn).toHaveCount(0, { timeout: 5000 });
   expect(await typed()).toEqual(before);
-  await page.keyboard.press('Meta+z');
+  await page.keyboard.press('ControlOrMeta+z');
   expect((await typed())[0]).not.toBe(before[0]);
 });
 

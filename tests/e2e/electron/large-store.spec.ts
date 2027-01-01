@@ -1,7 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { closeApp, launchApp, readStore, STORE_KEY, writeStore, removeTempDir, relaunchApp } from './launch';
+import { closeApp, launchApp, readStore, STORE_KEY, writeStore, removeTempDir, relaunchApp, TO_END } from './launch';
 
 /* #160: kho 200 cuộc họp một giờ (900 dòng lời thoại mỗi cuộc, khoảng 18 triệu ký tự, gấp ba hạn mức localStorage) mở, sửa và
    mở lại được ở bản desktop: ghi chú nằm trong userData/notes/, mỗi lần lưu chỉ ghi ghi chú đổi.
@@ -14,7 +14,7 @@ const LINE = 'Phần này mình đã thống nhất với nhóm thiết kế r�
 function dirSize(d: string): number { let n = 0; for (const f of readdirSync(d)) { const st = statSync(path.join(d, f)); n += st.isFile() ? st.size : 0; } return n; }
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
-test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, đổi cài đặt, mở lại; lưu không chặn luồng chính', async () => {
+test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, đổi cài đặt, mở lại; lưu không chặn luồng chính', { tag: '@perf' }, async () => {
   test.setTimeout(300_000);
   const run = await launchApp();
   const { userData } = run;
@@ -48,7 +48,7 @@ test('200 cuộc họp một giờ (~18 triệu ký tự): mở, gõ ghi chú, �
       window.addEventListener('input', () => { w.__perKey.push(performance.now() - w.__t0); });
     });
     await area.click();
-    await a.page.keyboard.press('Meta+End');
+    await a.page.keyboard.press(TO_END);
     const text = ' gõ thử với kho 200 cuộc họp'.padEnd(KEYS, '.');
     await a.page.keyboard.type(text, { delay: 125 });
     const perKey: number[] = await a.page.evaluate(() => (window as any).__perKey.slice());
