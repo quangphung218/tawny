@@ -366,6 +366,7 @@ export function onStripKey(e: KeyboardEvent) {
 /* ---------- Chuột trên dải ---------- */
 /** Đang gõ mà bấm dải, cờ hay số của quyết định: ô đang gõ giữ focus, con trỏ và ⌘Z */
 function keepTyping(e: MouseEvent) {
+  if ((e.target as Element | null)?.closest?.('.task-more')) { e.preventDefault(); return; } // #394: nút ⋯ của một việc, xem events/click.ts
   const a = document.activeElement as HTMLElement | null; if (!a || !(a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
   if ((e.target as Element | null)?.closest?.('#strip, #strip-bar, [data-action="strip-seek"], [data-action="quote-play"]')) e.preventDefault();
 }

@@ -433,6 +433,8 @@ export function onClick(e) {
     case 'folder-suggest-accept': acceptNoteFolderSuggest(n); break; // dải gợi ý thư mục ở .meta-row (screens/folder-suggest.ts)
     case 'folder-suggest-dismiss': dismissNoteFolderSuggest(n); break;
     case 'add-action': n.enhanced.actions.push({ text: t('events.action.new'), owner: 'me', done: false }); if (n.enhanced.times && n.enhanced.times.actions) n.enhanced.times.actions.push(null); save(); render(); const at = n!.enhanced!.actions.length - 1; setTimeout(() => { const last = $(`[data-enh="actions"][data-index="${esc(at)}"]`); if (last) { last.focus(); document.getSelection().selectAllChildren(last); } }, 50); break;
+    // Chỉ cho chuột; bàn phím Tab thẳng vào các nút. Nút mở khi focus ở trong, nên đóng là bỏ focus. mousedown không lấy focus (keepTyping)
+    case 'task-more': { const acts = btn.nextElementSibling as HTMLElement; const at = document.activeElement as HTMLElement; if (acts.contains(at)) at.blur(); else acts.querySelector<HTMLElement>('button, .sel-box')?.focus(); break; }
     case 'remove-action': askRemoveAction(n!, +btn.dataset.index); break;
     case 'send-reminder': sendReminder(n!, btn); break;
     case 'reminders-stale': askRemoveStale(); break;

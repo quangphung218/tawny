@@ -672,7 +672,7 @@ Trong lúc model viết, ghi chú hiện **Đang viết biên bản…** và nú
 - Bấm vào chữ để sửa.
 - Để bỏ một quyết định, xoá hết chữ của nó. Bấm **Hoàn tác** trong thông báo để lấy lại.
 - Bấm mốc thời gian cạnh một ý để nghe lại hoặc xem đoạn lời thoại gốc.
-- Bấm tên dưới một việc để đổi người làm, hoặc chọn **Chưa giao**. Bấm hạn cạnh tên để sửa hạn. Xoá hết chữ thì việc không có hạn.
+- Để nghe lại, đổi người làm hay xoá một việc, trỏ vào việc rồi bấm **⋯** sau hạn. Để bỏ người làm, chọn **Chưa giao**. Bấm hạn để sửa hạn. Xoá hết chữ thì việc không có hạn.
 - Bản tóm tắt ghi "Kết quả mẫu, chưa dùng model thật." là bản có sẵn trong dữ liệu mẫu. Model của bạn không viết bản này. Bấm **Tóm tắt cuộc họp** để model đang chọn viết bản thật.
 
 **Câu gốc của quyết định.** Cạnh mỗi quyết định là câu trong lời thoại mà app tìm được, kèm tên người nói và giờ.

@@ -121,22 +121,27 @@ button.quote-text { cursor: pointer; }
 .is-paged .enh-tasks > p { padding: 20px var(--mt-end) 0 var(--mt-pad); }
 .task-cols { display: grid; gap: 16px; }
 .enh-section .task-name { justify-self: start; display: inline-block; max-width: 100%; margin: 0 0 4px; padding: 0 12px; box-sizing: border-box; border: 2px solid var(--outline); border-radius: 99px; background: var(--v, var(--surface-2)); color: var(--ink); font: 700 17px/28px var(--font-display); overflow-wrap: anywhere; }
-.is-paged .task-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0; overflow: hidden; margin-left: calc(var(--mt-pad) - 27px); }
-.is-paged .task-col { position: relative; padding: 16px 26px 12px 27px; }
+.is-paged .task-cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0; clip-path: inset(0 0 -60px); margin-left: calc(var(--mt-pad) - 27px); } /* cắt nét chấm của cột đầu, chừa chỗ dưới cho nút của việc cuối */
+.is-paged .task-col { position: relative; padding: 16px 0 12px 27px; } /* 26px bên phải nằm ở cột hạn, chỗ của nút ⋯ */
 .is-paged .task-col::before { content: ""; position: absolute; inset: 0 auto 0 -2px; border-left: 2px dotted var(--line-strong); }
 .is-paged .task-name { margin-left: -10px; }
 .is-paged .task-col .action-list { gap: 0; margin: 0; }
 :root[data-paper] .is-meet.is-paged .pane-notes .enhanced:not(.analysis, .doc-view) .action-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-items: start; min-height: 34px; padding: 4px 0; border: 0; }
 :root[data-paper] .is-meet.is-paged .pane-notes .task-who { grid-area: auto; order: 0; display: block; max-width: 130px; line-height: 26px; }
 .is-paged .task-due { font-weight: 700; }
+.is-paged .task-more { display: none; } /* màn cảm ứng: các nút luôn hiện */
+@media (hover: none) { .is-meet.is-paged .task-col { padding-right: 12px; } }
 .is-meet.is-paged .task-who::after { content: none; }
 .is-paged .task-acts .sel-box { max-width: 150px; }
 .is-paged .task-acts .sel-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) {
-  /* Nút của một hàng đè lên cuối chữ, bên trái cột hạn: hàng không đổi chiều cao, hạn vẫn bấm được */
-  .is-meet.is-paged .task-acts { z-index: 2; width: max-content; top: 0; right: 100%; bottom: auto; padding: 0 8px; background: var(--surface); white-space: nowrap; }
-  :root[data-paper] .is-meet.is-paged .pane-notes .task-who { position: relative; }
-  .is-meet.is-paged .action-row:has(.check-text-main:focus) .task-acts { opacity: 0; pointer-events: none; }
+  /* Chữ không bao giờ bị che. Trỏ vào hàng thì hiện nút ⋯ sau hạn; bấm nó, hay Tab tới, thì các nút mở ra dưới hàng như một menu */
+  :root[data-paper] .is-meet.is-paged .pane-notes .task-who { position: relative; align-self: stretch; max-width: 156px; padding-right: 26px; }
+  .is-paged .task-more { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 24px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--ink); opacity: 0; cursor: pointer; }
+  .is-paged :is(.action-row:hover .task-more, .task-more:has(+ .task-acts:focus-within)) { opacity: 1; }
+  .is-paged .task-more:hover { background: var(--hover-bg); }
+  .is-meet.is-paged .task-acts { z-index: 2; width: max-content; top: calc(100% + 4px); right: 4px; bottom: auto; gap: 8px; padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); white-space: nowrap; }
+  .is-meet.is-paged .action-row .task-acts:not(:focus-within) { opacity: 0; pointer-events: none; }
 }
 
 /* ---------- Tab Lời thoại ---------- */
@@ -189,7 +194,7 @@ button.quote-text { cursor: pointer; }
   .is-meet.is-paged .decided[data-size] :is(.quote-text, .quote-text strong) { font-size: 16px; line-height: 23px; }
   .is-paged .decided.is-maybe > li { padding: 10px 12px 10px 8px; }
   .is-paged .task-cols { margin-left: 0; }
-  .is-paged .task-col { margin: 0; padding: 14px 12px 4px 14px; }
+  .is-paged .task-col { margin: 0; padding: 14px 0 4px 14px; }
   .is-paged .task-col::before { content: none; }
   .is-paged .task-acts .sel-box { max-width: 104px; }
   .is-paged .task-name { margin-left: -4px; }

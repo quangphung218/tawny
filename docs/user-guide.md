@@ -625,7 +625,7 @@ While the model writes, the note shows **Writing the minutes…** and **Cancel**
 
 - To edit text, click it. To hear a point or see the original transcript, click the timestamp next to it.
 - To remove a decision, delete all its text. To get it back, click **Undo** in the message.
-- To change the owner of a task, click the name below the task. You can also select **Not assigned**.
+- To play, reassign or delete a task, point to it and click **⋯** after the due date. To remove the owner, select **Not assigned**.
 - To change the due date, click the date next to the name. To remove it, delete the text.
 - The sample data includes a summary marked "Sample result, not from a real model". To get a summary from your model, summarise again.
 - Each run makes a new version. To see the versions, click ⋯ › **Summary versions**. The menus have these options:
