@@ -17,21 +17,26 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'tawny-translate-')); const at = (f:
 const LOG = at('llama.log'); const HOLD = at('hold'); const DIE = at('die'); const BYTES = Buffer.alloc(200_000, 3);
 const log = () => (existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []) as any[];
 const alive = () => [...new Set(log().map(x => x.pid as number))].filter(p => { try { process.kill(p, 0); return true; } catch { return false; } });
-let run: Launched | null = null; let web: Server; let cut = false; let slow = 0;
+let run: Launched | null = null; let web: Server; let cut = false;
+/** Khác null: máy chủ gửi nửa đầu của file model, chờ lời hứa này rồi mới gửi nốt, nên test thấy phần trăm lúc đang tải dù máy nhanh hay chậm */
+let rest: Promise<void> | null = null;
 
 test.beforeAll(async () => {
   web = createServer((req, res) => {
     if (cut) { res.destroy(); return; }
     const from = Number(/bytes=(\d+)/.exec(String(req.headers.range))?.[1] || 0); const body = BYTES.subarray(from);
     res.writeHead(from ? 206 : 200, { 'Content-Length': body.length, ...(from ? { 'Content-Range': `bytes ${from}-${BYTES.length - 1}/${BYTES.length}` } : {}) });
-    let i = 0; const go = () => { if (res.destroyed) return; if (i >= body.length) { res.end(); return; } res.write(body.subarray(i, i += slow ? 10_000 : body.length)); setTimeout(go, slow); }; go();
+    if (!rest) { res.end(body); return; }
+    // App báo tiến độ khi có byte mới và cách lần báo trước hơn 250 ms, nên lúc chờ vẫn gửi từng byte
+    let i = body.length >> 1; res.write(body.subarray(0, i)); const drip = setInterval(() => res.write(body.subarray(i, ++i)), 100);
+    res.on('close', () => clearInterval(drip)); void rest.then(() => { clearInterval(drip); res.end(body.subarray(i)); });
   });
   await new Promise<void>(r => web.listen(0, '127.0.0.1', () => r()));
   for (const s of ['whisper', 'llama']) writeFileSync(at(`${s}-server`), `#!/bin/sh\nexec "${process.execPath}" "${here(`fake-${s}-server.mjs`)}" "$@"\n`, { mode: 0o755 });
   writeFileSync(at('ggml-test.bin'), 'fake model'); writeFileSync(at('sysaudio'), 'granted');
   writeFileSync(at('catalog.json'), JSON.stringify([{ id: 'tr', kind: 'translate', file: 'hy.gguf', sizeMB: 1, sha256: createHash('sha256').update(BYTES).digest('hex'), url: `http://127.0.0.1:${(web.address() as AddressInfo).port}/hy` }]));
 });
-test.afterEach(async () => { cut = false; slow = 0; rmSync(HOLD, { force: true }); rmSync(DIE, { force: true }); await run?.close().catch(() => {}); run = null; await expect.poll(alive, { timeout: 5000 }).toEqual([]); rmSync(LOG, { force: true }); });
+test.afterEach(async () => { cut = false; rest = null; rmSync(HOLD, { force: true }); rmSync(DIE, { force: true }); await run?.close().catch(() => {}); run = null; await expect.poll(alive, { timeout: 5000 }).toEqual([]); rmSync(LOG, { force: true }); });
 test.afterAll(() => { web.close(); removeTempDir(tmp); });
 
 /** App tiếng Anh, người khác nói tiếng Anh, đang ghi hai kênh */
@@ -65,13 +70,20 @@ async function stop(page: Page) {
 }
 
 test('bật lần đầu: hỏi, tải có phần trăm, rồi dịch; câu gốc hiện trước; có ở cửa sổ nổi; dừng ghi thì server dừng', async () => {
-  test.setTimeout(120_000); slow = 150;
+  test.setTimeout(120_000); let send!: () => void; rest = new Promise<void>(r => { send = r; });
   const page = await record(ALONE); await expect(button(page)).toHaveAttribute('aria-pressed', 'false'); expect(log()).toEqual([]);
-  await agree(page); await expect(button(page)).toHaveText(/[1-9]\d?%/); await expect(button(page)).toHaveText('Translate', { timeout: 15_000 }); expect((await settingsOf(page)).recording.translate).toBe(true);
-  writeFileSync(HOLD, ''); await expect(orig(page)).toHaveText('Translating…', { timeout: 40_000 }); await expect(page.locator('.rl-say')).not.toContainText('VI:');
-  rmSync(HOLD); await expect(page.locator('.rl-say')).toContainText('VI: ', { timeout: 30_000 }); await expect(orig(page)).not.toHaveText(/^$|Translating|VI:/);
-  // Câu gốc và bản dịch không đè lên nhau, không che hàng nút; thanh có tối đa 7 nút
-  const box = async (s: string) => (await page.locator(s).first().boundingBox())!; const [o, s, line] = [await box('.rl-orig'), await box('.rl-say'), await box('.rl-line')]; expect(o.y + o.height).toBeLessThanOrEqual(s.y + 1); expect(o.y).toBeLessThan(line.y + line.height);
+  // Giữ câu trả lời của server dịch từ trước khi bật: câu đầu tiên chắc chắn đi qua "Translating…"
+  writeFileSync(HOLD, '');
+  await agree(page); await expect(button(page)).toHaveText(/[1-9]\d?%/); send(); await expect(button(page)).toHaveText('Translate', { timeout: 15_000 }); expect((await settingsOf(page)).recording.translate).toBe(true);
+  await expect(orig(page)).toHaveText('Translating…', { timeout: 40_000 }); await expect(page.locator('.rl-say')).not.toContainText('VI:');
+  rmSync(HOLD);
+  // Câu gốc và bản dịch cùng hiện, không đè lên nhau, không che hàng nút; thanh có tối đa 7 nút. Đọc chữ và chỗ của ba khối trong một lần: câu mới tới thì khối lớn vẽ lại,
+  // đọc từng khối thì lấy nhầm của hai câu
+  await expect.poll(() => page.evaluate(() => {
+    const [orig, say, line] = ['.rl-orig', '.rl-say', '.rl-line'].map(s => document.querySelector<HTMLElement>(s)); if (!orig || !say || !line) return 'thiếu khối';
+    if (!say.textContent!.includes('VI: ') || /^$|Translating|VI:/.test(orig.textContent!)) return `chưa dịch: ${orig.textContent} | ${say.textContent}`;
+    const [o, s, l] = [orig, say, line].map(e => e.getBoundingClientRect()); return o!.bottom <= s!.top + 1 && o!.top < l!.bottom ? 'đúng chỗ' : `đè nhau: ${o!.bottom} ${s!.top} ${o!.top} ${l!.bottom}`;
+  }), { timeout: 30_000 }).toBe('đúng chỗ');
   expect(await page.locator('.rl .rec-toolbar button:visible').count()).toBeLessThanOrEqual(7);
   await page.screenshot({ path: test.info().outputPath('stage.png') });
   await run!.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.close(); });

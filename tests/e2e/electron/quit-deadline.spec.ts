@@ -2,6 +2,7 @@ import { chmodSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { launchApp, readStore, STORE_KEY, removeTempDir, relaunchApp, waitBooted } from './launch';
+import { reloadMain, waitingTimers, watchTimers } from './main-process';
 
 /* #137: thoát app luôn xong trong hạn chót (electron/main.ts QUIT_LIMIT_MS, electron/window-life.ts createQuitDeadline).
    Trước bản sửa, renderer không trả lời beforeunload (hay một bước will-quit không xong) thì app.quit() không bao giờ thoát:
@@ -77,14 +78,15 @@ test('thoát bình thường: không đi đường quá hạn, không có quit.l
   } finally { removeTempDir(run.userData); }
 });
 
-test('thoát khi đang ghi, chọn Ở lại: quá hạn chót app vẫn chạy; ⌘Q lần hai chọn Vẫn đóng thì thoát bình thường', async () => {
+test('thoát khi đang ghi, chọn Ở lại: bỏ hạn chót, app vẫn chạy; ⌘Q lần hai chọn Vẫn đóng thì thoát bình thường', async () => {
   test.setTimeout(90_000);
   const run = await launchApp();
   try {
-    await blockUnload(run.app, run.page, 0);
+    await blockUnload(run.app, run.page, 0); await watchTimers(run.app, LIMIT_MS);
     await run.app.evaluate(({ app }) => { app.quit(); });
     await expect.poll(() => run.app.evaluate(() => (globalThis as any).__asks)).toBe(1);
-    await new Promise(r => setTimeout(r, LIMIT_MS + 2_000));
+    // Hạn chót đã được bỏ: không còn hẹn giờ nào buộc app thoát
+    expect(await waitingTimers(run.app)).toBe(0);
     expect(run.app.process().exitCode).toBeNull();
     expect(await run.page.evaluate(() => document.visibilityState)).toBe('visible');
     expect(existsSync(quitLog(run.userData))).toBe(false);
@@ -115,15 +117,16 @@ test('còn ghi chú chưa lưu được (#405): ⌘Q hỏi đúng một lần m�
   } finally { chmodSync(notes, 0o700); removeTempDir(run.userData); }
 });
 
-test('tải lại trang khi đang ghi, chọn Vẫn đóng: không phải thoát, quá hạn chót app vẫn chạy', async () => {
+test('tải lại trang khi đang ghi, chọn Vẫn đóng: không phải thoát, không đặt hạn chót, app vẫn chạy', async () => {
   test.setTimeout(90_000);
   const run = await launchApp();
   try {
-    await blockUnload(run.app, run.page, 1);
+    await blockUnload(run.app, run.page, 1); await watchTimers(run.app, LIMIT_MS);
     await run.page.evaluate(() => { (window as any).__tawnyReloading = true; });
-    await run.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].webContents.reload(); });
+    await reloadMain(run.app);
     await expect.poll(() => run.app.evaluate(() => (globalThis as any).__asks)).toBe(1);
-    await new Promise(r => setTimeout(r, LIMIT_MS + 2_000));
+    // Không phải thoát: không có hẹn giờ nào buộc app thoát
+    expect(await waitingTimers(run.app)).toBe(0);
     expect(run.app.process().exitCode).toBeNull();
     expect(existsSync(quitLog(run.userData))).toBe(false);
     await waitBooted(run.page);

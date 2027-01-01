@@ -47,8 +47,9 @@ async function away(): Promise<Page> {
   await run!.app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().find(x => x.webContents.getURL().includes('/index.html'))!.close(); });
   await expect.poll(win, { timeout: 10_000 }).toBe(true); return run!.app.windows().find(p => p.url().endsWith('popup.html'))!;
 }
-const call = (page: Page, f: '__unplug' | '__plug') => page.evaluate(x => (window as any)[x](), f);
 const seconds = (page: Page) => page.evaluate(() => { const [m, s] = document.querySelector('[data-rec-timer]')!.textContent!.split(':').map(Number); return m! * 60 + s!; });
+/** Rút hay cắm micro. Trả giây của đồng hồ ghi đúng lúc đó: đọc đồng hồ ở lần gọi sau thì máy chậm đọc trễ vài giây */
+const call = (page: Page, f: '__unplug' | '__plug') => page.evaluate(x => { const [m, s] = document.querySelector('[data-rec-timer]')!.textContent!.split(':').map(Number); (window as any)[x](); return m! * 60 + s!; }, f);
 /** Mức to nhất của từng giây trong file đã lưu, theo kênh: [micro, người khác] */
 const levels = (page: Page, id: string) => page.evaluate(async id => {
   const blob = await new Promise<Blob>((ok, no) => { const r = indexedDB.open('tawny-audio'); r.onerror = () => no(r.error); r.onsuccess = () => { const g = r.result.transaction('clips').objectStore('clips').get(id); g.onsuccess = () => ok(g.result?.blob || g.result); g.onerror = () => no(g.error); }; });
@@ -63,13 +64,13 @@ test.afterAll(() => { removeTempDir(tmp); });
 test('hai nguồn: mất micro thì ghi tiếp người khác, cửa sổ nổi báo; cắm lại thì nối tiếp; file và lời thoại liền mạch, đúng giờ', async () => {
   test.setTimeout(150_000);
   const { page, id } = await open('mic-tab'); await recordFor(page, 9);
-  const p = await away(); await call(page, '__unplug'); const cut = await seconds(page);
+  const p = await away(); const cut = await call(page, '__unplug');
   const warn = p.locator('.s-note.is-warn'); await expect(warn).toHaveText('Microphone disconnected. Tawny records only the other people.', { timeout: 2000 });
   await expect(page.locator('#view [data-mic-gone]')).toHaveCount(1); await expect(page.locator('#modal-root .modal')).toHaveCount(0);
   await expect.poll(() => seconds(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(cut + 11);
   // Không ai bấm đóng: thông báo còn nguyên
   await expect(warn).toBeVisible();
-  await call(page, '__plug'); await expect(warn).toHaveCount(0, { timeout: 5000 }); const back = await seconds(page);
+  const back = await call(page, '__plug'); await expect(warn).toHaveCount(0, { timeout: 5000 });
   await expect.poll(() => seconds(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(back + 6);
   await p.locator('.sheet').hover(); await p.locator('[data-act="stop"]').click();
   const n = await saved(page, id); expect(n.audio.channels).toBe('mic+system'); expect(n.audio.micOnly).toBeUndefined();

@@ -127,15 +127,28 @@ test('Giảm chuyển động: sang phút mới cú ở ngay chỗ mới; bình 
 
 test('đổi bề rộng cửa sổ: đường chấm vẽ lại đúng bề rộng', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 }); await openApp(page); await seed(page, DAY);
-  const right = () => page.evaluate(() => document.querySelector('#day-list li:last-child')!.getBoundingClientRect().right - document.getElementById('day-box')!.getBoundingClientRect().right);
-  const first = await page.locator('#day-list li').last().boundingBox();
-  await page.setViewportSize({ width: 900, height: 820 }); await expect.poll(async () => (await page.locator('#day-list li').last().boundingBox())!.width).toBeLessThan(first!.width); expect(await right()).toBeLessThanOrEqual(0);
+  // Đo trong một lần: đường chấm thay cả danh sách khi vẽ lại, nên tìm node rồi mới đo thì node đã bị gỡ
+  const last = () => page.evaluate(() => { const a = document.querySelector('#day-list li:last-child')!.getBoundingClientRect(); return { width: a.width, over: a.right - document.getElementById('day-box')!.getBoundingClientRect().right }; });
+  const first = await last(); expect(first.over).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 900, height: 820 });
+  await expect.poll(async () => { const x = await last(); return x.width < first.width && x.over <= 0; }).toBe(true);
 });
 
-test('500 ghi chú và một cuộc họp 2 giờ hôm nay: Trang chủ mở dưới 100 ms', async ({ page }) => {
-  await openApp(page);
+/** 500 ghi chú cũ và một cuộc họp 2 giờ hôm nay */
+async function seedBusy(page: Page) {
   const talk = Array.from({ length: 1800 }, (_, i) => [i % 3 ? 'me' : 'thu', 'we talk about the plan for the release '.repeat(1 + i % 3), i * 4, i * 4 + 3]);
   await seed(page, [note('big', { start: '09:00', end: '11:00', transcript: talk, enhanced: sum(['Go']) }), ...DAY, ...Array.from({ length: 500 }, (_, i) => note('o' + i, { title: 'Meeting ' + i, date: `2026-0${1 + i % 9}-${String(1 + i % 28).padStart(2, '0')}`, attendees: ['me', 'P' + i % 40, 'Q' + i % 25], enhanced: sum(['Decision ' + i], [act('Task ' + i)]) }))]);
+}
+
+test('500 ghi chú và một cuộc họp 2 giờ hôm nay: Trang chủ chỉ vẽ 5 kết quả và 5 việc, dưới 400 node', async ({ page }) => {
+  await openApp(page); await seedBusy(page);
+  await expect(page.locator('#day-list a[href="#/note/big"] path')).toBeAttached();
+  await expect(page.locator('.home-results .result')).toHaveCount(5); await expect(page.locator('.home-side .action-list li')).toHaveCount(5);
+  const nodes = await page.locator('#view *').count(); console.log('home nodes:', nodes); expect(nodes).toBeLessThan(400);
+});
+
+test('@perf 500 ghi chú và một cuộc họp 2 giờ hôm nay: Trang chủ mở dưới 100 ms', async ({ page }) => {
+  await openApp(page); await seedBusy(page);
   const ms = await page.evaluate(async () => {
     const out: number[] = [];
     for (let i = 0; i < 5; i++) {
