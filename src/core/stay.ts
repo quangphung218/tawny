@@ -17,8 +17,9 @@ export interface Stay {
   /** Xong khi không còn hộp nào mở và người dùng ngừng gõ IDLE_MS */
   free(): Promise<void>;
 }
-export function stay(): Stay {
-  const hash = location.hash; const at = touched;
+/** typing: tính cả lần gõ trước lúc gọi (free chờ tới khi ngừng gõ IDLE_MS). Dùng khi việc chờ không do người dùng bấm, như app tự dừng ghi */
+export function stay({ typing = false } = {}): Stay {
+  const hash = location.hash; const at = typing ? -1 : touched;
   const busy = () => overlay() || (touched !== at && isTyping(document.activeElement || document.body));
   return { busy, here: () => location.hash === hash && !busy(), async free() { while (overlay() || (busy() && Date.now() - last < IDLE_MS)) await new Promise(r => setTimeout(r, 200)); } };
 }

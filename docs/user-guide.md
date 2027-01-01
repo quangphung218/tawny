@@ -330,6 +330,7 @@ If Tawny records only your microphone, it stops the recording and saves it. The 
 Tawny saves the audio every 5 seconds during a recording. If the app or the Mac stops suddenly, open Tawny again. Tawny shows **Recover the unfinished recording?** and the length of the saved audio.
 
 - To keep the audio, click **Recover**. The recording still separates your voice from the other side.
+- If you added another audio file to the same note after Tawny closed, Tawny puts the recovered recording in a separate note.
 - To delete the audio, click **Discard recording**.
 
 You can lose up to about 5 seconds of audio before the stop.

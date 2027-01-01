@@ -1,4 +1,4 @@
-import { rec, state, ui } from '../core/state';
+import { inReview, rec, state } from '../core/state';
 import { save } from '../data/save';
 import { models, onModels, refreshModels } from '../desktop/model-status';
 import { proc } from '../processing';
@@ -45,7 +45,7 @@ export async function drainQueue() {
     for (;;) {
       // Bỏ qua ghi chú đã thử trong phiên này (lỗi thì chờ lần mở app sau hay người dùng bấm Thử lại), ghi chú đang chép ở chỗ khác
       // và ghi chú đang chép nốt đoạn cuối của lời thoại trực tiếp (recStop chạy bước sau của nó)
-      const open = queuedNotes().filter(x => canRun(x) && !gaveUp(x) && !whisperRunning(x.id) && !liveTailBusy(x.id) && ui.reviewing?.id !== x.id); if (!open.length) return;
+      const open = queuedNotes().filter(x => canRun(x) && !gaveUp(x) && !whisperRunning(x.id) && !liveTailBusy(x.id) && !inReview(x.id)); if (!open.length) return;
       const n = open.find(x => !(x.inbox && rec.active));
       if (!n) { await sleep(WAIT_MS); continue; }
       // Đang chép lời hay tóm tắt ghi chú khác: chờ xong rồi mới chạy, thanh xử lý chỉ báo một việc

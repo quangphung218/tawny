@@ -118,10 +118,11 @@ export function recoverFailText() { return isDesktop() ? t('recording.recover.fa
 export async function recoverSave() {
   const { blob, meta, keys, slot } = recovery; if (!blob) return;
   recovery.blob = null; // bấm hai lần không lưu hai bản
-  let n = noteById(meta.noteId); if (!n) { n = blankNote(meta.title); state.notes.unshift(n); }
   const id = uid('a');
   // Lưu hỏng: giữ các mẩu, lần mở app sau hỏi lại
   try { await AudioDB.putDurable(id, blob); } catch (e) { downloadBlob(`${slug(meta.title)}.${audioExt(meta.mime)}`, blob); toast(recoverFailText(), 'error', 5000); closeModal(); return; }
+  // Đồng ý Ghi đè thì file cũ đã được bỏ trước khi ghi (askReplace). File còn ở ghi chú là file người dùng chưa đồng ý thay: bản khôi phục sang ghi chú riêng
+  let n = noteById(meta.noteId); if (!n || n.audio) { n = blankNote(meta.title); state.notes.unshift(n); }
   const dropOld = replaceContent(n, { audio: { id, mime: blob.type || meta.mime, size: blob.size, duration: meta.seconds, createdAt: Date.now(), recovered: true, ...(meta.channels ? { channels: meta.channels } : {}), ...(meta.micOnly ? { micOnly: true } : {}) } });
   n.duration = Math.max(1, Math.round(meta.seconds / 60));
   if (!n.recLang) stampLang(n);

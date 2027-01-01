@@ -184,6 +184,15 @@ describe('Lúc đang ghi: lưu tạm và khôi phục (mục 4.1 bước 5)', ()
     expect(location.hash).toBe('#/note/' + n.id);
   });
 
+  it.each([['nhập sau khi app tắt', 60_000], ['nhập xong trong lúc chuẩn bị ghi', -11_000]])('khôi phục khi ghi chú đã có file khác (%s): file đó còn nguyên, bản khôi phục sang ghi chú riêng', async (_n, later) => {
+    const n = newNote(); await startReal(n); await vi.advanceTimersByTimeAsync(12_000); const now = Date.now();
+    vi.clearAllTimers(); Object.assign(rec, { active: false, mode: null, noteId: null }); mountApp();
+    const file = { id: 'a-khac', mime: 'audio/wav', size: 9, duration: 30, createdAt: now + later, imported: true }; n.audio = file; db.set('a-khac', new Blob(['x'])); const before = state.notes.length;
+    await checkRecovery(); await recoverSave(); await vi.advanceTimersByTimeAsync(10);
+    expect(state.notes).toHaveLength(before + 1); const own: any = state.notes[0]; expect(own).toMatchObject({ title: n.title, audio: { recovered: true } }); expect(db.has(own.audio.id)).toBe(true);
+    expect(n.audio).toEqual(file); expect(db.has('a-khac')).toBe(true); expect(location.hash).toBe('#/note/' + own.id);
+  });
+
   it('GA-23 không có bản lưu tạm thì không hỏi gì', async () => {
     await checkRecovery();
     expect(modalTitle()).toBeNull();

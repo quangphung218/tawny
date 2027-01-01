@@ -1,7 +1,7 @@
 import { BROWSERS, detectCfg } from '../config/detect';
 import { recCfg } from '../config/recording';
 import { $ } from '../core/dom';
-import { rec, state, ui } from '../core/state';
+import { inReview, rec, state } from '../core/state';
 import { noteById } from '../data/query';
 import { saved, saving } from '../data/save';
 import { diskWarn, noteUnsaved, onUnsaved } from '../data/unsaved';
@@ -166,7 +166,7 @@ function settle() {
   if (!a.step && proc.noteId === a.id && n.transcript.length && !liveTailBusy(a.id) && !whisperRunning(a.id)) a.step = 1;
   a.idle = working(a.id) ? 0 : a.idle + 1;
   // Hộp Xem lại đang mở ở cửa sổ chính, hay không còn bước nào mà không ai báo (chờ model, tự tóm tắt đang tắt)
-  if (a.idle && (ui.reviewing?.id === a.id || a.idle * 500 >= SETTLE_MS)) finish(a, n, whole(n) ? 'transcript' : 'saved');
+  if (a.idle && (inReview(a.id) || a.idle * 500 >= SETTLE_MS)) finish(a, n, whole(n) ? 'transcript' : 'saved');
 }
 /** Lời thoại đủ cả bản ghi. whisper-pending: chép trực tiếp dừng giữa chừng, mới có phần đầu */
 const whole = (n: Note) => n.transcript.length > 0 && n.tsource !== 'whisper-pending';

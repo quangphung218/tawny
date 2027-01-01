@@ -1393,6 +1393,7 @@ Spec ghi thông tin bản ghi dở vào khoá localStorage `tawny-pending-rec`. 
 - **Lưu**: mỗi 5 giây, `guardsOn()` ghi một mẩu `pending-<số>` và `pending-meta` vào IndexedDB `tawny-audio`. Hai khoá nằm trong một transaction. `pending-meta` gồm ghi chú, tên, định dạng, kênh và số giây tới hết mỗi mẩu.
 - **Nhiều bản ghi (#405)**: mỗi bản ghi chưa lưu xong giữ một chỗ riêng (`slotPrefix`). Tên khoá là `pending-`, `pending1-`, `pending2-`. Bản ghi sau chỉ ghi và xoá mẩu ở chỗ của nó. Hộp khôi phục hỏi lần lượt từng bản.
 - **Mở lại**: `checkRecovery()` đếm mẩu trong IndexedDB. Nếu các mẩu đã nằm trong file ghi âm của một ghi chú, app xoá chúng và không hỏi.
+- **Ghi chú đã có file khác**: file đó ở nguyên, bản khôi phục sang ghi chú riêng. Khi người dùng đồng ý ghi đè, app đã bỏ file cũ trước lúc ghi (`askReplace`).
 - **Dữ liệu của 0.3.4**: không có `pending-meta`. App lấy tên và ghi chú từ `tawny-pending-rec` nếu còn. Thời lượng tính 5 giây cho mỗi mẩu.
 - **Thiếu mẩu giữa**: app ghép tới trước chỗ thiếu và báo trong hộp khôi phục.
 - **Lưu file hỏng**: app giữ các mẩu và hỏi lại lần sau.
